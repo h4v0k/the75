@@ -202,14 +202,28 @@ export async function fetchDeck(link, env) {
 
 /* ---------------- every public deck on a profile ---------------- */
 
-const USER_SITES = ['archidekt', 'moxfield'];
+const USER_SITES = ['archidekt', 'mtggoldfish', 'moxfield'];
 /** Public decks on a profile: [{ site, id, url, name, format, updated, cards }], newest first, up to 300. */
 export async function listUserDecks(site, username, env) {
   const user = String(username || '').trim().replace(/^@/, '');
-  if (!USER_SITES.includes(site)) throw new ImportError('bad_link', 'Profiles work for Archidekt and Moxfield. For other sites, paste deck links or drop exported files.');
+  if (!USER_SITES.includes(site)) throw new ImportError('bad_link', 'Profiles work for Archidekt, MTGGoldfish and Moxfield. For other sites, paste deck links or drop exported files.');
   if (!/^[A-Za-z0-9_.-]{1,40}$/.test(user)) throw new ImportError('bad_link', 'Enter a username (letters, numbers, dots, dashes or underscores).');
   const out = [];
-  if (site === 'moxfield') {
+  if (site === 'mtggoldfish') {
+    // MTGGoldfish's advanced deck search, filtered to user-submitted decks by this player.
+    const end = new Date(), mm = n => String(n).padStart(2, '0');
+    const range = `01/01/2010 - ${mm(end.getUTCMonth() + 1)}/${mm(end.getUTCDate())}/${end.getUTCFullYear()}`;
+    const q = `deck_search%5Btypes%5D%5B%5D=user&deck_search%5Bplayer%5D=${encodeURIComponent(user)}&deck_search%5Bdate_range%5D=${encodeURIComponent(range)}`;
+    let seenRows = 0;
+    for (let page = 1; page <= 20 && out.length < 300; page++) {
+      const html = await get(`https://www.mtggoldfish.com/deck_searches/create?${q}&page=${page}`, { site, type: 'html' });
+      const r = goldfishSearchResults(html, user);
+      for (const d of r.decks) if (!out.some(x => x.id === d.id)) out.push({ site, id: d.id, url: deckUrl(site, d.id), name: d.name, format: d.format, updated: d.date, cards: null });
+      seenRows += r.rows;
+      // Stop at an empty page, at the reported total, or (when no total is shown) when there's no next page link.
+      if (!r.rows || (r.total ? seenRows >= r.total : !html.includes(`page=${page + 1}`))) break;
+    }
+  } else if (site === 'moxfield') {
     const ua = moxfieldUA(env);
     for (let page = 1; page <= 3 && out.length < 300; page++) {
       const r = await get(`https://api2.moxfield.com/v2/decks/search?authorUserNames=${encodeURIComponent(user)}&pageNumber=${page}&pageSize=100&sortType=updated&sortDirection=Descending&board=mainboard`, { site, headers: { 'User-Agent': ua } });
@@ -231,6 +245,26 @@ export async function listUserDecks(site, username, env) {
   }
   if (!out.length) throw new ImportError('not_found', `No public decks found for ${user} on ${SITES[site]}. Check the spelling, or make the decks public there first.`, 404);
   return out;
+}
+
+/** Rows of an MTGGoldfish deck search results page, kept only when the author is exactly this user. */
+export function goldfishSearchResults(html, user) {
+  const decks = []; let rows = 0;
+  const u = user.toLowerCase();
+  for (const tr of String(html).match(/<tr[\s\S]*?<\/tr>/gi) || []) {
+    const link = tr.match(/href="(?:https:\/\/www\.mtggoldfish\.com)?\/deck\/(\d{1,12})(?:[#"?])[^>]*>([\s\S]*?)<\/a>/i);
+    if (!link) continue;
+    rows++;
+    const cells = (tr.match(/<td[\s\S]*?<\/td>/gi) || []).map(c => stripHtml(c));
+    if (!cells.some(c => c.toLowerCase() === u)) continue;
+    decks.push({
+      id: link[1], name: stripHtml(link[2]).slice(0, 80),
+      format: (cells.find(c => /^(standard|pioneer|modern|legacy|vintage|pauper|premodern|commander|brawl|historic|explorer|timeless|alchemy|penny dreadful|frontier|free ?form|oathbreaker|duel commander|old school)/i.test(c)) || '').toLowerCase(),
+      date: cells.find(c => /^\d{4}-\d{2}-\d{2}$/.test(c)) || '',
+    });
+  }
+  const total = +(String(html).match(/of\s*(?:<[^>]+>\s*)*([\d,]+)\s*(?:<[^>]+>\s*)*in total/i)?.[1] || '0').replace(/,/g, '') || 0;
+  return { decks, rows, total };
 }
 
 /* ---------------- shared ---------------- */

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { d1 } from './d1-shim.mjs';
 import worker from '../worker/index.js';
-import { parseLink, goldfishArchetypeDeck, moxfieldToText, archidektToText, scryfallCsvToText, tcgplayerToText, fetchDeck, listUserDecks } from '../worker/importers.js';
+import { parseLink, goldfishArchetypeDeck, goldfishSearchResults, moxfieldToText, archidektToText, scryfallCsvToText, tcgplayerToText, fetchDeck, listUserDecks } from '../worker/importers.js';
 
 const out = await build({ entryPoints: ['tests/import-entry.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
 const lib = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
@@ -193,6 +193,24 @@ await t('Moxfield only with an approved user agent', async () => {
   assert.equal(d.name, 'Izzet');
   assert.equal(calls.at(-1).headers['User-Agent'], 'the75/1.0 approved');
 });
+await t('profiles: MTGGoldfish by username through its deck search', async () => {
+  const row = (id, name, fmt, who, date) => `<tr><td>${date}</td><td><a href="/deck/${id}#paper">${name}</a></td><td>User Submitted</td><td>${fmt}</td><td>${who}</td></tr>`;
+  const page1 = `<table class="table-striped"><thead><tr><th>Date</th><th>Deck</th></tr></thead><tbody>${row(8002261, 'Jace', 'Standard', 'deadbabyunicorn', '2026-10-15')}${row(7798104, 'grixis &amp; casey', 'Modern', 'deadbabyunicorn', '2026-05-23')}${row(5, 'Other', 'Modern', 'deadbabyunicorn2', '2026-01-01')}</tbody></table><div>Displaying <b>1&nbsp;-&nbsp;3</b> of <b>4</b> in total</div><a href="/deck_searches/create?page=2">2</a>`;
+  const page2 = `<table>${row(3770126, 'My turn', 'Commander', 'DeadBabyUnicorn', '2021-02-18')}</table><div>Displaying <b>4 - 4</b> of <b>4</b> in total</div>`;
+  const r = goldfishSearchResults(page1, 'deadbabyunicorn');
+  assert.equal(r.rows, 3); assert.equal(r.total, 4);
+  assert.deepEqual(r.decks.map(d => [d.id, d.name, d.format, d.date]), [['8002261', 'Jace', 'standard', '2026-10-15'], ['7798104', 'grixis & casey', 'modern', '2026-05-23']]);
+  routes.set('https://www.mtggoldfish.com/deck_searches/create?', u => {
+    const q = new URL(u).searchParams;
+    assert.equal(q.get('deck_search[types][]'), 'user'); assert.equal(q.get('deck_search[player]'), 'deadbabyunicorn'); assert.match(q.get('deck_search[date_range]'), /^01\/01\/2010 - \d\d\/\d\d\/\d{4}$/);
+    return reply(q.get('page') === '2' ? page2 : page1, 200, 'text/html');
+  });
+  const decks = await listUserDecks('mtggoldfish', 'deadbabyunicorn', {});
+  assert.deepEqual(decks.map(d => [d.id, d.format]), [['8002261', 'standard'], ['7798104', 'modern'], ['3770126', 'commander']]);
+  assert.equal(decks[0].url, 'https://www.mtggoldfish.com/deck/8002261');
+  routes.set('https://www.mtggoldfish.com/deck_searches/create?', () => reply('<p>Displaying <b>0</b> in total</p>', 200, 'text/html'));
+  await assert.rejects(listUserDecks('mtggoldfish', 'nobody', {}), e => e.code === 'not_found');
+});
 await t('profiles: Archidekt pages, owner filter, next links stay on Archidekt', async () => {
   routes.set('https://archidekt.com/api/decks/v3/?ownerUsername=havok&orderBy=-updatedAt&pageSize=50', () => reply({
     results: [{ id: 1, name: 'Burn', deckFormat: 2, owner: { username: 'Havok' } }, { id: 2, name: 'Not mine', owner: { username: 'havok2' } }, { id: 3, name: 'Cmdr', deckFormat: 3 }],
@@ -202,7 +220,7 @@ await t('profiles: Archidekt pages, owner filter, next links stay on Archidekt',
   assert.deepEqual(decks.map(d => [d.id, d.format]), [['1', 'modern'], ['3', 'commander'], ['4', 'pauper']]);
   assert.ok(!calls.some(c => c.url.includes('evil')));
   await assert.rejects(listUserDecks('archidekt', 'bad name!', {}), e => e.code === 'bad_link');
-  await assert.rejects(listUserDecks('mtggoldfish', 'havok', {}), e => e.code === 'bad_link');
+  await assert.rejects(listUserDecks('tappedout', 'havok', {}), e => e.code === 'bad_link');
   await assert.rejects(listUserDecks('moxfield', 'havok', {}), e => e.code === 'needs_export');
 });
 

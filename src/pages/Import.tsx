@@ -277,18 +277,19 @@ function ProfileForm({ onLoad, moxfieldOn, toFiles, initialSite, waiting }: { on
   };
   return (
     <form onSubmit={e => { e.preventDefault(); if (!blocked && site !== 'mtggoldfish') go(); }}>
-      <p className="muted">Every deck on your account in one go. Commander decks are left out.</p>
+      <p className="muted">Every public deck on your account in one go. Commander decks are left out.</p>
       <div className="field"><span>Site</span><Segmented label="Site" value={site} onChange={v => { setSite(v); setErr(''); }} options={[{ value: 'archidekt', label: 'Archidekt' }, { value: 'mtggoldfish', label: 'MTGGoldfish' }, { value: 'moxfield', label: 'Moxfield' }]} /></div>
-      {site === 'mtggoldfish' ? <GoldfishSetup waiting={waiting} /> : blocked ? (
+      {site === 'mtggoldfish' && waiting ? <GoldfishSetup waiting /> : blocked ? (
         <div className="import-note">
           <p><strong>Moxfield doesn’t let other sites read decks yet.</strong> You can still bring them over: on each Moxfield deck, use <em>Export</em> to download the list as a text file, then drop all the files in at once.</p>
           <button type="button" className="btn primary" onClick={toFiles}><Icon name="upload" />Import files</button>
         </div>
       ) : (
         <>
-          <label className="field"><span>Your {site === 'moxfield' ? 'Moxfield' : 'Archidekt'} username</span><input value={name} onChange={e => setName(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} maxLength={40} placeholder="e.g. havok" /></label>
+          <label className="field"><span>Your {SITE_LABEL[site]} username</span><input value={name} onChange={e => setName(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} maxLength={40} placeholder="e.g. havok" /></label>
           {err && <p className="form-error">{err}</p>}
           <button className="btn primary" disabled={busy}>{busy ? 'Looking…' : 'Find my decks'}</button>
+          {site === 'mtggoldfish' && <details className="import-help"><summary>Private decks on MTGGoldfish?</summary><p className="muted small">Username search finds your public decks. To bring private ones too, use this bookmark on your My Decks page.</p><GoldfishSetup waiting={false} /></details>}
         </>
       )}
       <p className="muted small">For TappedOut and other sites, paste deck links or drop exported files instead.</p>
@@ -304,8 +305,7 @@ function GoldfishSetup({ waiting }: { waiting: boolean }) {
   if (waiting) return <div className="import-note"><Spinner label="Waiting for your MTGGoldfish tab…" /><p className="muted small">Keep the MTGGoldfish tab open until it says your decks were sent. Your decks will show up here to review.</p></div>;
   return (
     <div className="import-note goldfish-setup">
-      <p>MTGGoldfish keeps your deck list private to you, so it can’t be looked up by username. Instead, a bookmark copies every deck from your <strong>My Decks</strong> page (private ones too) and sends them here to review.</p>
-      <h3>1. Add the bookmark (once)</h3>
+            <h3>1. Add the bookmark (once)</h3>
       <p className="hide-touch">Drag this button to your bookmarks bar: <a ref={link} className="btn primary bookmarklet" onClick={e => { e.preventDefault(); toast('Drag the button to your bookmarks bar instead of clicking it'); }}>Send to the75</a></p>
       <p className="show-touch">On a phone: copy the bookmark code, bookmark any page, then edit that bookmark, rename it “Send to the75” and paste the code as its address.</p>
       <p><button type="button" className="btn" onClick={async () => { await copyText(code); toast('Bookmark code copied', 'ok'); }}><Icon name="copy" />Copy bookmark code</button></p>
