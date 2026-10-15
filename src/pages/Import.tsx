@@ -1,11 +1,12 @@
 // "Bring your decks": moves a whole collection of decks in from Moxfield, Archidekt, MTGGoldfish and others,
 // from a profile, a stack of deck links, or exported files. Everything is reviewed before it's saved.
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { Empty, Icon, Segmented, Spinner, Tag } from '../components/ui';
+import { Empty, Icon, Segmented, Spinner, Tag, copyText } from '../components/ui';
 import { Link, setQuery, useRoute } from '../router';
 import { toast, useAuth } from '../state';
 import * as api from '../lib/api';
 import { loadDb, type Db } from '../lib/data';
+import { bookmarklet, readGoldfishMessage, MSG_READY } from '../lib/goldfish';
 import { SITE_LABEL, buildItem, deckSummary, fileToText, mapFormat, type ImportItem } from '../lib/importers';
 import { FORMATS, FORMAT_LABEL, type Format } from '../lib/types';
 
@@ -19,6 +20,7 @@ export function ImportPage() {
   const { user } = useAuth();
   const { query } = useRoute();
   const tab = (TABS.some(t => t.value === query.get('from')) ? query.get('from') : 'profile') as Tab;
+  const fromGoldfish = query.get('from') === 'goldfish';
   const [items, setItems] = useState<ImportItem[]>([]);
   const [sources, setSources] = useState<Record<string, string> | null>(null);
   const [moxfieldOn, setMoxfieldOn] = useState(false);
@@ -104,6 +106,30 @@ export function ImportPage() {
     add(built);
     return built.length;
   };
+  // Decks sent by the "Send to the75" bookmark from an MTGGoldfish tab (see lib/goldfish.ts).
+  const gotGoldfish = useRef(false);
+  useEffect(() => {
+    if (!user) return;
+    const onMsg = async (e: MessageEvent) => {
+      const decks = readGoldfishMessage(e);
+      if (!decks || gotGoldfish.current) return;
+      gotGoldfish.current = true;
+      const d = await db();
+      const built: ImportItem[] = [];
+      for (const g of decks) {
+        const url = `https://www.mtggoldfish.com/deck/${g.id}`;
+        built.push(withExisting(await buildItem(d, { key: `mtggoldfish:${g.id}`, origin: 'profile', site: 'mtggoldfish', label: url, url, source: `mtggoldfish:${g.id}`, name: g.name, text: g.text }, fallbackFormat())));
+      }
+      add(built);
+      toast(built.length ? `Got ${plural(built.length, 'deck')} from MTGGoldfish` : 'MTGGoldfish sent no decks', built.length ? 'ok' : 'bad');
+    };
+    addEventListener('message', onMsg);
+    // The MTGGoldfish tab sends once it's done collecting; keep saying we're ready until it does.
+    const opener = window.opener as Window | null;
+    const ping = opener ? setInterval(() => { if (gotGoldfish.current) return clearInterval(ping); try { opener.postMessage(MSG_READY, 'https://www.mtggoldfish.com'); } catch {} }, 1000) : 0;
+    return () => { removeEventListener('message', onMsg); if (ping) clearInterval(ping); };
+  }, [user?.id]);
+
   const loadPaste = async (text: string, name: string) => {
     const it = withExisting(await buildItem(await db(), { key: `paste:${Date.now()}`, origin: 'file', site: 'file', label: 'Pasted list', name, text }, fallbackFormat()));
     add([it]);
@@ -161,7 +187,7 @@ export function ImportPage() {
       <section className="panel">
         <Segmented label="Import from" value={tab} options={TABS} onChange={v => setQuery({ from: v === 'profile' ? null : v })} />
         <div className="import-source">
-          {tab === 'profile' && <ProfileForm onLoad={loadProfile} moxfieldOn={moxfieldOn} toFiles={() => setQuery({ from: 'files' })} />}
+          {tab === 'profile' && <ProfileForm onLoad={loadProfile} moxfieldOn={moxfieldOn} toFiles={() => setQuery({ from: 'files' })} initialSite={fromGoldfish ? 'mtggoldfish' : 'archidekt'} waiting={fromGoldfish && !items.length} />}
           {tab === 'links' && <LinksForm onLoad={loadLinks} moxfieldOn={moxfieldOn} />}
           {tab === 'files' && <FilesForm onFiles={loadFiles} onPaste={loadPaste} />}
         </div>
@@ -235,8 +261,9 @@ function ImportRow({ it, onChange, disabled }: { it: ImportItem; onChange: (p: P
   );
 }
 
-function ProfileForm({ onLoad, moxfieldOn, toFiles }: { onLoad: (site: string, user: string) => Promise<number>; moxfieldOn: boolean; toFiles: () => void }) {
-  const [site, setSite] = useState<'archidekt' | 'moxfield'>('archidekt');
+type ProfileSite = 'archidekt' | 'mtggoldfish' | 'moxfield';
+function ProfileForm({ onLoad, moxfieldOn, toFiles, initialSite, waiting }: { onLoad: (site: string, user: string) => Promise<number>; moxfieldOn: boolean; toFiles: () => void; initialSite: ProfileSite; waiting: boolean }) {
+  const [site, setSite] = useState<ProfileSite>(initialSite);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -249,10 +276,10 @@ function ProfileForm({ onLoad, moxfieldOn, toFiles }: { onLoad: (site: string, u
     finally { setBusy(false); }
   };
   return (
-    <form onSubmit={e => { e.preventDefault(); if (!blocked) go(); }}>
-      <p className="muted">Every public deck on your profile, newest first. Commander decks are left out.</p>
-      <div className="field"><span>Site</span><Segmented label="Site" value={site} onChange={v => { setSite(v); setErr(''); }} options={[{ value: 'archidekt', label: 'Archidekt' }, { value: 'moxfield', label: 'Moxfield' }]} /></div>
-      {blocked ? (
+    <form onSubmit={e => { e.preventDefault(); if (!blocked && site !== 'mtggoldfish') go(); }}>
+      <p className="muted">Every deck on your account in one go. Commander decks are left out.</p>
+      <div className="field"><span>Site</span><Segmented label="Site" value={site} onChange={v => { setSite(v); setErr(''); }} options={[{ value: 'archidekt', label: 'Archidekt' }, { value: 'mtggoldfish', label: 'MTGGoldfish' }, { value: 'moxfield', label: 'Moxfield' }]} /></div>
+      {site === 'mtggoldfish' ? <GoldfishSetup waiting={waiting} /> : blocked ? (
         <div className="import-note">
           <p><strong>Moxfield doesn’t let other sites read decks yet.</strong> You can still bring them over: on each Moxfield deck, use <em>Export</em> to download the list as a text file, then drop all the files in at once.</p>
           <button type="button" className="btn primary" onClick={toFiles}><Icon name="upload" />Import files</button>
@@ -264,8 +291,27 @@ function ProfileForm({ onLoad, moxfieldOn, toFiles }: { onLoad: (site: string, u
           <button className="btn primary" disabled={busy}>{busy ? 'Looking…' : 'Find my decks'}</button>
         </>
       )}
-      <p className="muted small">For MTGGoldfish, TappedOut and other sites, paste deck links or drop exported files instead.</p>
+      <p className="muted small">For TappedOut and other sites, paste deck links or drop exported files instead.</p>
     </form>
+  );
+}
+
+function GoldfishSetup({ waiting }: { waiting: boolean }) {
+  const link = useRef<HTMLAnchorElement>(null);
+  const code = useMemo(() => bookmarklet(location.origin), []);
+  // React won't render a javascript: link, so the bookmark's address is set directly.
+  useEffect(() => { link.current?.setAttribute('href', code); }, [code]);
+  if (waiting) return <div className="import-note"><Spinner label="Waiting for your MTGGoldfish tab…" /><p className="muted small">Keep the MTGGoldfish tab open until it says your decks were sent. Your decks will show up here to review.</p></div>;
+  return (
+    <div className="import-note goldfish-setup">
+      <p>MTGGoldfish keeps your deck list private to you, so it can’t be looked up by username. Instead, a bookmark copies every deck from your <strong>My Decks</strong> page (private ones too) and sends them here to review.</p>
+      <h3>1. Add the bookmark (once)</h3>
+      <p className="hide-touch">Drag this button to your bookmarks bar: <a ref={link} className="btn primary bookmarklet" onClick={e => { e.preventDefault(); toast('Drag the button to your bookmarks bar instead of clicking it'); }}>Send to the75</a></p>
+      <p className="show-touch">On a phone: copy the bookmark code, bookmark any page, then edit that bookmark, rename it “Send to the75” and paste the code as its address.</p>
+      <p><button type="button" className="btn" onClick={async () => { await copyText(code); toast('Bookmark code copied', 'ok'); }}><Icon name="copy" />Copy bookmark code</button></p>
+      <h3>2. Use it on MTGGoldfish</h3>
+      <p>Sign in at <a href="https://www.mtggoldfish.com/decks" target="_blank" rel="noopener noreferrer">mtggoldfish.com/decks</a>, then open the “Send to the75” bookmark. A bar shows its progress, and a the75 tab opens with all your decks ready to review.</p>
+    </div>
   );
 }
 
