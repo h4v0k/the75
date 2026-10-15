@@ -1,5 +1,5 @@
 // Tournament results: the metagame, archetypes, events and individual tournament lists (data from MetaScout).
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, navigate, setQuery, useRoute } from '../router';
 import { pref, setPref, toast, useAuth, useDb } from '../state';
 import { Empty, ErrorBox, Segmented, Spinner, Tag, copyText, useAsync, useDebounced } from '../components/ui';
@@ -364,6 +364,7 @@ export function EventsPage() {
   const qc = query.get('type') as ms.EventCategory | null;
   const cat: ms.EventCategory = qc && CATS.includes(qc) ? qc : (CATS.find(c => counts[c].length) || 'rc');
   const list = counts[cat];
+  useEffect(() => setShown(30), [format, days, cat]);
   const page = list.slice(0, shown);
   const ids = page.map(e => e.id).join(',');
   const winners = useAsync(async () => {
