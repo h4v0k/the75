@@ -49,6 +49,27 @@ await step('export', async () => {
   if (!/Sideboard\n/.test(v) || !/Lightning Bolt \(2X2\) 117/.test(v)) throw new Error('bad export: ' + v);
   await page.keyboard.press('Escape');
 });
+await step('edit-as-text-unfoil', async () => {
+  await page.getByRole('button', { name: /edit as text/i }).click();
+  const box = page.getByLabel('Decklist');
+  const v = await box.inputValue();
+  if (!/\*F\*/.test(v)) throw new Error('foil missing from edit text: ' + v);
+  await box.fill(v.replace(/ \*F\*/g, ''));
+  await page.getByRole('button', { name: 'Replace deck' }).click();
+  await page.getByText('Saved').waitFor({ timeout: 8000 });
+  await page.getByRole('button', { name: /export/i }).click();
+  const out = await page.getByLabel('Exported list').inputValue();
+  if (/\*F\*/.test(await (async () => { await page.getByRole('radio', { name: 'With printings' }).click(); return page.getByLabel('Exported list').inputValue(); })())) throw new Error('foil not removed');
+  await page.keyboard.press('Escape');
+});
+await step('foil-without-set', async () => {
+  await page.getByRole('button', { name: /new deck/i }).first().click();
+  await page.locator('textarea').fill('4 Lightning Bolt *F*\n56 Island');
+  await page.getByRole('button', { name: 'Create deck' }).click();
+  await page.waitForURL(/\/decks\/[A-Za-z0-9]+/);
+  await page.getByText('Foil').first().waitFor();
+  await page.goBack();
+});
 await step('reload-keeps-deck', async () => {
   await page.reload();
   await page.getByText('Black Lotus').first().waitFor();

@@ -35,6 +35,8 @@ function cookies(req) {
   }
   return out;
 }
+/** A same-site path to send someone back to after signing in; anything else becomes "/". */
+const safePath = p => (typeof p === 'string' && /^\/(?![\/\\])[^\\\s]*$/.test(p) && p.length < 300 ? p : '/');
 const cookie = (name, value, maxAge, extra = '') => `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}${extra}`;
 
 /* ---------------- passwords (PBKDF2, the strongest Workers allows) ---------------- */
@@ -63,7 +65,9 @@ async function migrate(db) {
   for (let i = done; i < MIGRATIONS.length; i++) {
     const stmts = MIGRATIONS[i].split(/;\s*(?:\n|$)/).map(s => s.trim()).filter(Boolean).map(s => db.prepare(s));
     stmts.push(db.prepare('INSERT INTO _migrations (n, at) VALUES (?, ?)').bind(i + 1, now()));
-    await db.batch(stmts);
+    // Two cold Workers can race here; whichever loses sees the other's tables and carries on.
+    try { await db.batch(stmts); }
+    catch (e) { if (!/already exists|UNIQUE constraint failed: _migrations/i.test(String(e?.message || e))) throw e; }
   }
   migrated = true;
 }
@@ -116,7 +120,7 @@ function googleStart(req, env, url) {
     client_id: env.GOOGLE_CLIENT_ID, redirect_uri: `${url.origin}/api/auth/google/callback`, response_type: 'code',
     scope: 'openid email profile', state, prompt: 'select_account',
   });
-  const safeNext = next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  const safeNext = safePath(next);
   return new Response(null, { status: 302, headers: [
     ['Location', `https://accounts.google.com/o/oauth2/v2/auth?${q}`],
     ['Set-Cookie', cookie('t75g', `${state}|${safeNext}`, 600)],
@@ -155,7 +159,7 @@ async function googleCallback(req, env, url) {
     user = { id };
   }
   const set = await startSession(env, user.id);
-  return new Response(null, { status: 302, headers: [['Location', next], ['Set-Cookie', set], ['Set-Cookie', cookie('t75g', '', 0)]] });
+  return new Response(null, { status: 302, headers: [['Location', safePath(next)], ['Set-Cookie', set], ['Set-Cookie', cookie('t75g', '', 0)]] });
 }
 
 /* ---------------- decks ---------------- */
@@ -290,7 +294,8 @@ async function api(req, env, ctx, url) {
     const b = await readBody(req);
     const login = str(b.login, 254, 'Email').trim().toLowerCase();
     await limit(env, `login:${ip}`, 20, 900);
-    await limit(env, `login:${login}`, 8, 900);
+    await limit(env, `login:${ip}:${login}`, 8, 900);
+    await limit(env, `login:${login}`, 40, 900);
     const u = await env.DB.prepare('SELECT * FROM users WHERE email = ? OR username = ?').bind(login, login).first();
     if (!u || !(await checkPassword(str(b.password, 200, 'Password'), u.pw_hash))) {
       fail(401, u && !u.pw_hash && u.google_sub ? 'This account signs in with Google.' : 'That email or password isn’t right.');
@@ -336,7 +341,12 @@ async function api(req, env, ctx, url) {
   }
   if (p === '/api/me' && m === 'DELETE') {
     const u = need();
-    await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(u.id).run();
+    // Likes and comments on other people's decks go with the account, so their counts come down first.
+    await env.DB.batch([
+      env.DB.prepare('UPDATE decks SET like_count = MAX(0, like_count - (SELECT COUNT(*) FROM likes l WHERE l.deck_id = decks.id AND l.user_id = ?)) WHERE id IN (SELECT deck_id FROM likes WHERE user_id = ?)').bind(u.id, u.id),
+      env.DB.prepare('UPDATE decks SET comment_count = MAX(0, comment_count - (SELECT COUNT(*) FROM comments c WHERE c.deck_id = decks.id AND c.user_id = ?)) WHERE id IN (SELECT deck_id FROM comments WHERE user_id = ?)').bind(u.id, u.id),
+      env.DB.prepare('DELETE FROM users WHERE id = ?').bind(u.id),
+    ]);
     return json({ ok: true }, 200, { 'Set-Cookie': cookie(COOKIE, '', 0) });
   }
 
@@ -372,9 +382,13 @@ async function api(req, env, ctx, url) {
   if ((r = p.match(/^\/api\/decks\/([A-Za-z0-9]{6,16})\/(like|view|feature|comments)$/))) {
     const [, id, what] = r;
     if (what === 'view' && m === 'POST') {
-      const fresh = await env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE key = ?').bind(`view:${id}:${ip}`).first();
+      const deck = await env.DB.prepare('SELECT 1 FROM decks WHERE id = ? AND is_public = 1').bind(id).first();
+      if (!deck) return json({ ok: true });
+      await limit(env, `views:${ip}`, 120, 3600);
+      const key = `view:${await sha256(`${id}:${ip}`)}`;
+      const fresh = await env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE key = ?').bind(key).first();
       if (!fresh.n) ctx.waitUntil(env.DB.batch([
-        env.DB.prepare('INSERT INTO hits (key, at) VALUES (?, ?)').bind(`view:${id}:${ip}`, Math.floor(Date.now() / 1000)),
+        env.DB.prepare('INSERT INTO hits (key, at) VALUES (?, ?)').bind(key, Math.floor(Date.now() / 1000)),
         env.DB.prepare('UPDATE decks SET view_count = view_count + 1 WHERE id = ? AND is_public = 1').bind(id),
       ]));
       return json({ ok: true });

@@ -424,7 +424,7 @@ export function EventPage({ id }: { id: string }) {
       <p className="small"><Link to={`/events?format=${ev.format}`}>&larr; Tournaments</Link></p>
       <div className="page-head">
         <h1>{ev.name}</h1>
-        {ev.url && <a className="btn" href={ev.url} target="_blank" rel="noopener noreferrer">View original</a>}
+        {/^https?:\/\//i.test(ev.url || '') && <a className="btn" href={ev.url} target="_blank" rel="noopener noreferrer">View original</a>}
       </div>
       <p className="muted">
         {FORMAT_LABEL[ev.format] || ev.format} · {fmtDate(ev.date)} · {ev.players} players · <Tag>{sourceLabel(ev.source)}</Tag>
@@ -519,7 +519,7 @@ export function TournamentDeckPage({ id }: { id: string }) {
         <button className="btn primary" onClick={copyToMine} disabled={busy || !ready}>{busy ? 'Copying…' : 'Copy to my decks'}</button>
         <button className="btn" onClick={buy} disabled={!ready}>Buy on TCGplayer</button>
         <button className="btn" onClick={copyList} disabled={!ready}>Copy list</button>
-        {deck.url && <a className="btn ghost" href={deck.url} target="_blank" rel="noopener noreferrer">View original</a>}
+        {/^https?:\/\//i.test(deck.url || '') && <a className="btn ghost" href={deck.url} target="_blank" rel="noopener noreferrer">View original</a>}
         <span className="grow" />
         <Segmented label="View" value={mode === 'visual' ? 'visual' : 'text'} onChange={v => setMode(v)} options={[{ value: 'text', label: 'Text' }, { value: 'visual', label: 'Pictures' }]} />
       </div>

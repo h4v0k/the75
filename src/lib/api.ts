@@ -3,11 +3,11 @@ import type { Comment, DeckEntry, DeckRow, Format, User } from './types';
 
 export class ApiError extends Error { constructor(public status: number, message: string) { super(message); } }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function call<T>(method: string, path: string, body?: unknown, keepalive = false): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
-      method, credentials: 'same-origin',
+      method, credentials: 'same-origin', keepalive,
       headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
@@ -48,7 +48,8 @@ export function listDecks(o: DeckQuery = {}) {
 export type DeckWrite = Partial<Pick<DeckRow, 'name' | 'format' | 'description' | 'primer' | 'is_public' | 'cover' | 'colors' | 'price' | 'archetype' | 'source'>> & { cards?: DeckEntry[] };
 export const getDeck = (id: string) => call<DeckRow>('GET', `/decks/${id}`);
 export const createDeck = (d: DeckWrite) => call<DeckRow>('POST', '/decks', d);
-export const saveDeck = (id: string, d: DeckWrite) => call<{ ok: true; updated_at: string }>('PATCH', `/decks/${id}`, d);
+// keepalive lets the last save finish even if the tab is closing (requests up to 64 KB).
+export const saveDeck = (id: string, d: DeckWrite) => { const body = JSON.stringify(d); return call<{ ok: true; updated_at: string }>('PATCH', `/decks/${id}`, d, body.length < 60000); };
 export const deleteDeck = (id: string) => call('DELETE', `/decks/${id}`, {});
 export const setLike = (id: string, on: boolean) => call(on ? 'POST' : 'DELETE', `/decks/${id}/like`, {});
 export const recordView = (id: string) => { call('POST', `/decks/${id}/view`, {}).catch(() => {}); };

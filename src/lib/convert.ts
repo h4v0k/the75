@@ -3,12 +3,14 @@ import type { DeckEntry, Board } from './types';
 import { findCard, printingsFor, type Db } from './data';
 import { parseList, resolveList, type ParsedLine } from './decklist';
 
-export type Converted = { entries: DeckEntry[]; missing: string[]; title?: string; skipped: string[] };
+/** `named` is true when the list said which printing (set and number); otherwise the default printing was used. */
+export type ImportEntry = DeckEntry & { named?: boolean };
+export type Converted = { entries: ImportEntry[]; missing: string[]; title?: string; skipped: string[] };
 
 function merge(entries: DeckEntry[]): DeckEntry[] {
   const out = new Map<string, DeckEntry>();
   for (const e of entries) {
-    const k = `${e.o}|${e.p}|${e.b}|${e.f || ''}`;
+    const k = `${e.o}|${e.p}|${e.b}|${e.f || ''}|${(e as ImportEntry).named ? 1 : 0}`;
     const m = out.get(k);
     if (m) m.q += e.q; else out.set(k, { ...e });
   }
@@ -22,19 +24,19 @@ export async function fromText(db: Db, text: string): Promise<Converted> {
 }
 export async function fromParsed(db: Db, lines: ParsedLine[], title?: string, skipped: string[] = []): Promise<Converted> {
   const ids = lines.map(l => findCard(db, l.name)?.i).filter((x): x is string => !!x);
-  const printings = lines.some(l => l.set) ? await printingsFor(ids) : new Map();
+  const printings = lines.some(l => l.set || l.foil) ? await printingsFor(ids) : new Map();
   const res = resolveList(db, lines, printings);
   const entries: DeckEntry[] = [], missing: string[] = [];
   for (const r of res) {
     if (!r.card) { missing.push(r.line.name); continue; }
-    const e: DeckEntry = { o: r.card.i, p: r.printing || r.card.d, q: r.line.qty, b: r.line.board, n: r.card.n };
+    const e: ImportEntry = { o: r.card.i, p: r.printing || r.card.d, q: r.line.qty, b: r.line.board, n: r.card.n, named: !!r.line.set };
     if (r.line.foil) {
       const p = printings.get(r.card.i)?.find(x => x.id === e.p);
       if (p?.f.includes('f')) e.f = 'f'; else if (p?.f.includes('e')) e.f = 'e';
     }
     entries.push(e);
   }
-  return { entries: merge(entries), missing, title, skipped };
+  return { entries: merge(entries) as ImportEntry[], missing, title, skipped };
 }
 
 /** A tournament list ({ "Card Name": qty } for main and side) to deck entries, using each card's default printing. */

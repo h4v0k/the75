@@ -158,7 +158,7 @@ async function* cardsFrom(src) {
 
 async function openBulk() {
   const i = process.argv.indexOf('--file');
-  if (i > 0) return { stream: createReadStream(process.argv[i + 1]), updated: new Date().toISOString() };
+  if (i > 0) { const f = process.argv[i + 1]; const s = createReadStream(f); return { stream: f.endsWith('.gz') ? s.pipe(createGunzip()) : s, updated: new Date().toISOString() }; }
   const list = await fetch('https://api.scryfall.com/bulk-data', { headers: UA });
   const body = await list.text();
   if (!list.ok) throw new Error(`Scryfall bulk-data lookup failed (${list.status}): ${body.slice(0, 300)}`);

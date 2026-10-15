@@ -14,6 +14,7 @@ import * as api from '../lib/api';
 import { imgUrl } from '../lib/data';
 import { ago, autoCover, deckColors, fmtDate, linePrice, sum, type GroupMode, type SortKey } from '../lib/cards';
 import { exportList } from '../lib/decklist';
+import type { ImportEntry } from '../lib/convert';
 import { isLegal } from '../lib/legality';
 import { massEntry } from '../lib/tcgplayer';
 import { BOARD_LABEL, FORMAT_LABEL, type Board, type Card, type DeckEntry, type DeckRow, type Line } from '../lib/types';
@@ -107,7 +108,7 @@ export function DeckPage({ id }: { id: string }) {
     if (s !== lastSummary.current) { lastSummary.current = s; queue({ price, colors, cover }); setRow(r => r && { ...r, price, colors, cover }); }
   }, [isOwner, ready, lines]);
 
-  const commit = (next: DeckEntry[]) => { const m = merged(next); setEntries(m); queue({ cards: m.map(slim) }); };
+  const commit = (next: DeckEntry[]) => { const m = merged(next).map(slim); setEntries(m); queue({ cards: m }); };
   const patchRow = (patch: Partial<DeckRow>) => {
     setRow(r => r && { ...r, ...patch });
     const send = { ...patch } as api.DeckWrite;
@@ -140,14 +141,13 @@ export function DeckPage({ id }: { id: string }) {
     commit(next);
     if (modal?.kind === 'card' && nextKey && (patch.b || patch.p || patch.f)) setModal({ kind: 'card', key: nextKey });
   };
-  const applyImport = (incoming: DeckEntry[], how: 'add' | 'replace', meta: { title?: string }) => {
+  const applyImport = (incoming: ImportEntry[], how: 'add' | 'replace', meta: { title?: string }) => {
     let next: DeckEntry[];
     if (how === 'replace') {
       // A card that stays keeps the printing you'd picked, unless the import names one.
       next = incoming.map(e => {
         const old = entries.find(o => o.o === e.o && o.b === e.b) || entries.find(o => o.o === e.o);
-        const dflt = lines.find(l => l.o === e.o)?.card?.d;
-        return old && e.p === dflt ? { ...e, p: old.p, ...(old.f && !e.f ? { f: old.f } : {}) } : e;
+        return old && !e.named ? { ...e, p: old.p, ...(old.f && !e.f ? { f: old.f } : {}) } : e;
       });
     } else next = [...entries, ...incoming];
     commit(next);

@@ -159,4 +159,27 @@ await t('delete deck and account', async () => {
   assert.equal((await b('DELETE', '/api/me', {})).status, 200);
   assert.equal((await anon('GET', '/api/users/bobby')).status, 404);
 });
+await t('sign-in redirects stay on this site', async () => {
+  const envG = { ...env, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' };
+  for (const [next, want] of [['/decks/abc', '/decks/abc'], ['/\\evil.com', '/'], ['//evil.com', '/'], ['https://evil.com', '/']]) {
+    const res = await worker.fetch(new Request(ORIGIN + '/api/auth/google?next=' + encodeURIComponent(next)), envG, ctx);
+    const c = res.headers.get('Set-Cookie') || '';
+    assert.equal(decodeURIComponent(c.split(';')[0].split('=')[1]).split('|')[1], want, next);
+  }
+});
+await t('views of missing decks are ignored', async () => {
+  await anon('POST', '/api/decks/nosuchdeck1/view', {});
+  assert.equal((env.DB._db.prepare("SELECT COUNT(*) AS n FROM hits WHERE key LIKE 'view:%'").get()).n, 1);
+});
+await t('deleting an account fixes counts on other decks', async () => {
+  const c = client('7.7.7.7'), d = client('8.8.8.8');
+  await c('POST', '/api/auth/signup', { email: 'c@x.com', username: 'carol', password: 'longenough' });
+  await d('POST', '/api/auth/signup', { email: 'd@x.com', username: 'dave', password: 'longenough' });
+  const deck = (await c('POST', '/api/decks', { name: 'Elves', format: 'legacy' })).data;
+  await d('POST', `/api/decks/${deck.id}/like`, {});
+  await d('POST', `/api/decks/${deck.id}/comments`, { body: 'cool' });
+  await d('DELETE', '/api/me', {});
+  const r = await c('GET', `/api/decks/${deck.id}`);
+  assert.equal(r.data.like_count, 0); assert.equal(r.data.comment_count, 0);
+});
 console.log(`\n${n} API checks passed`);

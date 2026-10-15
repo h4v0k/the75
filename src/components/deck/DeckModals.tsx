@@ -9,7 +9,7 @@ import { cardText, loadDb } from '../../lib/data';
 import { finishOf, legality, LEGAL_LABEL, linePrice, money } from '../../lib/cards';
 import { copyLimit } from '../../lib/legality';
 import { exportList, type ExportStyle } from '../../lib/decklist';
-import { fromText } from '../../lib/convert';
+import { fromText, type ImportEntry } from '../../lib/convert';
 import { buyUrl } from '../../lib/tcgplayer';
 import { BOARD_LABEL, FINISH_LABEL, FORMATS, FORMAT_LABEL, type Board, type CardText, type DeckEntry, type DeckRow, type Finish, type Format, type Line } from '../../lib/types';
 
@@ -80,7 +80,7 @@ export function CardModal({ line, format, editable, isCover, onClose, onChange, 
 }
 
 export function ImportModal({ onClose, onApply, defaultMode, initialText = '', title = 'Import a list' }: {
-  onClose: () => void; onApply: (entries: DeckEntry[], how: 'add' | 'replace', meta: { title?: string }) => void;
+  onClose: () => void; onApply: (entries: ImportEntry[], how: 'add' | 'replace', meta: { title?: string }) => void;
   defaultMode: 'add' | 'replace'; initialText?: string; title?: string;
 }) {
   const [text, setText] = useState(initialText);
