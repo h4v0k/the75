@@ -1,7 +1,7 @@
 // Card search with a Scryfall-style syntax, run in the browser over the card database.
 //   bolt                    name contains "bolt"
 //   !"Lightning Bolt"       exact name
-//   t:creature  t:"legendary goblin"
+//   t:creature  t:"legendary goblin"  t:creature|planeswalker (either)
 //   o:"draw a card"  o:~    rules text (~ is the card's own name)
 //   c:rg  c=r  c<=wu  c:m  c:c   colors (":" means "at least these")
 //   id<=wub                 color identity
@@ -75,7 +75,12 @@ function term(raw: string): { pred: Pred; text: boolean } | { error: string } {
   const key = kv[1].toLowerCase(), op = kv[2], val = unquote(kv[3]);
   const v = val.toLowerCase();
   switch (key) {
-    case 't': case 'type': return wrap(c => c.t.toLowerCase().includes(v));
+    case 't': case 'type': {
+      // "|" means any of these: t:creature|planeswalker
+      const alts = v.split('|').map(a => a.trim()).filter(Boolean);
+      if (alts.length < 2) return wrap(c => c.t.toLowerCase().includes(v));
+      return wrap(c => { const t = c.t.toLowerCase(); return alts.some(a => t.includes(a)); });
+    }
     case 'o': case 'oracle': case 'text':
       return wrap((c, tx) => {
         const names = [c.n, ...(c.f || [])].map(n => n.toLowerCase());
@@ -167,3 +172,46 @@ export function searchCards(cards: Card[], q: string, text: Record<string, CardT
   return { hits: opts.limit ? hits.slice(0, opts.limit) : hits, total, needsText: query.needsText };
 }
 const colorRank = (c: Card) => (!c.c ? (/\bLand\b/.test(c.t) ? 7 : 6) : c.c.length > 1 ? 5 : 'WUBRG'.indexOf(c.c));
+
+/* ---------- advanced search form -> query string ---------- */
+export type CmpField = { op: string; val: string };
+export type SearchFormValues = {
+  name: string; text: string; type: string; types: string[]; typeMode: 'all' | 'any';
+  colors: string[]; colorless: boolean; colorMode: 'exact' | 'include' | 'atmost'; multi: boolean;
+  mv: CmpField; pow: CmpField; tou: CmpField; loy: CmpField;
+  format: Format | ''; status: 'legal' | 'banned' | 'restricted';
+  kind: '' | 'permanent' | 'spell' | 'basic'; layout: '' | 'dfc' | 'split' | 'adventure'; keyword: string;
+};
+export const emptyForm = (): SearchFormValues => ({
+  name: '', text: '', type: '', types: [], typeMode: 'all', colors: [], colorless: false, colorMode: 'include', multi: false,
+  mv: { op: '=', val: '' }, pow: { op: '=', val: '' }, tou: { op: '=', val: '' }, loy: { op: '=', val: '' },
+  format: '', status: 'legal', kind: '', layout: '', keyword: '',
+});
+/** Quote a value for the query language only when it needs it. */
+const qv = (v: string) => { v = v.replace(/["]/g, '').trim(); return /^[^\s()]+$/.test(v) && !/^(or|and)$/i.test(v) ? v : `"${v}"`; };
+
+export function buildQuery(f: SearchFormValues): string {
+  const out: string[] = [];
+  const name = f.name.replace(/"/g, '').trim();
+  if (name) out.push(/^[^\s()!:<>=-][^\s()]*$/.test(name) && !/^(or|and)$/i.test(name) && !/[:<>=]/.test(name) ? name : `"${name}"`);
+  const text = f.text.replace(/"/g, '').trim();
+  if (text) out.push(`o:${qv(text)}`);
+  const types = f.types.map(t => t.toLowerCase());
+  if (types.length) out.push(f.typeMode === 'any' && types.length > 1 ? `t:${types.join('|')}` : types.map(t => `t:${t}`).join(' '));
+  const type = f.type.replace(/"/g, '').trim();
+  if (type) out.push(`t:${qv(type)}`);
+  if (f.colorless) out.push('c:c');
+  else if (f.colors.length) {
+    const letters = 'WUBRG'.split('').filter(c => f.colors.includes(c)).join('').toLowerCase();
+    out.push(`c${f.colorMode === 'exact' ? '=' : f.colorMode === 'atmost' ? '<=' : '>='}${letters}`);
+  }
+  if (f.multi) out.push('c:m');
+  const num = (key: string, c: CmpField) => { const v = c.val.trim(); if (v && !isNaN(Number(v))) out.push(`${key}${c.op === '≠' ? '!=' : c.op === '≤' ? '<=' : c.op === '≥' ? '>=' : c.op}${v}`); };
+  num('mv', f.mv); num('pow', f.pow); num('tou', f.tou); num('loy', f.loy);
+  if (f.format) out.push(`${f.status === 'legal' ? 'f' : f.status}:${f.format}`);
+  if (f.kind) out.push(`is:${f.kind}`);
+  if (f.layout) out.push(`is:${f.layout}`);
+  const kw = f.keyword.replace(/"/g, "").trim().toLowerCase();
+  if (kw) out.push(`kw:${qv(kw)}`);
+  return out.join(' ');
+}

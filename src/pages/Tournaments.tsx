@@ -208,27 +208,14 @@ export function ArchetypePage({ id }: { id: number }) {
   const { user } = useAuth();
   const { db } = useDb();
   const r = useAsync(() => ms.archetype(id), [id]);
-  const [busy, setBusy] = useState(false);
+  const ranked = useAsync(() => ms.winningLists(id, 60), [id]);
+  const [pick, setPick] = useState<string | null>(null);
   const [more, setMore] = useState(false);
 
   if (r.loading) return <Spinner />;
   if (r.error) return <div className="wrap page"><ErrorBox error={r.error} onRetry={r.reload} /></div>;
   const a = r.data?.data;
   if (!a) return <div className="wrap page"><Empty title="Archetype not found" icon="info"><Link to="/meta" className="btn primary">Back to the metagame</Link></Empty></div>;
-
-  const build = async () => {
-    if (!user) { navigate(`/login?next=${enc(location.pathname)}`); return; }
-    if (!db) { toast('Card data is still loading. Try again in a moment.'); return; }
-    const main: Record<string, number> = {};
-    for (const s of a.main || []) if (s.incl >= 0.5 && Math.round(s.avg) >= 1) main[s.card] = Math.round(s.avg);
-    const conv = fromCounts(db, main, {});
-    if (!conv.entries.length) { toast('Not enough data to build an average list.', 'bad'); return; }
-    setBusy(true);
-    try {
-      const deck = await api.createDeck({ name: `${a.name} (average)`.slice(0, 80), format: a.format, cards: conv.entries, source: `metascout:arch:${a.id}`, is_public: false });
-      navigate(`/decks/${deck.id}?edit=1`);
-    } catch (e: any) { toast(e.message, 'bad'); setBusy(false); }
-  };
 
   const decks = a.decks || [];
   const shown = more ? decks : decks.slice(0, 20);
@@ -237,7 +224,6 @@ export function ArchetypePage({ id }: { id: number }) {
       <p className="small"><Link to={`/meta?format=${a.format}`}>&larr; {FORMAT_LABEL[a.format] || a.format} metagame</Link></p>
       <div className="page-head">
         <h1>{a.name} <ColorPips colors={a.colors} /></h1>
-        <button className="btn primary" onClick={build} disabled={busy}>{busy ? 'Building…' : 'Build from the average list'}</button>
       </div>
 
       <div className="arch-summary panel">
@@ -245,6 +231,47 @@ export function ArchetypePage({ id }: { id: number }) {
         <div><div className="muted small">Decks (60 days)</div><div className="big-stat">{a.count60}</div></div>
         <div className="grow"><div className="muted small">Share by week</div><Sparkline points={a.trend || []} /></div>
       </div>
+
+      {ranked.loading ? <Spinner label="Finding the winningest list…" /> : ranked.error ? <ErrorBox error={ranked.error} onRetry={ranked.reload} /> : ranked.data?.length ? (() => {
+        const lists = ranked.data!;
+        const cur = lists.find(l => l.id === pick) || lists[0];
+        const best = cur === lists[0];
+        return (
+          <>
+            <section className="panel win-list">
+              <div className="panel-head">
+                <div>
+                  <p className="kicker">{best ? 'Winningest list (last 60 days)' : 'Selected list'}</p>
+                  <h2>{ms.finishLabel(cur.finish)} at <Link to={eventLink(cur.event.id)}>{cur.event.name}</Link></h2>
+                  <p className="muted small">{cur.player}{cur.record ? ` · ${cur.record}` : ''} · {cur.event.players ? `${cur.event.players.toLocaleString()} players · ` : ''}{fmtDate(cur.date)} · {ms.CATEGORY_LABEL[cur.category]}</p>
+                </div>
+                {!best && <button className="btn small" onClick={() => setPick(null)}>Back to the winningest</button>}
+              </div>
+              <TournamentList id={cur.id} />
+              <p className="muted small">Ranked by finish, field size and event level: Pro events count most, then RCs, large paper, local paper and MTGO.</p>
+            </section>
+            {lists.length > 1 && (
+              <section className="panel">
+                <div className="panel-head"><h2>Other strong lists</h2></div>
+                <TableWrap>
+                  <thead><tr><th>Finish</th><th>Event</th><th className="num">Players</th><th>Player</th><th>Date</th></tr></thead>
+                  <tbody>
+                    {lists.slice(0, 15).map(l => (
+                      <tr key={l.id} className={l.id === cur.id ? 'hl' : ''}>
+                        <td>{ms.finishLabel(l.finish)}</td>
+                        <td className="name"><button className="link-btn" onClick={() => { setPick(l.id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{l.event.name}</button> <Tag>{ms.CATEGORY_SHORT[l.category]}</Tag></td>
+                        <td className="num">{l.event.players ? l.event.players.toLocaleString() : '—'}</td>
+                        <td>{l.player}</td>
+                        <td>{fmtDate(l.date)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </TableWrap>
+              </section>
+            )}
+          </>
+        );
+      })() : null}
 
       <div className="arch-cards">
         <CardStatsPanel title="Main deck" stats={a.main} db={db} />
@@ -317,18 +344,116 @@ function CardStatsPanel({ title, stats, db }: { title: string; stats: ms.CardSta
 
 /* ---------------- /events ---------------- */
 
+const CATS: ms.EventCategory[] = ['pro', 'rc', 'large', 'online', 'local'];
+type EvFormat = Format | 'all';
+
 export function EventsPage() {
-  const [format, setFormat] = useFormat();
-  const t = useAsync(() => ms.top(format), [format]);
+  const { query } = useRoute();
+  const qf = query.get('format') as EvFormat | null;
+  const saved = pref<string>('eventsFormat', 'all');
+  const format: EvFormat = qf === 'all' || (qf && ms.META_FORMATS.includes(qf)) ? qf : saved === 'all' || ms.META_FORMATS.includes(saved as Format) ? (saved as EvFormat) : 'all';
+  const setFormat = (f: EvFormat) => { setPref('eventsFormat', f); setQuery({ format: f === 'all' ? null : f, page: null }); };
+  const days = (['30', '60', '120'].includes(query.get('days') || '') ? query.get('days') : '60') as '30' | '60' | '120';
+  const ev = useAsync(() => ms.recentEvents(format, +days), [format, days]);
+  const counts = useMemo(() => {
+    const c: Record<ms.EventCategory, ms.TEvent[]> = { pro: [], rc: [], large: [], online: [], local: [] };
+    for (const e of ev.data || []) c[ms.categorize(e)].push(e);
+    return c;
+  }, [ev.data]);
+  const qc = query.get('type') as ms.EventCategory | null;
+  const cat: ms.EventCategory = qc && CATS.includes(qc) ? qc : (CATS.find(c => counts[c].length) || 'rc');
+  const list = counts[cat];
+  const [shown, setShown] = useState(30);
+  const page = list.slice(0, shown);
+  const ids = page.map(e => e.id).join(',');
+  const winners = useAsync(async () => {
+    if (!page.length) return { byEvent: new Map<string, { id: string; player: string; finish: number | null; archetype_id: number | null; deck_name: string }[]>(), names: new Map<number, { name: string }>() };
+    const rows = await ms.topFinishers(page.map(e => e.id), cat === 'online' || cat === 'local' ? 1 : 8);
+    const names = await ms.archetypesById(rows.map(r => r.archetype_id).filter((x): x is number => x != null));
+    const byEvent = new Map<string, typeof rows>();
+    for (const r of rows) { if (!byEvent.has(r.event_id)) byEvent.set(r.event_id, []); byEvent.get(r.event_id)!.push(r); }
+    return { byEvent, names };
+  }, [ids]);
   const [q, setQ] = useState('');
   const dq = useDebounced(q.trim(), 350);
   const search = useAsync(() => (dq.length >= 3 ? ms.playerDecks(dq) : Promise.resolve(null)), [dq]);
-  const data = t.data?.data;
+  const leagues = useAsync(() => (cat === 'online' && format !== 'all' ? ms.top(format) : Promise.resolve(null)), [cat, format]);
 
   return (
     <div className="wrap page">
-      <div className="page-head"><h1>Tournaments</h1>{t.data && <span className="meta-stats">Updated {ago(t.data.updated_at)}</span>}</div>
-      <FormatTabs value={format} onChange={setFormat} />
+      <div className="page-head"><h1>Tournaments</h1><span className="muted small">MTGO and paper results via MetaScout</span></div>
+      <div className="tabs-scroll" role="tablist" aria-label="Format">
+        <div className="tabs">
+          {(['all', ...ms.META_FORMATS] as EvFormat[]).map(f => (
+            <button key={f} role="tab" aria-selected={format === f} className={format === f ? 'on' : ''} onClick={() => setFormat(f)}>{f === 'all' ? 'All formats' : FORMAT_LABEL[f]}</button>
+          ))}
+        </div>
+      </div>
+      <div className="ev-cats" role="tablist" aria-label="Event type">
+        {CATS.map(c => (
+          <button key={c} role="tab" aria-selected={cat === c} className={`ev-cat ${cat === c ? 'on' : ''}`} onClick={() => { setShown(30); setQuery({ type: c }); }}>
+            <span>{ms.CATEGORY_LABEL[c]}</span><b>{ev.data ? counts[c].length : '…'}</b>
+          </button>
+        ))}
+      </div>
+      <div className="ev-sub">
+        <p className="muted small">{ms.CATEGORY_ABOUT[cat]}</p>
+        <Segmented label="Period" value={days} onChange={d => setQuery({ days: d === '60' ? null : d })} options={[{ value: '30', label: '30 days' }, { value: '60', label: '60 days' }, { value: '120', label: '120 days' }]} />
+      </div>
+
+      {ev.loading ? <Spinner /> : ev.error ? <ErrorBox error={ev.error} onRetry={ev.reload} /> : !list.length ? (
+        <Empty title={`No ${ms.CATEGORY_LABEL[cat].toLowerCase()} in the last ${days} days`} icon="info"><p className="muted">Try a longer period, another event type or another format.</p></Empty>
+      ) : (
+        <div className="ev-list">
+          {page.map(e => {
+            const top = winners.data?.byEvent.get(e.id) || [];
+            const arch = (d: { archetype_id: number | null; deck_name: string }) => (d.archetype_id != null && winners.data?.names.get(d.archetype_id)?.name) || d.deck_name || 'Unclassified';
+            const win = top.find(d => d.finish === 1);
+            const rest = top.filter(d => d !== win && (d.finish || 99) <= 8);
+            return (
+              <article key={e.id} className={`panel ev-card ${cat}`}>
+                <div className="ev-head">
+                  <h3><Link to={eventLink(e.id)}>{e.name}</Link></h3>
+                  <div className="ev-meta">
+                    <span>{fmtDate(e.date)}</span>
+                    {e.players > 0 && <span>{e.players.toLocaleString()} players</span>}
+                    {format === 'all' && <Tag>{FORMAT_LABEL[e.format] || e.format}</Tag>}
+                    <Tag tone={cat === 'rc' || cat === 'pro' ? 'accent' : ''}>{ms.CATEGORY_SHORT[cat]}</Tag>
+                  </div>
+                </div>
+                {win && (
+                  <p className="ev-winner"><span className="ev-fin">1st</span> <Link to={listLink(win.id)}><b>{arch(win)}</b></Link> <span className="muted">by {win.player}</span></p>
+                )}
+                {rest.length > 0 && (
+                  <ul className="ev-top8">
+                    {rest.slice(0, 7).map(d => <li key={d.id}><span className="ev-fin">{ms.finishLabel(d.finish)}</span> <Link to={listLink(d.id)}>{arch(d)}</Link> <span className="muted">· {d.player}</span></li>)}
+                  </ul>
+                )}
+                {!win && !winners.loading && <p className="muted small">Standings not published yet.</p>}
+              </article>
+            );
+          })}
+          {list.length > shown && <div className="pager"><button className="btn" onClick={() => setShown(n => n + 30)}>Show more ({list.length - shown} left)</button></div>}
+        </div>
+      )}
+
+      {cat === 'online' && leagues.data?.data.leagues?.length ? (
+        <section className="panel">
+          <div className="panel-head"><h2>5-0 league lists</h2></div>
+          <TableWrap>
+            <thead><tr><th>Player</th><th>Archetype</th><th>Date</th></tr></thead>
+            <tbody>
+              {leagues.data.data.leagues.map(l => (
+                <tr key={l.id}>
+                  <td className="name"><Link to={listLink(l.id)}>{l.player}</Link></td>
+                  <td>{l.archId != null ? <Link to={`/meta/archetype/${l.archId}`}>{l.archName}</Link> : l.archName}</td>
+                  <td>{fmtDate(l.date)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </TableWrap>
+        </section>
+      ) : null}
 
       <section className="panel">
         <label className="field"><span>Find a player</span>
@@ -339,7 +464,7 @@ export function EventsPage() {
           <p className="muted">No lists found for “{dq}”.</p>
         ) : (
           <TableWrap>
-            <thead><tr><th>Player</th><th>Deck</th><th>Format</th><th>Date</th><th>Finish</th><th>Record</th><th>Source</th></tr></thead>
+            <thead><tr><th>Player</th><th>Deck</th><th>Format</th><th>Date</th><th>Finish</th><th>Record</th></tr></thead>
             <tbody>
               {search.data.map(d => (
                 <tr key={d.id}>
@@ -349,58 +474,12 @@ export function EventsPage() {
                   <td>{fmtDate(d.date)}</td>
                   <td>{ms.finishLabel(d.finish) || <span className="muted">—</span>}</td>
                   <td>{d.record || <span className="muted">—</span>}</td>
-                  <td><Tag>{sourceLabel(d.source)}</Tag></td>
                 </tr>
               ))}
             </tbody>
           </TableWrap>
         ))}
       </section>
-
-      {t.loading ? <Spinner /> : t.error ? <ErrorBox error={t.error} onRetry={t.reload} /> : !data || (!data.events?.length && !data.leagues?.length) ? (
-        <Empty title={`No recent ${FORMAT_LABEL[format]} tournaments`} icon="info"><p className="muted">Check back soon or try another format.</p></Empty>
-      ) : (
-        <>
-          <h2>Recent events</h2>
-          {!data.events?.length ? <p className="muted">No events in the last two weeks.</p> : data.events.map(e => (
-            <section className="panel event-card" key={e.id}>
-              <div className="panel-head">
-                <h3><Link to={eventLink(e.id)}>{e.name}</Link></h3>
-                <span className="muted small">{fmtDate(e.date)} · {e.players} players · <Tag>{sourceLabel(e.source)}</Tag></span>
-              </div>
-              <ul className="plain-list">
-                {e.decks.map(d => (
-                  <li key={d.id} className="event-deck">
-                    <span className="finish">{ms.finishLabel(d.finish)}</span>
-                    {d.archId != null ? <Link to={`/meta/archetype/${d.archId}`}>{d.archName}</Link> : <span>{d.archName}</span>}
-                    <span className="muted">played by</span>
-                    <Link to={listLink(d.id)}>{d.player}</Link>
-                    {d.record && <span className="muted small">{d.record}</span>}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-
-          <h2>5-0 league lists</h2>
-          {!data.leagues?.length ? <p className="muted">No league lists in the last few days.</p> : (
-            <section className="panel">
-              <TableWrap>
-                <thead><tr><th>Player</th><th>Archetype</th><th>Date</th></tr></thead>
-                <tbody>
-                  {data.leagues.map(l => (
-                    <tr key={l.id}>
-                      <td className="name"><Link to={listLink(l.id)}>{l.player}</Link></td>
-                      <td>{l.archId != null ? <Link to={`/meta/archetype/${l.archId}`}>{l.archName}</Link> : l.archName}</td>
-                      <td>{fmtDate(l.date)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </TableWrap>
-            </section>
-          )}
-        </>
-      )}
     </div>
   );
 }
@@ -414,48 +493,102 @@ export function EventPage({ id }: { id: string }) {
     const [decks, names] = await Promise.all([ms.eventDecks(id), ms.archetypeNames(ev.format).catch(() => new Map<number, { id: number; name: string; colors: string }>())]);
     return { ev, decks, names };
   }, [id]);
+  const [all, setAll] = useState(false);
+  const [archFilter, setArchFilter] = useState<number | null>(null);
 
   if (r.loading) return <Spinner />;
   if (r.error) return <div className="wrap page"><ErrorBox error={r.error} onRetry={r.reload} /></div>;
   if (!r.data) return <div className="wrap page"><Empty title="Event not found" icon="info"><Link to="/events" className="btn primary">All tournaments</Link></Empty></div>;
   const { ev, decks, names } = r.data;
+  const cat = ms.categorize(ev);
+  const archName = (d: ms.TDeck) => (d.archetype_id != null ? names.get(d.archetype_id)?.name : undefined) || d.deck_name || 'Unclassified';
+  const top8 = decks.filter(d => d.finish && d.finish <= 8).slice(0, 8);
+  // The field: how many players brought each deck, and how far its best pilot went.
+  const field = new Map<string, { id: number | null; name: string; colors: string; n: number; best: number; top8: number }>();
+  for (const d of decks) {
+    const k = d.archetype_id != null ? `a${d.archetype_id}` : `n${archName(d)}`;
+    const f = field.get(k) || { id: d.archetype_id, name: archName(d), colors: (d.archetype_id != null && names.get(d.archetype_id)?.colors) || '', n: 0, best: 9999, top8: 0 };
+    f.n++; if (d.finish) { f.best = Math.min(f.best, d.finish); if (d.finish <= 8) f.top8++; }
+    field.set(k, f);
+  }
+  const breakdown = [...field.values()].sort((a, b) => b.n - a.n || a.best - b.best);
+  const filtered = archFilter == null ? decks : decks.filter(d => d.archetype_id === archFilter);
+  const standings = all || archFilter != null ? filtered : filtered.slice(0, 64);
   return (
     <div className="wrap page">
-      <p className="small"><Link to={`/events?format=${ev.format}`}>&larr; Tournaments</Link></p>
+      <p className="small"><Link to={`/events?format=${ev.format}&type=${cat}`}>&larr; {ms.CATEGORY_LABEL[cat]}</Link></p>
       <div className="page-head">
         <h1>{ev.name}</h1>
         {/^https?:\/\//i.test(ev.url || '') && <a className="btn" href={ev.url} target="_blank" rel="noopener noreferrer">View original</a>}
       </div>
       <p className="muted">
-        {FORMAT_LABEL[ev.format] || ev.format} · {fmtDate(ev.date)} · {ev.players} players · <Tag>{sourceLabel(ev.source)}</Tag>
+        {FORMAT_LABEL[ev.format] || ev.format} · {fmtDate(ev.date)} · {ev.players.toLocaleString()} players · <Tag tone={cat === 'rc' || cat === 'pro' ? 'accent' : ''}>{ms.CATEGORY_LABEL[cat]}</Tag> <Tag>{sourceLabel(ev.source)}</Tag>
       </p>
-      <section className="panel">
-        {!decks.length ? <p className="muted">No lists have been published for this event.</p> : (
-          <TableWrap>
-            <thead><tr><th>Finish</th><th>Player</th><th>Record</th><th>Archetype</th></tr></thead>
-            <tbody>
-              {decks.map(d => {
-                const a = d.archetype_id != null ? names.get(d.archetype_id) : undefined;
-                return (
+      {!decks.length ? <section className="panel"><p className="muted">No lists have been published for this event.</p></section> : (
+        <>
+          {top8.length > 0 && (
+            <section className="panel">
+              <div className="panel-head"><h2>Top {top8.length}</h2></div>
+              <ol className="ev-top8 big">
+                {top8.map(d => (
+                  <li key={d.id}>
+                    <span className="ev-fin">{ms.finishLabel(d.finish)}</span>
+                    <Link to={listLink(d.id)}><b>{archName(d)}</b></Link>
+                    <span className="muted">· {d.player}{d.record ? ` · ${d.record}` : ''}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+          {decks.length >= 16 && (
+            <section className="panel">
+              <div className="panel-head"><h2>The field</h2><span className="muted small">{decks.length} lists · tap a deck to filter standings</span></div>
+              <TableWrap>
+                <thead><tr><th>Deck</th><th className="num">Players</th><th className="num">Share</th><th className="num">Top 8</th><th>Best</th></tr></thead>
+                <tbody>
+                  {breakdown.slice(0, 40).map(f => (
+                    <tr key={f.name} className={f.id != null && archFilter === f.id ? 'hl' : ''}>
+                      <td className="name">{f.id != null ? <button className="link-btn" onClick={() => setArchFilter(x => x === f.id ? null : f.id)}>{f.name}</button> : f.name} <ColorPips colors={f.colors} /></td>
+                      <td className="num">{f.n}</td>
+                      <td className="num">{ms.pct(f.n / decks.length)}</td>
+                      <td className="num">{f.top8 || ''}</td>
+                      <td>{f.best < 9999 ? ms.finishLabel(f.best) : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </TableWrap>
+            </section>
+          )}
+          <section className="panel">
+            <div className="panel-head">
+              <h2>Standings</h2>
+              {archFilter != null && <button className="chip" onClick={() => setArchFilter(null)}>{names.get(archFilter)?.name || 'Deck'} ✕</button>}
+            </div>
+            <TableWrap>
+              <thead><tr><th>Finish</th><th>Player</th><th>Record</th><th>Deck</th></tr></thead>
+              <tbody>
+                {standings.map(d => (
                   <tr key={d.id}>
-                    <td>{d.finish ? ms.finishLabel(d.finish) : <span className="muted">—</span>}</td>
+                    <td>{d.finish ? (d.finish <= 32 ? ms.finishLabel(d.finish) : `#${d.finish}`) : <span className="muted">—</span>}</td>
                     <td className="name"><Link to={listLink(d.id)}>{d.player}</Link></td>
                     <td>{d.record || <span className="muted">—</span>}</td>
-                    <td>{d.archetype_id != null ? <Link to={`/meta/archetype/${d.archetype_id}`}>{a?.name || d.deck_name || 'Archetype'}</Link> : <span className="muted">{d.deck_name || 'Unclassified'}</span>}</td>
+                    <td>{d.archetype_id != null ? <Link to={`/meta/archetype/${d.archetype_id}`}>{archName(d)}</Link> : <span className="muted">{archName(d)}</span>}</td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </TableWrap>
-        )}
-      </section>
+                ))}
+              </tbody>
+            </TableWrap>
+            {!all && archFilter == null && filtered.length > 64 && <div className="pager"><button className="btn" onClick={() => setAll(true)}>Show all {filtered.length}</button></div>}
+          </section>
+        </>
+      )}
     </div>
   );
 }
 
 /* ---------------- /lists/:id ---------------- */
 
-export function TournamentDeckPage({ id }: { id: string }) {
+/** A tournament list in full with copy, buy and export buttons. Used on list pages and for an archetype's winningest list. */
+export function TournamentList({ id, header }: { id: string; header?: (d: { deck: ms.TDeck; ev: ms.TEvent | null; arch?: { id: number; name: string } }) => ReactNode }) {
   const { user } = useAuth();
   const { db } = useDb();
   const r = useAsync(async () => {
@@ -474,11 +607,9 @@ export function TournamentDeckPage({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
 
   if (r.loading) return <Spinner />;
-  if (r.error) return <div className="wrap page"><ErrorBox error={r.error} onRetry={r.reload} /></div>;
-  if (!r.data || !deck) return <div className="wrap page"><Empty title="List not found" icon="info"><Link to="/events" className="btn primary">All tournaments</Link></Empty></div>;
+  if (r.error) return <ErrorBox error={r.error} onRetry={r.reload} />;
+  if (!r.data || !deck) return <Empty title="List not found" icon="info"><Link to="/events" className="btn primary">All tournaments</Link></Empty>;
   const { ev, arch } = r.data;
-
-  const title = deck.deck_name || arch?.name || 'Tournament list';
   const archName = arch?.name || deck.deck_name || 'Deck';
   const mainLines = lines.filter(l => l.b === 'main');
   const sideLines = lines.filter(l => l.b === 'side');
@@ -490,7 +621,7 @@ export function TournamentDeckPage({ id }: { id: string }) {
     if (!conv.entries.length) return;
     setBusy(true);
     try {
-      const created = await api.createDeck({ name: `${deck.player} – ${archName}`.slice(0, 80), format: deck.format, cards: conv.entries, source: `metascout:${deck.id}`, is_public: false });
+      const created = await api.createDeck({ name: `${deck.player} – ${archName}`.slice(0, 80), format: deck.format, cards: conv.entries, archetype: arch?.name || '', source: `metascout:${deck.id}`, is_public: false });
       navigate(`/decks/${created.id}?edit=1`);
     } catch (e: any) { toast(e.message, 'bad'); setBusy(false); }
   };
@@ -498,23 +629,8 @@ export function TournamentDeckPage({ id }: { id: string }) {
   const copyList = async () => { toast((await copyText(exportList(lines, 'arena'))) ? 'List copied' : 'Couldn’t copy. Select the text and copy it by hand.', 'ok'); };
 
   return (
-    <div className="wrap page">
-      <p className="small"><Link to={`/meta?format=${deck.format}`}>&larr; {FORMAT_LABEL[deck.format] || deck.format} metagame</Link></p>
-      <div className="page-head">
-        <div>
-          <h1>{title}</h1>
-          <p className="muted list-byline">
-            by <b>{deck.player}</b> · {FORMAT_LABEL[deck.format] || deck.format}
-            {arch && <> · <Link to={`/meta/archetype/${arch.id}`}>{arch.name}</Link></>}
-            {ev && <> · <Link to={eventLink(ev.id)}>{ev.name}</Link></>}
-            {' '}· {fmtDate(deck.date)}
-            {deck.finish ? <> · {ms.finishLabel(deck.finish)}</> : null}
-            {deck.record ? <> · {deck.record}</> : null}
-            {' '}· <Tag>{sourceLabel(deck.source)}</Tag>
-          </p>
-        </div>
-      </div>
-
+    <>
+      {header?.({ deck, ev, arch })}
       <div className="filters list-actions">
         <button className="btn primary" onClick={copyToMine} disabled={busy || !ready}>{busy ? 'Copying…' : 'Copy to my decks'}</button>
         <button className="btn" onClick={buy} disabled={!ready}>Buy on TCGplayer</button>
@@ -523,29 +639,53 @@ export function TournamentDeckPage({ id }: { id: string }) {
         <span className="grow" />
         <Segmented label="View" value={mode === 'visual' ? 'visual' : 'text'} onChange={v => setMode(v)} options={[{ value: 'text', label: 'Text' }, { value: 'visual', label: 'Pictures' }]} />
       </div>
-
       {conv.missing.length > 0 && (
         <div className="notice warn" role="alert"><span>These cards weren’t found in our card data and are left out: {conv.missing.join(', ')}.</span></div>
       )}
       {linesError && <ErrorBox error={linesError} />}
-
       {!ready && !linesError ? <Spinner label="Loading cards…" /> : (
         <>
-          <div className="list-total muted">
-            {mainCount} main · {sideCount} sideboard · <b>{money(total)}</b> on TCGplayer
-          </div>
-          <section className="panel">
-            <div className="panel-head"><h2>Main deck <span className="count">{mainCount}</span></h2></div>
-            {mainLines.length ? <DeckView mode={mode} lines={mainLines} format={deck.format} group="type" sort="mv" /> : <p className="muted">No main deck cards.</p>}
-          </section>
-          {sideLines.length > 0 && (
-            <section className="panel">
-              <div className="panel-head"><h2>Sideboard <span className="count">{sideCount}</span></h2></div>
-              <DeckView mode={mode} lines={sideLines} format={deck.format} group="type" sort="mv" />
+          <div className="list-total muted">{mainCount} main · {sideCount} sideboard · <b>{money(total)}</b> on TCGplayer</div>
+          <div className="list-boards">
+            <section>
+              <h3 className="side-head">Main deck <span className="count">{mainCount}</span></h3>
+              {mainLines.length ? <DeckView mode={mode} lines={mainLines} format={deck.format} group="type" sort="mv" /> : <p className="muted">No main deck cards.</p>}
             </section>
-          )}
+            {sideLines.length > 0 && (
+              <section>
+                <h3 className="side-head">Sideboard <span className="count">{sideCount}</span></h3>
+                <DeckView mode={mode} lines={sideLines} format={deck.format} group="none" sort="mv" />
+              </section>
+            )}
+          </div>
         </>
       )}
+    </>
+  );
+}
+
+export function TournamentDeckPage({ id }: { id: string }) {
+  return (
+    <div className="wrap page">
+      <TournamentList id={id} header={({ deck, ev, arch }) => (
+        <>
+          <p className="small"><Link to={ev ? `/events/${enc(ev.id)}` : `/events?format=${deck.format}`}>&larr; {ev ? ev.name : 'Tournaments'}</Link></p>
+          <div className="page-head">
+            <div>
+              <h1>{deck.deck_name || arch?.name || 'Tournament list'}</h1>
+              <p className="muted list-byline">
+                by <b>{deck.player}</b> · {FORMAT_LABEL[deck.format] || deck.format}
+                {arch && <> · <Link to={`/meta/archetype/${arch.id}`}>{arch.name}</Link></>}
+                {ev && <> · <Link to={eventLink(ev.id)}>{ev.name}</Link></>}
+                {' '}· {fmtDate(deck.date)}
+                {deck.finish ? <> · {ms.finishLabel(deck.finish)}</> : null}
+                {deck.record ? <> · {deck.record}</> : null}
+                {' '}· <Tag>{sourceLabel(deck.source)}</Tag>
+              </p>
+            </div>
+          </div>
+        </>
+      )} />
     </div>
   );
 }

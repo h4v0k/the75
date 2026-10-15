@@ -65,9 +65,52 @@ export type TEvent = { id: string; source: Source; format: Format; name: string;
 const enc = (s: string) => encodeURIComponent(s);
 export const deck = async (id: string) => (await rest<TDeck[]>(`decks?id=eq.${enc(id)}&select=*`))[0] || null;
 export const event = async (id: string) => (await rest<TEvent[]>(`events?id=eq.${enc(id)}&select=*`))[0] || null;
-export const eventDecks = (id: string) => rest<TDeck[]>(`decks?event_id=eq.${enc(id)}&select=id,player,finish,record,wins,losses,draws,archetype_id,deck_name,main,side,source,format,date,event_id,url&order=finish.asc.nullslast,wins.desc.nullslast&limit=600`);
+/** Standings for one event (no card lists, so big events stay light). Pages past PostgREST's 1000-row cap. */
+export async function eventDecks(id: string): Promise<TDeck[]> {
+  const out: TDeck[] = [];
+  for (let page = 0; page < 5; page++) {
+    const rows = await rest<TDeck[]>(`decks?event_id=eq.${enc(id)}&select=id,player,finish,record,wins,losses,draws,archetype_id,deck_name,source,format,date,event_id,url&order=finish.asc.nullslast,wins.desc.nullslast,id.asc&limit=1000&offset=${page * 1000}`);
+    out.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
 export const archetypeNames = async (f: Format) => new Map((await rest<{ id: number; name: string; colors: string }[]>(`archetypes?format=eq.${f}&select=id,name,colors`)).map(a => [a.id, a]));
-export const recentEvents = (f: Format, limit = 60) => rest<TEvent[]>(`events?format=eq.${f}&status=eq.done&kind=neq.league&select=id,source,format,name,kind,date,players,url&order=date.desc&limit=${limit}`);
+export async function archetypesById(ids: number[]) {
+  const uniq = [...new Set(ids)].filter(n => Number.isInteger(n));
+  if (!uniq.length) return new Map<number, { id: number; name: string; colors: string }>();
+  return new Map((await rest<{ id: number; name: string; colors: string }[]>(`archetypes?id=in.(${uniq.slice(0, 300).join(',')})&select=id,name,colors`)).map(a => [a.id, a]));
+}
+/** Finished events (not MTGO leagues) from the last `days` days, newest first. */
+export const recentEvents = (f: Format | 'all', days = 60, limit = 1000) => {
+  const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+  return rest<TEvent[]>(`events?${f === 'all' ? 'format=not.is.null' : `format=eq.${f}`}&status=eq.done&kind=neq.league&date=gte.${since}&select=id,source,format,name,kind,date,players,url&order=date.desc,players.desc.nullslast&limit=${limit}`);
+};
+/** The top finishers of each event, for showing winners in lists. */
+export const topFinishers = (eventIds: string[], maxFinish = 1) =>
+  eventIds.length ? rest<Pick<TDeck, 'id' | 'event_id' | 'player' | 'finish' | 'archetype_id' | 'deck_name'>[]>(`decks?event_id=in.(${eventIds.map(i => `"${i.replace(/"/g, '')}"`).map(enc).join(',')})&finish=lte.${maxFinish}&select=id,event_id,player,finish,archetype_id,deck_name&order=finish.asc`) : Promise.resolve([]);
+
+/* ---------------- event categories ---------------- */
+export type EventCategory = 'pro' | 'rc' | 'large' | 'online' | 'local';
+export const CATEGORY_LABEL: Record<EventCategory, string> = { pro: 'Pro events', rc: 'Regional Championships', large: 'Large paper', online: 'Online (MTGO)', local: 'Local paper' };
+export const CATEGORY_SHORT: Record<EventCategory, string> = { pro: 'Pro', rc: 'RC', large: 'Large paper', online: 'MTGO', local: 'Local' };
+export const CATEGORY_ABOUT: Record<EventCategory, string> = {
+  pro: 'Pro Tours, the World Championship and other top-level events.',
+  rc: 'Regional Championships and their equivalents (like Champions Cup and the European Magic Series RCs), the events that qualify players for the Pro Tour.',
+  large: 'Paper events with 64 or more players: RCQs, Opens, cash events and big side events.',
+  online: 'MTGO Challenges, Showcases and qualifiers. 5-0 league lists are at the bottom.',
+  local: 'Smaller paper events and store leagues.',
+};
+const QUALIFIER = /\b(rcq|lcq|recq|ptq|qualifier|trial|side ?event|last chance|prueba|super sunday|grinder|warm[- ]?up|dreadnought|ihr)\b|\$|\bq\b/i;
+export function categorize(e: Pick<TEvent, 'name' | 'source' | 'kind' | 'players'>): EventCategory {
+  const n = e.name || '';
+  if (e.source === 'mtgo') return 'online';
+  if (/\b(pro tour|world championship|worlds|players tour|mythic championship|magic spotlight|world magic cup)\b/i.test(n) && !QUALIFIER.test(n)) return 'pro';
+  if (/\b(regional championship|champions cup|north american (magic )?invitational|naic|eternal weekend|magic series - regional)\b/i.test(n) && !QUALIFIER.test(n) && (e.players || 0) >= 48) return 'rc';
+  if ((e.players || 0) >= 64) return 'large';
+  return 'local';
+}
+
 export const playerDecks = (q: string) => rest<TDeck[]>(`decks?player=ilike.*${enc(q.replace(/[*,()]/g, ''))}*&select=id,player,format,date,record,finish,archetype_id,event_id,source,deck_name&order=date.desc&limit=40`);
 
 export const finishLabel = (n: number | null | undefined) => {
@@ -81,3 +124,38 @@ export const finishLabel = (n: number | null | undefined) => {
   return `${n}th`;
 };
 export const pct = (x: number | null | undefined, d = 1) => (x == null ? '—' : `${(x * 100).toFixed(d)}%`);
+
+/* ---------------- winningest lists ---------------- */
+// Same idea as Benchmark: score = event weight × log2(players ÷ finish), so winning a big event beats
+// winning a small one and a Top 8 at an RC beats most small-event wins.
+export const CATEGORY_WEIGHT: Record<EventCategory, number> = { pro: 1.5, rc: 1.25, large: 1.0, local: 0.6, online: 0.5 };
+export function listScore(cat: EventCategory, players: number | null | undefined, finish: number | null | undefined) {
+  if (!finish || finish < 1) return 0;
+  const n = Math.max(players || (cat === 'online' ? 32 : 16), finish, 2);
+  return CATEGORY_WEIGHT[cat] * Math.log2(n / finish);
+}
+export async function eventsByIds(ids: string[]): Promise<Map<string, TEvent>> {
+  const uniq = [...new Set(ids)];
+  const out = new Map<string, TEvent>();
+  for (let i = 0; i < uniq.length; i += 80) {
+    const chunk = uniq.slice(i, i + 80).map(x => enc(`"${x.replace(/"/g, '')}"`)).join(',');
+    for (const e of await rest<TEvent[]>(`events?id=in.(${chunk})&select=id,source,format,name,kind,date,players,url`)) out.set(e.id, e);
+  }
+  return out;
+}
+export type RankedList = { id: string; player: string; finish: number; record: string; date: string; source: Source; event: TEvent; category: EventCategory; score: number };
+/** An archetype's lists from the last `days` days, strongest finishes first. */
+export async function winningLists(archId: number, days = 60): Promise<RankedList[]> {
+  const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+  const rows = await rest<Pick<TDeck, 'id' | 'player' | 'finish' | 'record' | 'wins' | 'date' | 'source' | 'event_id'>[]>(
+    `decks?archetype_id=eq.${archId}&date=gte.${since}&finish=not.is.null&select=id,player,finish,record,wins,date,source,event_id&order=date.desc&limit=1000`);
+  const events = await eventsByIds(rows.map(r => r.event_id));
+  const out: RankedList[] = [];
+  for (const r of rows) {
+    const ev = events.get(r.event_id);
+    if (!ev || ev.kind === 'league' || !r.finish) continue;
+    const category = categorize(ev);
+    out.push({ id: r.id, player: r.player, finish: r.finish, record: r.record, date: r.date, source: r.source, event: ev, category, score: listScore(category, ev.players, r.finish) });
+  }
+  return out.sort((a, b) => b.score - a.score || (b.date > a.date ? 1 : -1));
+}

@@ -83,5 +83,30 @@ t('export formats', () => {
   const back = parseList(exportList(lines, 'moxfield'));
   assert.deepEqual(back.lines.map(l => [l.qty, l.name, l.board, l.foil]), [[4, 'Fire // Ice', 'main', false], [2, 'Lightning Bolt', 'side', true]]);
 });
+
+/* ---------- advanced search form ---------- */
+const sf = await build({ entryPoints: ['src/lib/search.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
+const { buildQuery, emptyForm } = await import('data:text/javascript;base64,' + Buffer.from(sf.outputFiles[0].text).toString('base64'));
+const form = o => ({ ...emptyForm(), ...o });
+t('t: with | matches any of the types', () => {
+  assert.deepEqual(names('t:creature|artifact').sort(), ['Black Lotus', 'Goblin Guide']);
+  assert.deepEqual(names('t:creature t:artifact'), []);
+});
+t('pow != works', () => {
+  assert.deepEqual(names('pow!=3 t:creature'), ['Goblin Guide']);
+  assert.deepEqual(names('pow!=2 t:creature'), []);
+});
+t('form builds queries', () => {
+  assert.equal(buildQuery(emptyForm()), '');
+  assert.equal(buildQuery(form({ name: 'lightning bolt', text: 'deals 3 damage', types: ['Instant'], colors: ['R'], mv: { op: '<=', val: '1' } })), '"lightning bolt" o:"deals 3 damage" t:instant c>=r mv<=1');
+  assert.equal(buildQuery(form({ types: ['Creature', 'Planeswalker'], typeMode: 'any', colors: ['U', 'W'], colorMode: 'atmost', format: 'modern', status: 'banned', keyword: 'First strike' })), 't:creature|planeswalker c<=wu banned:modern kw:"first strike"');
+  assert.equal(buildQuery(form({ colorless: true, kind: 'permanent', layout: 'split', pow: { op: '!=', val: '2' } })), 'c:c pow!=2 is:permanent is:split');
+});
+t('form output is searchable', () => {
+  assert.deepEqual(names(buildQuery(form({ colors: ['R'], colorMode: 'exact', mv: { op: '<=', val: '1' } }))).sort(), ['Goblin Guide', 'Lightning Bolt']);
+  assert.deepEqual(names(buildQuery(form({ colorless: true, kind: 'permanent' }))).sort(), ['Black Lotus', 'Island']);
+  assert.deepEqual(names(buildQuery(form({ format: 'vintage', status: 'restricted' }))), ['Black Lotus']);
+  assert.equal(parseQuery(buildQuery(form({ name: 'a:b', text: 'x "y"', type: 'legendary goblin' }))).error, undefined);
+});
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');

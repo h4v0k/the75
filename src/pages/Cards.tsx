@@ -7,6 +7,7 @@ import { usePrintings } from '../hooks';
 import * as api from '../lib/api';
 import { cardText, loadText, setIcon } from '../lib/data';
 import { searchCards, type CardSort } from '../lib/search';
+import { SearchForm } from '../components/SearchForm';
 import { LEGAL_LABEL, fmtDate, legality, money, printPrice, RARITY_LABEL } from '../lib/cards';
 import { buyUrl } from '../lib/tcgplayer';
 import { FINISH_LABEL, FORMATS, FORMAT_LABEL, type Board, type Card, type CardText, type DeckRow, type Finish, type Format, type Printing } from '../lib/types';
@@ -23,6 +24,7 @@ export function CardsPage() {
   const [shown, setShown] = useState(PAGE);
   const [text, setText] = useState<Record<string, CardText> | null>(null);
   const [help, setHelp] = useState(false);
+  const [adv, setAdv] = useState(() => !(query.get('q') || '').trim());
   useEffect(() => { if ((query.get('q') || '') !== dq) setQuery({ q: dq || null }); setShown(PAGE); }, [dq]);
   const res = useMemo(() => (db && dq.trim() ? searchCards(db.cards, dq, text, { format, sort }) : null), [db, dq, format, sort, text]);
   useEffect(() => { if (res?.needsText && !text) loadText().then(setText).catch(() => toast('Couldn’t load rules text for that search', 'bad')); }, [res?.needsText]);
@@ -38,8 +40,10 @@ export function CardsPage() {
         <select value={sort} onChange={e => setQuery({ sort: e.target.value === 'relevance' ? null : e.target.value })} aria-label="Sort">
           <option value="relevance">Best match</option><option value="name">Name</option><option value="mv">Mana value</option><option value="color">Color</option>
         </select>
+        <button type="button" className="btn" aria-expanded={adv} onClick={() => setAdv(a => !a)}><Icon name="list" />Advanced search</button>
         <button className="btn ghost" onClick={() => setHelp(true)}><Icon name="info" />Search tips</button>
       </div>
+      {adv && <SearchForm onSearch={s => { setQ(s); if (s.trim()) setAdv(false); }} onClear={() => setQ('')} />}
       {!db ? <Spinner label="Loading cards…" /> : !dq.trim() ? <SearchIntro onTry={setQ} /> : res?.error ? (
         <Empty title="Couldn’t read that search" icon="warn"><p>{res.error}. <button className="link-btn" onClick={() => setHelp(true)}>See search tips</button></p></Empty>
       ) : res && res.needsText && !text ? <Spinner label="Loading rules text…" /> : res && res.total ? (
