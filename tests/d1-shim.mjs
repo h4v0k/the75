@@ -7,7 +7,10 @@ class Stmt {
   async first(col) { const r = this.db.prepare(this.sql).get(...this.args); return r ? (col ? r[col] : { ...r }) : null; }
   async all() { return { results: this.db.prepare(this.sql).all(...this.args).map(r => ({ ...r })), success: true }; }
   async run() { const r = this.db.prepare(this.sql).run(...this.args); return { success: true, meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } }; }
-  _sync() { const r = this.db.prepare(this.sql).run(...this.args); return { success: true, meta: { changes: Number(r.changes) } }; }
+  _sync() {
+    if (/^\s*select/i.test(this.sql)) return { success: true, results: this.db.prepare(this.sql).all(...this.args).map(r => ({ ...r })), meta: {} };
+    const r = this.db.prepare(this.sql).run(...this.args); return { success: true, results: [], meta: { changes: Number(r.changes) } };
+  }
 }
 
 export function d1() {

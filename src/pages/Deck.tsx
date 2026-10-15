@@ -141,15 +141,23 @@ export function DeckPage({ id }: { id: string }) {
     commit(next);
     if (modal?.kind === 'card' && nextKey && (patch.b || patch.p || patch.f)) setModal({ kind: 'card', key: nextKey });
   };
+  // A line that didn't name a printing uses the printing already in the deck (and, when replacing, its finish).
+  const keepPrinting = (replacing: boolean) => (e: ImportEntry): DeckEntry => {
+    const { named, ...rest } = e;
+    const old = entries.find(o => o.o === e.o && o.b === e.b) || entries.find(o => o.o === e.o);
+    if (!old || named) return rest;
+    const f = rest.f || (replacing ? old.f : undefined);
+    const offered = lines.find(l => l.o === old.o && l.p === old.p)?.print?.f;
+    const out: DeckEntry = { ...rest, p: old.p };
+    if (f && (!offered || offered.includes(f))) out.f = f; else delete out.f;
+    return out;
+  };
   const applyImport = (incoming: ImportEntry[], how: 'add' | 'replace', meta: { title?: string }) => {
     let next: DeckEntry[];
     if (how === 'replace') {
       // A card that stays keeps the printing you'd picked, unless the import names one.
-      next = incoming.map(e => {
-        const old = entries.find(o => o.o === e.o && o.b === e.b) || entries.find(o => o.o === e.o);
-        return old && !e.named ? { ...e, p: old.p, ...(old.f && !e.f ? { f: old.f } : {}) } : e;
-      });
-    } else next = [...entries, ...incoming];
+      next = incoming.map(keepPrinting(true));
+    } else next = [...entries, ...incoming.map(keepPrinting(false))];
     commit(next);
     if (meta.title && row && /^untitled deck$/i.test(row.name)) patchRow({ name: meta.title.slice(0, 80) });
     setModal(null);

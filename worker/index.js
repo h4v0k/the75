@@ -36,7 +36,7 @@ function cookies(req) {
   return out;
 }
 /** A same-site path to send someone back to after signing in; anything else becomes "/". */
-const safePath = p => (typeof p === 'string' && /^\/(?![\/\\])[^\\\s]*$/.test(p) && p.length < 300 ? p : '/');
+const safePath = p => (typeof p === 'string' && /^\/(?![\/\\])[\x21-\x5b\x5d-\x7e]*$/.test(p) && p.length < 300 ? p : '/');
 const cookie = (name, value, maxAge, extra = '') => `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}${extra}`;
 
 /* ---------------- passwords (PBKDF2, the strongest Workers allows) ---------------- */
@@ -67,20 +67,30 @@ async function migrate(db) {
     stmts.push(db.prepare('INSERT INTO _migrations (n, at) VALUES (?, ?)').bind(i + 1, now()));
     // Two cold Workers can race here; whichever loses sees the other's tables and carries on.
     try { await db.batch(stmts); }
-    catch (e) { if (!/already exists|UNIQUE constraint failed: _migrations/i.test(String(e?.message || e))) throw e; }
+    catch (e) {
+      // Another Worker may have just applied it. Carry on only if it's recorded as done; otherwise it's a real failure.
+      const now2 = (await db.prepare('SELECT COALESCE(MAX(n), 0) AS n FROM _migrations').first()).n;
+      if (now2 < i + 1) throw e;
+    }
   }
   migrated = true;
 }
 
 /** Counts attempts per key and refuses once `max` happen inside `windowSec`. */
 async function limit(env, key, max, windowSec) {
+  // Record the attempt and count in one batch, so a burst of parallel requests can't all see the old count.
   const t = Math.floor(Date.now() / 1000);
-  const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE key = ? AND at > ?').bind(key, t - windowSec).first();
-  if (row.n >= max) fail(429, 'Too many attempts. Wait a few minutes and try again.');
-  await env.DB.batch([
+  const res = await env.DB.batch([
     env.DB.prepare('INSERT INTO hits (key, at) VALUES (?, ?)').bind(key, t),
-    env.DB.prepare('DELETE FROM hits WHERE at < ?').bind(t - 86400),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE key = ? AND at > ?').bind(key, t - windowSec),
   ]);
+  if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM hits WHERE at < ?').bind(t - 86400).run();
+  if (res[1].results[0].n > max) fail(429, 'Too many attempts. Wait a few minutes and try again.');
+}
+/** Failed attempts only: counted without recording, recorded separately on failure. */
+async function recentFails(env, key, windowSec) {
+  const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE key = ? AND at > ?').bind(key, Math.floor(Date.now() / 1000) - windowSec).first();
+  return row.n;
 }
 
 const publicUser = u => u && ({ id: u.id, username: u.username, bio: u.bio, avatar: u.avatar, created_at: u.created_at });
@@ -295,9 +305,11 @@ async function api(req, env, ctx, url) {
     const login = str(b.login, 254, 'Email').trim().toLowerCase();
     await limit(env, `login:${ip}`, 20, 900);
     await limit(env, `login:${ip}:${login}`, 8, 900);
-    await limit(env, `login:${login}`, 40, 900);
+    // Across all IPs, an account takes 100 wrong passwords per 15 minutes before pausing password sign-in.
+    if (await recentFails(env, `loginfail:${login}`, 900) >= 100) fail(429, 'Too many attempts. Wait a few minutes and try again.');
     const u = await env.DB.prepare('SELECT * FROM users WHERE email = ? OR username = ?').bind(login, login).first();
     if (!u || !(await checkPassword(str(b.password, 200, 'Password'), u.pw_hash))) {
+      await env.DB.prepare('INSERT INTO hits (key, at) VALUES (?, ?)').bind(`loginfail:${login}`, Math.floor(Date.now() / 1000)).run();
       fail(401, u && !u.pw_hash && u.google_sub ? 'This account signs in with Google.' : 'That email or password isn’t right.');
     }
     return json({ user: selfUser(u) }, 200, { 'Set-Cookie': await startSession(env, u.id) });
@@ -386,11 +398,9 @@ async function api(req, env, ctx, url) {
       if (!deck) return json({ ok: true });
       await limit(env, `views:${ip}`, 120, 3600);
       const key = `view:${await sha256(`${id}:${ip}`)}`;
-      const fresh = await env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE key = ?').bind(key).first();
-      if (!fresh.n) ctx.waitUntil(env.DB.batch([
-        env.DB.prepare('INSERT INTO hits (key, at) VALUES (?, ?)').bind(key, Math.floor(Date.now() / 1000)),
-        env.DB.prepare('UPDATE decks SET view_count = view_count + 1 WHERE id = ? AND is_public = 1').bind(id),
-      ]));
+      // Only the request that actually records this visitor's first view bumps the count.
+      const ins = await env.DB.prepare('INSERT INTO hits (key, at) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM hits WHERE key = ?)').bind(key, Math.floor(Date.now() / 1000), key).run();
+      if (ins.meta.changes) ctx.waitUntil(env.DB.prepare('UPDATE decks SET view_count = view_count + 1 WHERE id = ? AND is_public = 1').bind(id).run());
       return json({ ok: true });
     }
     if (what === 'like' && (m === 'POST' || m === 'DELETE')) {
