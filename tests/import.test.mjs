@@ -8,7 +8,7 @@ import { parseLink, goldfishArchetypeDeck, moxfieldToText, archidektToText, scry
 
 const out = await build({ entryPoints: ['tests/import-entry.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
 const lib = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
-const { dekToText, csvToText, fileToText, mapFormat, guessFormat, buildItem, listHash, sourceLink, parseList, norm } = lib;
+const { readGoldfishMessage, bookmarklet, dekToText, csvToText, fileToText, mapFormat, guessFormat, buildItem, listHash, sourceLink, parseList, norm } = lib;
 
 let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('ok', name); };
 
@@ -94,6 +94,15 @@ await t('links back to the original deck', () => {
   assert.equal(sourceLink('archidekt:../x'), null);
 });
 
+await t('MTGGoldfish bookmark: only accepts decklists from mtggoldfish.com', () => {
+  const data = { type: 't75-goldfish', decks: [{ id: '101', name: 'Burn', text: '4 Lightning Bolt' }, { id: 'x', text: 'bad id' }, { id: '102', text: 5 }] };
+  assert.deepEqual(readGoldfishMessage({ origin: 'https://www.mtggoldfish.com', data }), [{ id: '101', name: 'Burn', text: '4 Lightning Bolt' }]);
+  assert.equal(readGoldfishMessage({ origin: 'https://evil.example', data }), null);
+  assert.equal(readGoldfishMessage({ origin: 'https://mtggoldfish.com.evil.example', data }), null);
+  assert.equal(readGoldfishMessage({ origin: 'https://www.mtggoldfish.com', data: { type: 'other' } }), null);
+  const code = bookmarklet('https://the75.example');
+  assert.match(code, /^javascript:/); assert.match(code, /"https:\/\/the75\.example"/);
+});
 /* ---------- each site's shape ---------- */
 await t('deck links to site and id', () => {
   assert.deepEqual(parseLink('https://www.moxfield.com/decks/Ab-c_12345'), { site: 'moxfield', id: 'Ab-c_12345' });

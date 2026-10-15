@@ -85,3 +85,8 @@ h2 + .panel, .page > h2 { margin-top: 0; }
 .import-meta .spinner, .import-review .panel-head .spinner { width: 12px; height: 12px; }
 .import-row.is-skip, .import-row.is-error { opacity: .8; }
 .import-row.is-done .import-name-text { color: var(--muted); }
+.goldfish-setup h3 { font-size: 1em; margin: 14px 0 6px; }
+.goldfish-setup p { margin: 0 0 8px; }
+.bookmarklet { cursor: grab; }
+.show-touch { display: none; }
+@media (hover: none) { .hide-touch { display: none; } .show-touch { display: block; } }
