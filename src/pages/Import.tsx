@@ -276,7 +276,7 @@ function ProfileForm({ onLoad, moxfieldOn, toFiles, initialSite, waiting }: { on
     finally { setBusy(false); }
   };
   return (
-    <form onSubmit={e => { e.preventDefault(); if (!blocked && site !== 'mtggoldfish') go(); }}>
+    <form onSubmit={e => { e.preventDefault(); if (!blocked) go(); }}>
       <p className="muted">Every public deck on your account in one go. Commander decks are left out.</p>
       <div className="field"><span>Site</span><Segmented label="Site" value={site} onChange={v => { setSite(v); setErr(''); }} options={[{ value: 'archidekt', label: 'Archidekt' }, { value: 'mtggoldfish', label: 'MTGGoldfish' }, { value: 'moxfield', label: 'Moxfield' }]} /></div>
       {site === 'mtggoldfish' && waiting ? <GoldfishSetup waiting /> : blocked ? (
