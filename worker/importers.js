@@ -1,0 +1,229 @@
+// Pulling decks from other deck builders so people can move their collection of lists to the75.
+// Each site's deck becomes a plain text list ("4 Name (SET) 123 *F*" under Deck / Sideboard / Considering /
+// Commander headings) that the site's own list parser turns into deck entries, so printings and foils carry over.
+//
+// Only fixed hosts are ever requested: links are parsed into a site and an id, and the request URL is built
+// from those, never from the link itself.
+
+const UA = 'the75 deck importer (+https://github.com/h4v0k/the75)';
+const MAX_BYTES = 3_000_000;
+
+export class ImportError extends Error {
+  /** code: bad_link | not_found | blocked | needs_export | failed */
+  constructor(code, message, status = 400) { super(message); this.code = code; this.status = status; }
+}
+
+export const SITES = {
+  moxfield: 'Moxfield', archidekt: 'Archidekt', mtggoldfish: 'MTGGoldfish', tappedout: 'TappedOut', scryfall: 'Scryfall', tcgplayer: 'TCGplayer',
+};
+
+/** A deck link to { site, id }, or null when it isn't a deck page on a site we read. */
+export function parseLink(raw) {
+  let u;
+  try { u = new URL(String(raw || '').trim().replace(/^(?!https?:\/\/)/i, 'https://')); } catch { return null; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  const host = u.hostname.toLowerCase().replace(/^www\./, ''), path = u.pathname;
+  let m;
+  if (host === 'moxfield.com' && (m = path.match(/^\/decks\/([A-Za-z0-9_-]{4,40})\/?$/))) return { site: 'moxfield', id: m[1] };
+  if (host === 'archidekt.com' && (m = path.match(/^\/(?:api\/)?decks\/(\d{1,12})(?:\/|$)/))) return { site: 'archidekt', id: m[1] };
+  if (host === 'mtggoldfish.com' && (m = path.match(/^\/deck\/(?:download\/)?(\d{1,12})(?:\/|$)/))) return { site: 'mtggoldfish', id: m[1] };
+  if (host === 'tappedout.net' && (m = path.match(/^\/mtg-decks\/([A-Za-z0-9_-]{1,120})\/?$/))) return { site: 'tappedout', id: m[1] };
+  if (host === 'scryfall.com' && (m = path.match(/^\/@[A-Za-z0-9_-]+\/decks\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i))) return { site: 'scryfall', id: m[1].toLowerCase() };
+  if ((host === 'tcgplayer.com' || host === 'infinite.tcgplayer.com') && (m = path.match(/\/magic-the-gathering\/deck\/[^/]+\/(\d{1,12})\/?$/))) return { site: 'tcgplayer', id: m[1] };
+  return null;
+}
+
+export const deckUrl = (site, id) => ({
+  moxfield: `https://moxfield.com/decks/${id}`, archidekt: `https://archidekt.com/decks/${id}`, mtggoldfish: `https://www.mtggoldfish.com/deck/${id}`,
+  tappedout: `https://tappedout.net/mtg-decks/${id}/`, scryfall: `https://scryfall.com/decks/${id}`, tcgplayer: `https://infinite.tcgplayer.com/magic-the-gathering/deck/x/${id}`,
+})[site];
+
+async function get(url, { type = 'json', headers = {}, site } = {}) {
+  let res;
+  try { res = await fetch(url, { headers: { 'User-Agent': UA, Accept: type === 'json' ? 'application/json' : 'text/plain, text/html, */*', ...headers }, redirect: 'follow', signal: AbortSignal.timeout(12000) }); }
+  catch { throw new ImportError('failed', `${SITES[site]} didn’t answer. Try again in a minute.`, 502); }
+  if (res.status === 404 || res.status === 410) throw new ImportError('not_found', `${SITES[site]} says that deck doesn’t exist or isn’t public.`, 404);
+  if (res.status === 401 || res.status === 403 || res.status === 429 || res.status === 503) throw new ImportError('blocked', `${SITES[site]} didn’t let the75 read that deck. Export it from ${SITES[site]} and drop the file here instead.`, 502);
+  if (!res.ok) throw new ImportError('failed', `${SITES[site]} returned an error (${res.status}).`, 502);
+  const text = await res.text();
+  if (text.length > MAX_BYTES) throw new ImportError('failed', 'That deck is too big to import.', 413);
+  if (type !== 'json') {
+    // A challenge page instead of the file means a bot wall.
+    if (type === 'text' && /<html|<!doctype/i.test(text.slice(0, 400))) throw new ImportError('blocked', `${SITES[site]} didn’t let the75 read that deck. Export it from ${SITES[site]} and drop the file here instead.`, 502);
+    return text;
+  }
+  try { return JSON.parse(text); } catch { throw new ImportError('blocked', `${SITES[site]} didn’t send the deck. Export it from ${SITES[site]} and drop the file here instead.`, 502); }
+}
+
+const clean = s => String(s ?? '').replace(/[\r\n]+/g, ' ').trim();
+const line = (q, name, set, num, finish) => {
+  q = Math.floor(Number(q) || 0); name = clean(name);
+  if (q < 1 || !name) return '';
+  let s = `${q} ${name}`;
+  if (set) s += ` (${clean(set).toUpperCase()})${num ? ' ' + clean(num) : ''}`;
+  if (finish === 'f' || finish === 'e') s += ` *${finish.toUpperCase()}*`;
+  return s;
+};
+const finishOf = v => { const s = String(v || '').toLowerCase(); return s.includes('etch') ? 'e' : s === 'foil' || s === 'true' || s.includes('foil') && !s.includes('non') ? 'f' : ''; };
+function sections(groups) {
+  const out = [];
+  // Companions go under their own heading, which the list parser files with the sideboard.
+  for (const [head, rows] of [['Commander', groups.commander], ['Companion', groups.companion], ['Deck', groups.main], ['Sideboard', groups.side], ['Considering', groups.maybe]]) {
+    const ls = (rows || []).filter(Boolean);
+    if (ls.length) out.push(head + '\n' + ls.join('\n'));
+  }
+  return out.join('\n\n') + '\n';
+}
+const stripHtml = s => clean(String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>')).slice(0, 500);
+
+/* ---------------- one deck per site ---------------- */
+
+function moxfieldUA(env) {
+  const ua = env?.MOXFIELD_USER_AGENT;
+  if (!ua) throw new ImportError('needs_export', 'Moxfield doesn’t let other sites pull decks yet. In Moxfield, open the deck, choose More → Export, download it, and drop the file here.', 400);
+  return ua;
+}
+/** Moxfield's v3 deck (boards → { cards: { key: {...} } }) or the older v2 shape (mainboard: { name: {...} }). */
+export function moxfieldToText(d) {
+  const board = k => {
+    const b = d.boards?.[k]?.cards || d[k] || {};
+    return Object.entries(b).map(([key, e]) => line(e.quantity, e.card?.name || key, e.card?.set, e.card?.cn, finishOf(e.finish || (e.isFoil ? 'foil' : ''))));
+  };
+  return sections({ commander: board('commanders'), companion: board('companions'), main: board('mainboard'), side: board('sideboard'), maybe: board('maybeboard') });
+}
+async function moxfield(id, env) {
+  const d = await get(`https://api2.moxfield.com/v3/decks/all/${id}`, { site: 'moxfield', headers: { 'User-Agent': moxfieldUA(env) } });
+  return { name: d.name, format: d.format, description: stripHtml(d.description), text: moxfieldToText(d) };
+}
+
+const ARCHIDEKT_FORMATS = { 1: 'standard', 2: 'modern', 3: 'commander', 4: 'legacy', 5: 'vintage', 6: 'pauper' };
+export function archidektToText(d) {
+  const inDeck = new Map((d.categories || []).map(c => [c.name, c.includedInDeck !== false]));
+  const g = { commander: [], companion: [], main: [], side: [], maybe: [] };
+  for (const e of d.cards || []) {
+    const cats = (e.categories || []).map(String), lc = cats.map(c => c.toLowerCase());
+    const c = e.card || {};
+    const l = line(e.quantity, c.oracleCard?.name || c.name, c.edition?.editioncode, c.collectorNumber, finishOf(e.modifier));
+    if (lc.includes('commander')) g.commander.push(l);
+    else if (lc.includes('companion')) g.companion.push(l);
+    else if (lc.includes('sideboard')) g.side.push(l);
+    else if (lc.includes('maybeboard') || lc.includes('considering') || (cats.length && cats.every(x => inDeck.get(x) === false))) g.maybe.push(l);
+    else g.main.push(l);
+  }
+  return sections(g);
+}
+async function archidekt(id) {
+  const d = await get(`https://archidekt.com/api/decks/${id}/`, { site: 'archidekt' });
+  return { name: d.name, format: ARCHIDEKT_FORMATS[d.deckFormat] || '', description: stripHtml(typeof d.description === 'string' && !d.description.startsWith('{') ? d.description : ''), text: archidektToText(d) };
+}
+
+async function mtggoldfish(id) {
+  // The deck page gives the name and format; the download is the list itself (MTGO style, sideboard after a blank line).
+  const page = await get(`https://www.mtggoldfish.com/deck/${id}`, { site: 'mtggoldfish', type: 'html' }).catch(e => { if (e.code === 'not_found') throw e; return ''; });
+  const text = await get(`https://www.mtggoldfish.com/deck/download/${id}`, { site: 'mtggoldfish', type: 'text' });
+  const title = page.match(/<h1[^>]*class="[^"]*title[^"]*"[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || page.match(/<title>([^<]*)<\/title>/i)?.[1] || '';
+  const name = stripHtml(title.replace(/<span[\s\S]*$/i, '')).replace(/\s*(Deck for Magic.*|by\s+\S+.*|[•|-]\s*MTGGoldfish.*)$/i, '').trim();
+  const format = stripHtml(page.match(/Format:\s*([^<\n]+)/i)?.[1] || '').toLowerCase();
+  return { name, format, description: '', text: text.replace(/\r/g, '') };
+}
+
+async function tappedout(id) {
+  const text = await get(`https://tappedout.net/mtg-decks/${id}/?fmt=txt`, { site: 'tappedout', type: 'text' });
+  const name = id.replace(/^\d+-\d+-\d+-/, '').replace(/-\d+$/, '').split('-').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+  return { name, format: '', description: '', text };
+}
+
+/** Scryfall's deck CSV: section,count,name,set_code,collector_number,... */
+export function scryfallCsvToText(csv) {
+  const rows = parseCsv(csv);
+  const head = (rows.shift() || []).map(h => h.toLowerCase());
+  const col = k => head.indexOf(k);
+  const g = { commander: [], companion: [], main: [], side: [], maybe: [] };
+  for (const r of rows) {
+    const sec = (r[col('section')] || '').toLowerCase();
+    const l = line(r[col('count')], r[col('name')], r[col('set_code')], r[col('collector_number')], finishOf(r[col('finish')] || r[col('foil')]));
+    (sec.startsWith('command') ? g.commander : sec === 'outside' ? g.companion : sec.startsWith('side') ? g.side : sec.startsWith('maybe') ? g.maybe : g.main).push(l);
+  }
+  return sections(g);
+}
+async function scryfall(id) {
+  const csv = await get(`https://api.scryfall.com/decks/${id}/export/csv`, { site: 'scryfall', type: 'csv' });
+  return { name: '', format: '', description: '', text: scryfallCsvToText(csv) };
+}
+
+export function tcgplayerToText(r) {
+  const deck = r?.result?.deck || {}, cards = r?.result?.cards || {}, sub = deck.subDecks || {};
+  // TCGplayer's set field is a set name, not a code, so printings are left to the default.
+  const rows = list => (list || []).map(e => line(e.quantity, (cards[String(e.cardID)] || {}).name));
+  return sections({ commander: rows(sub.commandzone), main: rows(sub.maindeck), side: rows(sub.sideboard) });
+}
+async function tcgplayer(id) {
+  const r = await get(`https://infinite-api.tcgplayer.com/deck/magic/${id}/?subDecks=true&cards=true&stats=false`, { site: 'tcgplayer' });
+  const deck = r?.result?.deck || {};
+  return { name: deck.name, format: String(deck.format || '').toLowerCase(), description: '', text: tcgplayerToText(r) };
+}
+
+const FETCHERS = { moxfield, archidekt, mtggoldfish, tappedout, scryfall, tcgplayer };
+
+/** Reads one deck. Returns { site, id, url, source, name, format, description, text }. */
+export async function fetchDeck(link, env) {
+  const p = typeof link === 'string' ? parseLink(link) : link;
+  if (!p || !FETCHERS[p.site]) throw new ImportError('bad_link', 'That isn’t a deck link we can read. Moxfield, Archidekt, MTGGoldfish, TappedOut, Scryfall and TCGplayer deck links work.');
+  const d = await FETCHERS[p.site](p.id, env);
+  if (!/^\d/m.test(d.text || '')) throw new ImportError('not_found', `That ${SITES[p.site]} deck is empty.`, 404);
+  return {
+    site: p.site, id: p.id, url: deckUrl(p.site, p.id), source: `${p.site}:${p.id}`,
+    name: clean(d.name).slice(0, 80), format: clean(d.format).toLowerCase().slice(0, 40), description: d.description || '', text: d.text.slice(0, 60000),
+  };
+}
+
+/* ---------------- every public deck on a profile ---------------- */
+
+const USER_SITES = ['archidekt', 'moxfield'];
+/** Public decks on a profile: [{ site, id, url, name, format, updated, cards }], newest first, up to 300. */
+export async function listUserDecks(site, username, env) {
+  const user = String(username || '').trim().replace(/^@/, '');
+  if (!USER_SITES.includes(site)) throw new ImportError('bad_link', 'Profiles work for Archidekt and Moxfield. For other sites, paste deck links or drop exported files.');
+  if (!/^[A-Za-z0-9_.-]{1,40}$/.test(user)) throw new ImportError('bad_link', 'Enter a username (letters, numbers, dots, dashes or underscores).');
+  const out = [];
+  if (site === 'moxfield') {
+    const ua = moxfieldUA(env);
+    for (let page = 1; page <= 3 && out.length < 300; page++) {
+      const r = await get(`https://api2.moxfield.com/v2/decks/search?authorUserNames=${encodeURIComponent(user)}&pageNumber=${page}&pageSize=100&sortType=updated&sortDirection=Descending&board=mainboard`, { site, headers: { 'User-Agent': ua } });
+      for (const d of r.data || []) if (d.publicId) out.push({ site, id: d.publicId, url: deckUrl(site, d.publicId), name: clean(d.name), format: clean(d.format).toLowerCase(), updated: d.lastUpdatedAtUtc || '', cards: d.mainboardCount ?? null });
+      if (!r.totalPages || page >= r.totalPages) break;
+    }
+  } else {
+    let url = `https://archidekt.com/api/decks/v3/?ownerUsername=${encodeURIComponent(user)}&orderBy=-updatedAt&pageSize=50`;
+    for (let i = 0; i < 6 && url && out.length < 300; i++) {
+      const r = await get(url, { site });
+      for (const d of r.results || []) {
+        const owner = d.owner?.username;
+        if (owner && owner.toLowerCase() !== user.toLowerCase()) continue;
+        out.push({ site, id: String(d.id), url: deckUrl(site, d.id), name: clean(d.name), format: ARCHIDEKT_FORMATS[d.deckFormat] || '', updated: d.updatedAt || '', cards: d.size ?? null });
+      }
+      // Only follow "next" back to Archidekt's own API.
+      url = typeof r.next === 'string' && r.next.startsWith('https://archidekt.com/api/') ? r.next : '';
+    }
+  }
+  if (!out.length) throw new ImportError('not_found', `No public decks found for ${user} on ${SITES[site]}. Check the spelling, or make the decks public there first.`, 404);
+  return out;
+}
+
+/* ---------------- shared ---------------- */
+
+/** RFC 4180-ish CSV rows (quoted fields, doubled quotes, newlines inside quotes). */
+export function parseCsv(text) {
+  const rows = []; let row = [], f = '', q = false;
+  const s = String(text || '').replace(/^﻿/, '');
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (q) { if (ch === '"') { if (s[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ',') { row.push(f); f = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && s[i + 1] === '\n') i++; row.push(f); f = ''; if (row.some(x => x !== '')) rows.push(row); row = []; }
+    else f += ch;
+  }
+  row.push(f); if (row.some(x => x !== '')) rows.push(row);
+  return rows;
+}

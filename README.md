@@ -14,6 +14,16 @@ Live at the Worker named `the75` on Cloudflare, deployed from this repo on every
 | Tournament results | Read straight from MetaScout's public data (`src/lib/metascout.ts`) |
 | Daily refresh | `.github/workflows/daily-cards.yml` pushes a date stamp each morning so Cloudflare rebuilds with fresh prices |
 
+## Importing decks from other sites
+
+`/import` moves a player's decks in from other deck builders, three ways, and shows every deck for review before saving (Commander decks are skipped, formats are taken from the other site or guessed from card legality, and decks already imported from the same place are flagged):
+
+- **A profile:** every public deck on an Archidekt (or Moxfield, see below) account.
+- **Deck links:** Archidekt, MTGGoldfish, TappedOut, Scryfall and TCGplayer deck links, read by the Worker (`worker/importers.js`) from fixed API hosts only.
+- **Files:** exported text lists, MTGO `.dek` files and deck CSVs, read in the browser (`src/lib/importers.ts`). This is the route for any site that blocks the Worker.
+
+Moxfield's terms don't allow reading decks without permission, so Moxfield links and profiles stay off until you have an approved user agent from support@moxfield.com. Add it as a Worker secret named `MOXFIELD_USER_AGENT` and they turn on; until then the page walks people through exporting files from Moxfield.
+
 ## Google sign-in (optional)
 
 Email and password sign-in works out of the box. To add "Continue with Google", create an OAuth client (Web application) in Google Cloud with the redirect URI `https://<your domain>/api/auth/google/callback`, then add two Worker secrets in Cloudflare (Workers → the75 → Settings → Variables and Secrets): `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
@@ -28,7 +38,7 @@ Make an account an admin with this D1 query: `UPDATE users SET is_admin = 1 WHER
 node scripts/cards.mjs --file tests/fixtures/bulk-sample.json   # small sample card data
 node build.mjs
 node --experimental-sqlite tests/serve.mjs                       # http://localhost:8787
-node tests/unit.mjs && node --experimental-sqlite tests/api.test.mjs
+node tests/unit.mjs && node --experimental-sqlite tests/api.test.mjs && node --experimental-sqlite tests/import.test.mjs
 node tests/smoke.mjs                                             # browser test against the preview
 ```
 

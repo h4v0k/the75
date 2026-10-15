@@ -52,7 +52,7 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
         <label className="field"><span>Paste a list (optional)</span>
           <textarea rows={8} value={text} onChange={e => setText(e.target.value)} placeholder={'4 Lightning Bolt\n4 Ragavan, Nimble Pilferer\n...\n\nSideboard\n2 Surgical Extraction'} spellCheck={false} />
         </label>
-        <p className="muted small">Arena, MTGO, Moxfield and plain lists all work. Set codes like “(MH3) 123” keep that exact printing.</p>
+        <p className="muted small">Arena, MTGO, Moxfield and plain lists all work. Set codes like “(MH3) 123” keep that exact printing. Moving a whole collection? <a href="/import" onClick={e => { e.preventDefault(); onClose(); navigate('/import'); }}>Import all your decks</a>.</p>
         {err && <p className="form-error">{err}</p>}
       </form>
     </Modal>

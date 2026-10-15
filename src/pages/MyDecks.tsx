@@ -25,7 +25,7 @@ export function MyDecks() {
   if (!user) return <div className="wrap page"><Empty title="Sign in to see your decks" icon="folder"><Link to="/login?next=/my/decks" className="btn primary">Sign in</Link></Empty></div>;
   return (
     <div className="wrap page">
-      <div className="page-head"><h1>My decks</h1><button className="btn primary" onClick={() => setOpen(true)}><Icon name="plus" />New deck</button></div>
+      <div className="page-head"><h1>My decks</h1><div className="row-gap"><Link to="/import" className="btn"><Icon name="upload" />Import decks</Link><button className="btn primary" onClick={() => setOpen(true)}><Icon name="plus" />New deck</button></div></div>
       <div className="filters">
         <div className="search-field"><Icon name="search" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Find a deck" aria-label="Search your decks" /></div>
         <select value={format} onChange={e => setFormat(e.target.value as Format | '')} aria-label="Format">
@@ -34,7 +34,7 @@ export function MyDecks() {
       </div>
       {error ? <ErrorBox error={error} onRetry={() => setN(x => x + 1)} /> : !decks ? <Spinner /> : decks.length ? <DeckGrid decks={decks} showAuthor={false} /> : (
         <Empty title={q || format ? 'No decks match' : 'No decks yet'} icon="folder">
-          {!q && !format && <><p>Start one from scratch, paste a list, or copy one from a tournament.</p><div className="row-gap"><button className="btn primary" onClick={() => setOpen(true)}><Icon name="plus" />New deck</button><Link to="/events" className="btn">Tournament lists</Link></div></>}
+          {!q && !format && <><p>Start one from scratch, bring your decks over from Moxfield, Archidekt or MTGGoldfish, or copy one from a tournament.</p><div className="row-gap"><button className="btn primary" onClick={() => setOpen(true)}><Icon name="plus" />New deck</button><Link to="/import" className="btn"><Icon name="upload" />Import my decks</Link><Link to="/events" className="btn">Tournament lists</Link></div></>}
         </Empty>
       )}
       {open && <NewDeckModal onClose={() => setOpen(false)} />}
