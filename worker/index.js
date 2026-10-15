@@ -80,12 +80,11 @@ async function migrate(db) {
 async function limit(env, key, max, windowSec) {
   // Record the attempt and count in one batch, so a burst of parallel requests can't all see the old count.
   const t = Math.floor(Date.now() / 1000);
-  const res = await env.DB.batch([
-    env.DB.prepare('INSERT INTO hits (key, at) VALUES (?, ?)').bind(key, t),
-    env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE key = ? AND at > ?').bind(key, t - windowSec),
-  ]);
-  if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM hits WHERE at < ?').bind(t - 86400).run();
-  if (res[1].results[0].n > max) fail(429, 'Too many attempts. Wait a few minutes and try again.');
+  // Recorded only while under the limit, so refused requests don't extend a lockout.
+  const res = await env.DB.prepare('INSERT INTO hits (key, at) SELECT ?, ? WHERE (SELECT COUNT(*) FROM hits WHERE key = ? AND at > ?) < ?')
+    .bind(key, t, key, t - windowSec, max).run();
+  if (Math.random() < 0.05) await env.DB.prepare("DELETE FROM hits WHERE at < ? AND key NOT LIKE 'view:%'").bind(t - 86400).run();
+  if (!res.meta.changes) fail(429, 'Too many attempts. Wait a few minutes and try again.');
 }
 /** Failed attempts only: counted without recording, recorded separately on failure. */
 async function recentFails(env, key, windowSec) {
@@ -305,11 +304,15 @@ async function api(req, env, ctx, url) {
     const login = str(b.login, 254, 'Email').trim().toLowerCase();
     await limit(env, `login:${ip}`, 20, 900);
     await limit(env, `login:${ip}:${login}`, 8, 900);
-    // Across all IPs, an account takes 100 wrong passwords per 15 minutes before pausing password sign-in.
-    if (await recentFails(env, `loginfail:${login}`, 900) >= 100) fail(429, 'Too many attempts. Wait a few minutes and try again.');
     const u = await env.DB.prepare('SELECT * FROM users WHERE email = ? OR username = ?').bind(login, login).first();
-    if (!u || !(await checkPassword(str(b.password, 200, 'Password'), u.pw_hash))) {
-      await env.DB.prepare('INSERT INTO hits (key, at) VALUES (?, ?)').bind(`loginfail:${login}`, Math.floor(Date.now() / 1000)).run();
+    // Across all IPs, an account takes 100 wrong passwords per 15 minutes before pausing password sign-in.
+    const failKey = `loginfail:${u ? u.id : login}`;
+    if (await recentFails(env, failKey, 900) >= 100) fail(429, 'Too many attempts. Wait a few minutes and try again.');
+    const pw = str(b.password, 200, 'Password');
+    // Unknown accounts still pay for a hash, so timing doesn't reveal which accounts exist.
+    const ok = u?.pw_hash ? await checkPassword(pw, u.pw_hash) : (await hashPassword(pw), false);
+    if (!ok) {
+      await env.DB.prepare('INSERT INTO hits (key, at) VALUES (?, ?)').bind(failKey, Math.floor(Date.now() / 1000)).run();
       fail(401, u && !u.pw_hash && u.google_sub ? 'This account signs in with Google.' : 'That email or password isn’t right.');
     }
     return json({ user: selfUser(u) }, 200, { 'Set-Cookie': await startSession(env, u.id) });

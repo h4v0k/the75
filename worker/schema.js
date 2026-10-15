@@ -76,4 +76,6 @@ export const MIGRATIONS = [
      at INTEGER NOT NULL
    );
    CREATE INDEX hits_key ON hits(key, at);`,
+  // Lets the cleanup of old rate-limit rows use an index instead of scanning.
+  `CREATE INDEX IF NOT EXISTS hits_at ON hits(at)`,
 ];

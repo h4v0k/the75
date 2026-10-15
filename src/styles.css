@@ -442,7 +442,7 @@ td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: mid
 .folder-list > button.on, .folder-row.on > button:first-child { background: var(--panel2); color: var(--text); }
 .folder-list .count { margin-left: auto; }
 .folder-row { display: flex; align-items: center; }
-.folder-row .icon-btn { width: 26px; height: 26px; opacity: 0; }
+.folder-row .icon-btn { width: 26px; height: 26px; min-height: 26px; opacity: 0; }
 .folder-row:hover .icon-btn { opacity: 1; }
 .new-folder { color: var(--accent) !important; }
 
