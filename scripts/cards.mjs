@@ -13,6 +13,7 @@ import { createReadStream, existsSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { createInterface } from 'node:readline';
+import { createGunzip } from 'node:zlib';
 
 const OUT = 'data-build';
 const UA = { 'User-Agent': 'the75/1.0 (deck builder; https://github.com/h4v0k/the75)', Accept: 'application/json' };
@@ -143,7 +144,7 @@ async function* lines(src) {
   for await (const line of rl) yield line;
 }
 
-/** Each card in Scryfall's bulk file sits on its own line inside one big JSON array. */
+/** One card per line: JSON Lines, or Scryfall's older one-card-per-line JSON array. */
 async function* cardsFrom(src) {
   let buf = '';
   for await (let line of lines(src)) {
@@ -162,11 +163,15 @@ async function openBulk() {
   const body = await list.text();
   if (!list.ok) throw new Error(`Scryfall bulk-data lookup failed (${list.status}): ${body.slice(0, 300)}`);
   const meta = JSON.parse(body).data?.find(d => d.type === 'default_cards');
-  if (!meta?.download_uri) throw new Error('Scryfall default_cards entry: ' + JSON.stringify(meta).slice(0, 700));
-  console.log(`downloading ${meta.download_uri} (${(meta.size / 1e6).toFixed(0)} MB, updated ${meta.updated_at})`);
-  const res = await fetch(meta.download_uri, { headers: UA });
+  // Scryfall now serves the bulk file as gzipped JSON Lines; older entries had a plain JSON array.
+  const uri = meta?.jsonl_download_uri || meta?.download_uri;
+  if (!uri) throw new Error('Scryfall default_cards entry has no download link: ' + JSON.stringify(meta).slice(0, 400));
+  console.log(`downloading ${uri} (${(((meta.compressed_size || meta.size) || 0) / 1e6).toFixed(0)} MB, updated ${meta.updated_at})`);
+  const res = await fetch(uri, { headers: UA });
   if (!res.ok) throw new Error(`bulk download failed: ${res.status}`);
-  return { stream: Readable.fromWeb(res.body), updated: meta.updated_at };
+  let stream = Readable.fromWeb(res.body);
+  if (/\.gz$/.test(new URL(uri).pathname) && res.headers.get('content-encoding') !== 'gzip') stream = stream.pipe(createGunzip());
+  return { stream, updated: meta.updated_at };
 }
 
 async function loadSets() {
