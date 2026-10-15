@@ -49,7 +49,9 @@ export type DeckEntry = { o: string; p: string; q: number; b: Board; n: string; 
 /** A deck line with its card and printing filled in once data has loaded. */
 export type Line = DeckEntry & { card?: Card; print?: Printing };
 
-export type User = { id: string; username: string | null; bio: string; avatar: string; created_at: string; email?: string; is_admin?: boolean; has_password?: boolean; google?: boolean };
+export type User = { id: string; username: string | null; bio: string; avatar: string; created_at: string; email?: string; is_admin?: boolean; has_password?: boolean; google?: boolean; reg?: RegInfo };
+/** Private details for tournament registration sheets (only the account owner sees them). */
+export type RegInfo = { first: string; last: string; wizards: string };
 
 export type DeckRow = {
   id: string; owner: string; name: string; format: Format; description: string; is_public: boolean;

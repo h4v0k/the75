@@ -135,6 +135,10 @@ await t('profile', async () => {
   assert.equal((await a('PATCH', '/api/me', { username: 'bobby' })).status, 409);
   const r = await anon('GET', '/api/users/havok');
   assert.equal(r.data.user.bio, 'Burn player'); assert.equal(r.data.user.email, undefined); assert.equal(r.data.stats.decks, 1);
+  const reg = (await a('PATCH', '/api/me', { reg: { first: ' Mike ', last: 'Rivera', wizards: 'me@example.com' } })).data.user.reg;
+  assert.deepEqual(reg, { first: 'Mike', last: 'Rivera', wizards: 'me@example.com' });
+  assert.equal((await a('GET', '/api/auth/me')).data.user.reg.last, 'Rivera');
+  assert.equal((await anon('GET', '/api/users/havok')).data.user.reg, undefined);
 });
 await t('password change keeps this session, ends others', async () => {
   const other = client('6.6.6.6');

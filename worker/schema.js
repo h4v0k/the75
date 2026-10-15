@@ -78,4 +78,8 @@ export const MIGRATIONS = [
    CREATE INDEX hits_key ON hits(key, at);`,
   // Lets the cleanup of old rate-limit rows use an index instead of scanning.
   `CREATE INDEX IF NOT EXISTS hits_at ON hits(at)`,
+  // Private details printed on deck registration sheets. Only ever returned to the account owner.
+  `ALTER TABLE users ADD COLUMN reg_first TEXT NOT NULL DEFAULT '';
+   ALTER TABLE users ADD COLUMN reg_last TEXT NOT NULL DEFAULT '';
+   ALTER TABLE users ADD COLUMN reg_wizards TEXT NOT NULL DEFAULT ''`,
 ];
