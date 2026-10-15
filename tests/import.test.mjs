@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { d1 } from './d1-shim.mjs';
 import worker from '../worker/index.js';
-import { parseLink, moxfieldToText, archidektToText, scryfallCsvToText, tcgplayerToText, fetchDeck, listUserDecks } from '../worker/importers.js';
+import { parseLink, goldfishArchetypeDeck, moxfieldToText, archidektToText, scryfallCsvToText, tcgplayerToText, fetchDeck, listUserDecks } from '../worker/importers.js';
 
 const out = await build({ entryPoints: ['tests/import-entry.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
 const lib = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
@@ -99,6 +99,7 @@ await t('deck links to site and id', () => {
   assert.deepEqual(parseLink('https://www.moxfield.com/decks/Ab-c_12345'), { site: 'moxfield', id: 'Ab-c_12345' });
   assert.deepEqual(parseLink('archidekt.com/decks/123456/my_deck'), { site: 'archidekt', id: '123456' });
   assert.deepEqual(parseLink('https://www.mtggoldfish.com/deck/6543210#paper'), { site: 'mtggoldfish', id: '6543210' });
+  assert.deepEqual(parseLink('https://www.mtggoldfish.com/archetype/standard-izzet-spellementals-woe#paper'), { site: 'mtggoldfish', archetype: 'standard-izzet-spellementals-woe' });
   assert.deepEqual(parseLink('https://tappedout.net/mtg-decks/my-burn-deck/'), { site: 'tappedout', id: 'my-burn-deck' });
   assert.deepEqual(parseLink('https://scryfall.com/@havok/decks/0c1d2e3f-0000-4000-8000-000000000001'), { site: 'scryfall', id: '0c1d2e3f-0000-4000-8000-000000000001' });
   assert.deepEqual(parseLink('https://infinite.tcgplayer.com/magic-the-gathering/deck/burn/512345'), { site: 'tcgplayer', id: '512345' });
@@ -160,6 +161,13 @@ await t('fetchDeck reads each site through fixed hosts', async () => {
   assert.deepEqual([g.name, g.format, g.source], ['Mono Red Burn', 'modern', 'mtggoldfish:77']);
   assert.match(g.text, /2 Fatal Push/);
 
+  // Archetype pages resolve to their featured deck and keep the archetype's name.
+  routes.set('https://www.mtggoldfish.com/archetype/standard-izzet-spellementals-woe', () => reply('<html><title>Izzet Spellementals Deck for Magic: the Gathering</title><h1 class="title">Izzet Spellementals <span>by x</span></h1><a href="/deck/arena_download/77">Arena</a><a href="/deck/download/77">Download</a></html>', 200, 'text/html'));
+  const arch = await fetchDeck('https://www.mtggoldfish.com/archetype/standard-izzet-spellementals-woe#paper', {});
+  assert.deepEqual([arch.name, arch.source, arch.format], ['Izzet Spellementals', 'mtggoldfish:77', 'modern']);
+  assert.deepEqual(goldfishArchetypeDeck('<a href="/deck/6900001#paper">x</a>'), { id: '6900001', name: '' });
+  routes.set('https://www.mtggoldfish.com/archetype/empty', () => reply('<html><h1 class="title">Nothing</h1></html>', 200, 'text/html'));
+  await assert.rejects(fetchDeck('https://www.mtggoldfish.com/archetype/empty', {}), e => e.code === 'not_found');
   // A bot wall in place of the download.
   routes.set('https://www.mtggoldfish.com/deck/78', () => reply('<html></html>', 200, 'text/html'));
   routes.set('https://www.mtggoldfish.com/deck/download/78', () => reply('<!DOCTYPE html><title>Just a moment...</title>', 200, 'text/html'));

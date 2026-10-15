@@ -27,6 +27,8 @@ export function parseLink(raw) {
   if (host === 'moxfield.com' && (m = path.match(/^\/decks\/([A-Za-z0-9_-]{4,40})\/?$/))) return { site: 'moxfield', id: m[1] };
   if (host === 'archidekt.com' && (m = path.match(/^\/(?:api\/)?decks\/(\d{1,12})(?:\/|$)/))) return { site: 'archidekt', id: m[1] };
   if (host === 'mtggoldfish.com' && (m = path.match(/^\/deck\/(?:download\/)?(\d{1,12})(?:\/|$)/))) return { site: 'mtggoldfish', id: m[1] };
+  // Archetype pages show one featured list; the Worker finds that list's deck on the page.
+  if (host === 'mtggoldfish.com' && (m = path.match(/^\/archetype\/([a-z0-9-]{1,120})\/?$/i))) return { site: 'mtggoldfish', archetype: m[1].toLowerCase() };
   if (host === 'tappedout.net' && (m = path.match(/^\/mtg-decks\/([A-Za-z0-9_-]{1,120})\/?$/))) return { site: 'tappedout', id: m[1] };
   if (host === 'scryfall.com' && (m = path.match(/^\/@[A-Za-z0-9_-]+\/decks\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i))) return { site: 'scryfall', id: m[1].toLowerCase() };
   if ((host === 'tcgplayer.com' || host === 'infinite.tcgplayer.com') && (m = path.match(/\/magic-the-gathering\/deck\/[^/]+\/(\d{1,12})\/?$/))) return { site: 'tcgplayer', id: m[1] };
@@ -165,11 +167,32 @@ async function tcgplayer(id) {
 
 const FETCHERS = { moxfield, archidekt, mtggoldfish, tappedout, scryfall, tcgplayer };
 
+/** The deck behind an MTGGoldfish archetype page: its featured list, plus the archetype's name. */
+export function goldfishArchetypeDeck(html) {
+  const ids = [...String(html).matchAll(/\/deck\/(?:download|arena_download|visual)\/(\d{1,12})/g)].map(m => m[1]);
+  const id = ids[0] || String(html).match(/href="\/deck\/(\d{1,12})(?:[#"?])/)?.[1] || '';
+  const title = String(html).match(/<h1[^>]*class="[^"]*title[^"]*"[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || String(html).match(/<title>([^<]*)<\/title>/i)?.[1] || '';
+  const name = stripHtml(title.replace(/<span[\s\S]*$/i, '')).replace(/\s*([•|-]\s*MTGGoldfish.*|Deck for Magic.*|Decks?$)/i, '').trim();
+  return { id, name };
+}
+async function goldfishArchetype(slug) {
+  const html = await get(`https://www.mtggoldfish.com/archetype/${slug}`, { site: 'mtggoldfish', type: 'html' });
+  const a = goldfishArchetypeDeck(html);
+  if (!a.id) throw new ImportError('not_found', 'Couldn’t find a decklist on that MTGGoldfish archetype page. Open one of its decks and paste that link instead.', 404);
+  return a;
+}
+
 /** Reads one deck. Returns { site, id, url, source, name, format, description, text }. */
 export async function fetchDeck(link, env) {
-  const p = typeof link === 'string' ? parseLink(link) : link;
-  if (!p || !FETCHERS[p.site]) throw new ImportError('bad_link', 'That isn’t a deck link we can read. Moxfield, Archidekt, MTGGoldfish, TappedOut, Scryfall and TCGplayer deck links work.');
+  const p = typeof link === 'string' ? parseLink(link) : link && { ...link };
+  if (!p || !FETCHERS[p.site]) throw new ImportError('bad_link', 'That isn’t a deck link we can read. Deck pages from Moxfield, Archidekt, MTGGoldfish (decks or archetypes), TappedOut, Scryfall and TCGplayer work.');
+  let archName = '';
+  if (p.archetype) {
+    const a = await goldfishArchetype(p.archetype);
+    p.id = a.id; archName = a.name;
+  }
   const d = await FETCHERS[p.site](p.id, env);
+  if (archName) d.name = archName;
   if (!/^\d/m.test(d.text || '')) throw new ImportError('not_found', `That ${SITES[p.site]} deck is empty.`, 404);
   return {
     site: p.site, id: p.id, url: deckUrl(p.site, p.id), source: `${p.site}:${p.id}`,

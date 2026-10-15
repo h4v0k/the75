@@ -391,7 +391,7 @@ async function api(req, env, ctx, url) {
       if (p === '/api/import/deck' && m === 'POST') {
         const b = await readBody(req);
         const link = parseLink(str(b.url, 500, 'Link'));
-        if (!link) fail(400, 'That isn’t a deck link we can read. Moxfield, Archidekt, MTGGoldfish, TappedOut, Scryfall and TCGplayer deck links work.');
+        if (!link) fail(400, 'That isn’t a deck link we can read. Deck pages from Moxfield, Archidekt, MTGGoldfish (decks or archetypes), TappedOut, Scryfall and TCGplayer work.');
         await limit(env, `import:${u.id}`, 300, 3600);
         return json({ deck: await fetchDeck(link, env) });
       }
