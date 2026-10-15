@@ -158,8 +158,11 @@ async function* cardsFrom(src) {
 async function openBulk() {
   const i = process.argv.indexOf('--file');
   if (i > 0) return { stream: createReadStream(process.argv[i + 1]), updated: new Date().toISOString() };
-  const meta = await (await fetch('https://api.scryfall.com/bulk-data/default-cards', { headers: UA })).json();
-  if (!meta.download_uri) throw new Error('Scryfall bulk-data lookup failed: ' + JSON.stringify(meta).slice(0, 200));
+  const list = await fetch('https://api.scryfall.com/bulk-data', { headers: UA });
+  const body = await list.text();
+  if (!list.ok) throw new Error(`Scryfall bulk-data lookup failed (${list.status}): ${body.slice(0, 300)}`);
+  const meta = JSON.parse(body).data?.find(d => d.type === 'default_cards');
+  if (!meta?.download_uri) throw new Error('Scryfall bulk-data has no default_cards file: ' + body.slice(0, 300));
   console.log(`downloading ${meta.download_uri} (${(meta.size / 1e6).toFixed(0)} MB, updated ${meta.updated_at})`);
   const res = await fetch(meta.download_uri, { headers: UA });
   if (!res.ok) throw new Error(`bulk download failed: ${res.status}`);

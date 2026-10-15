@@ -15,7 +15,7 @@ jobs:
       - name: Build card data
         run: |
           set -o pipefail
-          ( /usr/bin/time -v node scripts/cards.mjs 2>&1 | tee cards.log ) || { echo "::error::cards failed: $(tail -c 800 cards.log | tr '\n' ' ')"; exit 1; }
+          ( /usr/bin/time -v node scripts/cards.mjs 2>&1 | tee cards.log ) || { echo "::error::cards failed: $(grep -m3 -i "error" cards.log | tr '\n' ' ')"; exit 1; }
           echo "::warning::$(grep '^cards:' cards.log)"
           echo "::warning::maxrss $(grep 'Maximum resident' cards.log)"
           echo "::warning::sizes $(du -b data-build/*.json | tr '\n' ' ') shards=$(ls data-build/p | wc -l) biggest=$(du -b data-build/p/* | sort -n | tail -1)"
