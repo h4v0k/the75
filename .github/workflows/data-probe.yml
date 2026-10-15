@@ -1,0 +1,23 @@
+# Manual check of the real card data build: sizes of every output file, reported as annotations.
+name: Card data probe
+on:
+  workflow_dispatch:
+  push:
+    branches: [probe]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - name: Build card data
+        run: |
+          set -o pipefail
+          ( /usr/bin/time -v node scripts/cards.mjs 2>&1 | tee cards.log ) || { echo "::error::cards failed: $(tail -c 800 cards.log | tr '\n' ' ')"; exit 1; }
+          echo "::warning::$(grep '^cards:' cards.log)"
+          echo "::warning::maxrss $(grep 'Maximum resident' cards.log)"
+          echo "::warning::sizes $(du -b data-build/*.json | tr '\n' ' ') shards=$(ls data-build/p | wc -l) biggest=$(du -b data-build/p/* | sort -n | tail -1)"
+          node build.mjs
+          echo "::warning::dist files=$(find dist -type f | wc -l) total=$(du -sb dist | cut -f1)"
