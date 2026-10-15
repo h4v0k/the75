@@ -162,7 +162,7 @@ async function openBulk() {
   const body = await list.text();
   if (!list.ok) throw new Error(`Scryfall bulk-data lookup failed (${list.status}): ${body.slice(0, 300)}`);
   const meta = JSON.parse(body).data?.find(d => d.type === 'default_cards');
-  if (!meta?.download_uri) throw new Error('Scryfall bulk-data has no default_cards file: ' + body.slice(0, 300));
+  if (!meta?.download_uri) throw new Error('Scryfall bulk-data has no default_cards file; types: ' + JSON.parse(body).data?.map(d => `${d.type} (${d.size})`).join(', '));
   console.log(`downloading ${meta.download_uri} (${(meta.size / 1e6).toFixed(0)} MB, updated ${meta.updated_at})`);
   const res = await fetch(meta.download_uri, { headers: UA });
   if (!res.ok) throw new Error(`bulk download failed: ${res.status}`);
