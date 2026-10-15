@@ -66,6 +66,8 @@ export function SettingsPage() {
         </form>
       </section>
 
+      <RegPanel />
+
       <section className="panel">
         <h2>Picture</h2>
         <div className="avatar-pick">
@@ -97,6 +99,38 @@ export function SettingsPage() {
 
       {del && <DeleteModal name={user.username || user.email || ''} onClose={() => setDel(false)} onDone={() => { setUser(null); toast('Your account was deleted'); navigate('/'); }} />}
     </div>
+  );
+}
+
+/** Real name and Wizards Account for registration sheets. Private: never shown on your profile or decks. */
+function RegPanel() {
+  const { user, setUser } = useAuth();
+  const [first, setFirst] = useState(user?.reg?.first || '');
+  const [last, setLast] = useState(user?.reg?.last || '');
+  const [wizards, setWizards] = useState(user?.reg?.wizards || '');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => { setFirst(user?.reg?.first || ''); setLast(user?.reg?.last || ''); setWizards(user?.reg?.wizards || ''); }, [user?.id]);
+  const save = async () => {
+    setBusy(true); setErr('');
+    try { setUser(await api.updateMe({ reg: { first, last, wizards } })); toast('Registration details saved', 'ok'); }
+    catch (e: any) { setErr(e.message); }
+    finally { setBusy(false); }
+  };
+  return (
+    <section className="panel" id="registration">
+      <h2>Tournament registration</h2>
+      <p className="muted">Filled in for you on deck registration sheets. Use your real name as it appears on your Wizards Account. <b>Private:</b> only you see this. It never shows on your profile or decks.</p>
+      <form onSubmit={e => { e.preventDefault(); save(); }}>
+        <div className="field-row">
+          <label className="field"><span>First name</span><input value={first} onChange={e => setFirst(e.target.value)} maxLength={40} autoComplete="given-name" /></label>
+          <label className="field"><span>Last name</span><input value={last} onChange={e => setLast(e.target.value)} maxLength={40} autoComplete="family-name" /></label>
+        </div>
+        <label className="field"><span>Wizards Account email or ID (optional)</span><input value={wizards} onChange={e => setWizards(e.target.value)} maxLength={100} autoComplete="off" autoCapitalize="none" placeholder="The email on your Wizards Account / Companion" /></label>
+        {err && <p className="form-error" role="alert">{err}</p>}
+        <div className="row-end"><button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save details'}</button></div>
+      </form>
+    </section>
   );
 }
 

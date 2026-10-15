@@ -1,5 +1,5 @@
 // Calls to the site's own API (worker/index.js).
-import type { Comment, DeckEntry, DeckRow, Format, User } from './types';
+import type { Comment, DeckEntry, DeckRow, Format, RegInfo, User } from './types';
 
 export class ApiError extends Error { constructor(public status: number, message: string) { super(message); } }
 
@@ -24,7 +24,7 @@ export const signup = async (email: string, username: string, password: string) 
 export const login = async (login: string, password: string) => (await call<{ user: User }>('POST', '/auth/login', { login, password })).user;
 export const logout = () => call('POST', '/auth/logout', {});
 export const googleUrl = (next = location.pathname) => `/api/auth/google?next=${encodeURIComponent(next)}`;
-export const updateMe = async (patch: Partial<Pick<User, 'username' | 'bio' | 'avatar'>>) => (await call<{ user: User }>('PATCH', '/me', patch)).user;
+export const updateMe = async (patch: Partial<Pick<User, 'username' | 'bio' | 'avatar'>> & { reg?: Partial<RegInfo> }) => (await call<{ user: User }>('PATCH', '/me', patch)).user;
 export const changePassword = (current: string, password: string) => call('POST', '/me/password', { current, password });
 export const deleteAccount = () => call('DELETE', '/me', {});
 export const profile = (name: string) => call<{ user: User; stats: { decks: number; likes: number } }>('GET', `/users/${encodeURIComponent(name)}`);

@@ -94,7 +94,8 @@ async function recentFails(env, key, windowSec) {
 }
 
 const publicUser = u => u && ({ id: u.id, username: u.username, bio: u.bio, avatar: u.avatar, created_at: u.created_at });
-const selfUser = u => u && ({ ...publicUser(u), email: u.email, is_admin: !!u.is_admin, has_password: !!u.pw_hash, google: !!u.google_sub });
+const selfUser = u => u && ({ ...publicUser(u), email: u.email, is_admin: !!u.is_admin, has_password: !!u.pw_hash, google: !!u.google_sub,
+  reg: { first: u.reg_first || '', last: u.reg_last || '', wizards: u.reg_wizards || '' } });
 
 async function currentUser(req, env) {
   const tok = cookies(req)[COOKIE];
@@ -335,6 +336,12 @@ async function api(req, env, ctx, url) {
       sets.push('username = ?'); args.push(name);
     }
     if ('bio' in b) { sets.push('bio = ?'); args.push(str(b.bio, 300, 'Bio')); }
+    if ('reg' in b && b.reg && typeof b.reg === 'object') {
+      const r = b.reg;
+      if ('first' in r) { sets.push('reg_first = ?'); args.push(str(r.first, 40, 'First name').trim()); }
+      if ('last' in r) { sets.push('reg_last = ?'); args.push(str(r.last, 40, 'Last name').trim()); }
+      if ('wizards' in r) { sets.push('reg_wizards = ?'); args.push(str(r.wizards, 100, 'Wizards Account').trim()); }
+    }
     if ('avatar' in b) { const a = str(b.avatar, 64, 'Avatar'); if (a && !/^[0-9a-f-]{36}$/.test(a)) fail(400, 'Bad avatar'); sets.push('avatar = ?'); args.push(a); }
     if (sets.length) {
       try { await env.DB.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).bind(...args, u.id).run(); }

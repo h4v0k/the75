@@ -14,6 +14,7 @@ import * as api from '../lib/api';
 import { imgUrl } from '../lib/data';
 import { ago, autoCover, deckColors, fmtDate, linePrice, sum, type GroupMode, type SortKey } from '../lib/cards';
 import { exportList } from '../lib/decklist';
+import { RegSheetModal } from '../components/deck/RegSheet';
 import type { ImportEntry } from '../lib/convert';
 import { isLegal } from '../lib/legality';
 import { massEntry } from '../lib/tcgplayer';
@@ -42,7 +43,7 @@ export function DeckPage({ id }: { id: string }) {
   const [group, setGroup] = useState<GroupMode>(pref('group', 'type'));
   const [sort, setSort] = useState<SortKey>(pref('sort', 'mv'));
   const [highlight, setHighlight] = useState<Set<string>>(new Set());
-  const [modal, setModal] = useState<null | { kind: 'card'; key: string } | { kind: 'import' | 'bulk' | 'export' | 'settings' | 'delete' }>(null);
+  const [modal, setModal] = useState<null | { kind: 'card'; key: string } | { kind: 'import' | 'bulk' | 'export' | 'reg' | 'settings' | 'delete' }>(null);
   const [editing, setEditing] = useState(query.get('edit') === '1');
   const isOwner = !!user && !!row && user.id === row.owner;
   const editable = isOwner && editing;
@@ -242,6 +243,7 @@ export function DeckPage({ id }: { id: string }) {
             {!isOwner && <button className={`btn ${row.liked ? 'liked' : ''}`} onClick={toggleLike} aria-pressed={!!row.liked}><Icon name="heart" />{row.liked ? 'Liked' : 'Like'}</button>}
             <a className="btn" href={me.url} target="_blank" rel="noopener noreferrer"><Icon name="cart" />Buy</a>
             <button className="btn" onClick={() => setModal({ kind: 'export' })}><Icon name="download" />Export</button>
+            <button className="btn" onClick={() => setModal({ kind: 'reg' })} title="Wizards deck registration sheet, filled in"><Icon name="list" />Registration sheet</button>
             <Menu label={<Icon name="dots" />} className="btn" title="More">
               <MenuItem icon="share" onClick={share}>Copy link</MenuItem>
               <MenuItem icon="copy" onClick={async () => toast((await copyText(exportList(lines, 'arena'))) ? 'Copied for MTG Arena' : 'Couldn’t copy', 'ok')}>Copy for MTG Arena</MenuItem>
@@ -343,6 +345,7 @@ export function DeckPage({ id }: { id: string }) {
       {modal?.kind === 'import' && <ImportModal onClose={() => setModal(null)} onApply={applyImport} defaultMode={entries.length ? 'add' : 'replace'} />}
       {modal?.kind === 'bulk' && <ImportModal title="Edit as text" defaultMode="replace" onClose={() => setModal(null)} onApply={applyImport} initialText={exportList(lines, 'moxfield', { maybe: true }).replace('SIDEBOARD:', 'Sideboard')} />}
       {modal?.kind === 'export' && <ExportModal lines={lines} name={row.name} onClose={() => setModal(null)} />}
+      {modal?.kind === 'reg' && <RegSheetModal lines={lines} deckName={row.name} designer={row.owner_profile?.username || ''} onClose={() => setModal(null)} />}
       {modal?.kind === 'settings' && <SettingsModal deck={row} onClose={() => setModal(null)} onSave={patchRow} />}
       {modal?.kind === 'delete' && (
         <Modal title="Delete this deck?" onClose={() => setModal(null)} footer={<><button className="btn ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn danger" onClick={remove}>Delete deck</button></>}>

@@ -24,6 +24,10 @@ Live at the Worker named `the75` on Cloudflare, deployed from this repo on every
 
 Moxfield's terms don't allow reading decks without permission, so Moxfield links and profiles stay off until you have an approved user agent from support@moxfield.com. Add it as a Worker secret named `MOXFIELD_USER_AGENT` and they turn on; until then the page walks people through exporting files from Moxfield.
 
+## Deck registration sheets
+
+Every deck page has a **Registration sheet** button that fills in a sheet in the layout of Wizards' Magic decklist form: name and Wizards Account from Settings (private, only returned to the account owner), deck name, designer, every card and both totals. Event, location and card order are remembered in the browser. It prints with the browser's print dialog, which also saves a PDF. The layout lives in `src/components/deck/RegSheet.tsx` and `src/styles/regsheet.css`.
+
 ## Google sign-in (optional)
 
 Email and password sign-in works out of the box. To add "Continue with Google", create an OAuth client (Web application) in Google Cloud with the redirect URI `https://<your domain>/api/auth/google/callback`, then add two Worker secrets in Cloudflare (Workers → the75 → Settings → Variables and Secrets): `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
