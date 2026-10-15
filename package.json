@@ -1,0 +1,24 @@
+{
+  "name": "the75",
+  "private": true,
+  "version": "1.0.0",
+  "description": "the75: build, price and share 60-card Magic: The Gathering decks with sideboards",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/cards.mjs && node build.mjs",
+    "build:site": "node build.mjs",
+    "dev": "node build.mjs --serve",
+    "test": "node tests/unit.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "esbuild": "0.28.2",
+    "typescript": "6.0.3"
+  }
+}

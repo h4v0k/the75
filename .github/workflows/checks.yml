@@ -1,0 +1,22 @@
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Unit tests
+        run: node tests/unit.mjs
+      - name: API tests
+        run: node --experimental-sqlite --no-warnings tests/api.test.mjs
+      - name: Card data builder (sample file)
+        run: node scripts/cards.mjs --file tests/fixtures/bulk-sample.json && node build.mjs

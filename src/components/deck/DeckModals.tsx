@@ -1,0 +1,154 @@
+// The deck page's popups: one card (printing, finish, quantity, board), import, export and deck settings.
+import { useEffect, useMemo, useState } from 'react';
+import { CardImg, Icon, Mana, Modal, RulesText, Segmented, copyText } from '../ui';
+import { PrintTile } from '../../pages/Cards';
+import { Link } from '../../router';
+import { toast, useDb } from '../../state';
+import { usePrintings } from '../../hooks';
+import { cardText, loadDb } from '../../lib/data';
+import { finishOf, legality, LEGAL_LABEL, linePrice, money } from '../../lib/cards';
+import { copyLimit } from '../../lib/legality';
+import { exportList, type ExportStyle } from '../../lib/decklist';
+import { fromText } from '../../lib/convert';
+import { buyUrl } from '../../lib/tcgplayer';
+import { BOARD_LABEL, FINISH_LABEL, FORMATS, FORMAT_LABEL, type Board, type CardText, type DeckEntry, type DeckRow, type Finish, type Format, type Line } from '../../lib/types';
+
+export type LinePatch = { q?: number; b?: Board; p?: string; f?: Finish };
+
+export function CardModal({ line, format, editable, isCover, onClose, onChange, onCover }: {
+  line: Line; format: Format; editable: boolean; isCover: boolean;
+  onClose: () => void; onChange: (p: LinePatch) => void; onCover: () => void;
+}) {
+  const { db } = useDb();
+  const c = line.card;
+  const prints = usePrintings(c?.i);
+  const [tx, setTx] = useState<CardText | undefined>();
+  const [back, setBack] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  useEffect(() => { if (c) cardText(c.i).then(setTx).catch(() => {}); }, [c?.i]);
+  const f = finishOf(line);
+  const max = copyLimit(line, format);
+  return (
+    <Modal title={c?.n || line.n} onClose={onClose} wide="xl">
+      <div className="card-modal">
+        <div className="card-modal-art">
+          <CardImg pid={line.p || c?.d} alt={line.n} size="normal" back={back} className={f !== 'n' ? 'foil-shine' : ''} />
+          {line.print?.b && <button className="btn small" onClick={() => setBack(b => !b)}><Icon name="refresh" />Show {back ? 'front' : 'back'}</button>}
+        </div>
+        <div className="card-modal-info">
+          {c && <div className="face-line"><span className="face-type">{c.t}</span><Mana cost={c.m} /></div>}
+          {tx?.faces ? tx.faces.map((fc, i) => <div key={i} className="card-face"><b>{fc.n}</b> <Mana cost={fc.m} size={13} /><RulesText text={fc.x} /></div>) : <RulesText text={tx?.x} />}
+          {c && <p className="muted small">{FORMAT_LABEL[format]}: <b className={legality(c, format) === 'l' ? 'ok-text' : 'bad-text'}>{LEGAL_LABEL[legality(c, format)]}</b>{max !== 4 && max !== Infinity ? ` · up to ${max}` : max === Infinity ? ' · any number' : ''}</p>}
+          {editable && (
+            <div className="card-modal-edit">
+              <div className="qty-row">
+                <span>Copies</span>
+                <button className="btn small" onClick={() => onChange({ q: line.q - 1 })} aria-label="One fewer"><Icon name="minus" /></button>
+                <b className="qty-big">{line.q}</b>
+                <button className="btn small" onClick={() => onChange({ q: line.q + 1 })} aria-label="One more"><Icon name="plus" /></button>
+                <button className="btn small danger" onClick={() => { onChange({ q: 0 }); onClose(); }}><Icon name="trash" />Remove</button>
+              </div>
+              <Segmented label="Board" value={line.b} onChange={b => onChange({ b })} options={(['main', 'side', 'maybe'] as Board[]).map(b => ({ value: b, label: BOARD_LABEL[b] }))} />
+              {line.print && line.print.f.length > 1 && (
+                <Segmented label="Finish" value={f} onChange={v => onChange({ f: v })} options={(line.print.f.split('') as Finish[]).map(x => ({ value: x, label: FINISH_LABEL[x] }))} />
+              )}
+            </div>
+          )}
+          <div className="row-gap wrap-row">
+            <span className="big-price">{money(linePrice(line))}<span className="muted small"> each</span></span>
+            <a className="btn primary" href={buyUrl(line.print, f, c, line.n)} target="_blank" rel="noopener noreferrer"><Icon name="cart" />Buy this printing</a>
+            {c && <Link className="btn" to={`/cards/${c.i}`}>Card page</Link>}
+            {editable && <button className="btn ghost" onClick={onCover} disabled={isCover}><Icon name="image" />{isCover ? 'Deck cover' : 'Use as deck cover'}</button>}
+          </div>
+        </div>
+      </div>
+      {c && db && (
+        <section className="printings">
+          <div className="section-head"><h3>{editable ? 'Pick a printing' : 'Printings'} <span className="count">{prints?.length ?? ''}</span></h3></div>
+          {!prints ? <p className="muted">Loading printings…</p> : (
+            <>
+              <div className="print-grid">
+                {(showAll ? prints : prints.slice(0, 24)).map(p => <PrintTile key={p.id} p={p} card={c} on={p.id === line.p} sets={db.sets} onPick={() => editable ? onChange({ p: p.id }) : undefined} />)}
+              </div>
+              {prints.length > 24 && !showAll && <button className="btn" onClick={() => setShowAll(true)}>Show all {prints.length}</button>}
+            </>
+          )}
+        </section>
+      )}
+    </Modal>
+  );
+}
+
+export function ImportModal({ onClose, onApply, defaultMode, initialText = '', title = 'Import a list' }: {
+  onClose: () => void; onApply: (entries: DeckEntry[], how: 'add' | 'replace', meta: { title?: string }) => void;
+  defaultMode: 'add' | 'replace'; initialText?: string; title?: string;
+}) {
+  const [text, setText] = useState(initialText);
+  const [how, setHow] = useState<'add' | 'replace'>(defaultMode);
+  const [busy, setBusy] = useState(false);
+  const [missing, setMissing] = useState<string[]>([]);
+  const go = async () => {
+    setBusy(true); setMissing([]);
+    try {
+      const db = await loadDb();
+      const r = await fromText(db, text);
+      if (!r.entries.length) { setMissing(r.missing); toast('No cards found in that list', 'bad'); return; }
+      if (r.missing.length) toast(`Skipped ${r.missing.length} card${r.missing.length > 1 ? 's' : ''} we couldn’t find`, 'bad');
+      onApply(r.entries, how, { title: r.title });
+    } catch (e: any) { toast(e.message, 'bad'); } finally { setBusy(false); }
+  };
+  return (
+    <Modal title={title} onClose={onClose} wide footer={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" onClick={go} disabled={busy || !text.trim()}>{busy ? 'Reading…' : how === 'replace' ? 'Replace deck' : 'Add cards'}</button></>}>
+      <textarea className="list-input" rows={16} value={text} onChange={e => setText(e.target.value)} spellCheck={false} autoFocus
+        placeholder={'Deck\n4 Ragavan, Nimble Pilferer (MH2) 138\n4 Lightning Bolt\n...\n\nSideboard\n2 Blood Moon'} aria-label="Decklist" />
+      <p className="muted small">Paste from MTG Arena, MTGO, Moxfield, MTGGoldfish or any “4 Card Name” list. “Sideboard” headings, “SB:” lines and a blank line before the sideboard all work. Set codes keep that exact printing; *F* marks foil.</p>
+      <Segmented label="How to import" value={how} onChange={setHow} options={[{ value: 'replace', label: 'Replace the deck' }, { value: 'add', label: 'Add to the deck' }]} />
+      {missing.length > 0 && <p className="form-error">Couldn’t find: {missing.join(', ')}</p>}
+    </Modal>
+  );
+}
+
+export function ExportModal({ lines, name, onClose }: { lines: Line[]; name: string; onClose: () => void }) {
+  const [style, setStyle] = useState<ExportStyle>('arena');
+  const [maybe, setMaybe] = useState(false);
+  const text = useMemo(() => exportList(lines, style, { maybe }), [lines, style, maybe]);
+  const download = () => {
+    const blob = new Blob([text], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${name.replace(/[^\w\- ]+/g, '').trim() || 'deck'}.txt`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const HINT: Record<ExportStyle, string> = {
+    arena: 'Paste into MTG Arena with “Import” on the Decks screen. Cards not on Arena are skipped there.',
+    mtgo: 'Save as a .txt file and import it in MTGO, or paste into most deck sites.',
+    moxfield: 'With set codes, numbers and *F* for foils, for Moxfield, Archidekt and similar sites.',
+    plain: 'A simple list with a “Sideboard” heading.',
+  };
+  return (
+    <Modal title="Export" onClose={onClose} wide footer={<><button className="btn" onClick={download}><Icon name="download" />Download .txt</button><button className="btn primary" onClick={async () => toast((await copyText(text)) ? 'Copied' : 'Couldn’t copy', 'ok')}><Icon name="copy" />Copy</button></>}>
+      <Segmented label="Format" value={style} onChange={setStyle} options={[{ value: 'arena', label: 'Arena' }, { value: 'mtgo', label: 'MTGO' }, { value: 'moxfield', label: 'With printings' }, { value: 'plain', label: 'Plain' }]} />
+      <p className="muted small">{HINT[style]}</p>
+      <textarea className="list-input" rows={16} readOnly value={text} aria-label="Exported list" onFocus={e => e.currentTarget.select()} />
+      {lines.some(l => l.b === 'maybe') && <label className="check-row"><input type="checkbox" checked={maybe} onChange={e => setMaybe(e.target.checked)} /> Include “Considering” cards</label>}
+    </Modal>
+  );
+}
+
+export function SettingsModal({ deck, onClose, onSave }: { deck: DeckRow; onClose: () => void; onSave: (p: Partial<DeckRow>) => void }) {
+  const [name, setName] = useState(deck.name);
+  const [format, setFormat] = useState<Format>(deck.format);
+  const [description, setDescription] = useState(deck.description);
+  const [archetype, setArchetype] = useState(deck.archetype);
+  const [isPublic, setPublic] = useState(deck.is_public);
+  const save = () => { onSave({ name: name.trim() || 'Untitled deck', format, description, archetype: archetype.trim(), is_public: isPublic }); onClose(); };
+  return (
+    <Modal title="Deck settings" onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" onClick={save}>Save</button></>}>
+      <label className="field"><span>Name</span><input value={name} maxLength={80} onChange={e => setName(e.target.value)} /></label>
+      <label className="field"><span>Format</span><select value={format} onChange={e => setFormat(e.target.value as Format)}>{FORMATS.map(f => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}</select></label>
+      <label className="field"><span>Archetype (optional)</span><input value={archetype} maxLength={60} onChange={e => setArchetype(e.target.value)} placeholder="e.g. Boros Energy" /></label>
+      <label className="field"><span>Short description</span><textarea rows={3} maxLength={500} value={description} onChange={e => setDescription(e.target.value)} /></label>
+      <label className="check-row"><input type="checkbox" checked={isPublic} onChange={e => setPublic(e.target.checked)} /> Public: anyone can find and view this deck</label>
+    </Modal>
+  );
+}

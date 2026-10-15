@@ -1,0 +1,63 @@
+export const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'] as const;
+export type Format = typeof FORMATS[number];
+export const FORMAT_LABEL: Record<Format, string> = {
+  standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper', premodern: 'Premodern',
+};
+export type Board = 'main' | 'side' | 'maybe';
+export const BOARD_LABEL: Record<Board, string> = { main: 'Main', side: 'Sideboard', maybe: 'Considering' };
+/** n = nonfoil, f = foil, e = etched */
+export type Finish = 'n' | 'f' | 'e';
+export const FINISH_LABEL: Record<Finish, string> = { n: 'Nonfoil', f: 'Foil', e: 'Etched' };
+/** l = legal, b = banned, r = restricted, n = not legal */
+export type Legality = 'l' | 'b' | 'r' | 'n';
+
+/** One card (all printings share it), from core.json. */
+export type Card = {
+  i: string;        // oracle id
+  n: string;        // full name ("Fire // Ice")
+  m: string;        // mana cost
+  v: number;        // mana value
+  t: string;        // type line
+  c: string;        // colors, e.g. "UR"
+  ci: string;       // color identity
+  l: string;        // legality, one letter per FORMATS entry
+  k: string;        // layout
+  d: string;        // default printing id
+  f?: string[];     // face names, for multi-face cards
+  p?: string; h?: string; y?: string; // power, toughness, loyalty (front face)
+  q?: number;       // copies allowed when not 4 (999 = any number)
+  bl?: 1;           // basic land
+  rl?: 1;           // reserved list
+};
+
+/** Rules text and faces, from text.json. */
+export type CardText = {
+  x?: string; p?: string; h?: string; y?: string; df?: string; kw?: string[];
+  faces?: { n: string; m: string; t: string; x: string; p?: string; h?: string; y?: string; df?: string }[];
+};
+
+/** One printing, from p/<xx>.json. */
+export type Printing = {
+  id: string; s: string; n: string; r: string; d: string; a: string; f: string;
+  b?: 1; x?: string; u?: number; uf?: number; ue?: number; t?: number; g?: number; ge?: number; ni?: 1;
+};
+
+export type SetInfo = { n: string; t: string; d: string; i?: string };
+
+/** What a deck stores per card. */
+export type DeckEntry = { o: string; p: string; q: number; b: Board; n: string; f?: 'f' | 'e' };
+/** A deck line with its card and printing filled in once data has loaded. */
+export type Line = DeckEntry & { card?: Card; print?: Printing };
+
+export type User = { id: string; username: string | null; bio: string; avatar: string; created_at: string; email?: string; is_admin?: boolean; has_password?: boolean; google?: boolean };
+
+export type DeckRow = {
+  id: string; owner: string; name: string; format: Format; description: string; is_public: boolean;
+  cover: string; colors: string; price: number; card_count: number; side_count: number;
+  like_count: number; view_count: number; comment_count: number; featured: boolean; archetype: string;
+  created_at: string; updated_at: string;
+  owner_profile: { username: string; avatar: string } | null;
+  primer?: string; cards?: DeckEntry[]; source?: string; liked?: boolean;
+};
+
+export type Comment = { id: string; body: string; created_at: string; user_id: string; author: { username: string; avatar: string } };

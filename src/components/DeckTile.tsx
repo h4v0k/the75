@@ -1,0 +1,37 @@
+import { Link } from '../router';
+import { Avatar, Icon, Mana } from './ui';
+import { ago, money } from '../lib/cards';
+import { imgUrl } from '../lib/data';
+import { FORMAT_LABEL, type DeckRow } from '../lib/types';
+
+export const ColorPips = ({ colors }: { colors: string }) => colors ? <Mana cost={colors.split('').map(c => `{${c}}`).join('')} size={14} /> : null;
+
+export function DeckTile({ d, showAuthor = true }: { d: DeckRow; showAuthor?: boolean }) {
+  const cover = imgUrl(d.cover, 'art_crop');
+  return (
+    <Link to={`/decks/${d.id}`} className="deck-tile">
+      <div className="deck-tile-art" style={cover ? { backgroundImage: `url("${cover}")` } : undefined}>
+        <span className={`fmt-badge ${d.format}`}>{FORMAT_LABEL[d.format]}</span>
+        {!d.is_public && <span className="fmt-badge private" title="Only you can see this deck">Private</span>}
+        {d.featured && <span className="fmt-badge featured"><Icon name="star" size={11} /> Featured</span>}
+      </div>
+      <div className="deck-tile-body">
+        <div className="deck-tile-name"><span>{d.name}</span><ColorPips colors={d.colors} /></div>
+        <div className="deck-tile-meta">
+          {showAuthor && d.owner_profile && <span className="author"><Avatar pid={d.owner_profile.avatar} name={d.owner_profile.username} size={18} />{d.owner_profile.username}</span>}
+          <span className="muted">{ago(d.updated_at)}</span>
+        </div>
+        <div className="deck-tile-stats">
+          <span title="Likes"><Icon name="heart" size={13} />{d.like_count}</span>
+          <span title="Views"><Icon name="eye" size={13} />{d.view_count}</span>
+          <span title="Comments"><Icon name="chat" size={13} />{d.comment_count}</span>
+          <span className="price" title="TCGplayer market price for the 75">{money(d.price)}</span>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+export function DeckGrid({ decks, showAuthor = true }: { decks: DeckRow[]; showAuthor?: boolean }) {
+  return <div className="deck-grid">{decks.map(d => <DeckTile key={d.id} d={d} showAuthor={showAuthor} />)}</div>;
+}

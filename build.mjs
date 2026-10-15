@@ -1,0 +1,72 @@
+// Builds the site into dist/. `node build.mjs --serve` rebuilds on change and serves on :5173.
+import * as esbuild from 'esbuild';
+import { mkdir, readFile, writeFile, cp, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import http from 'node:http';
+import path from 'node:path';
+
+const serve = process.argv.includes('--serve');
+const out = 'dist';
+
+async function build() {
+  await rm(out, { recursive: true, force: true });
+  await mkdir(out, { recursive: true });
+  const result = await esbuild.build({
+    entryPoints: ['src/main.tsx'],
+    bundle: true,
+    minify: !serve,
+    splitting: true,
+    sourcemap: serve,
+    format: 'esm',
+    target: ['es2020', 'safari15'],
+    jsx: 'automatic',
+    outdir: `${out}/assets`,
+    entryNames: '[name]-[hash]',
+    chunkNames: 'chunks/[name]-[hash]',
+    metafile: true,
+    define: { 'process.env.NODE_ENV': JSON.stringify(serve ? 'development' : 'production') },
+    logLevel: 'warning',
+  });
+  // src/styles.css first, then any extra sheets in src/styles/ (alphabetical).
+  const { readdir } = await import('node:fs/promises');
+  const extra = existsSync('src/styles') ? (await readdir('src/styles')).filter(f => f.endsWith('.css')).sort() : [];
+  const css = [await readFile('src/styles.css', 'utf8'), ...(await Promise.all(extra.map(f => readFile(`src/styles/${f}`, 'utf8'))))].join('\n');
+  const cssOut = serve ? css : (await esbuild.transform(css, { loader: 'css', minify: true })).code;
+  const cssName = `styles-${createHash('sha1').update(cssOut).digest('hex').slice(0, 8)}.css`;
+  await writeFile(`${out}/assets/${cssName}`, cssOut);
+  const js = Object.entries(result.metafile.outputs).find(([f, o]) => o.entryPoint === 'src/main.tsx')[0];
+  const html = (await readFile('index.html', 'utf8'))
+    .replace('%CSS%', `/assets/${cssName}`)
+    .replaceAll('%JS%', '/' + path.relative(out, js));
+  // Card data from scripts/cards.mjs goes in a folder named after its build time, so browsers can cache it forever.
+  let dataVer = 'none';
+  if (existsSync('data-build/meta.json')) {
+    const meta = JSON.parse(await readFile('data-build/meta.json', 'utf8'));
+    dataVer = createHash('sha1').update(meta.built).digest('hex').slice(0, 10);
+    await cp('data-build', `${out}/data/v/${dataVer}`, { recursive: true });
+    await writeFile(`${out}/data/manifest.json`, JSON.stringify({ v: dataVer, ...meta }));
+  } else console.warn('no card data: run `node scripts/cards.mjs` first');
+  await writeFile(`${out}/index.html`, html.replace('%DATA%', dataVer));
+  await cp('public', out, { recursive: true });
+  console.log(`built ${js} (${(result.metafile.outputs[js].bytes / 1024).toFixed(0)} KB)`);
+}
+
+await build();
+
+if (serve) {
+  const { watch } = await import('node:fs');
+  let t; watch('src', { recursive: true }, () => { clearTimeout(t); t = setTimeout(() => build().catch(e => console.error(e.message)), 100); });
+  const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.map': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain' };
+  http.createServer(async (req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    let file = path.join(out, p);
+    try { await readFile(file); } catch { file = path.join(out, 'index.html'); }
+    if (p === '/') file = path.join(out, 'index.html');
+    try {
+      const body = await readFile(file);
+      res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
+      res.end(body);
+    } catch { res.writeHead(404); res.end('not found'); }
+  }).listen(5173, () => console.log('serving http://localhost:5173'));
+}

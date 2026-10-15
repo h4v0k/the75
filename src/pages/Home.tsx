@@ -1,0 +1,78 @@
+import { useEffect, useState } from 'react';
+import { DeckGrid } from '../components/DeckTile';
+import { NewDeckModal } from '../components/NewDeck';
+import { ColorPips } from '../components/DeckTile';
+import { Icon, Spinner } from '../components/ui';
+import { Link, navigate } from '../router';
+import { pref, useAuth } from '../state';
+import * as api from '../lib/api';
+import * as ms from '../lib/metascout';
+import { ago } from '../lib/cards';
+import { FORMAT_LABEL, type DeckRow, type Format } from '../lib/types';
+
+export function Home() {
+  const { user } = useAuth();
+  const [featured, setFeatured] = useState<DeckRow[] | null>(null);
+  const [popular, setPopular] = useState<DeckRow[] | null>(null);
+  const [recent, setRecent] = useState<DeckRow[] | null>(null);
+  const [open, setOpen] = useState(false);
+  const fmt = (ms.META_FORMATS.includes(pref('metaFormat', 'modern') as Format) ? pref('metaFormat', 'modern') : 'modern') as Format;
+  const [meta, setMeta] = useState<{ data: ms.Meta; updated_at: string } | null | undefined>(undefined);
+  useEffect(() => {
+    api.listDecks({ featured: true, per: 6 }).then(r => setFeatured(r.decks)).catch(() => setFeatured([]));
+    api.listDecks({ sort: 'likes', per: 8 }).then(r => setPopular(r.decks)).catch(() => setPopular([]));
+    api.listDecks({ sort: 'updated', per: 8 }).then(r => setRecent(r.decks)).catch(() => setRecent([]));
+    ms.meta(fmt).then(setMeta).catch(() => setMeta(null));
+  }, []);
+  const start = () => (user ? setOpen(true) : navigate('/signup'));
+  const top = meta?.data.windows['30']?.all;
+  return (
+    <div className="home">
+      <section className="hero">
+        <div className="wrap hero-inner">
+          <div>
+            <h1 className="hero-title"><span className="brand-mark big" aria-hidden="true" />the75</h1>
+            <p className="hero-sub">The Magic deck builder for 60 cards and a sideboard.</p>
+            <p className="lead">Paste a list from Arena, MTGO or Moxfield and get a priced, legality-checked deck in seconds. Pick the exact printing you want with its real art, see what’s winning on MTGO and in paper, and buy the whole 75 on TCGplayer in one click.</p>
+            <div className="row-gap">
+              <button className="btn primary big" onClick={start}><Icon name="upload" />Build or import a deck</button>
+              <Link to="/meta" className="btn big">See the meta</Link>
+            </div>
+            <p className="muted small hero-formats">Standard · Pioneer · Modern · Legacy · Vintage · Pauper · Premodern</p>
+          </div>
+          {top && top.archetypes.length > 0 && (
+            <div className="hero-card">
+              <h3><Icon name="bolt" />Top {FORMAT_LABEL[fmt]} decks, last 30 days</h3>
+              <ol className="mini-meta">
+                {top.archetypes.filter(a => a.id != null).slice(0, 8).map(a => (
+                  <li key={a.id}><Link to={`/meta/archetype/${a.id}`}><span className="mm-name">{a.name}</span><ColorPips colors={a.colors} /><span className="mm-share">{ms.pct(a.share)}</span></Link></li>
+                ))}
+              </ol>
+              <p className="muted small">{top.decks} decks from {top.events} events · updated {ago(meta!.updated_at)} · <Link to={`/meta?format=${fmt}`}>Full meta</Link></p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <div className="wrap page">
+        {featured && featured.length > 0 && (
+          <section className="home-section">
+            <div className="section-head"><h2><Icon name="star" />Featured</h2></div>
+            <DeckGrid decks={featured} />
+          </section>
+        )}
+        <section className="home-section">
+          <div className="section-head"><h2>Popular decks</h2><Link to="/decks?sort=likes">See all</Link></div>
+          {!popular ? <Spinner /> : popular.length ? <DeckGrid decks={popular} /> : <p className="muted">No public decks yet. <button className="link-btn" onClick={start}>Build the first one.</button></p>}
+        </section>
+        {recent && recent.length > 0 && (
+          <section className="home-section">
+            <div className="section-head"><h2>Recently updated</h2><Link to="/decks?sort=updated">See all</Link></div>
+            <DeckGrid decks={recent} />
+          </section>
+        )}
+      </div>
+      {open && <NewDeckModal onClose={() => setOpen(false)} />}
+    </div>
+  );
+}

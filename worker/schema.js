@@ -1,0 +1,79 @@
+// Database migrations, applied in order the first time a request reaches a Worker that hasn't run them yet.
+// Never edit one that has shipped; add a new entry instead.
+export const MIGRATIONS = [
+  `CREATE TABLE users (
+     id TEXT PRIMARY KEY,
+     email TEXT UNIQUE COLLATE NOCASE,
+     email_verified INTEGER NOT NULL DEFAULT 0,
+     username TEXT UNIQUE COLLATE NOCASE,
+     pw_hash TEXT,
+     google_sub TEXT UNIQUE,
+     is_admin INTEGER NOT NULL DEFAULT 0,
+     bio TEXT NOT NULL DEFAULT '',
+     avatar TEXT NOT NULL DEFAULT '',
+     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+   );
+   CREATE TABLE sessions (
+     id TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+     expires_at TEXT NOT NULL
+   );
+   CREATE INDEX sessions_user ON sessions(user_id);
+   CREATE TABLE decks (
+     id TEXT PRIMARY KEY,
+     owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     name TEXT NOT NULL,
+     format TEXT NOT NULL,
+     description TEXT NOT NULL DEFAULT '',
+     primer TEXT NOT NULL DEFAULT '',
+     is_public INTEGER NOT NULL DEFAULT 1,
+     cards TEXT NOT NULL DEFAULT '[]',
+     names TEXT NOT NULL DEFAULT '',
+     cover TEXT NOT NULL DEFAULT '',
+     colors TEXT NOT NULL DEFAULT '',
+     price REAL NOT NULL DEFAULT 0,
+     card_count INTEGER NOT NULL DEFAULT 0,
+     side_count INTEGER NOT NULL DEFAULT 0,
+     like_count INTEGER NOT NULL DEFAULT 0,
+     view_count INTEGER NOT NULL DEFAULT 0,
+     comment_count INTEGER NOT NULL DEFAULT 0,
+     featured INTEGER NOT NULL DEFAULT 0,
+     archetype TEXT NOT NULL DEFAULT '',
+     source TEXT NOT NULL DEFAULT '',
+     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+   );
+   CREATE INDEX decks_owner ON decks(owner, updated_at DESC);
+   CREATE INDEX decks_public ON decks(is_public, updated_at DESC);
+   CREATE INDEX decks_public_fmt ON decks(is_public, format, updated_at DESC);
+   CREATE TABLE likes (
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     deck_id TEXT NOT NULL REFERENCES decks(id) ON DELETE CASCADE,
+     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+     PRIMARY KEY (user_id, deck_id)
+   );
+   CREATE TABLE comments (
+     id TEXT PRIMARY KEY,
+     deck_id TEXT NOT NULL REFERENCES decks(id) ON DELETE CASCADE,
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     body TEXT NOT NULL,
+     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+   );
+   CREATE INDEX comments_deck ON comments(deck_id, created_at);
+   CREATE TABLE reports (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     message TEXT NOT NULL,
+     email TEXT NOT NULL DEFAULT '',
+     page TEXT NOT NULL DEFAULT '',
+     agent TEXT NOT NULL DEFAULT '',
+     user_id TEXT,
+     status TEXT NOT NULL DEFAULT 'new',
+     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+   );
+   CREATE TABLE hits (
+     key TEXT NOT NULL,
+     at INTEGER NOT NULL
+   );
+   CREATE INDEX hits_key ON hits(key, at);`,
+];

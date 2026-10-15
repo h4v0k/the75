@@ -1,0 +1,187 @@
+import { Component, Suspense, lazy, useEffect, useState, type ErrorInfo, type ReactElement, type ReactNode } from 'react';
+import { AuthProvider, Toasts, toast, useAuth, useTheme } from './state';
+import { Link, match, navigate, useRoute } from './router';
+import { Avatar, HoverPreview, Icon, Menu, MenuItem, Modal, Spinner } from './components/ui';
+import { NewDeckButton } from './components/NewDeck';
+import { GlobalSearch } from './components/GlobalSearch';
+import { ReportIssueButton, SupportButton } from './components/ReportIssue';
+import * as api from './lib/api';
+import { Home } from './pages/Home';
+import { Browse } from './pages/Browse';
+
+// Pages most visitors never open are split into their own chunks.
+const DeckPage = lazy(() => import('./pages/Deck').then(m => ({ default: m.DeckPage })));
+const MyDecks = lazy(() => import('./pages/MyDecks').then(m => ({ default: m.MyDecks })));
+const CardsPage = lazy(() => import('./pages/Cards').then(m => ({ default: m.CardsPage })));
+const CardPage = lazy(() => import('./pages/Cards').then(m => ({ default: m.CardPage })));
+const FormatsPage = lazy(() => import('./pages/Formats').then(m => ({ default: m.FormatsPage })));
+const MetaPage = lazy(() => import('./pages/Tournaments').then(m => ({ default: m.MetaPage })));
+const ArchetypePage = lazy(() => import('./pages/Tournaments').then(m => ({ default: m.ArchetypePage })));
+const EventsPage = lazy(() => import('./pages/Tournaments').then(m => ({ default: m.EventsPage })));
+const EventPage = lazy(() => import('./pages/Tournaments').then(m => ({ default: m.EventPage })));
+const TournamentDeckPage = lazy(() => import('./pages/Tournaments').then(m => ({ default: m.TournamentDeckPage })));
+const ProfilePage = lazy(() => import('./pages/Profile').then(m => ({ default: m.ProfilePage })));
+const LoginPage = lazy(() => import('./pages/Login').then(m => ({ default: m.LoginPage })));
+const SettingsPage = lazy(() => import('./pages/Settings').then(m => ({ default: m.SettingsPage })));
+const AdminPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminPage })));
+
+// A stale tab after a deploy can't fetch old chunk files; show a reload prompt instead of a blank page.
+class PageBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) { return { error }; }
+  componentDidCatch(error: Error, info: ErrorInfo) { console.error(error, info.componentStack); }
+  render() {
+    if (!this.state.error) return this.props.children;
+    const stale = /dynamically imported module|Importing a module script|ChunkLoadError|Loading chunk/i.test(String(this.state.error.message || this.state.error));
+    return (
+      <div className="wrap page"><div className="empty" role="alert">
+        <h2>{stale ? 'The site was updated' : 'Something went wrong'}</h2>
+        <p>{stale ? 'A newer version of the75 is available. Reload to continue.' : 'This page failed to load. Reloading may fix it.'}</p>
+        <button className="btn primary" onClick={() => location.reload()}>Reload</button>
+      </div></div>
+    );
+  }
+}
+
+export function App() {
+  return <AuthProvider><Shell /></AuthProvider>;
+}
+
+const ROUTES: [string, (p: Record<string, string>) => ReactElement][] = [
+  ['/', () => <Home />],
+  ['/decks', () => <Browse />],
+  ['/decks/:id', p => <DeckPage id={p.id} />],
+  ['/my/decks', () => <MyDecks />],
+  ['/cards', () => <CardsPage />],
+  ['/cards/:id', p => <CardPage id={p.id} />],
+  ['/formats', () => <FormatsPage />],
+  ['/meta', () => <MetaPage />],
+  ['/meta/archetype/:id', p => /^\d{1,9}$/.test(p.id) ? <ArchetypePage id={+p.id} /> : <NotFound />],
+  ['/events', () => <EventsPage />],
+  ['/events/:id', p => <EventPage id={p.id} />],
+  ['/lists/:id', p => <TournamentDeckPage id={p.id} />],
+  ['/users/:name', p => <ProfilePage username={p.name} />],
+  ['/login', () => <LoginPage mode="signin" />],
+  ['/signup', () => <LoginPage mode="signup" />],
+  ['/settings', () => <SettingsPage />],
+  ['/admin', () => <AdminPage />],
+];
+
+function Shell() {
+  const { path } = useRoute();
+  const { ready, needsUsername } = useAuth();
+  let page: ReactElement | null = null;
+  for (const [pattern, render] of ROUTES) { const m = match(pattern, path); if (m) { page = render(m); break; } }
+  return (
+    <>
+      <a className="skip" href="#main">Skip to content</a>
+      <TopBar />
+      <main id="main" tabIndex={-1}>
+        {!ready ? <Spinner /> : <PageBoundary key={path}><Suspense fallback={<Spinner />}>{page || <NotFound />}</Suspense></PageBoundary>}
+      </main>
+      <Footer />
+      {needsUsername && <UsernameModal />}
+      <HoverPreview />
+      <ToTop />
+      <Toasts />
+    </>
+  );
+}
+
+function TopBar() {
+  const { user, signOut } = useAuth();
+  const { path } = useRoute();
+  const [theme, setTheme] = useTheme();
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [path]);
+  const nav = [
+    ['/decks', 'Decks'],
+    ['/cards', 'Cards'],
+    ['/meta', 'Meta'],
+    ['/events', 'Tournaments'],
+    ['/formats', 'Formats & bans'],
+    ...(user ? [['/my/decks', 'My decks']] : []),
+  ];
+  return (
+    <header className="topbar">
+      <div className="topbar-inner wrap">
+        <Link to="/" className="brand" aria-label="the75 home"><span className="brand-mark" aria-hidden="true" /><span>the75</span></Link>
+        <button className="icon-btn nav-toggle" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(o => !o)}><Icon name="list" /></button>
+        <nav className={`nav ${open ? 'open' : ''}`} aria-label="Main">
+          {nav.map(([to, label]) => <Link key={to} to={to} className={path === to || (to !== '/' && path.startsWith(to + '/')) ? 'active' : ''}>{label}</Link>)}
+        </nav>
+        <GlobalSearch />
+        <div className="topbar-actions">
+          <NewDeckButton />
+          <button className="icon-btn theme-btn" aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'} title="Theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
+          {user ? (
+            <Menu className="account-btn" label={<><Avatar pid={user.avatar} name={user.username || user.email || '?'} /><span className="hide-sm">{user.username || 'Account'}</span><Icon name="chevron" size={14} /></>}>
+              {user.username && <MenuItem icon="user" onClick={() => navigate(`/users/${user.username}`)}>Profile</MenuItem>}
+              <MenuItem icon="folder" onClick={() => navigate('/my/decks')}>My decks</MenuItem>
+              <MenuItem icon="edit" onClick={() => navigate('/settings')}>Settings</MenuItem>
+              {user.is_admin && <MenuItem icon="shield" onClick={() => navigate('/admin')}>Admin</MenuItem>}
+              <MenuItem icon="back" onClick={async () => { await signOut(); navigate('/'); toast('Signed out'); }}>Sign out</MenuItem>
+            </Menu>
+          ) : (
+            <><Link to={`/login?next=${encodeURIComponent(path)}`} className="btn ghost">Sign in</Link><Link to="/signup" className="btn primary hide-sm">Sign up</Link></>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function Footer() {
+  return (
+    <footer className="foot">
+      <div className="wrap foot-inner">
+        <div className="foot-top"><div><strong>the75</strong> · build, price and share 60-card Magic decks and sideboards.</div><div className="foot-links"><SupportButton /><ReportIssueButton /></div></div>
+        <div className="muted">Card data and images from <a href="https://scryfall.com" target="_blank" rel="noopener noreferrer">Scryfall</a>, prices from TCGplayer via Scryfall, tournament results from MTGO, Melee and TopDeck.gg. Portions of the75 are unofficial Fan Content permitted under the Wizards of the Coast Fan Content Policy. The literal and graphical information presented on this site about Magic: The Gathering, including card images and mana symbols, is copyright Wizards of the Coast, LLC. the75 is not produced by or endorsed by Wizards of the Coast.</div>
+      </div>
+    </footer>
+  );
+}
+
+function NotFound() {
+  return <div className="wrap page"><div className="empty"><h2>Page not found</h2><p>That link doesn't go anywhere.</p><Link to="/" className="btn primary">Go home</Link></div></div>;
+}
+
+function UsernameModal() {
+  const { user, setUser, signOut } = useAuth();
+  // Suggest a username from their email so most people just press Continue.
+  const [name, setName] = useState(() => {
+    const s = (user?.email || '').split('@')[0].normalize('NFKD').replace(/[^A-Za-z0-9_]/g, '').slice(0, 20);
+    return s.length >= 3 ? s : '';
+  });
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) { setErr('3 to 20 letters, numbers or underscores.'); return; }
+    setBusy(true); setErr('');
+    try { setUser(await api.updateMe({ username: name })); toast(`Welcome, ${name}!`, 'ok'); }
+    catch (e: any) { setErr(e.message); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Modal title="Pick a username" onClose={() => signOut()}>
+      <p className="muted">This is how other players see you and the address of your profile.</p>
+      <form onSubmit={e => { e.preventDefault(); save(); }}>
+        <label className="field"><span>Username</span><input value={name} onChange={e => setName(e.target.value.trim())} autoComplete="username" maxLength={20} placeholder="e.g. havok" /></label>
+        {err && <p className="form-error">{err}</p>}
+        <div className="row-end"><button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Continue'}</button></div>
+      </form>
+    </Modal>
+  );
+}
+
+// Phones: a button back to the top once you've scrolled down a long page.
+function ToTop() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const on = () => setShow(window.scrollY > 700);
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
+  if (!show) return null;
+  return <button className="to-top" aria-label="Back to top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}><span style={{ display: 'inline-flex', transform: 'rotate(180deg)' }}><Icon name="chevron" /></span></button>;
+}

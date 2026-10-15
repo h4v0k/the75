@@ -1,0 +1,65 @@
+// Calls to the site's own API (worker/index.js).
+import type { Comment, DeckEntry, DeckRow, Format, User } from './types';
+
+export class ApiError extends Error { constructor(public status: number, message: string) { super(message); } }
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method, credentials: 'same-origin',
+      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch { throw new ApiError(0, 'Can’t reach the75 right now. Check your connection and try again.'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, data.error || `Something went wrong (${res.status})`);
+  return data as T;
+}
+
+/* accounts */
+export const authConfig = () => call<{ google: boolean }>('GET', '/auth/config');
+export const me = async () => (await call<{ user: User | null }>('GET', '/auth/me')).user;
+export const signup = async (email: string, username: string, password: string) => (await call<{ user: User }>('POST', '/auth/signup', { email, username, password })).user;
+export const login = async (login: string, password: string) => (await call<{ user: User }>('POST', '/auth/login', { login, password })).user;
+export const logout = () => call('POST', '/auth/logout', {});
+export const googleUrl = (next = location.pathname) => `/api/auth/google?next=${encodeURIComponent(next)}`;
+export const updateMe = async (patch: Partial<Pick<User, 'username' | 'bio' | 'avatar'>>) => (await call<{ user: User }>('PATCH', '/me', patch)).user;
+export const changePassword = (current: string, password: string) => call('POST', '/me/password', { current, password });
+export const deleteAccount = () => call('DELETE', '/me', {});
+export const profile = (name: string) => call<{ user: User; stats: { decks: number; likes: number } }>('GET', `/users/${encodeURIComponent(name)}`);
+
+/* decks */
+export type DeckQuery = { format?: Format | ''; sort?: 'updated' | 'likes' | 'views' | 'new'; q?: string; card?: string; owner?: string; featured?: boolean; mine?: boolean; page?: number; per?: number; complete?: boolean };
+export function listDecks(o: DeckQuery = {}) {
+  const p = new URLSearchParams();
+  if (o.format) p.set('format', o.format);
+  if (o.sort && o.sort !== 'updated') p.set('sort', o.sort);
+  if (o.q) p.set('q', o.q);
+  if (o.card) p.set('card', o.card);
+  if (o.owner) p.set('owner', o.owner);
+  if (o.featured) p.set('featured', '1');
+  if (o.mine) p.set('mine', '1');
+  if (o.page) p.set('page', String(o.page));
+  if (o.per) p.set('per', String(o.per));
+  if (o.complete === false) p.set('complete', '0');
+  return call<{ decks: DeckRow[]; more: boolean }>('GET', `/decks?${p}`);
+}
+export type DeckWrite = Partial<Pick<DeckRow, 'name' | 'format' | 'description' | 'primer' | 'is_public' | 'cover' | 'colors' | 'price' | 'archetype' | 'source'>> & { cards?: DeckEntry[] };
+export const getDeck = (id: string) => call<DeckRow>('GET', `/decks/${id}`);
+export const createDeck = (d: DeckWrite) => call<DeckRow>('POST', '/decks', d);
+export const saveDeck = (id: string, d: DeckWrite) => call<{ ok: true; updated_at: string }>('PATCH', `/decks/${id}`, d);
+export const deleteDeck = (id: string) => call('DELETE', `/decks/${id}`, {});
+export const setLike = (id: string, on: boolean) => call(on ? 'POST' : 'DELETE', `/decks/${id}/like`, {});
+export const recordView = (id: string) => { call('POST', `/decks/${id}/view`, {}).catch(() => {}); };
+export const setFeatured = (id: string, on: boolean) => call('POST', `/decks/${id}/feature`, { on });
+export const comments = async (id: string) => (await call<{ comments: Comment[] }>('GET', `/decks/${id}/comments`)).comments;
+export const addComment = async (id: string, body: string) => (await call<{ comment: Comment }>('POST', `/decks/${id}/comments`, { body })).comment;
+export const deleteComment = (id: string) => call('DELETE', `/comments/${id}`, {});
+
+/* reports & admin */
+export const sendReport = (r: { message: string; email: string; page: string; website?: string }) => call('POST', '/reports', r);
+export type Report = { id: number; message: string; email: string; page: string; agent: string; username: string | null; status: string; created_at: string };
+export const reports = async () => (await call<{ reports: Report[] }>('GET', '/admin/reports')).reports;
+export const setReport = (id: number, status: 'new' | 'done' | 'ignored') => call('PATCH', `/admin/reports/${id}`, { status });
+export const adminStats = () => call<{ users: number; decks: number; public_decks: number; comments: number; open_reports: number; recent_users: { username: string | null; email: string; created_at: string }[] }>('GET', '/admin/stats');

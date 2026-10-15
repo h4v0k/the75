@@ -1,0 +1,124 @@
+// Account settings: profile, picture, password and deleting the account.
+import { useEffect, useState } from 'react';
+import { Link, navigate } from '../router';
+import { toast, useAuth } from '../state';
+import { Avatar, Empty, Modal } from '../components/ui';
+import * as api from '../lib/api';
+
+export function SettingsPage() {
+  const { user, setUser } = useAuth();
+  const [username, setUsername] = useState(user?.username || '');
+  const [bio, setBio] = useState(user?.bio || '');
+  const [saving, setSaving] = useState(false);
+  const [profileErr, setProfileErr] = useState('');
+  const [cur, setCur] = useState('');
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwErr, setPwErr] = useState('');
+  const [del, setDel] = useState(false);
+  useEffect(() => { setUsername(user?.username || ''); setBio(user?.bio || ''); }, [user?.id]);
+
+  if (!user) return <div className="wrap page"><Empty title="Sign in to change your settings" icon="user"><Link to="/login?next=%2Fsettings" className="btn primary">Sign in</Link></Empty></div>;
+
+  const saveProfile = async () => {
+    setProfileErr('');
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) { setProfileErr('Usernames are 3 to 20 letters, numbers or underscores.'); return; }
+    if (bio.length > 300) { setProfileErr('Keep your bio to 300 characters or fewer.'); return; }
+    setSaving(true);
+    try {
+      const patch: { username?: string; bio?: string } = { bio };
+      if (username !== user.username) patch.username = username;
+      setUser(await api.updateMe(patch));
+      toast('Profile saved', 'ok');
+    } catch (e: any) { setProfileErr(e.message); }
+    finally { setSaving(false); }
+  };
+  const removeAvatar = async () => {
+    try { setUser(await api.updateMe({ avatar: '' })); toast('Picture removed', 'ok'); } catch (e: any) { toast(e.message, 'bad'); }
+  };
+  const savePassword = async () => {
+    setPwErr('');
+    if (user.has_password && !cur) { setPwErr('Enter your current password.'); return; }
+    if (pw.length < 8) { setPwErr('Use at least 8 characters for the new password.'); return; }
+    if (pw !== pw2) { setPwErr('The two new passwords don’t match.'); return; }
+    setPwBusy(true);
+    try {
+      await api.changePassword(user.has_password ? cur : '', pw);
+      setCur(''); setPw(''); setPw2('');
+      setUser({ ...user, has_password: true });
+      toast(user.has_password ? 'Password changed' : 'Password set', 'ok');
+    } catch (e: any) { setPwErr(e.message); }
+    finally { setPwBusy(false); }
+  };
+
+  return (
+    <div className="wrap page narrow">
+      <div className="page-head"><h1>Settings</h1>{user.username && <Link to={`/users/${user.username}`}>View profile</Link>}</div>
+
+      <section className="panel">
+        <h2>Profile</h2>
+        <form onSubmit={e => { e.preventDefault(); saveProfile(); }}>
+          <label className="field"><span>Username</span><input value={username} onChange={e => setUsername(e.target.value.trim())} maxLength={20} autoComplete="username" autoCapitalize="none" /></label>
+          <label className="field"><span>Bio</span><textarea value={bio} onChange={e => setBio(e.target.value)} maxLength={300} rows={4} placeholder="What you play, what you’re brewing…" /></label>
+          {profileErr && <p className="form-error" role="alert">{profileErr}</p>}
+          <div className="row-end"><span className="muted small">{bio.length}/300</span><button className="btn primary" disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button></div>
+        </form>
+      </section>
+
+      <section className="panel">
+        <h2>Picture</h2>
+        <div className="avatar-pick">
+          <Avatar pid={user.avatar} name={user.username || user.email || '?'} size={64} />
+          <div className="grow">
+            <p className="muted">To change it, open any card and choose “Use as my picture”. The card’s art becomes your avatar.</p>
+            {user.avatar ? <button className="btn small" onClick={removeAvatar}>Remove</button> : <p className="muted small">You haven’t picked one yet.</p>}
+          </div>
+        </div>
+      </section>
+
+      <section className="panel">
+        <h2>Password</h2>
+        <p className="muted">{user.has_password ? 'Change the password you use to sign in.' : 'You sign in with Google. You can also set a password if you’d like to sign in with your email.'}</p>
+        <form onSubmit={e => { e.preventDefault(); savePassword(); }}>
+          {user.has_password && <label className="field"><span>Current password</span><input type="password" value={cur} onChange={e => setCur(e.target.value)} autoComplete="current-password" /></label>}
+          <label className="field"><span>New password (at least 8 characters)</span><input type="password" value={pw} onChange={e => setPw(e.target.value)} autoComplete="new-password" /></label>
+          <label className="field"><span>New password again</span><input type="password" value={pw2} onChange={e => setPw2(e.target.value)} autoComplete="new-password" /></label>
+          {pwErr && <p className="form-error" role="alert">{pwErr}</p>}
+          <div className="row-end"><button className="btn primary" disabled={pwBusy}>{pwBusy ? 'Saving…' : user.has_password ? 'Change password' : 'Set password'}</button></div>
+        </form>
+      </section>
+
+      <section className="panel danger-zone">
+        <h2>Delete account</h2>
+        <p className="muted">This permanently removes your account, your decks and your comments. It can’t be undone.</p>
+        <button className="btn danger" onClick={() => setDel(true)}>Delete my account…</button>
+      </section>
+
+      {del && <DeleteModal name={user.username || user.email || ''} onClose={() => setDel(false)} onDone={() => { setUser(null); toast('Your account was deleted'); navigate('/'); }} />}
+    </div>
+  );
+}
+
+function DeleteModal({ name, onClose, onDone }: { name: string; onClose: () => void; onDone: () => void }) {
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const go = async () => {
+    setBusy(true); setErr('');
+    try { await api.deleteAccount(); onDone(); } catch (e: any) { setErr(e.message); setBusy(false); }
+  };
+  return (
+    <Modal title="Delete your account?" onClose={onClose}>
+      <form onSubmit={e => { e.preventDefault(); if (typed === name) go(); }}>
+        <p>This can’t be undone. To confirm, type <b>{name}</b> below.</p>
+        <label className="field"><span>Type “{name}”</span><input value={typed} onChange={e => setTyped(e.target.value)} autoComplete="off" autoCapitalize="none" /></label>
+        {err && <p className="form-error" role="alert">{err}</p>}
+        <div className="row-end">
+          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+          <button className="btn danger" disabled={busy || typed !== name}>{busy ? 'Deleting…' : 'Delete forever'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

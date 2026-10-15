@@ -1,0 +1,56 @@
+/* Tournament, profile, login, settings and admin pages (on top of styles.css). */
+
+.tabs-scroll { overflow-x: auto; border-bottom: 1px solid var(--line); margin-bottom: 14px; -webkit-overflow-scrolling: touch; }
+.tabs-scroll .tabs { min-width: max-content; flex-wrap: nowrap; }
+.tabs-scroll .tabs button { white-space: nowrap; }
+
+.tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+.data-table { min-width: 30rem; }
+.data-table td.name { font-weight: 600; }
+.data-table td, .data-table th { padding: .5em .6em; }
+
+.card-name { cursor: help; border-bottom: 1px dotted var(--faint); }
+
+.share { display: flex; align-items: center; gap: .5em; min-width: 7.5rem; }
+.share-bar { flex: 1; height: .5rem; background: var(--bg2); border-radius: 99px; overflow: hidden; min-width: 3rem; }
+.share-bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.share b { min-width: 3.4em; text-align: right; font-variant-numeric: tabular-nums; }
+
+.delta { font-weight: 700; font-variant-numeric: tabular-nums; }
+.delta.up { color: var(--ok); }
+.delta.down { color: var(--bad); }
+
+.breakouts { margin-top: 28px; }
+.breakout-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 14px; align-items: start; }
+.breakout-grid .panel { margin: 0; min-width: 0; }
+
+.plain-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .7em; }
+.plain-list li { overflow-wrap: anywhere; }
+
+.arch-summary { display: flex; flex-wrap: wrap; gap: 20px 32px; align-items: center; }
+.big-stat { font-size: 1.8em; font-weight: 800; line-height: 1.1; }
+.sparkline { display: block; width: 100%; max-width: 15rem; height: 3rem; color: var(--accent); }
+.arch-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: 14px; align-items: start; margin-bottom: 14px; }
+.arch-cards .panel { margin: 0; min-width: 0; }
+.arch-cards .data-table { min-width: 0; }
+
+.event-card .panel-head { flex-wrap: wrap; }
+.event-card h3 { font-size: 1.05em; margin: 0; }
+.event-deck { display: flex; flex-wrap: wrap; gap: .3em .6em; align-items: baseline; }
+.event-deck .finish { font-weight: 700; min-width: 4.2em; }
+h2 + .panel, .page > h2 { margin-top: 0; }
+.page > h2 { margin: 24px 0 10px; }
+
+.list-byline { margin: 0; overflow-wrap: anywhere; }
+.list-actions .grow { flex: 1; }
+.list-total { margin-bottom: 12px; }
+
+.profile-bio { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+
+.danger-zone { border-color: var(--bad); }
+.panel textarea { width: 100%; }
+.admin-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 10px; margin-bottom: 14px; }
+.admin-tile { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.admin-tile b { font-size: 1.6em; line-height: 1.1; }
+.report-actions { margin-top: 8px; flex-wrap: wrap; }
+.au-email { overflow-wrap: anywhere; }

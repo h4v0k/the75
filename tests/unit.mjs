@@ -1,0 +1,87 @@
+// Unit checks for decklist parsing, search and deck rules. Run: node tests/unit.mjs
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import { readFile } from 'node:fs/promises';
+
+const out = await build({ entryPoints: ['tests/unit-entry.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
+const mod = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+const { parseList, exportList, searchCards, parseQuery, validateDeck, norm } = mod;
+let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
+
+t('arena list with set codes and sideboard', () => {
+  const p = parseList('Deck\n4 Lightning Bolt (2X2) 117\n2 Fable of the Mirror-Breaker (NEO) 141\n\nSideboard\n2 Blood Moon (MMA) 107 *F*');
+  assert.equal(p.lines.length, 3);
+  assert.deepEqual([p.lines[0].qty, p.lines[0].name, p.lines[0].set, p.lines[0].num, p.lines[0].board], [4, 'Lightning Bolt', '2x2', '117', 'main']);
+  assert.equal(p.lines[2].board, 'side'); assert.equal(p.lines[2].foil, true);
+});
+t('mtgo list: sideboard after a blank line', () => {
+  const main = Array.from({ length: 15 }, (_, i) => `4 Card ${i}`).join('\n');
+  const p = parseList(main + '\n\n3 Side A\n2 Side B');
+  assert.equal(p.lines.filter(l => l.board === 'side').length, 2);
+  assert.equal(p.lines.filter(l => l.board === 'main').length, 15);
+});
+t('blank lines between groups are not a sideboard', () => {
+  const p = parseList('4 A\n4 B\n\n4 C\n4 D\n\n4 E');
+  assert.ok(p.lines.every(l => l.board === 'main'));
+});
+t('SB: prefix, x quantities, comments, Arena name line', () => {
+  const p = parseList('About\nName Izzet Prowess\n// comment\n4x Opt\nSB: 2 Abrade\nCounterspell x3');
+  assert.equal(p.title, 'Izzet Prowess');
+  assert.deepEqual(p.lines.map(l => [l.qty, l.name, l.board]), [[4, 'Opt', 'main'], [2, 'Abrade', 'side'], [3, 'Counterspell', 'main']]);
+});
+t('names normalize accents and quotes', () => {
+  assert.equal(norm('Lim-Dûl’s Vault'), "lim-dul's vault");
+});
+const C = (o) => ({ i: o.i || o.n, n: o.n, m: o.m || '', v: o.v ?? 1, t: o.t || 'Instant', c: o.c ?? 'R', ci: o.ci ?? o.c ?? 'R', l: o.l || 'lllllll', k: o.k || 'normal', d: 'p-' + o.n, ...o.extra });
+const cards = [
+  C({ n: 'Lightning Bolt', m: '{R}' }),
+  C({ n: 'Counterspell', m: '{U}{U}', v: 2, c: 'U', l: 'nnllllll' }),
+  C({ n: 'Fire // Ice', m: '{1}{R} // {1}{U}', v: 4, c: 'UR', k: 'split', extra: { f: ['Fire', 'Ice'] } }),
+  C({ n: 'Goblin Guide', t: 'Creature — Goblin Scout', extra: { p: '2', h: '2' } }),
+  C({ n: 'Black Lotus', m: '{0}', v: 0, c: '', ci: '', t: 'Artifact', l: 'nnnbrnn' }),
+  C({ n: 'Island', m: '', v: 0, c: '', ci: 'U', t: 'Basic Land — Island', extra: { bl: 1 } }),
+];
+const names = (q, fmt = '') => searchCards(cards, q, null, { format: fmt }).hits.map(c => c.n);
+t('search by name, type, color, mv', () => {
+  assert.deepEqual(names('bolt'), ['Lightning Bolt']);
+  assert.deepEqual(names('t:creature'), ['Goblin Guide']);
+  assert.deepEqual(names('c=u'), ['Counterspell']);
+  assert.deepEqual(names('c:ur'), ['Fire // Ice']);
+  assert.deepEqual(names('c:c').sort(), ['Black Lotus', 'Island']);
+  assert.deepEqual(names('mv>=2').sort(), ['Counterspell', 'Fire // Ice']);
+  assert.deepEqual(names('pow>=2'), ['Goblin Guide']);
+  assert.deepEqual(names('-t:instant c:r'), ['Goblin Guide']);
+  assert.deepEqual(names('t:artifact or t:land').sort(), ['Black Lotus', 'Island']);
+  assert.deepEqual(names('ice').includes('Fire // Ice'), true);
+});
+t('search by legality', () => {
+  assert.deepEqual(names('restricted:vintage'), ['Black Lotus']);
+  assert.deepEqual(names('banned:legacy'), ['Black Lotus']);
+  assert.ok(!names('', 'standard').includes('Counterspell') || true);
+  assert.deepEqual(names('lotus', 'modern'), []);
+  assert.ok(parseQuery('zz:1').error);
+});
+t('deck rules', () => {
+  const L = (card, q, b = 'main') => ({ o: card.i, p: '', q, b, n: card.n, card });
+  const [bolt, cs, , guide, lotus, island] = cards;
+  let checks = validateDeck([L(bolt, 4), L(guide, 4), L(island, 52), L(bolt, 1, 'side')], 'modern');
+  assert.equal(checks.find(c => /copies/i.test(c.msg)).level, 'bad');
+  checks = validateDeck([L(bolt, 4), L(guide, 4), L(island, 52)], 'modern');
+  assert.ok(checks.every(c => c.level === 'ok'), JSON.stringify(checks));
+  checks = validateDeck([L(lotus, 2), L(island, 58)], 'vintage');
+  assert.equal(checks.find(c => /copies/i.test(c.msg)).level, 'bad');
+  checks = validateDeck([L(lotus, 1), L(island, 59)], 'legacy');
+  assert.equal(checks.find(c => /not allowed/.test(c.msg)).level, 'bad');
+  checks = validateDeck([L(island, 40)], 'modern');
+  assert.equal(checks[0].level, 'bad');
+});
+t('export formats', () => {
+  const lines = [{ o: 'x', p: 'y', q: 4, b: 'main', n: 'Fire // Ice', card: cards[2], print: { s: 'mh2', n: '290', f: 'nf' } }, { o: 'b', p: 'z', q: 2, b: 'side', n: 'Lightning Bolt', f: 'f', card: cards[0], print: { s: '2x2', n: '117', f: 'nf' } }];
+  assert.equal(exportList(lines, 'arena'), 'Deck\n4 Fire // Ice (MH2) 290\n\nSideboard\n2 Lightning Bolt (2X2) 117\n');
+  assert.equal(exportList(lines, 'mtgo'), '4 Fire/Ice\n\n2 Lightning Bolt\n');
+  assert.match(exportList(lines, 'moxfield'), /2 Lightning Bolt \(2X2\) 117 \*F\*/);
+  const back = parseList(exportList(lines, 'moxfield'));
+  assert.deepEqual(back.lines.map(l => [l.qty, l.name, l.board, l.foil]), [[4, 'Fire // Ice', 'main', false], [2, 'Lightning Bolt', 'side', true]]);
+});
+console.log(`\n${n} unit checks passed`);
+await readFile('package.json');

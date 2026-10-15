@@ -1,0 +1,100 @@
+// For admins: site numbers, new sign-ups and the issue reports people send in.
+import { useState } from 'react';
+import { Avatar, Empty, ErrorBox, Icon, Segmented, Spinner, Tag, useAsync } from '../components/ui';
+import { Link } from '../router';
+import { toast, useAuth } from '../state';
+import * as api from '../lib/api';
+import { ago, fmtDate } from '../lib/cards';
+
+type Status = 'new' | 'done' | 'ignored';
+type Filter = Status | 'all';
+
+export function AdminPage() {
+  const { user } = useAuth();
+  if (!user?.is_admin) return <div className="wrap page"><Empty title="Admins only" icon="shield" /></div>;
+  return (
+    <div className="wrap page">
+      <div className="page-head"><h1>Admin</h1></div>
+      <StatsPanel />
+      <ReportsPanel />
+    </div>
+  );
+}
+
+function StatsPanel() {
+  const s = useAsync(() => api.adminStats(), []);
+  if (s.loading) return <Spinner />;
+  if (s.error) return <ErrorBox error={s.error} onRetry={s.reload} />;
+  const d = s.data!;
+  const tiles: [string, number][] = [['Members', d.users], ['Decks', d.decks], ['Public decks', d.public_decks], ['Comments', d.comments], ['Open reports', d.open_reports]];
+  return (
+    <>
+      <div className="admin-tiles">
+        {tiles.map(([label, n]) => <div key={label} className="admin-tile"><b>{n.toLocaleString()}</b><span className="muted small">{label}</span></div>)}
+      </div>
+      <section className="panel">
+        <div className="panel-head"><h2>Recent sign-ups</h2><button className="btn small" onClick={s.reload}><Icon name="refresh" size={14} />Refresh</button></div>
+        {!d.recent_users?.length ? <p className="muted">Nobody yet.</p> : (
+          <ul className="admin-users">
+            {d.recent_users.map((u, i) => (
+              <li key={`${u.email}-${i}`}>
+                <Avatar name={u.username || u.email} size={32} />
+                <div className="grow">
+                  <div>{u.username ? <Link to={`/users/${u.username}`}>{u.username}</Link> : <span className="muted">No username yet</span>}</div>
+                  <div className="muted small au-email">{u.email} · joined {fmtDate(u.created_at)}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}
+
+const TONE: Record<string, '' | 'ok' | 'warn' | 'info'> = { new: 'info', done: 'ok', ignored: '' };
+
+function ReportsPanel() {
+  const r = useAsync(() => api.reports(), []);
+  const [filter, setFilter] = useState<Filter>('new');
+  const [busy, setBusy] = useState<number | null>(null);
+  const mark = async (id: number, status: Status) => {
+    setBusy(id);
+    try { await api.setReport(id, status); r.reload(); } catch (e: any) { toast(e.message, 'bad'); }
+    finally { setBusy(null); }
+  };
+  const all = r.data || [];
+  const list = filter === 'all' ? all : all.filter(x => x.status === filter);
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Reports {r.data && <span className="muted">({all.filter(x => x.status === 'new').length} new)</span>}</h2>
+        <button className="btn small" onClick={r.reload}><Icon name="refresh" size={14} />Refresh</button>
+      </div>
+      <div className="filters">
+        <Segmented<Filter> label="Report status" value={filter} onChange={setFilter}
+          options={[{ value: 'new', label: 'New' }, { value: 'done', label: 'Done' }, { value: 'ignored', label: 'Ignored' }, { value: 'all', label: 'All' }]} />
+      </div>
+      {r.loading ? <Spinner /> : r.error ? <ErrorBox error={r.error} onRetry={r.reload} /> : !list.length ? <p className="muted">No {filter === 'all' ? '' : filter + ' '}reports.</p> : (
+        <ul className="report-list">
+          {list.map(x => (
+            <li key={x.id} className={x.status === 'new' ? '' : 'done'}>
+              <div className="muted small">#{x.id} · {ago(x.created_at)} · <Tag tone={TONE[x.status] ?? ''}>{x.status}</Tag>{x.username ? <> · from {x.username}</> : null}</div>
+              <p className="report-msg">{x.message}</p>
+              <div className="small report-meta">
+                {x.email ? <a href={`mailto:${x.email}`}>{x.email}</a> : <span className="muted">no email</span>}
+                {x.page && (/^(\/(?!\/)|https?:\/\/)/.test(x.page) ? <> · <a href={x.page}>{x.page}</a></> : <> · {x.page}</>)}
+              </div>
+              {x.agent && <div className="muted small report-meta">{x.agent}</div>}
+              <div className="row-gap report-actions">
+                {x.status !== 'done' && <button className="btn small" disabled={busy === x.id} onClick={() => mark(x.id, 'done')}><Icon name="check" size={14} />Mark done</button>}
+                {x.status !== 'ignored' && <button className="btn small" disabled={busy === x.id} onClick={() => mark(x.id, 'ignored')}>Ignore</button>}
+                {x.status !== 'new' && <button className="btn small" disabled={busy === x.id} onClick={() => mark(x.id, 'new')}>Mark new</button>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

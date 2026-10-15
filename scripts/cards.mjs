@@ -1,0 +1,237 @@
+// Builds the card database the site ships with, from Scryfall's daily bulk file.
+//
+//   node scripts/cards.mjs                 download from Scryfall and write data-build/
+//   node scripts/cards.mjs --file x.json   use a local copy of the bulk file instead
+//
+// Output (data-build/, copied into dist/data/<version>/ by build.mjs):
+//   core.json        one row per card (oracle): name, cost, type, colors, legality, default printing
+//   text.json        rules text, power/toughness, loyalty and faces, loaded only when needed
+//   sets.json        set code -> name, type, date, icon
+//   p/<xx>.json      every printing, grouped by the first two hex digits of the card's oracle id
+//   meta.json        when the data was made and how big it is
+import { createReadStream, existsSync } from 'node:fs';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { Readable } from 'node:stream';
+import { createInterface } from 'node:readline';
+
+const OUT = 'data-build';
+const UA = { 'User-Agent': 'the75/1.0 (deck builder; https://github.com/h4v0k/the75)', Accept: 'application/json' };
+
+// The 75-card formats the site covers, in the order of the legality string.
+export const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'];
+const LEGAL_CODE = { legal: 'l', banned: 'b', restricted: 'r', not_legal: 'n' };
+
+const SKIP_LAYOUT = new Set(['token', 'double_faced_token', 'emblem', 'art_series', 'vanguard', 'planar', 'scheme', 'augment', 'host', 'reversible_card_token']);
+const SKIP_SET_TYPE = new Set(['token', 'memorabilia', 'minigame', 'alchemy', 'treasure_chest', 'vanguard']);
+// Sets where the "usual" printing of a card lives, used to pick each card's default art.
+const MAIN_SET_TYPE = new Set(['core', 'expansion', 'masters', 'draft_innovation', 'starter', 'commander', 'eternal']);
+const RARITY = { common: 'c', uncommon: 'u', rare: 'r', mythic: 'm', special: 's', bonus: 'b' };
+
+const num = v => (v == null || v === '' ? null : Number(v));
+const hasImage = c => !!(c.image_uris || c.card_faces?.some(f => f.image_uris));
+
+/** One printing, as stored in p/<xx>.json. Keys are short because there are ~100k of these. */
+export function printing(c) {
+  const flags = [];
+  if (c.promo) flags.push('promo');
+  if (c.full_art) flags.push('fullart');
+  if (c.border_color === 'borderless') flags.push('borderless');
+  for (const fx of c.frame_effects || []) if (['showcase', 'extendedart', 'etched', 'inverted', 'textless'].includes(fx)) flags.push(fx);
+  if (c.textless && !flags.includes('textless')) flags.push('textless');
+  if (c.frame === '1993' || c.frame === '1997') flags.push('oldframe');
+  if (c.promo_types?.includes('serialized')) flags.push('serialized');
+  const p = {
+    id: c.id,
+    s: c.set,
+    n: c.collector_number,
+    r: RARITY[c.rarity] || 's',
+    d: c.released_at,
+    a: c.artist || c.card_faces?.[0]?.artist || '',
+    f: (c.finishes || []).map(f => (f === 'nonfoil' ? 'n' : f === 'foil' ? 'f' : 'e')).join(''),
+  };
+  // The front image lives at cards.scryfall.io/<size>/front/<id[0]>/<id[1]>/<id>.jpg. Double-faced
+  // printings have a back image too; split and adventure cards don't.
+  if (!c.image_uris && c.card_faces?.[1]?.image_uris) p.b = 1;
+  if (flags.length) p.x = flags.join(' ');
+  if (c.prices?.usd) p.u = num(c.prices.usd);
+  if (c.prices?.usd_foil) p.uf = num(c.prices.usd_foil);
+  if (c.prices?.usd_etched) p.ue = num(c.prices.usd_etched);
+  if (c.prices?.tix) p.t = num(c.prices.tix);
+  if (c.tcgplayer_id) p.g = c.tcgplayer_id;
+  if (c.tcgplayer_etched_id) p.ge = c.tcgplayer_etched_id;
+  if (!hasImage(c)) p.ni = 1;
+  return p;
+}
+
+/** How good a printing is as the card's default picture: a normal-frame printing from a main set, newest first. */
+export function defaultScore(c) {
+  let s = 0;
+  if (MAIN_SET_TYPE.has(c.set_type)) s += 100;
+  if (!c.promo) s += 40;
+  if (c.border_color === 'black' || c.border_color === 'white') s += 20;
+  if (!(c.frame_effects || []).some(f => ['showcase', 'extendedart', 'etched', 'inverted'].includes(f))) s += 20;
+  if (!c.full_art) s += 10;
+  if (c.frame === '2015' || c.frame === 'future') s += 10;
+  if (c.prices?.usd) s += 5;
+  if (hasImage(c)) s += 200;
+  if (c.lang === 'en') s += 300;
+  return s;
+}
+
+const faceNames = c => (c.card_faces?.length ? c.card_faces.map(f => f.name) : [c.name]);
+
+/** The card-level (oracle) row. Uses the first printing seen; rules text is the same on every printing. */
+export function oracleRows(c) {
+  const faces = c.card_faces || [];
+  const front = faces[0] || c;
+  const colors = c.colors ?? [...new Set(faces.flatMap(f => f.colors || []))];
+  const core = {
+    i: c.oracle_id,
+    n: c.name,
+    m: c.mana_cost ?? faces.map(f => f.mana_cost).filter(Boolean).join(' // '),
+    v: c.cmc ?? 0,
+    t: c.type_line ?? faces.map(f => f.type_line).join(' // '),
+    c: (colors || []).join(''),
+    ci: (c.color_identity || []).join(''),
+    l: FORMATS.map(f => LEGAL_CODE[c.legalities?.[f]] || 'n').join(''),
+    k: c.layout,
+  };
+  if (faces.length > 1) core.f = faceNames(c);
+  // An "any number of copies" card (Relentless Rats, Seven Dwarves' "up to seven").
+  const text = (c.oracle_text ?? faces.map(f => f.oracle_text).join('\n')) || '';
+  const many = text.match(/A deck can have (any number|up to (\w+)) cards named/i);
+  if (many) core.q = many[1].toLowerCase() === 'any number' ? 999 : ({ seven: 7, nine: 9 }[many[2].toLowerCase()] || 4);
+  if (/^Basic\b/.test(front.type_line || c.type_line || '')) core.bl = 1;
+  if (c.reserved) core.rl = 1;
+  if (c.game_changer) core.gc = 1;
+  const tx = {};
+  if (faces.length > 1) {
+    tx.faces = faces.map(f => {
+      const o = { n: f.name, m: f.mana_cost || '', t: f.type_line || '', x: f.oracle_text || '' };
+      if (f.power != null) { o.p = f.power; o.h = f.toughness; }
+      if (f.loyalty != null) o.y = f.loyalty;
+      if (f.defense != null) o.df = f.defense;
+      return o;
+    });
+  } else {
+    tx.x = c.oracle_text || '';
+    if (c.power != null) { tx.p = c.power; tx.h = c.toughness; }
+    if (c.loyalty != null) tx.y = c.loyalty;
+    if (c.defense != null) tx.df = c.defense;
+  }
+  if (c.keywords?.length) tx.kw = c.keywords;
+  // Power and toughness also go in core so searches like pow>=4 don't need text.json.
+  const pt = faces.length > 1 ? faces[0] : c;
+  if (pt.power != null) { core.p = pt.power; core.h = pt.toughness; }
+  if (pt.loyalty != null) core.y = pt.loyalty;
+  return { core, text: tx };
+}
+
+export function keep(c) {
+  if (!c.oracle_id && !c.card_faces?.[0]?.oracle_id) return false;
+  if (c.digital) return false;
+  if (c.oversized) return false;
+  if (SKIP_LAYOUT.has(c.layout)) return false;
+  if (SKIP_SET_TYPE.has(c.set_type)) return false;
+  if (c.set_type === 'funny' && !FORMATS.some(f => c.legalities?.[f] && c.legalities[f] !== 'not_legal')) return false;
+  if (!FORMATS.some(f => c.legalities?.[f] && c.legalities[f] !== 'not_legal')) return false;
+  return true;
+}
+
+async function* lines(src) {
+  const rl = createInterface({ input: src, crlfDelay: Infinity });
+  for await (const line of rl) yield line;
+}
+
+/** Each card in Scryfall's bulk file sits on its own line inside one big JSON array. */
+async function* cardsFrom(src) {
+  let buf = '';
+  for await (let line of lines(src)) {
+    line = line.trim();
+    if (!line || line === '[' || line === ']') continue;
+    if (line.endsWith(',')) line = line.slice(0, -1);
+    try { yield JSON.parse(buf + line); buf = ''; }
+    catch { buf += line; if (buf.length > 5e6) throw new Error('bulk file is not one card per line'); }
+  }
+}
+
+async function openBulk() {
+  const i = process.argv.indexOf('--file');
+  if (i > 0) return { stream: createReadStream(process.argv[i + 1]), updated: new Date().toISOString() };
+  const meta = await (await fetch('https://api.scryfall.com/bulk-data/default-cards', { headers: UA })).json();
+  if (!meta.download_uri) throw new Error('Scryfall bulk-data lookup failed: ' + JSON.stringify(meta).slice(0, 200));
+  console.log(`downloading ${meta.download_uri} (${(meta.size / 1e6).toFixed(0)} MB, updated ${meta.updated_at})`);
+  const res = await fetch(meta.download_uri, { headers: UA });
+  if (!res.ok) throw new Error(`bulk download failed: ${res.status}`);
+  return { stream: Readable.fromWeb(res.body), updated: meta.updated_at };
+}
+
+async function loadSets() {
+  if (process.argv.includes('--file')) return null;
+  const res = await fetch('https://api.scryfall.com/sets', { headers: UA });
+  if (!res.ok) throw new Error(`sets lookup failed: ${res.status}`);
+  return (await res.json()).data;
+}
+
+export async function run() {
+  const t0 = Date.now();
+  // Cloudflare's build may run the build twice (its build step, then wrangler's); don't download twice.
+  if (!process.argv.includes('--file') && !process.argv.includes('--force') && existsSync(`${OUT}/meta.json`)) {
+    const { readFile } = await import('node:fs/promises');
+    const built = JSON.parse(await readFile(`${OUT}/meta.json`, 'utf8')).built;
+    if (Date.now() - new Date(built).getTime() < 30 * 60e3 && (process.env.CI || process.env.WORKERS_CI)) { console.log(`cards: reusing ${OUT}/ from ${built}`); return; }
+  }
+  const { stream, updated } = await openBulk();
+  const core = new Map(), text = {}, best = new Map(), prints = new Map(), usedSets = new Map();
+  let seen = 0, kept = 0;
+  for await (const c of cardsFrom(stream)) {
+    seen++;
+    if (!keep(c)) continue;
+    kept++;
+    const oid = c.oracle_id || c.card_faces[0].oracle_id;
+    if (!core.has(oid)) { const r = oracleRows({ ...c, oracle_id: oid }); core.set(oid, r.core); text[oid] = r.text; }
+    const sc = defaultScore(c);
+    const b = best.get(oid);
+    if (!b || sc > b.sc || (sc === b.sc && c.released_at > b.d)) best.set(oid, { sc, id: c.id, d: c.released_at });
+    if (!prints.has(oid)) prints.set(oid, []);
+    prints.get(oid).push(printing(c));
+    if (!usedSets.has(c.set)) usedSets.set(c.set, { n: c.set_name, t: c.set_type, d: c.released_at });
+  }
+  if (kept < (process.argv.includes("--file") ? 1 : 1000)) throw new Error(`only ${kept} cards kept out of ${seen}; refusing to ship a broken card database`);
+  for (const [oid, row] of core) row.d = best.get(oid).id;
+
+  await rm(OUT, { recursive: true, force: true });
+  await mkdir(`${OUT}/p`, { recursive: true });
+  const rows = [...core.values()].sort((a, b) => a.n.localeCompare(b.n));
+  await writeFile(`${OUT}/core.json`, JSON.stringify(rows));
+  await writeFile(`${OUT}/text.json`, JSON.stringify(text));
+
+  const shards = new Map();
+  for (const [oid, list] of prints) {
+    list.sort((a, b) => (b.d || '').localeCompare(a.d || '') || a.s.localeCompare(b.s) || a.n.localeCompare(b.n, undefined, { numeric: true }));
+    const k = oid.slice(0, 2);
+    if (!shards.has(k)) shards.set(k, {});
+    shards.get(k)[oid] = list;
+  }
+  for (const [k, v] of shards) await writeFile(`${OUT}/p/${k}.json`, JSON.stringify(v));
+
+  const all = await loadSets().catch(e => { console.warn('sets: ' + e.message); return null; });
+  const sets = {};
+  for (const [code, s] of usedSets) {
+    const full = all?.find(x => x.code === code);
+    sets[code] = { n: full?.name || s.n, t: full?.set_type || s.t, d: full?.released_at || s.d, ...(full?.icon_svg_uri ? { i: full.icon_svg_uri.replace(/^https:\/\/svgs\.scryfall\.io\/sets\//, '').replace(/\?.*$/, '') } : {}) };
+  }
+  await writeFile(`${OUT}/sets.json`, JSON.stringify(sets));
+  const printCount = [...prints.values()].reduce((n, l) => n + l.length, 0);
+  const meta = { updated, built: new Date().toISOString(), cards: rows.length, printings: printCount, sets: usedSets.size, formats: FORMATS };
+  await writeFile(`${OUT}/meta.json`, JSON.stringify(meta));
+  console.log(`cards: ${rows.length} cards, ${printCount} printings, ${usedSets.size} sets from ${seen} rows in ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  // Local builds without network keep the last data-build/ instead of failing.
+  run().catch(async e => {
+    if (existsSync(`${OUT}/core.json`) && !process.env.CI && !process.env.WORKERS_CI) { console.warn(`cards: ${e.message}; keeping the existing ${OUT}/`); return; }
+    console.error(e); process.exit(1);
+  });
+}

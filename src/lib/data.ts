@@ -1,0 +1,84 @@
+// The card database: shipped as static JSON with the site (see scripts/cards.mjs), loaded on demand
+// and kept in memory. Browsers cache the files for good because each day's data has its own folder.
+import type { Card, CardText, Printing, SetInfo } from './types';
+
+declare global { interface Window { __T75_DATA__?: string } }
+const VER = (typeof window !== 'undefined' && window.__T75_DATA__ && window.__T75_DATA__ !== '%DATA%' ? window.__T75_DATA__ : 'none');
+const base = () => `/data/v/${VER}`;
+
+async function getJson<T>(path: string): Promise<T> {
+  const res = await fetch(`${base()}/${path}`);
+  if (!res.ok) throw new Error(res.status === 404 ? 'The card database is updating. Reload in a minute.' : `Couldn't load card data (${res.status})`);
+  return res.json();
+}
+
+export type Db = {
+  cards: Card[];
+  byId: Map<string, Card>;
+  byName: Map<string, Card>;
+  sets: Record<string, SetInfo>;
+  meta: { updated: string; built: string; cards: number; printings: number };
+};
+
+/** Lowercase, no accents, straight quotes, single spaces: how names are compared. */
+export const norm = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[’‘`]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
+
+let dbP: Promise<Db> | null = null;
+let dbNow: Db | null = null;
+export const dbReady = () => dbNow;
+export function loadDb(): Promise<Db> {
+  if (!dbP) dbP = (async () => {
+    const [cards, sets, meta] = await Promise.all([getJson<Card[]>('core.json'), getJson<Record<string, SetInfo>>('sets.json'), getJson<Db['meta']>('meta.json')]);
+    const byId = new Map<string, Card>(), byName = new Map<string, Card>();
+    for (const c of cards) {
+      byId.set(c.i, c);
+      const keys = [c.n, c.n.replace(/ \/\/ /g, '/'), c.n.replace(/ \/\/ /g, ' / ')];
+      // Decklists usually name double-faced cards by the front face only.
+      if (c.f && c.k !== 'split') keys.push(c.f[0]);
+      else if (c.f && c.k === 'split' && c.f.length === 2) keys.push(`${c.f[0]}/${c.f[1]}`);
+      for (const k of keys) { const n = norm(k); if (!byName.has(n)) byName.set(n, c); }
+    }
+    // A front face that's also its own card name (rare) keeps the card of that exact name.
+    for (const c of cards) byName.set(norm(c.n), c);
+    dbNow = { cards, byId, byName, sets, meta };
+    return dbNow;
+  })().catch(e => { dbP = null; throw e; });
+  return dbP;
+}
+
+export function findCard(db: Db, name: string): Card | undefined {
+  const n = norm(name);
+  return db.byName.get(n) || db.byName.get(n.replace(/\s*\/\/?\s*/g, ' // ')) || db.byName.get(n.replace(/ \(.*\)$/, ''));
+}
+
+let textP: Promise<Record<string, CardText>> | null = null;
+export const loadText = () => (textP ||= getJson<Record<string, CardText>>('text.json').catch(e => { textP = null; throw e; }));
+export async function cardText(oid: string): Promise<CardText | undefined> { return (await loadText())[oid]; }
+
+const shards = new Map<string, Promise<Record<string, Printing[]>>>();
+const shard = (k: string) => {
+  if (!shards.has(k)) shards.set(k, getJson<Record<string, Printing[]>>(`p/${k}.json`).catch(e => { shards.delete(k); throw e; }));
+  return shards.get(k)!;
+};
+/** Every printing of a card, newest first. */
+export async function printingsOf(oid: string): Promise<Printing[]> { return (await shard(oid.slice(0, 2)))[oid] || []; }
+/** Printings for many cards at once (one request per shard). */
+export async function printingsFor(oids: string[]): Promise<Map<string, Printing[]>> {
+  const keys = [...new Set(oids.map(o => o.slice(0, 2)))];
+  const got = await Promise.all(keys.map(k => shard(k)));
+  const out = new Map<string, Printing[]>();
+  for (const s of got) for (const o of oids) if (s[o]) out.set(o, s[o]);
+  return out;
+}
+export async function findPrinting(oid: string, pid: string): Promise<Printing | undefined> {
+  return (await printingsOf(oid)).find(p => p.id === pid);
+}
+
+/* ---------------- images ---------------- */
+export type ImgSize = 'small' | 'normal' | 'large' | 'art_crop' | 'png';
+export function imgUrl(pid: string | undefined, size: ImgSize = 'normal', back = false): string {
+  if (!pid || !/^[0-9a-f]{8}-/.test(pid)) return '';
+  const ext = size === 'png' ? 'png' : 'jpg';
+  return `https://cards.scryfall.io/${size}/${back ? 'back' : 'front'}/${pid[0]}/${pid[1]}/${pid}.${ext}`;
+}
+export const setIcon = (code: string, sets?: Record<string, SetInfo>) => `https://svgs.scryfall.io/sets/${(sets?.[code]?.i || code + '.svg')}`;

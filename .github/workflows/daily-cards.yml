@@ -1,0 +1,25 @@
+# Once a day, records the date in data-stamp.txt and pushes it. The push makes Cloudflare rebuild the site,
+# and every build downloads that day's Scryfall card data, so prices and legality stay current.
+name: Daily card data
+on:
+  schedule:
+    - cron: '23 10 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: daily-cards
+jobs:
+  stamp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Record today's date
+        run: |
+          date -u +%Y-%m-%d > data-stamp.txt
+          git config user.name "the75 bot"
+          git config user.email "the75-bot@users.noreply.github.com"
+          git add data-stamp.txt
+          git diff --cached --quiet && exit 0
+          git commit -m "Daily card data refresh"
+          git push
