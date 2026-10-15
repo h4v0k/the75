@@ -52,10 +52,35 @@ function TableWrap({ children }: { children: ReactNode }) {
   return <div className="tbl-wrap"><table className="data-table">{children}</table></div>;
 }
 
-function Delta({ value }: { value: number }) {
+/** Stock-ticker style change: ▲ +1.2 pp in green, ▼ −0.8 pp in red (percentage points vs the period before). */
+function Delta({ value }: { value: number | null | undefined }) {
+  if (value == null || !isFinite(value)) return <span className="trend flat">—</span>;
   const pts = value * 100;
-  if (Math.abs(pts) < 0.05) return <span className="muted">0.0</span>;
-  return <span className={pts > 0 ? 'delta up' : 'delta down'}>{pts > 0 ? '+' : ''}{pts.toFixed(1)}</span>;
+  if (Math.abs(pts) < 0.05) return <span className="trend flat" aria-label="no change">▶ 0.0 pp</span>;
+  const up = pts > 0;
+  return <span className={`trend ${up ? 'up' : 'down'}`} aria-label={`${up ? 'up' : 'down'} ${Math.abs(pts).toFixed(1)} percentage points`}>{up ? '▲ +' : '▼ −'}{Math.abs(pts).toFixed(1)} pp</span>;
+}
+
+/** A scrolling band of the top decks, like a stock ticker. Pauses on hover or touch; holds still if the phone asks for less motion. */
+function Ticker({ rows }: { rows: ms.ArchShare[] }) {
+  const items = rows.filter(r => r.id != null).slice(0, 16);
+  if (items.length < 3) return null;
+  const strip = (hidden: boolean) => (
+    <div className="ticker-strip" aria-hidden={hidden || undefined}>
+      {items.map(r => (
+        <Link key={r.id} to={`/meta/archetype/${r.id}`} className="tick" tabIndex={hidden ? -1 : undefined}>
+          <span className="tick-name">{r.name}</span>
+          <span className="tick-share">{ms.pct(r.share)}</span>
+          <Delta value={r.delta} />
+        </Link>
+      ))}
+    </div>
+  );
+  return (
+    <div className="ticker" role="region" aria-label="Top decks and their change">
+      <div className="ticker-track" style={{ ['--dur' as any]: `${Math.max(30, items.length * 5)}s` }}>{strip(false)}{strip(true)}</div>
+    </div>
+  );
 }
 
 function Sparkline({ points }: { points: { week: string; share: number }[] }) {
@@ -72,6 +97,21 @@ function Sparkline({ points }: { points: { week: string; share: number }[] }) {
       <circle cx={x(points.length - 1)} cy={y(last.share)} r="3" fill="currentColor" />
     </svg>
   );
+}
+
+/** The biggest gainers and losers, side by side. */
+function MoversRow({ rows }: { rows: ms.ArchShare[] }) {
+  const named = rows.filter(r => r.id != null && r.delta != null && isFinite(r.delta) && r.count >= 3);
+  const up = [...named].sort((a, b) => b.delta - a.delta).filter(r => r.delta > 0.0005).slice(0, 3);
+  const down = [...named].sort((a, b) => a.delta - b.delta).filter(r => r.delta < -0.0005).slice(0, 3);
+  if (!up.length && !down.length) return null;
+  const col = (title: string, list: ms.ArchShare[]) => (
+    <div className="movers-col">
+      <h3>{title}</h3>
+      {list.length ? <ol>{list.map(r => <li key={r.id}><Link to={`/meta/archetype/${r.id}`}>{r.name}</Link><span className="mv-right"><span className="muted">{ms.pct(r.share)}</span> <Delta value={r.delta} /></span></li>)}</ol> : <p className="muted small">None this period.</p>}
+    </div>
+  );
+  return <section className="panel movers">{col('Biggest gainers', up)}{col('Biggest drops', down)}</section>;
 }
 
 /* ---------------- /meta ---------------- */
@@ -105,29 +145,41 @@ export function MetaPage() {
       {m.loading ? <Spinner /> : m.error ? <ErrorBox error={m.error} onRetry={m.reload} /> : !m.data || !snap || !rows.length ? (
         <Empty title={`No ${FORMAT_LABEL[format]} results yet`} icon="info"><p className="muted">Nothing has been reported for this format and filter lately. Try a longer window or another source.</p></Empty>
       ) : (
-        <section className="panel">
-          <div className="panel-head">
-            <h2>{FORMAT_LABEL[format]} archetypes</h2>
-            <span className="meta-stats">{snap.decks.toLocaleString()} decks · {snap.events.toLocaleString()} events</span>
-          </div>
-          <TableWrap>
-            <thead><tr><th>Archetype</th><th>Colors</th><th>Share</th><th className="num">Change</th><th className="num">Decks</th><th className="num">Top 8s</th><th className="num">Wins</th></tr></thead>
-            <tbody>
-              {rows.map((r, i) => (
-                <tr key={r.id ?? `other-${i}`}>
-                  <td className="name">{r.id != null ? <Link to={`/meta/archetype/${r.id}`}>{r.name}</Link> : <span className="muted">{r.name}</span>}</td>
-                  <td><ColorPips colors={r.colors} /></td>
-                  <td><span className="share"><span className="share-bar" aria-hidden="true"><i style={{ width: `${Math.max(2, (r.share / maxShare) * 100)}%` }} /></span><b>{ms.pct(r.share)}</b></span></td>
-                  <td className="num"><Delta value={r.delta} /></td>
-                  <td className="num">{r.count}</td>
-                  <td className="num">{r.top8}</td>
-                  <td className="num">{r.wins}</td>
-                </tr>
-              ))}
-            </tbody>
-          </TableWrap>
-          <p className="panel-foot">Change is in percentage points compared with the period before.</p>
-        </section>
+        <>
+          <Ticker rows={rows} />
+          <MoversRow rows={rows} />
+          <section className="panel">
+            <div className="panel-head">
+              <h2>{FORMAT_LABEL[format]} archetypes</h2>
+              <span className="meta-stats">{snap.decks.toLocaleString()} decks · {snap.events.toLocaleString()} events</span>
+            </div>
+            <div className="quote-rows">
+              {rows.map((r, i) => {
+                const body = (
+                  <>
+                    <div className="q-top">
+                      <span className="q-rank">{i + 1}</span>
+                      <ColorPips colors={r.colors} />
+                      <span className="q-name">{r.name}</span>
+                      <span className="q-share">{ms.pct(r.share)}</span>
+                    </div>
+                    <div className="q-bar" role="img" aria-label={`Share ${ms.pct(r.share)}`}><i style={{ width: `${Math.max(1.5, (r.share / maxShare) * 100)}%` }} /></div>
+                    <div className="q-stats">
+                      <Delta value={r.delta} />
+                      <span><small>Decks</small><b>{r.count}</b></span>
+                      <span><small>Top 8</small><b>{r.top8}</b></span>
+                      <span><small>1st</small><b>{r.wins}</b></span>
+                    </div>
+                  </>
+                );
+                return r.id != null
+                  ? <Link key={r.id} to={`/meta/archetype/${r.id}`} className="quote">{body}</Link>
+                  : <div key={`other-${i}`} className="quote other">{body}</div>;
+              })}
+            </div>
+            <p className="panel-foot">▲▼ is the change in metagame share, in percentage points, against the {win === '7' ? '7' : '30'} days before.</p>
+          </section>
+        </>
       )}
 
       <BreakoutsSection format={format} db={db} />
