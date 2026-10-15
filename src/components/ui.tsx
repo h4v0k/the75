@@ -250,3 +250,22 @@ export async function copyText(text: string) {
     let ok = false; try { ok = document.execCommand('copy'); } catch {} t.remove(); return ok;
   }
 }
+
+/* ---------------- brand ---------------- */
+/** The [the75] wordmark, set in live text so it stays crisp at any size. */
+export function Wordmark({ className = '' }: { className?: string }) {
+  return (
+    <span className={`wordmark ${className}`} aria-hidden="true">
+      <span className="wm-br">[</span><span className="wm-the">the</span><span className="wm-75">75</span><span className="wm-br">]</span>
+    </span>
+  );
+}
+
+/** "60 main · 15 side · 0 excuses" */
+export function Slogan({ className = '' }: { className?: string }) {
+  return (
+    <p className={`slogan ${className}`}>
+      <span><b>60</b> main</span><span><b>15</b> side</span><span><b className="wm-br">0</b> excuses</span>
+    </p>
+  );
+}

@@ -1,7 +1,7 @@
 import { Component, Suspense, lazy, useEffect, useState, type ErrorInfo, type ReactElement, type ReactNode } from 'react';
 import { AuthProvider, Toasts, toast, useAuth, useTheme } from './state';
 import { Link, match, navigate, useRoute } from './router';
-import { Avatar, HoverPreview, Icon, Menu, MenuItem, Modal, Spinner } from './components/ui';
+import { Avatar, HoverPreview, Icon, Menu, MenuItem, Modal, Slogan, Spinner, Wordmark } from './components/ui';
 import { NewDeckButton } from './components/NewDeck';
 import { GlobalSearch } from './components/GlobalSearch';
 import { ReportIssueButton, SupportButton } from './components/ReportIssue';
@@ -107,7 +107,7 @@ function TopBar() {
   return (
     <header className="topbar">
       <div className="topbar-inner wrap">
-        <Link to="/" className="brand" aria-label="the75 home"><span className="brand-mark" aria-hidden="true" /><span>the75</span></Link>
+        <Link to="/" className="brand" aria-label="the75 home"><Wordmark /></Link>
         <button className="icon-btn nav-toggle" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(o => !o)}><Icon name="list" /></button>
         <nav className={`nav ${open ? 'open' : ''}`} aria-label="Main">
           {nav.map(([to, label]) => <Link key={to} to={to} className={path === to || (to !== '/' && path.startsWith(to + '/')) ? 'active' : ''}>{label}</Link>)}
@@ -138,7 +138,7 @@ function Footer() {
   return (
     <footer className="foot">
       <div className="wrap foot-inner">
-        <div className="foot-top"><div><strong>the75</strong> · build, price and share 60-card Magic decks and sideboards.</div><div className="foot-links"><SupportButton /><ReportIssueButton /></div></div>
+        <div className="foot-top"><div className="foot-brand"><Wordmark /><Slogan /></div><div className="foot-links"><SupportButton /><ReportIssueButton /></div></div>
         <div className="muted">Card data and images from <a href="https://scryfall.com" target="_blank" rel="noopener noreferrer">Scryfall</a>, prices from TCGplayer via Scryfall, tournament results from MTGO, Melee and TopDeck.gg. Portions of the75 are unofficial Fan Content permitted under the Wizards of the Coast Fan Content Policy. The literal and graphical information presented on this site about Magic: The Gathering, including card images and mana symbols, is copyright Wizards of the Coast, LLC. the75 is not produced by or endorsed by Wizards of the Coast.</div>
       </div>
     </footer>
