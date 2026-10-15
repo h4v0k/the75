@@ -1,6 +1,7 @@
 // the75 Worker: the /api/* routes (accounts, decks, comments, reports) on Cloudflare D1.
 // Everything else is the static site, served straight from assets without running this code.
 import { MIGRATIONS } from './schema.js';
+import { ImportError, fetchDeck, listUserDecks, parseLink } from './importers.js';
 
 const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'];
 const SESSION_DAYS = 60;
@@ -382,6 +383,46 @@ async function api(req, env, ctx, url) {
     const cols = ['id', 'owner', ...Object.keys(d)];
     await env.DB.prepare(`INSERT INTO decks (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).bind(id, u.id, ...Object.values(d)).run();
     return json(await getDeck(env, id, u));
+  }
+  // Moving decks in from other deck builders (see importers.js and src/pages/Import.tsx).
+  if (p.startsWith('/api/import/')) {
+    const u = need();
+    try {
+      if (p === '/api/import/deck' && m === 'POST') {
+        const b = await readBody(req);
+        const link = parseLink(str(b.url, 500, 'Link'));
+        if (!link) fail(400, 'That isn’t a deck link we can read. Moxfield, Archidekt, MTGGoldfish, TappedOut, Scryfall and TCGplayer deck links work.');
+        await limit(env, `import:${u.id}`, 300, 3600);
+        return json({ deck: await fetchDeck(link, env) });
+      }
+      if (p === '/api/import/profile' && m === 'GET') {
+        await limit(env, `import-profile:${u.id}`, 30, 3600);
+        return json({ decks: await listUserDecks(url.searchParams.get('site') || '', url.searchParams.get('user') || '', env) });
+      }
+      if (p === '/api/import/config' && m === 'GET') return json({ moxfield: !!env.MOXFIELD_USER_AGENT });
+      if (p === '/api/import/sources' && m === 'GET') {
+        const rows = await env.DB.prepare("SELECT id, source FROM decks WHERE owner = ? AND source != ''").bind(u.id).all();
+        return json({ sources: Object.fromEntries(rows.results.map(r => [r.source, r.id])) });
+      }
+      if (p === '/api/import/save' && m === 'POST') {
+        // Several decks in one request, so moving a whole collection doesn't run into the one-deck-at-a-time limit.
+        if (!u.username) fail(400, 'Pick a username first');
+        const b = await readBody(req);
+        if (!Array.isArray(b.decks) || !b.decks.length || b.decks.length > 10) fail(400, 'Send 1 to 10 decks at a time');
+        await limit(env, `import-save:${u.id}`, 60, 86400);
+        const rows = b.decks.map(x => deckPatch({ name: 'Imported deck', format: 'modern', is_public: 0, ...(x && typeof x === 'object' ? x : {}) }));
+        const ids = rows.map(() => deckId());
+        await env.DB.batch(rows.map((d, i) => {
+          const cols = ['id', 'owner', ...Object.keys(d)];
+          return env.DB.prepare(`INSERT INTO decks (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).bind(ids[i], u.id, ...Object.values(d));
+        }));
+        return json({ ids });
+      }
+    } catch (e) {
+      if (e instanceof ImportError) return json({ error: e.message, code: e.code }, e.status);
+      throw e;
+    }
+    fail(404, 'Not found');
   }
   if ((r = p.match(/^\/api\/decks\/([A-Za-z0-9]{6,16})$/))) {
     const id = r[1];

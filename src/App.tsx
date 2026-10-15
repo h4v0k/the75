@@ -23,6 +23,7 @@ const TournamentDeckPage = lazy(() => import('./pages/Tournaments').then(m => ({
 const ProfilePage = lazy(() => import('./pages/Profile').then(m => ({ default: m.ProfilePage })));
 const LoginPage = lazy(() => import('./pages/Login').then(m => ({ default: m.LoginPage })));
 const SettingsPage = lazy(() => import('./pages/Settings').then(m => ({ default: m.SettingsPage })));
+const ImportPage = lazy(() => import('./pages/Import').then(m => ({ default: m.ImportPage })));
 const AdminPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminPage })));
 
 // A stale tab after a deploy can't fetch old chunk files; show a reload prompt instead of a blank page.
@@ -52,6 +53,7 @@ const ROUTES: [string, (p: Record<string, string>) => ReactElement][] = [
   ['/decks', () => <Browse />],
   ['/decks/:id', p => <DeckPage id={p.id} />],
   ['/my/decks', () => <MyDecks />],
+  ['/import', () => <ImportPage />],
   ['/cards', () => <CardsPage />],
   ['/cards/:id', p => <CardPage id={p.id} />],
   ['/formats', () => <FormatsPage />],
@@ -118,6 +120,7 @@ function TopBar() {
             <Menu className="account-btn" label={<><Avatar pid={user.avatar} name={user.username || user.email || '?'} /><span className="hide-sm">{user.username || 'Account'}</span><Icon name="chevron" size={14} /></>}>
               {user.username && <MenuItem icon="user" onClick={() => navigate(`/users/${user.username}`)}>Profile</MenuItem>}
               <MenuItem icon="folder" onClick={() => navigate('/my/decks')}>My decks</MenuItem>
+              <MenuItem icon="upload" onClick={() => navigate('/import')}>Import decks</MenuItem>
               <MenuItem icon="edit" onClick={() => navigate('/settings')}>Settings</MenuItem>
               {user.is_admin && <MenuItem icon="shield" onClick={() => navigate('/admin')}>Admin</MenuItem>}
               <MenuItem icon="back" onClick={async () => { await signOut(); navigate('/'); toast('Signed out'); }}>Sign out</MenuItem>

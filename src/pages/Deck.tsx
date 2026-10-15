@@ -18,6 +18,7 @@ import type { ImportEntry } from '../lib/convert';
 import { isLegal } from '../lib/legality';
 import { massEntry } from '../lib/tcgplayer';
 import { BOARD_LABEL, FORMAT_LABEL, type Board, type Card, type DeckEntry, type DeckRow, type Line } from '../lib/types';
+import { sourceLink } from '../lib/importers';
 
 const slim = (e: DeckEntry): DeckEntry => ({ o: e.o, p: e.p, q: e.q, b: e.b, n: e.n, ...(e.f ? { f: e.f } : {}) });
 const sameLine = (a: DeckEntry, b: DeckEntry) => a.o === b.o && a.p === b.p && a.b === b.b && (a.f || '') === (b.f || '');
@@ -232,6 +233,7 @@ export function DeckPage({ id }: { id: string }) {
               <span className="stat"><Icon name="eye" size={13} />{row.view_count}</span>
               <span className="stat"><Icon name="chat" size={13} />{row.comment_count}</span>
               {row.source?.startsWith('metascout:') && <Link to={`/lists/${encodeURIComponent(row.source.slice(10))}`} className="stat"><Icon name="link" size={13} />Tournament list</Link>}
+              {(() => { const src = sourceLink(row.source); return src && <a href={src.url} target="_blank" rel="noopener noreferrer" className="stat"><Icon name="external" size={13} />From {src.site}</a>; })()}
             </div>
             {row.description && <p className="deck-desc">{row.description}</p>}
           </div>

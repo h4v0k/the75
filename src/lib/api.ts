@@ -64,3 +64,12 @@ export type Report = { id: number; message: string; email: string; page: string;
 export const reports = async () => (await call<{ reports: Report[] }>('GET', '/admin/reports')).reports;
 export const setReport = (id: number, status: 'new' | 'done' | 'ignored') => call('PATCH', `/admin/reports/${id}`, { status });
 export const adminStats = () => call<{ users: number; decks: number; public_decks: number; comments: number; open_reports: number; recent_users: { username: string | null; email: string; created_at: string }[] }>('GET', '/admin/stats');
+
+/* moving decks in from other deck builders */
+export type RemoteDeck = { site: string; id: string; url: string; source: string; name: string; format: string; description: string; text: string };
+export type ProfileDeck = { site: string; id: string; url: string; name: string; format: string; updated: string; cards: number | null };
+export const importDeck = async (url: string) => (await call<{ deck: RemoteDeck }>('POST', '/import/deck', { url })).deck;
+export const importProfile = async (site: string, user: string) => (await call<{ decks: ProfileDeck[] }>('GET', `/import/profile?site=${encodeURIComponent(site)}&user=${encodeURIComponent(user)}`)).decks;
+export const importSources = async () => (await call<{ sources: Record<string, string> }>('GET', '/import/sources')).sources;
+export const importSave = async (decks: DeckWrite[]) => (await call<{ ids: string[] }>('POST', '/import/save', { decks })).ids;
+export const importConfig = () => call<{ moxfield: boolean }>('GET', '/import/config');

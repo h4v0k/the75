@@ -18,5 +18,7 @@ jobs:
         run: node tests/unit.mjs
       - name: API tests
         run: node --experimental-sqlite --no-warnings tests/api.test.mjs
+      - name: Import tests
+        run: node --experimental-sqlite --no-warnings tests/import.test.mjs
       - name: Card data builder (sample file)
         run: node scripts/cards.mjs --file tests/fixtures/bulk-sample.json && node build.mjs

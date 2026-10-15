@@ -54,3 +54,34 @@ h2 + .panel, .page > h2 { margin-top: 0; }
 .admin-tile b { font-size: 1.6em; line-height: 1.1; }
 .report-actions { margin-top: 8px; flex-wrap: wrap; }
 .au-email { overflow-wrap: anywhere; }
+
+/* Import decks (/import). Sized in em so it holds up with enlarged text. */
+.import-lede { max-width: 46em; margin: -6px 0 16px; line-height: 1.5; }
+.import-source { margin-top: 14px; }
+.import-source form, .import-source > div { max-width: 40em; }
+.import-note { padding: 12px 14px; border: 1px solid var(--line2); border-radius: var(--radius); background: var(--panel2); margin-bottom: 12px; }
+.import-note p { margin: 0 0 10px; line-height: 1.5; }
+.drop-zone { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 28px 16px; border: 2px dashed var(--line2); border-radius: var(--radius); color: var(--muted); transition: border-color .12s, background .12s; }
+.drop-zone p { margin: 0; color: var(--text); }
+.drop-zone.over { border-color: var(--accent); background: var(--accent-soft); }
+.drop-zone .spinner-wrap { padding: 8px; }
+.import-help { margin: 12px 0; }
+.import-help summary { cursor: pointer; font-weight: 600; }
+.import-help ul { padding-left: 1.2em; line-height: 1.55; }
+.import-paste { margin-top: 14px; }
+.import-paste .row-gap input { min-width: 0; flex: 1 1 12em; }
+.import-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 0 10px; border-bottom: 1px solid var(--line); }
+.import-bar .check-field { margin: 0; }
+.import-list { list-style: none; margin: 0; padding: 0; }
+.import-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.import-row:last-child { border-bottom: 0; }
+.import-pick { margin-top: .7em; flex: none; width: 1.1em; height: 1.1em; }
+.import-main { flex: 1; min-width: 0; }
+.import-fields { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.import-name { flex: 1 1 14em; min-width: 0; font-weight: 600; }
+.import-name-text { font-weight: 600; overflow-wrap: anywhere; }
+.import-fields select { flex: 0 1 auto; max-width: 100%; }
+.import-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-top: 5px; overflow-wrap: anywhere; line-height: 1.45; }
+.import-meta .spinner, .import-review .panel-head .spinner { width: 12px; height: 12px; }
+.import-row.is-skip, .import-row.is-error { opacity: .8; }
+.import-row.is-done .import-name-text { color: var(--muted); }
