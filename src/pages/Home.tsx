@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { DeckGrid } from '../components/DeckTile';
 import { NewDeckModal } from '../components/NewDeck';
 import { ColorPips } from '../components/DeckTile';
-import { Icon, Spinner } from '../components/ui';
+import { Icon, Slogan, Spinner, Wordmark } from '../components/ui';
 import { Link, navigate } from '../router';
 import { pref, useAuth } from '../state';
 import * as api from '../lib/api';
@@ -31,7 +31,8 @@ export function Home() {
       <section className="hero">
         <div className="wrap hero-inner">
           <div>
-            <h1 className="hero-title"><span className="brand-mark big" aria-hidden="true" />the75</h1>
+            <h1 className="hero-title"><Wordmark /><span className="sr-only">the75</span></h1>
+            <Slogan className="hero-slogan" />
             <p className="hero-sub">The Magic deck builder for 60 cards and a sideboard.</p>
             <p className="lead">Paste a list from Arena, MTGO or Moxfield and get a priced, legality-checked deck in seconds. Pick the exact printing you want with its real art, see what’s winning on MTGO and in paper, and buy the whole 75 on TCGplayer in one click.</p>
             <div className="row-gap">
