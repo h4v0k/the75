@@ -78,7 +78,7 @@ function term(raw: string): { pred: Pred; text: boolean } | { error: string } {
     case 't': case 'type': {
       // "|" means any of these: t:creature|planeswalker
       const alts = v.split('|').map(a => a.trim()).filter(Boolean);
-      if (alts.length < 2) return wrap(c => c.t.toLowerCase().includes(v));
+      if (alts.length < 2) { const one = alts[0] || v.replace(/\|/g, "").trim(); return wrap(c => c.t.toLowerCase().includes(one)); }
       return wrap(c => { const t = c.t.toLowerCase(); return alts.some(a => t.includes(a)); });
     }
     case 'o': case 'oracle': case 'text':

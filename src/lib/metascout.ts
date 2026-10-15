@@ -82,10 +82,18 @@ export async function archetypesById(ids: number[]) {
   return new Map((await rest<{ id: number; name: string; colors: string }[]>(`archetypes?id=in.(${uniq.slice(0, 300).join(',')})&select=id,name,colors`)).map(a => [a.id, a]));
 }
 /** Finished events (not MTGO leagues) from the last `days` days, newest first. */
-export const recentEvents = (f: Format | 'all', days = 60, limit = 1000) => {
+export async function recentEvents(f: Format | 'all', days = 60): Promise<TEvent[]> {
   const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
-  return rest<TEvent[]>(`events?${f === 'all' ? 'format=not.is.null' : `format=eq.${f}`}&status=eq.done&kind=neq.league&date=gte.${since}&select=id,source,format,name,kind,date,players,url&order=date.desc,players.desc.nullslast&limit=${limit}`);
-};
+  const fmt = f === 'all' ? `format=in.(${META_FORMATS.join(',')})` : `format=eq.${f}`;
+  const out: TEvent[] = [];
+  // MetaScout returns at most 1000 rows per request, so page until a short page comes back.
+  for (let page = 0; page < 10; page++) {
+    const rows = await rest<TEvent[]>(`events?${fmt}&status=eq.done&kind=neq.league&date=gte.${since}&select=id,source,format,name,kind,date,players,url&order=date.desc,players.desc.nullslast,id.asc&limit=1000&offset=${page * 1000}`);
+    out.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
 /** The top finishers of each event, for showing winners in lists. */
 export const topFinishers = (eventIds: string[], maxFinish = 1) =>
   eventIds.length ? rest<Pick<TDeck, 'id' | 'event_id' | 'player' | 'finish' | 'archetype_id' | 'deck_name'>[]>(`decks?event_id=in.(${eventIds.map(i => `"${i.replace(/"/g, '')}"`).map(enc).join(',')})&finish=lte.${maxFinish}&select=id,event_id,player,finish,archetype_id,deck_name&order=finish.asc`) : Promise.resolve([]);
@@ -148,7 +156,7 @@ export type RankedList = { id: string; player: string; finish: number; record: s
 export async function winningLists(archId: number, days = 60): Promise<RankedList[]> {
   const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
   const rows = await rest<Pick<TDeck, 'id' | 'player' | 'finish' | 'record' | 'wins' | 'date' | 'source' | 'event_id'>[]>(
-    `decks?archetype_id=eq.${archId}&date=gte.${since}&finish=not.is.null&select=id,player,finish,record,wins,date,source,event_id&order=date.desc&limit=1000`);
+    `decks?archetype_id=eq.${archId}&date=gte.${since}&finish=lte.32&select=id,player,finish,record,wins,date,source,event_id&order=finish.asc,date.desc&limit=1000`);
   const events = await eventsByIds(rows.map(r => r.event_id));
   const out: RankedList[] = [];
   for (const r of rows) {

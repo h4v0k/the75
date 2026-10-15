@@ -352,7 +352,8 @@ export function EventsPage() {
   const qf = query.get('format') as EvFormat | null;
   const saved = pref<string>('eventsFormat', 'all');
   const format: EvFormat = qf === 'all' || (qf && ms.META_FORMATS.includes(qf)) ? qf : saved === 'all' || ms.META_FORMATS.includes(saved as Format) ? (saved as EvFormat) : 'all';
-  const setFormat = (f: EvFormat) => { setPref('eventsFormat', f); setQuery({ format: f === 'all' ? null : f, page: null }); };
+  const [shown, setShown] = useState(30);
+  const setFormat = (f: EvFormat) => { setPref('eventsFormat', f); setShown(30); setQuery({ format: f === 'all' ? null : f, page: null }); };
   const days = (['30', '60', '120'].includes(query.get('days') || '') ? query.get('days') : '60') as '30' | '60' | '120';
   const ev = useAsync(() => ms.recentEvents(format, +days), [format, days]);
   const counts = useMemo(() => {
@@ -363,7 +364,6 @@ export function EventsPage() {
   const qc = query.get('type') as ms.EventCategory | null;
   const cat: ms.EventCategory = qc && CATS.includes(qc) ? qc : (CATS.find(c => counts[c].length) || 'rc');
   const list = counts[cat];
-  const [shown, setShown] = useState(30);
   const page = list.slice(0, shown);
   const ids = page.map(e => e.id).join(',');
   const winners = useAsync(async () => {
@@ -398,7 +398,7 @@ export function EventsPage() {
       </div>
       <div className="ev-sub">
         <p className="muted small">{ms.CATEGORY_ABOUT[cat]}</p>
-        <Segmented label="Period" value={days} onChange={d => setQuery({ days: d === '60' ? null : d })} options={[{ value: '30', label: '30 days' }, { value: '60', label: '60 days' }, { value: '120', label: '120 days' }]} />
+        <Segmented label="Period" value={days} onChange={d => { setShown(30); setQuery({ days: d === '60' ? null : d }); }} options={[{ value: '30', label: '30 days' }, { value: '60', label: '60 days' }, { value: '120', label: '120 days' }]} />
       </div>
 
       {ev.loading ? <Spinner /> : ev.error ? <ErrorBox error={ev.error} onRetry={ev.reload} /> : !list.length ? (
@@ -522,7 +522,7 @@ export function EventPage({ id }: { id: string }) {
         {/^https?:\/\//i.test(ev.url || '') && <a className="btn" href={ev.url} target="_blank" rel="noopener noreferrer">View original</a>}
       </div>
       <p className="muted">
-        {FORMAT_LABEL[ev.format] || ev.format} · {fmtDate(ev.date)} · {ev.players.toLocaleString()} players · <Tag tone={cat === 'rc' || cat === 'pro' ? 'accent' : ''}>{ms.CATEGORY_LABEL[cat]}</Tag> <Tag>{sourceLabel(ev.source)}</Tag>
+        {FORMAT_LABEL[ev.format] || ev.format} · {fmtDate(ev.date)}{ev.players ? ` · ${ev.players.toLocaleString()} players` : ''} · <Tag tone={cat === 'rc' || cat === 'pro' ? 'accent' : ''}>{ms.CATEGORY_LABEL[cat]}</Tag> <Tag>{sourceLabel(ev.source)}</Tag>
       </p>
       {!decks.length ? <section className="panel"><p className="muted">No lists have been published for this event.</p></section> : (
         <>
@@ -618,7 +618,8 @@ export function TournamentList({ id, header }: { id: string; header?: (d: { deck
 
   const copyToMine = async () => {
     if (!user) { navigate(`/login?next=${enc(location.pathname)}`); return; }
-    if (!conv.entries.length) return;
+    if (!conv.entries.length) { toast('Card data is still loading. Try again in a moment.'); return; }
+    if (conv.missing.length && !confirm(`${conv.missing.length} card${conv.missing.length > 1 ? 's' : ''} from this list (${conv.missing.join(', ')}) aren't in our card data and will be left out. Copy anyway?`)) return;
     setBusy(true);
     try {
       const created = await api.createDeck({ name: `${deck.player} – ${archName}`.slice(0, 80), format: deck.format, cards: conv.entries, archetype: arch?.name || '', source: `metascout:${deck.id}`, is_public: false });
