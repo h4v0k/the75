@@ -284,7 +284,7 @@ function LinksForm({ onLoad, moxfieldOn }: { onLoad: (text: string) => number; m
       </label>
       {err && <p className="form-error">{err}</p>}
       <div className="row-gap"><button className="btn primary">Read decks</button></div>
-      <p className="muted small">Works with Archidekt, MTGGoldfish, TappedOut, Scryfall and TCGplayer{moxfieldOn ? ', and Moxfield' : ''} decks that are public. {moxfieldOn ? '' : 'For Moxfield, export the decks and use Files. '}If a site turns the75 away, export that deck from the site and drop the file in.</p>
+      <p className="muted small">Works with Archidekt, MTGGoldfish (deck or archetype pages), TappedOut, Scryfall and TCGplayer{moxfieldOn ? ', and Moxfield' : ''} decks that are public. {moxfieldOn ? '' : 'For Moxfield, export the decks and use Files. '}If a site turns the75 away, export that deck from the site and drop the file in.</p>
     </form>
   );
 }
