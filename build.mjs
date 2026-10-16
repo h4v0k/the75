@@ -1,6 +1,6 @@
 // Builds the site into dist/. `node build.mjs --serve` rebuilds on change and serves on :5173.
 import * as esbuild from 'esbuild';
-import { mkdir, readFile, writeFile, cp, rm } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile, cp, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import http from 'node:http';
@@ -8,6 +8,16 @@ import path from 'node:path';
 
 const serve = process.argv.includes('--serve');
 const out = 'dist';
+
+/** A short hash of every file under dir (names and contents, in a fixed order), skipping `skip`. */
+async function hashDir(dir, skip = []) {
+  const h = createHash('sha1');
+  const files = (await readdir(dir, { recursive: true, withFileTypes: true }))
+    .filter(e => e.isFile()).map(e => path.relative(dir, path.join(e.parentPath ?? e.path, e.name)))
+    .filter(f => !skip.includes(f)).sort();
+  for (const f of files) h.update(f + '\0').update(await readFile(path.join(dir, f))).update('\0');
+  return h.digest('hex').slice(0, 10);
+}
 
 async function build() {
   await rm(out, { recursive: true, force: true });
@@ -29,7 +39,6 @@ async function build() {
     logLevel: 'warning',
   });
   // src/styles.css first, then any extra sheets in src/styles/ (alphabetical).
-  const { readdir } = await import('node:fs/promises');
   const extra = existsSync('src/styles') ? (await readdir('src/styles')).filter(f => f.endsWith('.css')).sort() : [];
   const css = [await readFile('src/styles.css', 'utf8'), ...(await Promise.all(extra.map(f => readFile(`src/styles/${f}`, 'utf8'))))].join('\n');
   const cssOut = serve ? css : (await esbuild.transform(css, { loader: 'css', minify: true })).code;
@@ -43,7 +52,9 @@ async function build() {
   let dataVer = 'none';
   if (existsSync('data-build/meta.json')) {
     const meta = JSON.parse(await readFile('data-build/meta.json', 'utf8'));
-    dataVer = createHash('sha1').update(meta.built).digest('hex').slice(0, 10);
+    // Named after the data itself (not the build time), so deploys that don't change the cards keep the same
+    // folder and pages already open in someone's browser keep working.
+    dataVer = await hashDir('data-build', ['meta.json']);
     await cp('data-build', `${out}/data/v/${dataVer}`, { recursive: true });
     await writeFile(`${out}/data/manifest.json`, JSON.stringify({ v: dataVer, ...meta }));
   } else console.warn('no card data: run `node scripts/cards.mjs` first');
