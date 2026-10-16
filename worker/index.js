@@ -986,6 +986,22 @@ async function buildSitemap(env) {
     { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
 }
 
+// Same-origin copies of Scryfall card images, for the deck image export when a browser won't read Scryfall's
+// images back from a canvas. Only card fronts by printing id, only from cards.scryfall.io, cached at the edge.
+async function cardImage(req, url) {
+  const m = url.pathname.match(/^\/api\/img\/(normal|large|art_crop)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/);
+  if (!m || (req.method !== 'GET' && req.method !== 'HEAD')) return new Response('Not found', { status: 404 });
+  const [, size, id] = m;
+  try {
+    const r = await fetch(`https://cards.scryfall.io/${size}/front/${id[0]}/${id[1]}/${id}.jpg`, { cf: { cacheEverything: true, cacheTtl: 2592000 } });
+    if (!r.ok || !(r.headers.get('Content-Type') || '').startsWith('image/')) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'public, max-age=300' } });
+    return new Response(req.method === 'HEAD' ? null : r.body, { headers: {
+      'Content-Type': r.headers.get('Content-Type'), 'Cache-Control': 'public, max-age=2592000',
+      'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin',
+    } });
+  } catch (e) { console.error(e); return new Response('Unavailable', { status: 502 }); }
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -997,6 +1013,7 @@ export default {
       if (req.method === 'GET' && (m = url.pathname.match(/^\/decks\/([A-Za-z0-9]{6,16})\/?$/))) return deckPage(req, env, url, m[1]);
       return env.ASSETS.fetch(req);
     }
+    if (url.pathname.startsWith('/api/img/')) return cardImage(req, url);
     try { return await api(req, env, ctx, url); }
     catch (e) {
       // retry_after mirrors the Retry-After header in the body, since the app reads error bodies, not headers.

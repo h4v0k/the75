@@ -3,3 +3,4 @@ export { searchCards, parseQuery } from '../src/lib/search';
 export { validateDeck } from '../src/lib/legality';
 export { norm } from '../src/lib/data';
 export { dciPdf } from '../src/lib/dcipdf';
+export { layoutDeck } from '../src/lib/deckimage';

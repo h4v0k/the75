@@ -7,7 +7,7 @@ import { cborDecode, parseAuthData, derToRaw, coseToJwk } from '../worker/webaut
 
 const out = await build({ entryPoints: ['tests/unit-entry.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
 const mod = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
-const { parseList, exportList, searchCards, parseQuery, validateDeck, norm, dciPdf } = mod;
+const { parseList, exportList, searchCards, parseQuery, validateDeck, norm, dciPdf, layoutDeck } = mod;
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
 t('arena list with set codes and sideboard', () => {
@@ -259,5 +259,18 @@ await (async () => {
   assert.equal(await sendMail({ RESEND_API_KEY: 're_x' }, { to: 'p@x.com', subject: 's', text: 't', html: 'h' }), false, 'off without MAIL_FROM');
   n++; console.log('ok Resend sending');
 })();
+t('deck image layout: every card placed, inside the canvas, exact sizes kept', () => {
+  const lines = [];
+  for (let i = 0; i < 24; i++) lines.push({ o: 'o' + i, p: `${String(i).padStart(8, '0')}-0000-4000-8000-000000000000`, q: i < 15 ? 4 : 1, b: i < 18 ? 'main' : 'side', n: 'C' + i,
+    card: { i: 'o' + i, n: 'C' + i, m: '', v: i % 5, t: i % 3 ? 'Creature' : 'Land', c: 'R', ci: 'R', l: 'lllllll', k: 'normal', d: '' } });
+  for (const layout of ['stacks', 'grid']) for (const size of ['wide', 'insta', 'story']) {
+    const L = layoutDeck(lines, { layout, size, theme: 'dark', group: 'type', side: true, price: false, curve: true, headline: '' });
+    const cards = L.items.filter(i => i.k === 'card');
+    assert.equal(cards.length, 24, `${layout}/${size} card count`);
+    if (size === 'insta') assert.deepEqual([L.W, L.H], [2160, 2700]);
+    if (size === 'story') assert.deepEqual([L.W, L.H], [1440, 2560]);
+    for (const c of cards) assert.ok(c.x >= 0 && c.x + c.w <= L.W + 0.5 && c.y >= L.header.h && c.y + c.h <= L.footer.y + 0.5, `${layout}/${size} card in bounds`);
+  }
+});
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');
