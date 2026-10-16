@@ -83,11 +83,6 @@ export function RegSheetModal({ lines, deckName, designer, onClose }: { lines: L
     a.href = URL.createObjectURL(file); a.download = file.name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
   };
-    if (nameChanged && remember) {
-      api.updateMe({ reg: { first: info.first.trim(), last: info.last.trim(), wizards: info.wizards.trim() } })
-        .then(setUser).catch((e: any) => toast(`Couldn’t save your details: ${e.message}`, 'bad'));
-    }
-  };
 
   const sheet = <Sheet info={info} main={main} side={side} mainCount={mainCount} sideCount={sideCount} />;
   return (
