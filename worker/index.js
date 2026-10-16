@@ -517,7 +517,8 @@ async function sendConfirmation(env, userId, email, net) {
   // Links always point at the real site, never at whatever Host a request claimed.
   // Older links are dropped only once the new one is on its way, so a failed send leaves the last one working.
   if (await deliver(env, 'confirm', { to: email, ...confirmEmail(`${SITE}/verify-email?token=${token}`) }))
-    await env.DB.prepare('DELETE FROM email_tokens WHERE (user_id = ? AND token_hash <> ?) OR expires_at < ?').bind(userId, hash, new Date(t).toISOString()).run();
+    // Only links issued before this one: two sends racing must never delete each other's link.
+    await env.DB.prepare('DELETE FROM email_tokens WHERE (user_id = ? AND expires_at < ?) OR expires_at < ?').bind(userId, new Date(t + CONFIRM_MS).toISOString(), new Date(t).toISOString()).run();
 }
 
 
@@ -586,7 +587,8 @@ async function api(req, env, ctx, url) {
       // Only the newest link works, but older ones (and anyone's expired ones) go only once this one is sent:
       // if the send fails or the budget is spent, the last link that did arrive still works.
       if (await deliver(env, 'reset', { to: u.email, ...resetEmail(`${SITE}/reset?token=${token}`) }))
-        await env.DB.prepare('DELETE FROM password_resets WHERE (user_id = ? AND used_at IS NULL AND token_hash <> ?) OR expires_at < ?').bind(u.id, hash, new Date(t).toISOString()).run();
+        // Only links issued before this one: two requests racing must never delete each other's link.
+        await env.DB.prepare('DELETE FROM password_resets WHERE (user_id = ? AND used_at IS NULL AND expires_at < ?) OR expires_at < ?').bind(u.id, new Date(t + RESET_MS).toISOString(), new Date(t).toISOString()).run();
     });
     return json({ ok: true });
   }

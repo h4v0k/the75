@@ -625,6 +625,20 @@ await t('expired reset links and older links are refused', async () => {
   assert.equal((await f('POST', '/api/auth/reset', { token: second, password: 'brandnewpass' })).status, 400, 'expired');
   assert.equal((await f('POST', '/api/auth/reset', { token: 'x'.repeat(43), password: 'brandnewpass' })).status, 400);
 });
+await t('two overlapping reset requests never cancel each other', async () => {
+  // Each send waits on a gate, so request B's send starts before A's finishes.
+  const gates = [], slow = { send: m => new Promise(res => gates.push(() => { sent.push(m); res(); })) };
+  const genv = { ...menv, MAILER: slow };
+  assert.equal((await client('10.8.0.30', menv)('POST', '/api/auth/signup', { email: 'racer@x.com', username: 'resetracer', password: 'longenough' })).status, 200); await flush(); sent.length = 0;
+  const g = client('10.8.0.31', genv);
+  await g('POST', '/api/auth/forgot', { email: 'racer@x.com' });
+  await g('POST', '/api/auth/forgot', { email: 'racer@x.com' });
+  for (let i = 0; gates.length < 2 && i < 200; i++) await new Promise(r => setTimeout(r, 5));
+  assert.equal(gates.length, 2, `both sends started (${gates.length})`);
+  gates[0](); await new Promise(r => setTimeout(r, 20)); gates[1](); await flush();
+  const newest = linkToken(sent[1], 'reset');
+  assert.equal((await client('10.8.0.32', menv)('POST', '/api/auth/reset', { token: newest, password: 'racerspass1' })).status, 200, 'the newest link survives the race');
+});
 await t('a reset of a never-confirmed account confirms it and drops its passkeys', async () => {
   const c = client('10.8.0.14', menv);
   await c('POST', '/api/auth/signup', { email: 'squat2@x.com', username: 'squat2', password: 'longenough' });
