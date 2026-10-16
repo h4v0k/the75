@@ -16,7 +16,7 @@ async function currentVersion(): Promise<string | null> {
 async function getJson<T>(path: string, retry = true): Promise<T> {
   const res = await fetch(`/data/v/${VER}/${path}`);
   const isJson = (res.headers.get('content-type') || '').includes('json');
-  if (res.ok && isJson) return res.json();
+  if (res.ok && isJson) { try { sessionStorage.removeItem('t75:data-reload'); } catch {} return res.json(); }
   // A page opened before a deploy asks for the old data folder, and the site answers with its own page
   // (or a 404). Switch to the current folder and try once more.
   const gone = res.status === 404 || (res.ok && !isJson);
@@ -24,7 +24,14 @@ async function getJson<T>(path: string, retry = true): Promise<T> {
     const v = await currentVersion();
     if (v && v !== VER) { VER = v; return getJson<T>(path, false); }
   }
-  throw new Error(gone ? 'the75 was just updated. Reload the page to load the new card data.' : `Couldn't load card data (${res.status})`);
+  if (gone) {
+    // Still nothing: this tab is running an old copy of the site. Reload it once, quietly, instead of showing an error.
+    try {
+      if (!sessionStorage.getItem('t75:data-reload')) { sessionStorage.setItem('t75:data-reload', '1'); location.reload(); return new Promise<T>(() => {}); }
+    } catch {}
+    throw new Error('the75 was just updated. Reload the page to load the new card data.');
+  }
+  throw new Error(`Couldn't load card data (${res.status})`);
 }
 
 export type Db = {
