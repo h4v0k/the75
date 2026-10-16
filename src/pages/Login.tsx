@@ -152,10 +152,11 @@ export function LoginPage({ mode }: { mode: 'signin' | 'signup' }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [google, setGoogle] = useState(false);
+  const [emailOn, setEmailOn] = useState(false);
   const passkey = mode === 'signin' && passkeysSupported();
   const pk = usePasskeySignIn(passkey, signedIn, setErr);
 
-  useEffect(() => { let alive = true; api.authConfig().then(c => alive && setGoogle(!!c.google), () => {}); return () => { alive = false; }; }, []);
+  useEffect(() => { let alive = true; api.authConfig().then(c => { if (alive) { setGoogle(!!c.google); setEmailOn(!!c.email); } }, () => {}); return () => { alive = false; }; }, []);
   useEffect(() => { if (user) navigate(next, { replace: true }); }, [user, next]);
   useEffect(() => { setErr(''); }, [mode]);
   if (user) return null;
@@ -216,12 +217,13 @@ export function LoginPage({ mode }: { mode: 'signin' | 'signup' }) {
               <button type="button" className="icon-btn pw-toggle" aria-label={showPw ? 'Hide password' : 'Show password'} aria-pressed={showPw} onClick={() => setShowPw(v => !v)}><Icon name={showPw ? 'eye-off' : 'eye'} /></button>
             </div>
           </div>
+          {mode === 'signin' && emailOn && <p className="small auth-forgot"><Link to="/forgot">Forgot password?</Link></p>}
           {err && <p className="form-error" role="alert" id="auth-error">{err}</p>}
           <button className="btn primary block" disabled={busy}>{busy ? 'One moment…' : mode === 'signin' ? 'Sign in' : 'Create account'}</button>
         </form>
 
         <p className="auth-alt">{mode === 'signin' ? <>New here? <Link to={other}>Create an account</Link></> : <>Already have an account? <Link to={other}>Sign in</Link></>}</p>
-        {mode === 'signin' && <p className="auth-alt muted small">Forgot your password? Use “Report an issue” at the bottom of the page and we’ll help you get back in.</p>}
+        {mode === 'signin' && !emailOn && <p className="auth-alt muted small">Forgot your password? Use “Report an issue” at the bottom of the page and we’ll help you get back in.</p>}
       </div>
     </div>
   );

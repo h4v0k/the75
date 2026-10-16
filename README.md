@@ -32,6 +32,16 @@ Every deck page has a **Registration sheet** button that fills in the DCI deck r
 
 Email and password sign-in works out of the box. To add "Continue with Google", create an OAuth client (Web application) in Google Cloud with the redirect URI `https://<your domain>/api/auth/google/callback`, then add two Worker secrets in Cloudflare (Workers → the75 → Settings → Variables and Secrets): `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 
+## Email (optional)
+
+Password reset ("Forgot password?") and email confirmation send mail through Google Workspace SMTP (`smtp.gmail.com:465`, TLS, `worker/mail.js`, no libraries). Add three Worker secrets in Cloudflare:
+
+- `SMTP_USER`: the Workspace user that sends (e.g. `you@the75.gg`)
+- `SMTP_PASS`: an app password for that user (Google Account → Security → 2-Step Verification → App passwords)
+- `MAIL_FROM`: the From address, e.g. `noreply@the75.gg`, set up as an alias of that user ("Send mail as")
+
+Until all three are set, the email features stay hidden and nothing is sent. Links use the host the request came in on. Reset links last an hour and confirmation links a day; both are single use and stored only as SHA-256 hashes. A reset signs the account out everywhere and confirms its email, and "Forgot password" answers the same whether or not an account exists.
+
 ## Passkeys
 
 Signed-in players can add passkeys in Settings (up to 10) and then use **Sign in with a passkey** on the sign-in page, or pick one from the username field's autofill. Passkeys are discoverable, so no username is needed. Nothing to set up: the Worker uses the host it's served from as the relying party, so a passkey made on the75.gg only works there (and one made on a preview or `localhost` only works there).

@@ -25,6 +25,9 @@ const LoginPage = lazy(() => import('./pages/Login').then(m => ({ default: m.Log
 const SettingsPage = lazy(() => import('./pages/Settings').then(m => ({ default: m.SettingsPage })));
 const ImportPage = lazy(() => import('./pages/Import').then(m => ({ default: m.ImportPage })));
 const AdminPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminPage })));
+const ForgotPage = lazy(() => import('./pages/Account').then(m => ({ default: m.ForgotPage })));
+const ResetPage = lazy(() => import('./pages/Account').then(m => ({ default: m.ResetPage })));
+const VerifyEmailPage = lazy(() => import('./pages/Account').then(m => ({ default: m.VerifyEmailPage })));
 
 // A stale tab after a deploy can't fetch old chunk files; show a reload prompt instead of a blank page.
 class PageBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -66,6 +69,9 @@ const ROUTES: [string, (p: Record<string, string>) => ReactElement][] = [
   ['/login', () => <LoginPage mode="signin" />],
   ['/signup', () => <LoginPage mode="signup" />],
   ['/settings', () => <SettingsPage />],
+  ['/forgot', () => <ForgotPage />],
+  ['/reset', () => <ResetPage />],
+  ['/verify-email', () => <VerifyEmailPage />],
   ['/admin', () => <AdminPage />],
 ];
 

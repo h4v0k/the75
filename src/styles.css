@@ -552,6 +552,10 @@ td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: mid
 .pref-list img { width: 36px; border-radius: 3px; }
 .pref-list .grow { flex: 1; min-width: 0; }
 
+.auth-forgot { margin: -6px 0 12px; text-align: right; }
+.email-status { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 12px; }
+.email-status .addr { overflow-wrap: anywhere; }
+
 /* Passkeys (settings) */
 .passkey-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
 .passkey-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
