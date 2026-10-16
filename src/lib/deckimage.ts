@@ -398,12 +398,15 @@ export async function renderDeck(canvas: HTMLCanvasElement, lines: Line[], deck:
     ctx.lineWidth = Math.max(1, c.w * 0.006); ctx.strokeStyle = 'rgba(0,0,0,.6)';
     rr(ctx, c.x, c.y, c.w, c.h, r); ctx.stroke();
 
-    // Copies: a pill over the mana cost in the name bar, the part of the card a stack always shows.
+    // Copies: in stacks, a pill over the mana cost in the name bar (the part a stack always shows);
+    // in the grid, a bigger pill at the bottom center of the card.
     if (c.badge && c.tile.q > 0) {
-      const bh = c.h * 0.072, text = `${c.tile.q}`;
+      const grid = opt.layout === 'grid';
+      const bh = c.h * (grid ? 0.105 : 0.072), text = `${c.tile.q}`;
       ctx.font = `800 ${bh * 0.72}px ${MONO}`;
-      const tw = ctx.measureText(text).width, bw = Math.max(bh * 1.25, tw + bh * 0.8);
-      const bx = c.x + c.w - bw - c.w * 0.035, by = c.y + c.h * 0.032;
+      const tw = ctx.measureText(text).width, bw = Math.max(bh * (grid ? 1.5 : 1.25), tw + bh * 0.8);
+      const bx = grid ? c.x + (c.w - bw) / 2 : c.x + c.w - bw - c.w * 0.035;
+      const by = grid ? c.y + c.h - bh - c.h * 0.035 : c.y + c.h * 0.032;
       ctx.save();
       ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = bh * 0.3;
       rr(ctx, bx, by, bw, bh, bh / 2); ctx.fillStyle = T.accent; ctx.fill();
