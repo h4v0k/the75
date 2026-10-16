@@ -61,21 +61,30 @@ export function RegSheetModal({ lines, deckName, designer, onClose }: { lines: L
   if (main.length > MAIN_LEFT + MAIN_RIGHT) warnings.push(`Only ${MAIN_LEFT + MAIN_RIGHT} different main-deck cards fit on the sheet. ${main.length - MAIN_LEFT - MAIN_RIGHT} won’t print.`);
   if (side.length > SIDE_ROWS) warnings.push(`Only ${SIDE_ROWS} different sideboard cards fit on the sheet.`);
 
-  const print = async () => {
-    setPref('reg:event', info.event); setPref('reg:location', info.location); setPref('reg:sort', sort);
-    if (nameChanged && remember) {
-      try { setUser(await api.updateMe({ reg: { first: info.first.trim(), last: info.last.trim(), wizards: info.wizards.trim() } })); }
-      catch (e: any) { toast(`Couldn’t save your details: ${e.message}`, 'bad'); }
-    }
-    // The page title becomes the PDF's file name when it's saved from the print dialog.
-    const title = document.title;
-    document.title = ['Decklist', [info.last, info.first].filter(Boolean).join(', '), info.deck].filter(Boolean).join(' - ');
+  // While this window is open, printing (from the button or the browser's own Print/Share menu) prints only the sheet.
+  // The class stays on until the window closes: iPhone Safari returns from print() and fires afterprint before it
+  // captures the page, so switching it off after printing would print the whole site.
+  useEffect(() => {
     document.body.classList.add('reg-printing');
-    const done = () => { document.body.classList.remove('reg-printing'); document.title = title; window.removeEventListener('afterprint', done); };
-    window.addEventListener('afterprint', done);
+    return () => document.body.classList.remove('reg-printing');
+  }, []);
+  // The page title becomes the PDF's file name when it's saved from the print dialog.
+  const pdfName = ['Decklist', [info.last.trim(), info.first.trim()].filter(Boolean).join(', '), info.deck.trim()].filter(Boolean).join(' - ');
+  useEffect(() => {
+    const title = document.title;
+    return () => { document.title = title; };
+  }, []);
+  useEffect(() => { document.title = pdfName; }, [pdfName]);
+
+  const print = () => {
+    setPref('reg:event', info.event); setPref('reg:location', info.location); setPref('reg:sort', sort);
+    // Print first, inside the tap, so Safari doesn't block it; save details afterwards.
     window.print();
+    if (nameChanged && remember) {
+      api.updateMe({ reg: { first: info.first.trim(), last: info.last.trim(), wizards: info.wizards.trim() } })
+        .then(setUser).catch((e: any) => toast(`Couldn’t save your details: ${e.message}`, 'bad'));
+    }
   };
-  useEffect(() => () => document.body.classList.remove('reg-printing'), []);
 
   const sheet = <Sheet info={info} main={main} side={side} mainCount={mainCount} sideCount={sideCount} />;
   return (
