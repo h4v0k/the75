@@ -32,6 +32,12 @@ Every deck page has a **Registration sheet** button that fills in the DCI deck r
 
 Email and password sign-in works out of the box. To add "Continue with Google", create an OAuth client (Web application) in Google Cloud with the redirect URI `https://<your domain>/api/auth/google/callback`, then add two Worker secrets in Cloudflare (Workers → the75 → Settings → Variables and Secrets): `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 
+## Passkeys
+
+Signed-in players can add passkeys in Settings (up to 10) and then use **Sign in with a passkey** on the sign-in page, or pick one from the username field's autofill. Passkeys are discoverable, so no username is needed. Nothing to set up: the Worker uses the host it's served from as the relying party, so a passkey made on the75.gg only works there (and one made on a preview or `localhost` only works there).
+
+WebAuthn is done without libraries: `worker/webauthn.js` decodes CBOR, reads authenticator data and checks ES256/RS256 signatures with `crypto.subtle`; `src/lib/webauthn.ts` converts options and results for the browser. Attestation is `none` (any authenticator is accepted, only its public key is kept). Adding a passkey (or a first password) needs a sign-in from the last 15 minutes, so a stolen session cookie can't plant one. Challenges are single use and expire after 5 minutes. Sign-in challenges aren't stored: their ids are HMAC-signed with the optional `WEBAUTHN_SECRET` Worker secret, or else with a key the Worker generates once and keeps in the `settings` table. Sign-in is rate limited per IP (per /64 for IPv6), a sign counter that goes backwards is refused, and an account can't remove its last passkey unless it also has a password or Google. Linking Google to an account whose email was never verified drops its passkeys along with its password and sessions.
+
 ## Admin
 
 Make an account an admin with this D1 query: `UPDATE users SET is_admin = 1 WHERE username = '<name>'`. Admins see reports from the footer form at `/admin` and can feature decks.
