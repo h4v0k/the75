@@ -296,10 +296,16 @@ function toDer(raw) {
   const body = [...int(raw.slice(0, 32)), ...int(raw.slice(32))];
   return Uint8Array.from([0x30, body.length, ...body]);
 }
-async function softKey() {
+async function softKey(alg = -7) {
+  const credId = crypto.getRandomValues(new Uint8Array(32));
+  if (alg === -257) {
+    const pair = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: Uint8Array.from([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+    const jwk = await crypto.subtle.exportKey('jwk', pair.publicKey);
+    return { alg, pair, credId, cose: cbor(new Map([[1, 3], [3, -257], [-1, unb64u(jwk.n)], [-2, unb64u(jwk.e)]])) };
+  }
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   const jwk = await crypto.subtle.exportKey('jwk', pair.publicKey);
-  return { pair, credId: crypto.getRandomValues(new Uint8Array(32)), cose: cbor(new Map([[1, 2], [3, -7], [-1, 1], [-2, unb64u(jwk.x)], [-3, unb64u(jwk.y)]])) };
+  return { alg, pair, credId, cose: cbor(new Map([[1, 2], [3, -7], [-1, 1], [-2, unb64u(jwk.x)], [-3, unb64u(jwk.y)]])) };
 }
 const RP_HASH = await sha(enc.encode(new URL(ORIGIN).hostname));
 const counter = n => Uint8Array.from([n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255]);
@@ -313,8 +319,11 @@ async function attest(key, options, { origin = ORIGIN, rpHash = RP_HASH } = {}) 
 async function assertion(key, challenge, { count = 1, origin = ORIGIN, userHandle } = {}) {
   const clientDataJSON = enc.encode(JSON.stringify({ type: 'webauthn.get', challenge, origin, crossOrigin: false }));
   const authData = cat(RP_HASH, Uint8Array.from([0x05]), counter(count));
-  const raw = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key.pair.privateKey, cat(authData, await sha(clientDataJSON))));
-  return { id: b64u(key.credId), response: { clientDataJSON: b64u(clientDataJSON), authenticatorData: b64u(authData), signature: b64u(toDer(raw)), ...(userHandle !== undefined ? { userHandle } : {}) } };
+  const signed = cat(authData, await sha(clientDataJSON));
+  const sig = key.alg === -257
+    ? new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key.pair.privateKey, signed))
+    : toDer(new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key.pair.privateKey, signed)));
+  return { id: b64u(key.credId), response: { clientDataJSON: b64u(clientDataJSON), authenticatorData: b64u(authData), signature: b64u(sig), ...(userHandle !== undefined ? { userHandle } : {}) } };
 }
 async function addPasskey(c, key, name = 'Test key') {
   const { options } = (await c('POST', '/api/passkeys/register/options', {})).data;
@@ -352,7 +361,8 @@ await t('passkey registration checks origin, rp and challenge', async () => {
   const good = { ...(await attest(k1, options)), name: 'My laptop' };
   const r = await a('POST', '/api/passkeys/register/verify', good);
   assert.equal(r.status, 200, JSON.stringify(r.data)); assert.equal(r.data.passkey.name, 'My laptop');
-  assert.equal((await a('POST', '/api/passkeys/register/verify', good)).status, 400, 'challenge is single use');
+  const replay = await a('POST', '/api/passkeys/register/verify', good);
+  assert.equal(replay.status, 400, 'challenge is single use'); assert.match(replay.data.error, /took too long/);
   assert.equal((await a('GET', '/api/auth/me')).data.user.passkeys, 1);
   const again = (await a('POST', '/api/passkeys/register/options', {})).data.options;
   assert.deepEqual(again.excludeCredentials.map(c => c.id), [b64u(k1.credId)]);
@@ -409,5 +419,82 @@ await t('the last way to sign in can’t be removed', async () => {
   // Deleting the account takes its passkeys with it.
   assert.equal((await c('DELETE', '/api/me', {})).status, 200);
   assert.equal(env.DB._db.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE id = ?').get(b64u(k3.credId)).n, 0);
+});
+const signedUp = async (ip, username) => { const c = client(ip); await c('POST', '/api/auth/signup', { email: `${username}@x.com`, username, password: 'longenough' }); return c; };
+const uid = name => env.DB._db.prepare('SELECT id FROM users WHERE username = ?').get(name).id;
+await t('adding a passkey needs a recent sign-in', async () => {
+  const c = await signedUp('10.7.0.1', 'stale');
+  env.DB._db.prepare("UPDATE sessions SET created_at = '2000-01-01T00:00:00.000Z' WHERE user_id = ?").run(uid('stale'));
+  for (const path of ['/api/passkeys/register/options', '/api/passkeys/register/verify']) {
+    const r = await c('POST', path, {});
+    assert.equal(r.status, 403); assert.equal(r.data.reauth, true); assert.equal(r.data.error, 'For your security, sign in again to add a passkey.');
+  }
+  // Listing still works on an older session.
+  assert.equal((await c('GET', '/api/passkeys')).status, 200);
+});
+await t('RS256 passkeys register and sign in', async () => {
+  const c = await signedUp('10.7.0.2', 'rsauser');
+  const k = await softKey(-257);
+  assert.equal((await addPasskey(c, k)).status, 200);
+  const { res } = await signIn(client('10.7.0.3'), k, { count: 0 });
+  assert.equal(res.status, 200, JSON.stringify(res.data)); assert.equal(res.data.user.username, 'rsauser');
+  // Both counts 0 is allowed (synced passkeys never count).
+  assert.equal((await signIn(client('10.7.0.3'), k, { count: 0 })).res.status, 200);
+});
+await t('a counter that drops to 0 is refused', async () => {
+  const c = await signedUp('10.7.0.4', 'counter');
+  const k = await softKey(); await addPasskey(c, k);
+  assert.equal((await signIn(client('10.7.0.5'), k, { count: 3 })).res.status, 200);
+  assert.equal((await signIn(client('10.7.0.5'), k, { count: 0 })).res.status, 401);
+});
+await t('expired challenges are refused', async () => {
+  const c = await signedUp('10.7.0.6', 'expiry');
+  const k = await softKey();
+  const { options } = (await c('POST', '/api/passkeys/register/options', {})).data;
+  env.DB._db.prepare("UPDATE webauthn_challenges SET expires_at = '2000-01-01T00:00:00.000Z' WHERE challenge = ?").run(options.challenge);
+  assert.equal((await c('POST', '/api/passkeys/register/verify', { ...(await attest(k, options)), name: 'x' })).status, 400);
+  assert.equal((await addPasskey(c, k)).status, 200);
+  const anonC = client('10.7.0.7');
+  const o = (await anonC('POST', '/api/passkeys/auth/options', {})).data;
+  env.DB._db.prepare("UPDATE webauthn_challenges SET expires_at = '2000-01-01T00:00:00.000Z' WHERE id = ?").run(o.challengeId);
+  assert.equal((await anonC('POST', '/api/passkeys/auth/verify', { ...(await assertion(k, o.options.challenge, { count: 1 })), challengeId: o.challengeId })).status, 401);
+});
+await t('ten passkeys at most; a known credential id gets the generic error', async () => {
+  const c = await signedUp('10.7.0.8', 'collector');
+  const keys = [];
+  for (let i = 0; i < 10; i++) { keys.push(await softKey()); assert.equal((await addPasskey(c, keys[i])).status, 200); }
+  const r = await addPasskey(c, await softKey());
+  assert.equal(r.status, 400); assert.match(r.data.error, /up to 10/);
+  const d = await signedUp('10.7.0.9', 'copycat');
+  const dup = await addPasskey(d, keys[0]);
+  assert.equal(dup.status, 400); assert.equal(dup.data.error, 'That passkey couldn’t be added. Try again.');
+});
+await t('password change reports passkeys', async () => {
+  const c = client('10.7.0.8'); await c('POST', '/api/auth/login', { login: 'collector', password: 'longenough' });
+  const r = await c('POST', '/api/me/password', { current: 'longenough', password: 'longenough2' });
+  assert.equal(r.status, 200); assert.equal(r.data.passkeys, 10);
+});
+await t('sign-in challenges are capped', async () => {
+  const ins = env.DB._db.prepare("INSERT INTO webauthn_challenges (id, challenge, kind, expires_at) VALUES (?, 'x', 'auth', '2999-01-01T00:00:00.000Z')");
+  for (let i = 0; i < 5000; i++) ins.run('flood' + i);
+  assert.equal((await client('10.7.1.1')('POST', '/api/passkeys/auth/options', {})).status, 429);
+  env.DB._db.prepare("DELETE FROM webauthn_challenges WHERE id LIKE 'flood%'").run();
+  assert.equal((await client('10.7.1.1')('POST', '/api/passkeys/auth/options', {})).status, 200);
+});
+await t('Google linking an unverified email drops its passkeys', async () => {
+  const c = await signedUp('10.7.1.2', 'squatter');
+  await addPasskey(c, await softKey());
+  const id = uid('squatter');
+  const genv = { ...env, GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'secret' };
+  const payload = Buffer.from(JSON.stringify({ aud: 'cid', sub: 'g-squat', iss: 'https://accounts.google.com', email: 'squatter@x.com', email_verified: true })).toString('base64url');
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ id_token: `x.${payload}.y` }), { headers: { 'Content-Type': 'application/json' } });
+  try {
+    const res = await worker.fetch(new Request(ORIGIN + '/api/auth/google/callback?state=S1&code=c', { headers: { Cookie: 't75g=S1|/' } }), genv, ctx);
+    assert.equal(res.status, 302); assert.equal(res.headers.get('Location'), '/');
+  } finally { globalThis.fetch = realFetch; }
+  const db = env.DB._db;
+  assert.equal(db.prepare('SELECT google_sub, pw_hash FROM users WHERE id = ?').get(id).pw_hash, null);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?').get(id).n, 0);
 });
 console.log(`\n${n} API checks passed`);

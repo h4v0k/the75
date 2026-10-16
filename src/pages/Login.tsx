@@ -4,7 +4,7 @@ import { Link, navigate, useRoute } from '../router';
 import { toast, useAuth } from '../state';
 import * as api from '../lib/api';
 import { Icon } from '../components/ui';
-import { autofillSupported, isCancel, passkeysSupported } from '../lib/webauthn';
+import { autofillSupported, getPasskey, isCancel, passkeysSupported, type AssertionJSON } from '../lib/webauthn';
 import type { User } from '../lib/types';
 
 const GoogleMark = () => (
@@ -25,6 +25,84 @@ const GOOGLE_ERRORS = [
 const GOOGLE_FALLBACK = 'Google sign-in didn’t work. Please try again.';
 
 const PASSKEY_FALLBACK = 'That passkey didn’t work. Try again.';
+// Server challenges last 5 minutes; anything older than this is replaced before it can go stale.
+const REFRESH_MS = 4 * 60 * 1000;
+
+/** Passkey sign-in two ways: the username field's autofill (a conditional request kept open in the background and
+ *  re-armed with fresh options as they age) and the button (options fetched ahead, so the browser prompt opens straight
+ *  from the click). Errors are only reported once a passkey has been picked; before that, failures retry quietly. */
+function usePasskeySignIn(enabled: boolean, onSignedIn: (u: User) => void, onError: (msg: string) => void) {
+  const [busy, setBusy] = useState<'' | 'wait' | 'verify'>('');
+  const cbs = useRef({ onSignedIn, onError });
+  cbs.current = { onSignedIn, onError };
+  const ctl = useRef<{ pause: () => void; arm: () => void; take: () => api.AuthOptions | null; refill: () => void } | null>(null);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true, gen = 0, retryTimer = 0, armedAt = 0, verifying = false, filling = false, noAutofill = false, paused = false;
+    let auto: AbortController | null = null;
+    let cache: (api.AuthOptions & { at: number }) | null = null;
+    const fail = (e: unknown) => cbs.current.onError(e instanceof api.ApiError ? e.message : PASSKEY_FALLBACK);
+    const refill = () => {
+      if (filling || !alive) return;
+      filling = true;
+      api.passkeyAuthOptions().then(o => { if (alive) cache = { ...o, at: Date.now() }; }, () => {}).finally(() => { filling = false; });
+    };
+    // Bumping gen orphans whatever the previous arm() was waiting on.
+    const stop = () => { gen++; clearTimeout(retryTimer); auto?.abort(); auto = null; };
+    const retry = (ms: number) => { const g = gen; retryTimer = window.setTimeout(() => { if (g === gen) arm(); }, ms); };
+    const arm = async () => {
+      stop(); paused = false;
+      const g = gen;
+      armedAt = Date.now();
+      if (noAutofill) return;
+      if (!(await autofillSupported())) { noAutofill = true; return; }
+      if (!alive || g !== gen) return;
+      const ctrl = new AbortController();
+      auto = ctrl;
+      let o: api.AuthOptions, cred: AssertionJSON;
+      try { o = await api.passkeyAuthOptions(); } catch { if (g === gen) retry(30000); return; }
+      if (g !== gen) return;
+      try { cred = await getPasskey(o.options, { mediation: 'conditional', signal: ctrl.signal }); } catch { if (g === gen) retry(1000); return; }
+      if (g !== gen || !alive) return;
+      // A passkey was picked: from here on, failures are worth telling the user about.
+      auto = null; verifying = true; setBusy('verify');
+      try { cbs.current.onSignedIn(await api.passkeyAuthVerify(cred, o.challengeId)); }
+      catch (e) { if (alive) { fail(e); arm(); } }
+      finally { verifying = false; if (alive) setBusy(''); }
+    };
+    const tick = () => {
+      if (!alive || document.visibilityState !== 'visible') return;
+      if (!verifying && !paused && Date.now() - armedAt > REFRESH_MS) arm();
+      if (!cache || Date.now() - cache.at > REFRESH_MS) refill();
+    };
+    const timer = window.setInterval(tick, 30000);
+    document.addEventListener('visibilitychange', tick);
+    arm(); refill();
+    ctl.current = {
+      pause: () => { stop(); paused = true; }, arm, refill,
+      take: () => { const c = cache && Date.now() - cache.at < REFRESH_MS ? cache : null; cache = null; return c; },
+    };
+    return () => { alive = false; stop(); clearInterval(timer); document.removeEventListener('visibilitychange', tick); ctl.current = null; };
+  }, [enabled]);
+
+  const button = async () => {
+    const c = ctl.current;
+    // Only one WebAuthn request can be open, so the autofill one makes way (and stays away until this one is done).
+    c?.pause();
+    cbs.current.onError(''); setBusy('wait');
+    try {
+      const o = c?.take() ?? await api.passkeyAuthOptions();
+      const cred = await getPasskey(o.options);
+      setBusy('verify');
+      cbs.current.onSignedIn(await api.passkeyAuthVerify(cred, o.challengeId));
+      return;
+    } catch (e) { if (!isCancel(e)) cbs.current.onError(e instanceof api.ApiError ? e.message : PASSKEY_FALLBACK); }
+    finally { setBusy(''); }
+    c?.refill(); c?.arm();
+  };
+  return { busy, button };
+}
 
 const safeNext = (n: string | null) => (n && n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/\\') ? n : '/');
 
@@ -42,33 +120,15 @@ export function LoginPage({ mode }: { mode: 'signin' | 'signup' }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [google, setGoogle] = useState(false);
-  const [pkBusy, setPkBusy] = useState(false);
   const passkey = mode === 'signin' && passkeysSupported();
-  // The autofill request waits in the background until it's used or the page goes; only one can be open at once.
-  const autofill = useRef<AbortController | null>(null);
+  const pk = usePasskeySignIn(passkey, signedIn, setErr);
 
   useEffect(() => { let alive = true; api.authConfig().then(c => alive && setGoogle(!!c.google), () => {}); return () => { alive = false; }; }, []);
   useEffect(() => { if (user) navigate(next, { replace: true }); }, [user, next]);
   useEffect(() => { setErr(''); }, [mode]);
-  useEffect(() => {
-    if (!passkey) return;
-    const ctrl = new AbortController();
-    autofill.current = ctrl;
-    autofillSupported().then(ok => ok && !ctrl.signal.aborted && api.passkeySignIn('conditional', ctrl.signal).then(signedIn, e => {
-      if (!ctrl.signal.aborted && !isCancel(e)) setErr(e instanceof api.ApiError ? e.message : PASSKEY_FALLBACK);
-    }));
-    return () => ctrl.abort();
-  }, [passkey]);
   if (user) return null;
 
   function signedIn(u: User) { setUser(u); toast('Signed in', 'ok'); navigate(next); }
-  const passkeyButton = async () => {
-    autofill.current?.abort();
-    setErr(''); setPkBusy(true);
-    try { signedIn(await api.passkeySignIn()); }
-    catch (e) { if (!isCancel(e)) setErr(e instanceof api.ApiError ? e.message : PASSKEY_FALLBACK); }
-    finally { setPkBusy(false); }
-  };
 
   const submit = async () => {
     setErr('');
@@ -102,7 +162,7 @@ export function LoginPage({ mode }: { mode: 'signin' | 'signup' }) {
         {(google || passkey) && (
           <>
             <div className="auth-quick">
-              {passkey && <button type="button" className="btn block auth-google" onClick={passkeyButton} disabled={pkBusy}><Icon name="key" size={18} />{pkBusy ? 'Waiting for your passkey…' : 'Sign in with a passkey'}</button>}
+              {passkey && <button type="button" className="btn block auth-google" onClick={pk.button} disabled={!!pk.busy}><Icon name="key" size={18} />{pk.busy === 'verify' ? 'Signing you in…' : pk.busy === 'wait' ? 'Waiting for your passkey…' : 'Sign in with a passkey'}</button>}
               {google && <a className="btn block auth-google" href={api.googleUrl(next)}><GoogleMark />Continue with Google</a>}
             </div>
             <div className="auth-or"><span>or use {mode === 'signin' ? 'your password' : 'email'}</span></div>

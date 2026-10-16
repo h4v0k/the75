@@ -1,6 +1,6 @@
 // Calls to the site's own API (worker/index.js).
 import type { Comment, DeckEntry, DeckRow, Format, Passkey, RegInfo, User } from './types';
-import { createPasskey, getPasskey, type CreationOptionsJSON, type RequestOptionsJSON } from './webauthn';
+import type { AssertionJSON, CreationOptionsJSON, RegistrationJSON, RequestOptionsJSON } from './webauthn';
 
 /** `body` is the parsed JSON of an error response (e.g. {conflict: true, updated_at} on a 409). */
 export class ApiError extends Error { constructor(public status: number, message: string, public body?: any) { super(message); } }
@@ -27,19 +27,16 @@ export const login = async (login: string, password: string) => (await call<{ us
 export const logout = () => call('POST', '/auth/logout', {});
 export const googleUrl = (next = location.pathname) => `/api/auth/google?next=${encodeURIComponent(next)}`;
 export const updateMe = async (patch: Partial<Pick<User, 'username' | 'bio' | 'avatar'>> & { reg?: Partial<RegInfo> }) => (await call<{ user: User }>('PATCH', '/me', patch)).user;
-export const changePassword = (current: string, password: string) => call('POST', '/me/password', { current, password });
+export const changePassword = (current: string, password: string) => call<{ ok: true; passkeys?: number }>('POST', '/me/password', { current, password });
 export const deleteAccount = () => call('DELETE', '/me', {});
-/* passkeys: options come from the Worker, the browser signs, the Worker checks */
-export async function passkeySignIn(mediation?: CredentialMediationRequirement, signal?: AbortSignal) {
-  const { options, challengeId } = await call<{ options: RequestOptionsJSON; challengeId: string }>('POST', '/passkeys/auth/options', {});
-  const cred = await getPasskey(options, { mediation, signal });
-  return (await call<{ user: User }>('POST', '/passkeys/auth/verify', { ...cred, challengeId })).user;
-}
-export async function addPasskey(name: string) {
-  const { options } = await call<{ options: CreationOptionsJSON }>('POST', '/passkeys/register/options', {});
-  const cred = await createPasskey(options);
-  return (await call<{ passkey: Passkey }>('POST', '/passkeys/register/verify', { ...cred, name })).passkey;
-}
+/* passkeys: options come from the Worker, the browser signs, the Worker checks. Options are fetched separately so
+   pages can fetch them early: then navigator.credentials runs straight from the click, as Safari wants. */
+export type AuthOptions = { options: RequestOptionsJSON; challengeId: string };
+export const passkeyAuthOptions = () => call<AuthOptions>('POST', '/passkeys/auth/options', {});
+export const passkeyAuthVerify = async (cred: AssertionJSON, challengeId: string) => (await call<{ user: User }>('POST', '/passkeys/auth/verify', { ...cred, challengeId })).user;
+/** A 403 with `body.reauth` means the session is too old to add a passkey: sign in again first. */
+export const passkeyRegOptions = async () => (await call<{ options: CreationOptionsJSON }>('POST', '/passkeys/register/options', {})).options;
+export const passkeyRegVerify = async (cred: RegistrationJSON, name: string) => (await call<{ passkey: Passkey }>('POST', '/passkeys/register/verify', { ...cred, name })).passkey;
 export const passkeys = async () => (await call<{ passkeys: Passkey[] }>('GET', '/passkeys')).passkeys;
 export const renamePasskey = (id: string, name: string) => call('PATCH', `/passkeys/${id}`, { name });
 export const deletePasskey = (id: string) => call('DELETE', `/passkeys/${id}`, {});

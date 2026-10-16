@@ -13,8 +13,9 @@ const now = () => new Date().toISOString();
 const CSP = "default-src 'self'; script-src 'self' %CSP_SCRIPT_HASH%; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cards.scryfall.io https://svgs.scryfall.io; connect-src 'self' https://lahrijpkftuyfbkartqs.supabase.co; frame-ancestors 'none'; base-uri 'none'; object-src 'self' blob:; form-action 'self'";
 
 /* ---------------- helpers ---------------- */
-class HttpError extends Error { constructor(status, message, headers) { super(message); this.status = status; this.headers = headers; } }
-const fail = (status, message, headers) => { throw new HttpError(status, message, headers); };
+// `extra` adds fields to the error's JSON body (e.g. {reauth: true}).
+class HttpError extends Error { constructor(status, message, headers, extra) { super(message); this.status = status; this.headers = headers; this.extra = extra; } }
+const fail = (status, message, headers, extra) => { throw new HttpError(status, message, headers, extra); };
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
   status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
     // API responses are data, never pages: no sniffing, no framing, nothing runs if one is opened directly.
@@ -119,7 +120,7 @@ async function currentUser(req, env) {
   const tok = cookies(req)[COOKIE];
   if (!tok) return null;
   const sid = await sha256(tok);
-  const row = await env.DB.prepare('SELECT users.*, s.expires_at, ' + PK_COUNT + ' FROM sessions s JOIN users ON users.id = s.user_id WHERE s.id = ?').bind(sid).first();
+  const row = await env.DB.prepare('SELECT users.*, s.expires_at, s.created_at AS session_created_at, ' + PK_COUNT + ' FROM sessions s JOIN users ON users.id = s.user_id WHERE s.id = ?').bind(sid).first();
   if (!row) return null;
   if (row.expires_at < now()) { await env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(sid).run(); return null; }
   return row;
@@ -288,16 +289,21 @@ async function deckRoom(env, userId, adding = 1) {
 /* ---------------- passkeys (WebAuthn; the crypto is in webauthn.js) ---------------- */
 const PASSKEY_MAX = 10;
 const CHALLENGE_MS = 5 * 60 * 1000;
+const REAUTH_MS = 15 * 60 * 1000;
+const AUTH_CHALLENGES_MAX = 5000;
 const PASSKEY_FAIL = 'That passkey didn’t work. Try again.';
 const PK_ID = /^\/api\/passkeys\/([A-Za-z0-9_-]{1,1400})$/;
 const bytesField = (v, name) => { try { return b64urlDecode(v); } catch { fail(400, `${name} is missing`); } };
 
 async function newChallenge(env, userId, kind) {
   const id = randomId(16), challenge = randomId(32);
-  const stmts = [env.DB.prepare('INSERT INTO webauthn_challenges (id, user_id, challenge, kind, expires_at) VALUES (?, ?, ?, ?, ?)')
-    .bind(id, userId, challenge, kind, new Date(Date.now() + CHALLENGE_MS).toISOString())];
-  if (Math.random() < 0.1) stmts.push(env.DB.prepare('DELETE FROM webauthn_challenges WHERE expires_at < ?').bind(now()));
-  await env.DB.batch(stmts);
+  // Expired rows go on every insert (indexed, so cheap), which keeps the table to about five minutes of traffic.
+  await env.DB.prepare('DELETE FROM webauthn_challenges WHERE expires_at < ?').bind(now()).run();
+  // Anyone can ask for sign-in challenges, so their total is capped too: a flood gets 429s, not a huge table.
+  const res = await env.DB.prepare(`INSERT INTO webauthn_challenges (id, user_id, challenge, kind, expires_at) SELECT ?, ?, ?, ?, ?
+      WHERE ? <> 'auth' OR (SELECT COUNT(*) FROM webauthn_challenges WHERE kind = 'auth') < ?`)
+    .bind(id, userId, challenge, kind, new Date(Date.now() + CHALLENGE_MS).toISOString(), kind, AUTH_CHALLENGES_MAX).run();
+  if (!res.meta.changes) fail(429, 'Too many attempts. Wait a few minutes and try again.', { 'Retry-After': '60' });
   return { id, challenge };
 }
 
@@ -305,9 +311,15 @@ async function passkeys(req, env, url, p, m, user, need, ip) {
   // The relying party is whatever host served this request, so previews and localhost work as well as the75.gg.
   const rpId = url.hostname;
   let r;
+  // Adding a passkey is a way to stay in forever, so a stolen session cookie alone mustn't be enough: it needs a recent sign-in.
+  const fresh = () => {
+    const u = need();
+    if (!(Date.parse(u.session_created_at) > Date.now() - REAUTH_MS)) fail(403, 'For your security, sign in again to add a passkey.', undefined, { reauth: true });
+    return u;
+  };
 
   if (p === '/api/passkeys/register/options' && m === 'POST') {
-    const u = need();
+    const u = fresh();
     await limit(env, `pkreg:${u.id}`, 30, 3600);
     // The handle authenticators store is random, so a passkey never carries the account's real id.
     if (!u.webauthn_id) await env.DB.prepare('UPDATE users SET webauthn_id = ? WHERE id = ? AND webauthn_id IS NULL').bind(randomId(32), u.id).run();
@@ -325,7 +337,7 @@ async function passkeys(req, env, url, p, m, user, need, ip) {
   }
 
   if (p === '/api/passkeys/register/verify' && m === 'POST') {
-    const u = need(); const b = await readBody(req);
+    const u = fresh(); const b = await readBody(req);
     const name = str(b.name, 60, 'Name').trim() || 'Passkey';
     const res = b.response || {};
     const clientBytes = bytesField(res.clientDataJSON, 'clientDataJSON');
@@ -345,19 +357,25 @@ async function passkeys(req, env, url, p, m, user, need, ip) {
     if (!(await rpIdHashOk(auth, rpId)) || !(auth.flags & UP)) fail(400, 'That passkey couldn’t be added. Try again.');
     const credId = b64urlEncode(auth.credId);
     if (b.id !== credId || (b.rawId !== undefined && b.rawId !== credId)) fail(400, 'That passkey couldn’t be added. Try again.');
-    const count = (await env.DB.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?').bind(u.id).first()).n;
-    if (count >= PASSKEY_MAX) fail(400, `You can have up to ${PASSKEY_MAX} passkeys. Remove one first.`);
     const transports = (Array.isArray(b.transports) ? b.transports : Array.isArray(res.transports) ? res.transports : [])
       .filter(t => typeof t === 'string' && /^[a-z-]{1,20}$/.test(t)).slice(0, 8).join(',');
+    // The cap is checked in the insert itself, so parallel adds can't go past it.
+    let ins;
     try {
-      await env.DB.prepare('INSERT INTO passkeys (id, user_id, public_key_jwk, alg, sign_count, transports, name) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        .bind(credId, u.id, JSON.stringify(key.jwk), key.alg, auth.signCount, transports, name).run();
-    } catch (e) { if (isUnique(e)) fail(409, 'That passkey is already saved.'); throw e; }
+      ins = await env.DB.prepare(`INSERT INTO passkeys (id, user_id, public_key_jwk, alg, sign_count, transports, name) SELECT ?, ?, ?, ?, ?, ?, ?
+          WHERE (SELECT COUNT(*) FROM passkeys WHERE user_id = ?) < ?`)
+        .bind(credId, u.id, JSON.stringify(key.jwk), key.alg, auth.signCount, transports, name, u.id, PASSKEY_MAX).run();
+    } catch (e) {
+      // An id that's already saved (on any account) gets the same answer as any other failure: no hint whose it is.
+      if (isUnique(e)) fail(400, 'That passkey couldn’t be added. Try again.');
+      throw e;
+    }
+    if (!ins.meta.changes) fail(400, `You can have up to ${PASSKEY_MAX} passkeys. Remove one first.`);
     return json({ passkey: { id: credId, name, created_at: now(), last_used_at: null } });
   }
 
   if (p === '/api/passkeys/auth/options' && m === 'POST') {
-    await limit(env, `pkopt:${ip}`, 30, 900);
+    await limit(env, `pkopt:${ip}`, 120, 900);
     const { id, challenge } = await newChallenge(env, null, 'auth');
     // No allowCredentials: the passkey itself says whose it is, so nobody has to type a username.
     return json({ challengeId: id, options: { challenge, rpId, allowCredentials: [], userVerification: 'preferred', timeout: 120000 } });
@@ -382,8 +400,9 @@ async function passkeys(req, env, url, p, m, user, need, ip) {
     let auth; try { auth = parseAuthData(authBytes); } catch { no(); }
     if (!(await rpIdHashOk(auth, rpId)) || !(auth.flags & UP)) no();
     if (!(await verifyAssertion(JSON.parse(pk.public_key_jwk), pk.alg, authBytes, clientBytes, sig))) no();
-    // A counter that goes backwards means two copies of the same key exist: refuse it.
-    if (pk.sign_count && auth.signCount && auth.signCount <= pk.sign_count) no();
+    // Once a key has counted, the count must keep rising: a lower (or zero) one means two copies of the key exist.
+    // Keys that always send 0 (many synced passkeys) are fine.
+    if ((pk.sign_count > 0 || auth.signCount > 0) && auth.signCount <= pk.sign_count) no();
     // Compare-and-set, so two racing sign-ins with the same counter can't both pass.
     const upd = await env.DB.prepare('UPDATE passkeys SET sign_count = ?, last_used_at = ? WHERE id = ? AND sign_count = ?').bind(auth.signCount, now(), pk.id, pk.sign_count).run();
     if (!upd.meta.changes) no();
@@ -524,7 +543,8 @@ async function api(req, env, ctx, url) {
       env.DB.prepare('UPDATE users SET pw_hash = ? WHERE id = ?').bind(await hashPassword(pw), u.id),
       env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND id <> ?').bind(u.id, keep),
     ]);
-    return json({ ok: true });
+    // Passkeys survive a password change, so the owner is shown how many there are in case one isn't theirs.
+    return json({ ok: true, passkeys: u.passkey_count || 0 });
   }
   if (p === '/api/me' && m === 'DELETE') {
     const u = need();
@@ -811,7 +831,7 @@ export default {
     try { return await api(req, env, ctx, url); }
     catch (e) {
       // retry_after mirrors the Retry-After header in the body, since the app reads error bodies, not headers.
-      if (e instanceof HttpError) return json({ error: e.message, ...(e.headers?.['Retry-After'] ? { retry_after: +e.headers['Retry-After'] } : {}) }, e.status, e.headers);
+      if (e instanceof HttpError) return json({ error: e.message, ...e.extra, ...(e.headers?.['Retry-After'] ? { retry_after: +e.headers['Retry-After'] } : {}) }, e.status, e.headers);
       console.error(e);
       return json({ error: 'Something went wrong on our end. Try again.' }, 500);
     }

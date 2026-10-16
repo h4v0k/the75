@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { readFile } from 'node:fs/promises';
+import { cborDecode, parseAuthData, derToRaw, coseToJwk } from '../worker/webauthn.js';
 
 const out = await build({ entryPoints: ['tests/unit-entry.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
 const mod = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
@@ -132,6 +133,47 @@ t('DCI registration sheet PDF', () => {
   const xref = +pdf.match(/startxref\n(\d+)/)[1];
   assert.equal(pdf.slice(xref, xref + 4), 'xref');
   for (const [, i, off] of [...pdf.slice(xref).matchAll(/^(\d{10}) 00000 n $/gm)].map((m, k) => [m, k + 1, +m[1]])) assert.equal(pdf.slice(off, off + `${i} 0 obj`.length), `${i} 0 obj`);
+});
+t('cbor: ints, negatives, strings, bytes, arrays, maps', () => {
+  const b = a => Uint8Array.from(a);
+  assert.deepEqual(cborDecode(b([0x17])), [23, 1]);
+  assert.deepEqual(cborDecode(b([0x18, 0xff])), [255, 2]);
+  assert.deepEqual(cborDecode(b([0x19, 0x01, 0x00])), [256, 3]);
+  assert.deepEqual(cborDecode(b([0x1a, 0, 1, 0, 0])), [65536, 5]);
+  assert.equal(cborDecode(b([0x20]))[0], -1); assert.equal(cborDecode(b([0x39, 0x01, 0x00]))[0], -257);
+  assert.equal(cborDecode(b([0x63, 0x66, 0x6d, 0x74]))[0], 'fmt');
+  assert.deepEqual([...cborDecode(b([0x42, 1, 2]))[0]], [1, 2]);
+  assert.deepEqual(cborDecode(b([0x82, 0x01, 0x20]))[0], [1, -1]);
+  const m = cborDecode(b([0xa2, 0x01, 0x02, 0x61, 0x61, 0xf5]))[0];
+  assert.equal(m.get(1), 2); assert.equal(m.get('a'), true);
+});
+t('cbor: refuses truncated, indefinite and absurd input', () => {
+  const b = a => Uint8Array.from(a);
+  for (const bad of [[], [0x42, 1], [0x18], [0x5f], [0x9f], [0x63, 0x61], [0x1c], [0xa1, 0x01], [0xc0, 0x01]]) assert.throws(() => cborDecode(b(bad)), String(bad));
+  assert.throws(() => cborDecode(b(Array(40).fill(0x81).concat([0]))), /deep/);
+  assert.throws(() => cborDecode(b([0x1b, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff])), /big/);
+});
+t('authenticator data: flags, counter, attested credential', () => {
+  const rp = new Uint8Array(32).fill(7);
+  const plain = parseAuthData(Uint8Array.from([...rp, 0x05, 0, 0, 1, 2]));
+  assert.equal(plain.flags, 5); assert.equal(plain.signCount, 258); assert.equal(plain.credId, undefined);
+  assert.throws(() => parseAuthData(new Uint8Array(36)));
+  const cose = [0xa1, 0x01, 0x02];
+  const at = parseAuthData(Uint8Array.from([...rp, 0x41, 0, 0, 0, 0, ...new Uint8Array(16), 0, 2, 9, 9, ...cose]));
+  assert.deepEqual([...at.credId], [9, 9]); assert.equal(at.cose.get(1), 2);
+  // A credential id longer than the data, or AT set with nothing after it, is refused.
+  assert.throws(() => parseAuthData(Uint8Array.from([...rp, 0x41, 0, 0, 0, 0, ...new Uint8Array(16), 0, 9, 1])));
+  assert.throws(() => parseAuthData(Uint8Array.from([...rp, 0x41, 0, 0, 0, 0])));
+  assert.throws(() => coseToJwk(new Map([[1, 2], [3, -8]])), /unsupported/);
+});
+t('DER signatures become fixed-width r||s', () => {
+  const r = derToRaw(Uint8Array.from([0x30, 6, 2, 1, 5, 2, 1, 7]));
+  assert.equal(r.length, 64); assert.equal(r[31], 5); assert.equal(r[63], 7);
+  // A leading 0x00 (33-byte integer) is trimmed.
+  const big = [0, 0x80, ...new Uint8Array(31).fill(1)];
+  const r2 = derToRaw(Uint8Array.from([0x30, 70, 2, 33, ...big, 2, 33, ...big]));
+  assert.equal(r2[0], 0x80); assert.equal(r2[32], 0x80);
+  for (const bad of [[0x31, 6, 2, 1, 5, 2, 1, 7], [0x30, 7, 2, 1, 5, 2, 1, 7], [0x30, 6, 2, 1, 5, 2, 1, 7, 0], [0x30, 37, 2, 33, ...new Uint8Array(33).fill(1), 2, 0]]) assert.throws(() => derToRaw(Uint8Array.from(bad)), String(bad));
 });
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');
