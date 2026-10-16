@@ -8,7 +8,8 @@ const enc = new TextEncoder();
 const b64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 const b64utf8 = text => b64(enc.encode(text));
 const wrap76 = s => s.match(/.{1,76}/g)?.join(CRLF) || '';
-const ADDRESS = /^[^\s<>()[\]\\,;:"@]+@[^\s<>()[\]\\,;:"@]+\.[^\s<>()[\]\\,;:"@]+$/;
+/** What counts as an email address everywhere (signup, forgot, sending): no spaces, quotes, commas or brackets. */
+export const ADDRESS = /^[^\s<>()[\]\\,;:"@]+@[^\s<>()[\]\\,;:"@]+\.[^\s<>()[\]\\,;:"@]+$/;
 
 /** Header values may never contain a line break: that's how a header (or a whole message) gets injected. */
 function safe(value, name) {
@@ -16,6 +17,7 @@ function safe(value, name) {
   if (/[\r\n\0]/.test(v)) throw new Error(`Line break in ${name} header`);
   return v;
 }
+export const validEmail = v => typeof v === 'string' && v.length <= 254 && ADDRESS.test(v);
 function address(value, name) {
   const v = safe(value, name).trim();
   if (!ADDRESS.test(v) || v.length > 254) throw new Error(`Bad ${name} address`);
@@ -44,7 +46,8 @@ export function buildMessage({ from, to, subject, text, html, date = new Date(),
     'Auto-Submitted: auto-generated',
     `Content-Type: multipart/alternative; boundary="${boundary}"`,
     '',
-    part('text/plain', text),
+    // Plain text lines end in CRLF too, as mail clients expect once the base64 is decoded.
+    part('text/plain', String(text).replace(/\r?\n/g, CRLF)),
     part('text/html', html),
     `--${boundary}--`,
     '',
@@ -103,20 +106,24 @@ export async function smtpDialog(socket, { user, pass, from, to, raw, helo = 'th
   }
 }
 
-/** Sends one email. Returns false (and does nothing) when mail isn't set up. env.MAILER replaces SMTP in tests. */
-export async function sendMail(env, { to, subject, text, html }) {
+/** Sends one email. Returns false (and does nothing) when mail isn't set up. env.MAILER replaces SMTP in tests;
+ *  `opts` lets tests swap the socket and the timeout. */
+export async function sendMail(env, { to, subject, text, html }, opts = {}) {
   if (!mailOn(env)) return false;
   const raw = buildMessage({ from: env.MAIL_FROM, to, subject, text, html });
   if (env.MAILER?.send) { await env.MAILER.send({ to, subject, text, html, raw }); return true; }
   // Imported here, not at the top, so Node can load the Worker for tests without Cloudflare's runtime.
-  const { connect } = await import('cloudflare:sockets');
+  const connect = opts.connect || (await import('cloudflare:sockets')).connect;
   const socket = connect({ hostname: 'smtp.gmail.com', port: 465 }, { secureTransport: 'on' });
   let timer;
+  // A failed connect rejects `opened`; awaiting it here (and catching the loser of the race) leaves nothing unhandled.
+  const work = (async () => {
+    await socket.opened;
+    await smtpDialog(socket, { user: env.SMTP_USER, pass: env.SMTP_PASS, from: env.MAIL_FROM, to, raw });
+  })();
+  work.catch(() => {});
   try {
-    await Promise.race([
-      smtpDialog(socket, { user: env.SMTP_USER, pass: env.SMTP_PASS, from: env.MAIL_FROM, to, raw }),
-      new Promise((_, no) => { timer = setTimeout(() => no(new Error('SMTP timed out')), 10000); }),
-    ]);
+    await Promise.race([work, new Promise((_, no) => { timer = setTimeout(() => no(new Error('SMTP timed out')), opts.timeoutMs ?? 10000); })]);
   } finally {
     clearTimeout(timer);
     try { await socket.close(); } catch { /* already closed */ }
@@ -150,9 +157,12 @@ export const resetEmail = url => layout({
   lines: ['Someone asked to reset the password for your the75 account. The link works once, for the next hour.'],
   button: 'Choose a new password', url,
 });
-export const passwordChangedEmail = origin => layout({
+export const passwordChangedEmail = (site, removedPasskeys = 0) => layout({
   subject: 'Your the75 password was changed',
-  lines: ['The password for your the75 account was just changed, and every device was signed out.', `If that wasn’t you, reset it now at ${origin}/forgot and tell us using “Report an issue” on the site.`],
+  lines: [
+    `The password for your the75 account was just reset. Every device was signed out${removedPasskeys ? `, and the account’s ${removedPasskeys === 1 ? 'passkey was' : `${removedPasskeys} passkeys were`} removed` : ''}.`,
+    `If that wasn’t you, reset it again at ${site}/forgot and tell us using “Report an issue” on the site.`,
+  ],
   ignore: 'If you made this change, you can ignore this email.',
 });
 export const confirmEmail = url => layout({

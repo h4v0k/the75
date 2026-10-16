@@ -73,8 +73,9 @@ export function ResetPage() {
     if (pw !== pw2) { setErr('The two passwords don’t match.'); return; }
     setBusy(true);
     try {
-      setUser(await api.resetPassword(token, pw));
-      toast('Password changed. You’re signed in.', 'ok');
+      const r = await api.resetPassword(token, pw);
+      setUser(r.user);
+      toast(r.removed_passkeys ? 'Password changed. Your passkeys were removed too. Add them again in Settings.' : 'Password changed. You’re signed in.', 'ok');
       navigate('/my/decks');
     } catch (e) { setErr(e instanceof Error ? e.message : 'Something went wrong. Try again.'); setBusy(false); }
   };
@@ -90,7 +91,7 @@ export function ResetPage() {
     <div className="wrap page narrow">
       <div className="auth-card">
         <h1>Choose a new password</h1>
-        <p className="muted">You’ll be signed out everywhere else, then signed in here.</p>
+        <p className="muted">You’ll be signed out everywhere else and any passkeys on the account will be removed, then you’ll be signed in here.</p>
         <form noValidate onSubmit={e => { e.preventDefault(); submit(); }}>
           <div className="field"><label htmlFor="reset-pw"><span>New password (at least 8 characters)</span></label>
             <div className="pw-wrap">
@@ -110,7 +111,8 @@ export function ResetPage() {
 
 export function VerifyEmailPage() {
   const token = useLinkToken();
-  const { user, setUser } = useAuth();
+  const { ready, user, setUser } = useAuth();
+  const [mailOn, setMailOn] = useState(false);
   const [state, setState] = useState<'working' | 'done' | 'failed'>(token ? 'working' : 'failed');
   const [err, setErr] = useState(token ? '' : 'This page needs the link from your confirmation email.');
   const [resent, setResent] = useState<'' | 'sending' | 'sent'>('');
@@ -121,6 +123,7 @@ export function VerifyEmailPage() {
     started.current = true;
     api.verifyEmail(token).then(() => setState('done'), (e: Error) => { setErr(e.message); setState('failed'); });
   }, [token]);
+  useEffect(() => { let alive = true; api.authConfig().then(c => alive && setMailOn(!!c.email), () => {}); return () => { alive = false; }; }, []);
   // Keep the signed-in copy of the account in step.
   useEffect(() => { if (state === 'done' && user && !user.email_verified) setUser({ ...user, email_verified: true }); }, [state, user, setUser]);
   const resend = async () => {
@@ -142,7 +145,9 @@ export function VerifyEmailPage() {
         {state === 'failed' && (
           <>
             <p className="form-error" role="alert">{err}</p>
-            {resent === 'sent' ? <p role="status">We sent a new link to {user?.email}. Check your inbox and spam folder.</p>
+            {/* Until auth has loaded, "signed out" might just mean "not known yet". */}
+            {!ready || !mailOn ? null
+              : resent === 'sent' ? <p role="status">We sent a new link to {user?.email}. Check your inbox and spam folder.</p>
               : user && !user.email_verified ? <button className="btn primary" onClick={resend} disabled={resent === 'sending'}>{resent === 'sending' ? 'Sending…' : 'Send a new link'}</button>
               : !user ? <p className="muted">Sign in and open Settings to get a new link.</p> : null}
           </>

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { readFile } from 'node:fs/promises';
-import { buildMessage, encodeHeader, smtpDialog } from '../worker/mail.js';
+import { buildMessage, encodeHeader, sendMail, smtpDialog } from '../worker/mail.js';
 import { cborDecode, parseAuthData, derToRaw, coseToJwk } from '../worker/webauthn.js';
 
 const out = await build({ entryPoints: ['tests/unit-entry.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
@@ -230,6 +230,20 @@ await (async () => {
   const noRcpt = fakeSmtp({ ...okScript, RCPT: '550 No such user\r\n' });
   await assert.rejects(smtpDialog(noRcpt.socket, dialog), /SMTP 550/);
   n++; console.log('ok SMTP errors stop the dialog');
+  // A server that accepts the connection and then says nothing: sendMail gives up and always closes the socket.
+  const menv = { SMTP_USER: 'u@the75.gg', SMTP_PASS: 'p', MAIL_FROM: 'noreply@the75.gg' };
+  let closed = 0;
+  const silent = () => ({ opened: Promise.resolve(), readable: new ReadableStream(), writable: new WritableStream(), close: async () => { closed++; } });
+  await assert.rejects(sendMail(menv, { to: 'p@x.com', subject: 's', text: 't', html: 'h' }, { connect: silent, timeoutMs: 50 }), /timed out/);
+  assert.equal(closed, 1);
+  // A connect that fails is reported (not left unhandled), and the socket is still closed.
+  const refused = () => { const opened = Promise.reject(new Error('connection refused')); return { opened, readable: new ReadableStream(), writable: new WritableStream(), close: async () => { closed++; } }; };
+  await assert.rejects(sendMail(menv, { to: 'p@x.com', subject: 's', text: 't', html: 'h' }, { connect: refused, timeoutMs: 1000 }), /refused/);
+  assert.equal(closed, 2);
+  assert.equal(await sendMail({}, { to: 'p@x.com', subject: 's', text: 't', html: 'h' }), false, 'off without secrets');
+  const crlf = buildMessage({ ...mailBase, text: 'one\ntwo' });
+  assert.equal(Buffer.from(crlf.split('Content-Transfer-Encoding: base64\r\n\r\n')[1].split('\r\n--')[0], 'base64').toString(), 'one\r\ntwo');
+  n++; console.log('ok sendMail times out, reports failed connects and closes the socket');
 })();
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');

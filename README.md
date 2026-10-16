@@ -40,7 +40,7 @@ Password reset ("Forgot password?") and email confirmation send mail through Goo
 - `SMTP_PASS`: an app password for that user (Google Account → Security → 2-Step Verification → App passwords)
 - `MAIL_FROM`: the From address, e.g. `noreply@the75.gg`, set up as an alias of that user ("Send mail as")
 
-Until all three are set, the email features stay hidden and nothing is sent. Links use the host the request came in on. Reset links last an hour and confirmation links a day; both are single use and stored only as SHA-256 hashes. A reset signs the account out everywhere and confirms its email, and "Forgot password" answers the same whether or not an account exists.
+Until all three are set, the email features stay hidden and nothing is sent. Links in emails always point at https://the75.gg. Reset links last an hour and confirmation links a day; both are single use and stored only as SHA-256 hashes. A reset signs the account out everywhere, removes its passkeys and confirms its email. "Forgot password" answers the same whether or not an account exists, and is limited per address (3 an hour, 5 a day). The whole site sends at most 500 emails a day; past that, mail is skipped quietly.
 
 ## Passkeys
 

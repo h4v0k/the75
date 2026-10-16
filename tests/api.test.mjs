@@ -553,7 +553,8 @@ await t('signup sends a confirmation; the link confirms once', async () => {
   assert.equal(sent.length, 1); assert.equal(sent[0].to, 'mail@x.com'); assert.equal(sent[0].subject, 'Confirm your email for the75');
   assert.match(sent[0].raw, /\r\nSubject: Confirm your email for the75\r\n/); assert.match(sent[0].html, /\[the75\]/);
   const tok = linkToken(sent[0], 'verify-email');
-  assert.ok(sent[0].text.includes('https://the75mtg.us/verify-email?token='), 'link uses the request origin');
+  // Links always point at the real site, not at the Host the request came in on (here the75mtg.us).
+  assert.ok(sent[0].text.includes('https://the75.gg/verify-email?token='), 'link uses SITE');
   // A different device, signed out, can use the link.
   const other = client('10.8.0.4', menv);
   assert.deepEqual((await other('POST', '/api/auth/verify-email', { token: tok })).data, { ok: true });
@@ -596,17 +597,22 @@ await t('reset tokens are stored only as hashes and work once', async () => {
   // Sessions from before the reset all end.
   const before = client('10.8.0.9', menv); await before('POST', '/api/auth/login', { login: 'mailer', password: 'longenough' });
   assert.equal((await before('GET', '/api/auth/me')).data.user.username, 'mailer');
+  // A confirmed account's passkeys go too: whoever had the account may have added one.
+  assert.equal((await addPasskey(before, await softKey())).status, 200);
   const c = client('10.8.0.10', menv);
   assert.equal((await c('POST', '/api/auth/reset', { token: tok, password: 'short' })).status, 400, 'bad password');
   const r = await c('POST', '/api/auth/reset', { token: tok, password: 'brandnewpass' });
   assert.equal(r.status, 200, JSON.stringify(r.data)); assert.equal(r.data.user.username, 'mailer'); assert.match(r.headers.get('Set-Cookie'), /^t75s=/);
+  assert.equal(r.data.removed_passkeys, 1); assert.equal(r.data.user.passkeys, 0);
   assert.equal((await c('GET', '/api/auth/me')).data.user.username, 'mailer');
   assert.equal((await before('GET', '/api/auth/me')).data.user, null);
   const again = await client('10.8.0.11', menv)('POST', '/api/auth/reset', { token: tok, password: 'anotherpass' });
   assert.equal(again.status, 400); assert.equal(again.data.error, 'That reset link has expired or was already used. Request a new one.');
   assert.equal((await client('10.8.0.12')('POST', '/api/auth/login', { login: 'mailer', password: 'brandnewpass' })).status, 200);
   await flush();
-  assert.equal(sent.pop().subject, 'Your the75 password was changed');
+  const notice = sent.pop();
+  assert.equal(notice.subject, 'Your the75 password was changed');
+  assert.match(notice.text, /Every device was signed out, and the account’s passkey was removed\./);
 });
 await t('expired reset links and older links are refused', async () => {
   const f = client('10.8.0.13', menv);
@@ -626,11 +632,13 @@ await t('a reset of a never-confirmed account confirms it and drops its passkeys
   await flush(); sent.length = 0;
   await client('10.8.0.15', menv)('POST', '/api/auth/forgot', { email: 'squat2@x.com' }); await flush();
   const r = await client('10.8.0.15', menv)('POST', '/api/auth/reset', { token: linkToken(sent.pop(), 'reset'), password: 'ownerspass' });
-  assert.equal(r.data.user.email_verified, true); assert.equal(r.data.user.passkeys, 0);
+  assert.equal(r.data.user.email_verified, true); assert.equal(r.data.user.passkeys, 0); assert.equal(r.data.removed_passkeys, 1);
   // Account deletion takes any outstanding links with it.
   const d = client('10.8.0.16', menv); await d('POST', '/api/auth/login', { login: 'squat2', password: 'ownerspass' });
   const id = uid('squat2');
   await client('10.8.0.15', menv)('POST', '/api/auth/forgot', { email: 'squat2@x.com' }); await flush();
+  const links = () => env.DB._db.prepare('SELECT (SELECT COUNT(*) FROM password_resets WHERE user_id = ?) AS r, (SELECT COUNT(*) FROM email_tokens WHERE user_id = ?) AS e').get(id, id);
+  assert.ok(links().r > 0 && links().e > 0, 'both kinds of link exist before deletion');
   assert.equal((await d('DELETE', '/api/me', {})).status, 200);
   assert.equal(env.DB._db.prepare('SELECT (SELECT COUNT(*) FROM password_resets WHERE user_id = ?) + (SELECT COUNT(*) FROM email_tokens WHERE user_id = ?) AS n').get(id, id).n, 0);
   sent.length = 0;
@@ -638,5 +646,34 @@ await t('a reset of a never-confirmed account confirms it and drops its passkeys
 await t('forgot is rate limited per email', async () => {
   for (let i = 0; i < 3; i++) assert.equal((await client(`10.8.1.${i}`, menv)('POST', '/api/auth/forgot', { email: 'limit@x.com' })).status, 200);
   assert.equal((await client('10.8.1.9', menv)('POST', '/api/auth/forgot', { email: 'LIMIT@x.com ' })).status, 429);
+});
+await t('forgot is capped per address per day', async () => {
+  const day = env.DB._db.prepare('INSERT INTO hits (key, at) VALUES (?, ?)');
+  for (let i = 0; i < 5; i++) day.run('forgot-day:' + hashTok('daily@x.com'), Math.floor(Date.now() / 1000) - 7200);
+  assert.equal((await client('10.8.2.1', menv)('POST', '/api/auth/forgot', { email: 'daily@x.com' })).status, 429);
+});
+await t('the site-wide mail cap skips sending without changing answers', async () => {
+  const c = client('10.8.2.2', menv);
+  await c('POST', '/api/auth/signup', { email: 'capped@x.com', username: 'capped', password: 'longenough' });
+  await flush(); sent.length = 0;
+  const t0 = Math.floor(Date.now() / 1000), ins = env.DB._db.prepare("INSERT INTO hits (key, at) VALUES ('mail:all', ?)");
+  const room = 500 - env.DB._db.prepare("SELECT COUNT(*) AS n FROM hits WHERE key = 'mail:all'").get().n;
+  for (let i = 0; i < room; i++) ins.run(t0);
+  const warn = console.warn; let warned = 0; console.warn = () => { warned++; };
+  try {
+    const r = await client('10.8.2.3', menv)('POST', '/api/auth/forgot', { email: 'capped@x.com' });
+    assert.equal(r.status, 200); assert.deepEqual(r.data, { ok: true });
+    await flush();
+  } finally { console.warn = warn; }
+  assert.equal(sent.length, 0); assert.equal(warned, 1);
+  env.DB._db.prepare("DELETE FROM hits WHERE key = 'mail:all'").run();
+});
+await t('emails with commas, quotes or brackets are refused', async () => {
+  const c = client('10.8.2.4', menv);
+  for (const email of ['a,b@x.com', '"a"@x.com', 'a<b>@x.com', 'a b@x.com', 'a@x.com,b@y.com']) {
+    assert.equal((await c('POST', '/api/auth/signup', { email, username: 'oddmail', password: 'longenough' })).status, 400, email);
+    assert.equal((await c('POST', '/api/auth/forgot', { email })).status, 400, email);
+  }
+  assert.equal((await c('POST', '/api/reports', { message: 'Something broke here', email: 'x@y.com, z@w.com' })).status, 400);
 });
 console.log(`\n${n} API checks passed`);

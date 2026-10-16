@@ -1,7 +1,7 @@
 // the75 Worker: the /api/* routes (accounts, decks, comments, reports) on Cloudflare D1.
 // Everything else is the static site, served straight from assets without running this code.
 import { MIGRATIONS } from './schema.js';
-import { confirmEmail, mailOn, passwordChangedEmail, resetEmail, sendMail } from './mail.js';
+import { confirmEmail, mailOn, passwordChangedEmail, resetEmail, sendMail, validEmail } from './mail.js';
 import { ImportError, fetchDeck, listUserDecks, parseLink } from './importers.js';
 import { AT, UP, b64urlDecode, b64urlEncode, cborDecode, checkClientData, coseToJwk, parseAuthData, rpIdHashOk, verifyAssertion } from './webauthn.js';
 
@@ -494,16 +494,23 @@ const RESET_FAIL = 'That reset link has expired or was already used. Request a n
 const CONFIRM_FAIL = 'That confirmation link has expired or was already used.';
 /** Runs mail work after the response, so how long a request takes says nothing about whether an account exists. */
 const later = (ctx, work) => ctx.waitUntil(work().catch(e => console.error('mail', e)));
+/** Every email counts against a site-wide daily cap, so a flood can't burn the Workspace sending quota.
+ *  Past it, mail is skipped quietly: the request already got its (identical) answer. */
+async function deliver(env, msg) {
+  try { await limit(env, 'mail:all', 500, 86400); }
+  catch (e) { if (e instanceof HttpError && e.status === 429) { console.warn('mail: daily cap reached, not sending'); return; } throw e; }
+  await sendMail(env, msg);
+}
 
-async function sendConfirmation(env, url, userId, email) {
+async function sendConfirmation(env, userId, email) {
   const token = randomId(32), t = Date.now();
   // A new link replaces older ones (and expired rows anywhere go too).
   await env.DB.batch([
     env.DB.prepare('DELETE FROM email_tokens WHERE user_id = ? OR expires_at < ?').bind(userId, new Date(t).toISOString()),
     env.DB.prepare('INSERT INTO email_tokens (token_hash, user_id, email, expires_at) VALUES (?, ?, ?, ?)').bind(await sha256(token), userId, email, new Date(t + CONFIRM_MS).toISOString()),
   ]);
-  const m = confirmEmail(`${url.origin}/verify-email?token=${token}`);
-  await sendMail(env, { to: email, ...m });
+  // Links always point at the real site, never at whatever Host a request claimed.
+  await deliver(env, { to: email, ...confirmEmail(`${SITE}/verify-email?token=${token}`) });
 }
 
 
@@ -542,7 +549,7 @@ async function api(req, env, ctx, url) {
     const email = str(b.email, 254, 'Email').trim().toLowerCase();
     const username = str(b.username, 20, 'Username').trim();
     const pw = str(b.password, 200, 'Password');
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail(400, 'Enter a valid email address.');
+    if (!validEmail(email)) fail(400, 'Enter a valid email address.');
     checkUsername(username);
     if (pw.length < 8) fail(400, 'Use at least 8 characters for your password.');
     const id = randomId(12);
@@ -552,16 +559,19 @@ async function api(req, env, ctx, url) {
       const taken = await env.DB.prepare('SELECT 1 FROM users WHERE username = ?').bind(username).first();
       fail(409, taken ? 'That username is taken.' : 'There’s already an account with that email. Sign in instead.');
     }
-    if (mailOn(env)) later(ctx, () => sendConfirmation(env, url, id, email));
+    if (mailOn(env)) later(ctx, () => sendConfirmation(env, id, email));
     return json({ user: selfUser(await env.DB.prepare(`SELECT *, ${PK_COUNT} FROM users WHERE id = ?`).bind(id).first()) }, 200, { 'Set-Cookie': await startSession(env, id) });
   }
   if (p === '/api/auth/forgot' && m === 'POST') {
     const b = await readBody(req);
     const email = str(b.email, 254, 'Email').trim().toLowerCase();
+    if (!validEmail(email)) fail(400, 'Enter a valid email address.');
     await limit(env, `forgot:${net}`, 10, 3600);
-    await limit(env, `forgot:${await sha256(email)}`, 3, 3600);
+    const who = await sha256(email);
+    await limit(env, `forgot:${who}`, 3, 3600);
+    await limit(env, `forgot-day:${who}`, 5, 86400);
     // Same answer, same work before answering, whether or not the account exists: the lookup happens afterwards.
-    if (mailOn(env) && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) later(ctx, async () => {
+    if (mailOn(env)) later(ctx, async () => {
       const u = await env.DB.prepare('SELECT id, email FROM users WHERE email = ?').bind(email).first();
       if (!u) return;
       const token = randomId(32), t = Date.now();
@@ -570,7 +580,7 @@ async function api(req, env, ctx, url) {
         env.DB.prepare('DELETE FROM password_resets WHERE (user_id = ? AND used_at IS NULL) OR expires_at < ?').bind(u.id, new Date(t).toISOString()),
         env.DB.prepare('INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), u.id, new Date(t + RESET_MS).toISOString()),
       ]);
-      await sendMail(env, { to: u.email, ...resetEmail(`${url.origin}/reset?token=${token}`) });
+      await deliver(env, { to: u.email, ...resetEmail(`${SITE}/reset?token=${token}`) });
     });
     return json({ ok: true });
   }
@@ -589,20 +599,19 @@ async function api(req, env, ctx, url) {
     if (!row) fail(400, RESET_FAIL);
     const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(row.user_id).first();
     if (!u) fail(400, RESET_FAIL);
-    // The inbox is proven now. Everyone else is signed out; if the email was never confirmed, passkeys go too
-    // (someone may have signed up with this address before its owner did, as with Google linking).
-    const stmts = [
+    // The inbox is proven now. A reset is a full recovery: every session and every passkey goes, since whoever had
+    // the account may have added one, and a passkey would outlive the new password.
+    const [, , , gone] = await env.DB.batch([
       env.DB.prepare('UPDATE users SET pw_hash = ?, email_verified = 1 WHERE id = ?').bind(hash, u.id),
       env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id),
       env.DB.prepare('DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL').bind(u.id),
-    ];
-    if (!u.email_verified) stmts.push(
       env.DB.prepare('DELETE FROM passkeys WHERE user_id = ?').bind(u.id),
-      env.DB.prepare('DELETE FROM webauthn_challenges WHERE user_id = ?').bind(u.id));
-    await env.DB.batch(stmts);
-    if (u.email) later(ctx, () => sendMail(env, { to: u.email, ...passwordChangedEmail(url.origin) }));
+      env.DB.prepare('DELETE FROM webauthn_challenges WHERE user_id = ?').bind(u.id),
+    ]);
+    const removed = gone?.meta?.changes || 0;
+    if (u.email) later(ctx, () => deliver(env, { to: u.email, ...passwordChangedEmail(SITE, removed) }));
     const set = await startSession(env, u.id);
-    return json({ user: selfUser(await env.DB.prepare(`SELECT *, ${PK_COUNT} FROM users WHERE id = ?`).bind(u.id).first()) }, 200, { 'Set-Cookie': set });
+    return json({ user: selfUser(await env.DB.prepare(`SELECT *, ${PK_COUNT} FROM users WHERE id = ?`).bind(u.id).first()), removed_passkeys: removed }, 200, { 'Set-Cookie': set });
   }
   if (p === '/api/auth/verify-email' && m === 'POST') {
     const b = await readBody(req);
@@ -686,7 +695,7 @@ async function api(req, env, ctx, url) {
     if (u.email_verified) fail(400, 'Your email is already confirmed.');
     if (!u.email) fail(400, 'There’s no email on your account.');
     await limit(env, `confirm:${u.id}`, 3, 3600);
-    if (mailOn(env)) later(ctx, () => sendConfirmation(env, url, u.id, u.email));
+    if (mailOn(env)) later(ctx, () => sendConfirmation(env, u.id, u.email));
     return json({ ok: true });
   }
   if (p === '/api/me' && m === 'DELETE') {
@@ -868,8 +877,10 @@ async function api(req, env, ctx, url) {
     await limit(env, `report:${ip}`, 6, 3600);
     const message = str(b.message, 4000, 'Message').trim();
     if (message.length < 5) fail(400, 'Tell us a little more about what happened.');
+    const replyTo = str(b.email, 254, 'Email').trim();
+    if (replyTo && !validEmail(replyTo)) fail(400, 'Enter a valid email address, or leave it blank.');
     await env.DB.prepare('INSERT INTO reports (message, email, page, agent, user_id) VALUES (?, ?, ?, ?, ?)')
-      .bind(message, str(b.email, 254, 'Email').trim(), str(b.page, 500, 'Page'), (req.headers.get('User-Agent') || '').slice(0, 300), user?.id || null).run();
+      .bind(message, replyTo, str(b.page, 500, 'Page'), (req.headers.get('User-Agent') || '').slice(0, 300), user?.id || null).run();
     return json({ ok: true });
   }
 
