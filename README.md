@@ -32,6 +32,19 @@ Every deck page has a **Registration sheet** button that fills in the DCI deck r
 
 Email and password sign-in works out of the box. To add "Continue with Google", create an OAuth client (Web application) in Google Cloud with the redirect URI `https://<your domain>/api/auth/google/callback`, then add two Worker secrets in Cloudflare (Workers → the75 → Settings → Variables and Secrets): `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 
+## Email (optional)
+
+Password reset ("Forgot password?") and email confirmation send mail from `noreply@the75.gg` through [Resend](https://resend.com) (`worker/mail.js`, no libraries). Add two Worker secrets in Cloudflare (Workers → the75 → Settings → Variables and Secrets):
+
+- `RESEND_API_KEY`: a Resend API key with sending access to the75.gg (the domain must be verified in Resend)
+- `MAIL_FROM`: `noreply@the75.gg`
+
+Google Workspace SMTP also works instead of Resend: set `SMTP_USER` (the sending Workspace user) and `SMTP_PASS` (its app password) rather than `RESEND_API_KEY`, with `MAIL_FROM` as a "Send mail as" alias of that user.
+
+Daily budgets fit Resend's free plan (100 a day): 60 for reset links and "password changed" notices, 30 for sign-up confirmations.
+
+Until `MAIL_FROM` and a sender are set, the email features stay hidden and nothing is sent. Links in emails always point at https://the75.gg. Reset links last an hour and confirmation links a day; both are single use and stored only as SHA-256 hashes. A reset signs the account out everywhere, removes its passkeys and confirms its email. "Forgot password" answers the same whether or not an account exists, and is limited per address (3 an hour, 5 a day). Daily sending budgets are kept apart so sign-up spam can't starve password resets: 300 reset emails and 150 confirmation emails a day site-wide, and 20 sign-up confirmations a day per network. Past a budget, mail is skipped (and logged) while the request still succeeds; an older link is only replaced once a newer one has actually been sent.
+
 ## Passkeys
 
 Signed-in players can add passkeys in Settings (up to 10) and then use **Sign in with a passkey** on the sign-in page, or pick one from the username field's autofill. Passkeys are discoverable, so no username is needed. Nothing to set up: the Worker uses the host it's served from as the relying party, so a passkey made on the75.gg only works there (and one made on a preview or `localhost` only works there).

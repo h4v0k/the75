@@ -4,6 +4,8 @@ import { Icon, Modal } from './ui';
 import { toast, useAuth } from '../state';
 import * as api from '../lib/api';
 
+const EMAIL = /^[^\s<>()[\]\\,;:"@]+@[^\s<>()[\]\\,;:"@]+\.[^\s<>()[\]\\,;:"@]+$/;
+
 const PAYPAL = 'https://www.paypal.com/qrcodes/p2pqrc/LJCBQSLCFHZRJ';
 
 export function SupportButton() {
@@ -38,7 +40,8 @@ export function ReportIssueButton() {
 function ReportIssueModal({ onClose }: { onClose: () => void }) {
   const { user } = useAuth();
   const [message, setMessage] = useState('');
-  const [email, setEmail] = useState(user?.email || '');
+  // Only prefilled when it's an address the server would keep (same pattern as worker/mail.js ADDRESS).
+  const [email, setEmail] = useState(user?.email && EMAIL.test(user.email) ? user.email : '');
   const [website, setWebsite] = useState(''); // hidden from people; bots fill it in
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

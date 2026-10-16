@@ -116,4 +116,20 @@ export const MIGRATIONS = [
      expires_at INTEGER NOT NULL
    );
    CREATE INDEX webauthn_used_exp ON webauthn_used(expires_at)`,
+  // Emailed links. Only a SHA-256 of each token is stored, so a database leak can't be turned into working links.
+  `CREATE TABLE password_resets (
+     token_hash TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     expires_at TEXT NOT NULL,
+     used_at TEXT
+   );
+   CREATE INDEX password_resets_user ON password_resets(user_id);
+   CREATE TABLE email_tokens (
+     token_hash TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     email TEXT NOT NULL,
+     expires_at TEXT NOT NULL,
+     used_at TEXT
+   );
+   CREATE INDEX email_tokens_user ON email_tokens(user_id)`,
 ];

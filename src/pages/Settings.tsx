@@ -66,6 +66,7 @@ export function SettingsPage() {
 
       <section className="panel">
         <h2>Profile</h2>
+        <EmailStatus />
         <form onSubmit={e => { e.preventDefault(); saveProfile(); }}>
           <label className="field"><span>Username</span><input value={username} onChange={e => setUsername(e.target.value.trim())} maxLength={20} autoComplete="username" autoCapitalize="none" /></label>
           <label className="field"><span>Bio</span><textarea value={bio} onChange={e => setBio(e.target.value)} maxLength={300} rows={4} placeholder="What you play, what you’re brewing…" /></label>
@@ -111,6 +112,35 @@ export function SettingsPage() {
 
       {del && <DeleteModal name={user.username || user.email || ''} onClose={() => setDel(false)} onDone={() => { setUser(null); toast('Your account was deleted'); navigate('/'); }} />}
     </div>
+  );
+}
+
+/** The account's email, and a way to confirm it when mail is set up and it isn't confirmed yet. */
+function EmailStatus() {
+  const { user } = useAuth();
+  const [mailOn, setMailOn] = useState(false);
+  const [state, setState] = useState<'' | 'sending' | 'sent'>('');
+  const [err, setErr] = useState('');
+  useEffect(() => { let alive = true; api.authConfig().then(c => alive && setMailOn(!!c.email), () => {}); return () => { alive = false; }; }, []);
+  // After sending, the button rests for a minute: the server allows three a hour.
+  useEffect(() => { if (state !== 'sent') return; const t = window.setTimeout(() => setState(''), 60000); return () => clearTimeout(t); }, [state]);
+  if (!user?.email) return null;
+  const send = async () => {
+    setErr(''); setState('sending');
+    try { await api.resendConfirmation(); setState('sent'); }
+    catch (e) { setErr(e instanceof Error ? e.message : 'Couldn’t send it. Try again.'); setState(''); }
+  };
+  return (
+    <>
+      <p className="email-status">
+        <span className="muted">Email:</span> <span className="addr">{user.email}</span>
+        {!user.email_verified && mailOn && <>
+          <span className="muted">Not confirmed —</span>
+          <button type="button" className="btn small" onClick={send} disabled={state !== ''}>{state === 'sending' ? 'Sending…' : state === 'sent' ? 'Sent. Check your inbox' : 'Send confirmation email'}</button>
+        </>}
+      </p>
+      {err && <p className="form-error" role="alert">{err}</p>}
+    </>
   );
 }
 

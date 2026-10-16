@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { readFile } from 'node:fs/promises';
+import { buildMessage, encodeHeader, sendMail, smtpDialog } from '../worker/mail.js';
 import { cborDecode, parseAuthData, derToRaw, coseToJwk } from '../worker/webauthn.js';
 
 const out = await build({ entryPoints: ['tests/unit-entry.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
@@ -175,5 +176,88 @@ t('DER signatures become fixed-width r||s', () => {
   assert.equal(r2[0], 0x80); assert.equal(r2[32], 0x80);
   for (const bad of [[0x31, 6, 2, 1, 5, 2, 1, 7], [0x30, 7, 2, 1, 5, 2, 1, 7], [0x30, 6, 2, 1, 5, 2, 1, 7, 0], [0x30, 37, 2, 33, ...new Uint8Array(33).fill(1), 2, 0]]) assert.throws(() => derToRaw(Uint8Array.from(bad)), String(bad));
 });
+const mailBase = { from: 'noreply@the75.gg', to: 'p@x.com', subject: 'Hi', text: 'plain', html: '<p>html</p>' };
+t('email builder: headers, MIME parts, CRLF and wrapping', () => {
+  const raw = buildMessage({ ...mailBase, text: 'x'.repeat(300), id: 'abc' });
+  assert.ok(!/[^\r]\n/.test(raw), 'CRLF only');
+  for (const h of ['From: "the75" <noreply@the75.gg>', 'To: <p@x.com>', 'Subject: Hi', 'Message-ID: <abc@the75.gg>', 'MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary="'])
+    assert.ok(raw.includes('\r\n' + h) || raw.startsWith(h), h);
+  assert.match(raw, /Content-Type: text\/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64/);
+  assert.match(raw, /Content-Type: text\/html; charset=utf-8/);
+  assert.ok(raw.split('\r\n').every(l => l.length <= 998)); assert.ok(raw.split('\r\n\r\n')[2].split('\r\n')[0].length === 76);
+  const body = raw.split('Content-Transfer-Encoding: base64\r\n\r\n')[1].split('\r\n--')[0];
+  assert.equal(Buffer.from(body.replace(/\r\n/g, ''), 'base64').toString(), 'x'.repeat(300));
+});
+t('email builder: non-ASCII subjects are encoded; line breaks in headers are refused', () => {
+  const subj = encodeHeader('Mox Opal — Ætherflux décor for you, ready to sleeve up');
+  assert.ok(subj.split('\r\n ').every(w => /^=\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=$/.test(w) && w.length <= 75));
+  const decoded = subj.split('\r\n ').map(w => Buffer.from(w.slice(10, -2), 'base64').toString()).join('');
+  assert.equal(decoded, 'Mox Opal — Ætherflux décor for you, ready to sleeve up');
+  for (const bad of [{ subject: 'Hi\r\nBcc: x@y.com' }, { subject: 'Hi\nX: y' }, { to: 'p@x.com\r\nBcc: x@y.com' }, { to: 'p@x.com>, <q@y.com' }, { from: 'a@b.com\r\n' }, { to: 'not-an-address' }])
+    assert.throws(() => buildMessage({ ...mailBase, ...bad }), JSON.stringify(bad));
+});
+// A fake SMTP server on a pair of streams: answers each command from a script and records what it was sent.
+function fakeSmtp(script) {
+  const enc = new TextEncoder(), dec = new TextDecoder(), got = [];
+  let push;
+  const readable = new ReadableStream({ start(c) { push = s => c.enqueue(enc.encode(s)); push(script.greet); } });
+  let buf = '', inData = false;
+  const writable = new WritableStream({ write(chunk) {
+    buf += dec.decode(chunk);
+    let i;
+    while ((i = buf.indexOf('\r\n')) >= 0) {
+      const line = buf.slice(0, i); buf = buf.slice(i + 2);
+      if (inData) { if (line === '.') { inData = false; got.push('<data end>'); push(script['.'] ?? '250 OK\r\n'); } else got.push('D:' + line); continue; }
+      got.push(line);
+      const verb = line.split(/[ :]/)[0];
+      if (verb === 'DATA') inData = true;
+      push(script[verb] ?? '250 OK\r\n');
+    }
+  } });
+  return { socket: { readable, writable }, got };
+}
+const okScript = { greet: '220-smtp.gmail.com ESMTP\r\n220 ready\r\n', EHLO: '250-smtp.gmail.com at your service\r\n250-AUTH LOGIN PLAIN\r\n250 SMTPUTF8\r\n', AUTH: '235 2.7.0 Accepted\r\n', DATA: '354 Go ahead\r\n', QUIT: '221 bye\r\n' };
+const dialog = { user: 'u@the75.gg', pass: 'app pass', from: 'noreply@the75.gg', to: 'p@x.com', raw: 'Subject: x\r\n\r\n.leading dot\r\nbody\r\n' };
+await (async () => {
+  const { socket, got } = fakeSmtp(okScript);
+  await smtpDialog(socket, dialog);
+  assert.deepEqual(got.filter(l => !l.startsWith('D:')), ['EHLO the75.gg', `AUTH PLAIN ${Buffer.from('\0u@the75.gg\0app pass').toString('base64')}`, 'MAIL FROM:<noreply@the75.gg>', 'RCPT TO:<p@x.com>', 'DATA', '<data end>', 'QUIT']);
+  assert.ok(got.includes('D:..leading dot'), 'dot-stuffed');
+  n++; console.log('ok SMTP dialog with multi-line replies');
+  const bad = fakeSmtp({ ...okScript, AUTH: '535-5.7.8 Username and Password not accepted.\r\n535 5.7.8 Learn more\r\n' });
+  await assert.rejects(smtpDialog(bad.socket, dialog), /SMTP 535/);
+  assert.ok(!bad.got.some(l => l.startsWith('MAIL')), 'stops at the failed step');
+  const noRcpt = fakeSmtp({ ...okScript, RCPT: '550 No such user\r\n' });
+  await assert.rejects(smtpDialog(noRcpt.socket, dialog), /SMTP 550/);
+  n++; console.log('ok SMTP errors stop the dialog');
+  // A server that accepts the connection and then says nothing: sendMail gives up and always closes the socket.
+  const menv = { SMTP_USER: 'u@the75.gg', SMTP_PASS: 'p', MAIL_FROM: 'noreply@the75.gg' };
+  let closed = 0;
+  const silent = () => ({ opened: Promise.resolve(), readable: new ReadableStream(), writable: new WritableStream(), close: async () => { closed++; } });
+  await assert.rejects(sendMail(menv, { to: 'p@x.com', subject: 's', text: 't', html: 'h' }, { connect: silent, timeoutMs: 50 }), /timed out/);
+  assert.equal(closed, 1);
+  // A connect that fails is reported (not left unhandled), and the socket is still closed.
+  const refused = () => { const opened = Promise.reject(new Error('connection refused')); return { opened, readable: new ReadableStream(), writable: new WritableStream(), close: async () => { closed++; } }; };
+  await assert.rejects(sendMail(menv, { to: 'p@x.com', subject: 's', text: 't', html: 'h' }, { connect: refused, timeoutMs: 1000 }), /refused/);
+  assert.equal(closed, 2);
+  assert.equal(await sendMail({}, { to: 'p@x.com', subject: 's', text: 't', html: 'h' }), false, 'off without secrets');
+  const crlf = buildMessage({ ...mailBase, text: 'one\ntwo' });
+  assert.equal(Buffer.from(crlf.split('Content-Transfer-Encoding: base64\r\n\r\n')[1].split('\r\n--')[0], 'base64').toString(), 'one\r\ntwo');
+  n++; console.log('ok sendMail times out, reports failed connects and closes the socket');
+  // Resend: one JSON POST with the key as a bearer token; failures carry Resend's message but never the key.
+  const renv = { RESEND_API_KEY: 're_secret', MAIL_FROM: 'noreply@the75.gg' };
+  let call;
+  const okFetch = async (url, init) => { call = { url, init }; return new Response('{"id":"1"}', { status: 200 }); };
+  assert.equal(await sendMail(renv, { to: 'p@x.com', subject: 'Reset', text: 't', html: 'h' }, { fetch: okFetch }), true);
+  assert.equal(call.url, 'https://api.resend.com/emails');
+  assert.equal(call.init.headers.Authorization, 'Bearer re_secret');
+  assert.deepEqual(JSON.parse(call.init.body), { from: 'the75 <noreply@the75.gg>', to: ['p@x.com'], subject: 'Reset', text: 't', html: 'h' });
+  const badFetch = async () => new Response('{"message":"The the75.gg domain is not verified"}', { status: 403 });
+  const err = await sendMail(renv, { to: 'p@x.com', subject: 's', text: 't', html: 'h' }, { fetch: badFetch }).catch(e => e);
+  assert.match(err.message, /Resend 403: .*not verified/); assert.ok(!err.message.includes('re_secret'));
+  await assert.rejects(sendMail(renv, { to: 'p@x.com\r\nBcc: z@x.com', subject: 's', text: 't', html: 'h' }, { fetch: okFetch }));
+  assert.equal(await sendMail({ RESEND_API_KEY: 're_x' }, { to: 'p@x.com', subject: 's', text: 't', html: 'h' }), false, 'off without MAIL_FROM');
+  n++; console.log('ok Resend sending');
+})();
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');

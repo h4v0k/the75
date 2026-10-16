@@ -1,6 +1,7 @@
 // the75 Worker: the /api/* routes (accounts, decks, comments, reports) on Cloudflare D1.
 // Everything else is the static site, served straight from assets without running this code.
 import { MIGRATIONS } from './schema.js';
+import { confirmEmail, mailOn, passwordChangedEmail, resetEmail, sendMail, validEmail } from './mail.js';
 import { ImportError, fetchDeck, listUserDecks, parseLink } from './importers.js';
 import { AT, UP, b64urlDecode, b64urlEncode, cborDecode, checkClientData, coseToJwk, parseAuthData, rpIdHashOk, verifyAssertion } from './webauthn.js';
 
@@ -113,7 +114,7 @@ const refund = (env, ids) => ids?.length
 const publicUser = u => u && ({ id: u.id, username: u.username, bio: u.bio, avatar: u.avatar, created_at: u.created_at });
 // selfUser needs passkey_count from the row; select users with this alongside.
 const PK_COUNT = '(SELECT COUNT(*) FROM passkeys pk WHERE pk.user_id = users.id) AS passkey_count';
-const selfUser = u => u && ({ ...publicUser(u), email: u.email, is_admin: !!u.is_admin, has_password: !!u.pw_hash, google: !!u.google_sub, passkeys: u.passkey_count || 0,
+const selfUser = u => u && ({ ...publicUser(u), email: u.email, email_verified: !!u.email_verified, is_admin: !!u.is_admin, has_password: !!u.pw_hash, google: !!u.google_sub, passkeys: u.passkey_count || 0,
   reg: { first: u.reg_first || '', last: u.reg_last || '', wizards: u.reg_wizards || '' } });
 
 async function currentUser(req, env) {
@@ -487,7 +488,41 @@ async function passkeys(req, env, url, p, m, user, need, net) {
   fail(404, 'Not found');
 }
 
-/* ---------------- router ---------------- */
+/* ---------------- emailed links (password reset, email confirmation) ---------------- */
+const RESET_MS = 60 * 60 * 1000, CONFIRM_MS = 24 * 60 * 60 * 1000;
+const RESET_FAIL = 'That reset link has expired or was already used. Request a new one.';
+const CONFIRM_FAIL = 'That confirmation link has expired or was already used.';
+/** Runs mail work after the response, so how long a request takes says nothing about whether an account exists. */
+const later = (ctx, work) => ctx.waitUntil(work().catch(e => console.error('mail', e)));
+/** Daily sending budgets, kept apart so a flood of sign-ups can't use up the mail that password resets need. */
+// Resend's free plan sends 100 a day: resets get the larger share so sign-up confirmations can never starve them.
+const MAIL_BUDGETS = { reset: 60, confirm: 30 };
+/** Hits `limit` without failing the request: true if there was room. Used for caps that should skip mail quietly. */
+async function room(env, key, max, windowSec) {
+  try { await limit(env, key, max, windowSec); return true; }
+  catch (e) { if (e instanceof HttpError && e.status === 429) return false; throw e; }
+}
+/** Sends one email against a budget ('reset' or 'confirm'). Returns true only if it was handed to the mail server;
+ *  a full budget or a failed send is logged and returns false (the request already got its identical answer). */
+async function deliver(env, budget, msg) {
+  if (!(await room(env, `mail:${budget}`, MAIL_BUDGETS[budget], 86400))) { console.error(`mail: daily ${budget} budget (${MAIL_BUDGETS[budget]}) reached, not sending`); return false; }
+  try { return await sendMail(env, msg); }
+  catch (e) { console.error(`mail: ${budget} send failed`, e); return false; }
+}
+
+/** Sends a confirmation link. `net` (sign-ups only) caps how many one network can trigger a day. */
+async function sendConfirmation(env, userId, email, net) {
+  if (net && !(await room(env, `confirm-day:${net}`, 20, 86400))) { console.error(`mail: confirm-day limit reached for ${net}, not sending`); return; }
+  const token = randomId(32), hash = await sha256(token), t = Date.now();
+  await env.DB.prepare('INSERT INTO email_tokens (token_hash, user_id, email, expires_at) VALUES (?, ?, ?, ?)').bind(hash, userId, email, new Date(t + CONFIRM_MS).toISOString()).run();
+  // Links always point at the real site, never at whatever Host a request claimed.
+  // Older links are dropped only once the new one is on its way, so a failed send leaves the last one working.
+  if (await deliver(env, 'confirm', { to: email, ...confirmEmail(`${SITE}/verify-email?token=${token}`) }))
+    // Only links issued before this one: two sends racing must never delete each other's link.
+    await env.DB.prepare('DELETE FROM email_tokens WHERE (user_id = ? AND expires_at < ?) OR expires_at < ?').bind(userId, new Date(t + CONFIRM_MS).toISOString(), new Date(t).toISOString()).run();
+}
+
+
 async function readBody(req) {
   // The media type must be exactly JSON (a plain form post can't send that without a CORS preflight).
   if (!/^application\/json\s*(;\s*charset=[^;]+)?$/i.test((req.headers.get('Content-Type') || '').trim())) fail(415, 'Send JSON');
@@ -512,7 +547,7 @@ async function api(req, env, ctx, url) {
   const net = ipBucket(ip); // for sign-in limits: the address's /64 on IPv6
   let r;
 
-  if (p === '/api/auth/config' && m === 'GET') return json({ google: googleOn(env) });
+  if (p === '/api/auth/config' && m === 'GET') return json({ google: googleOn(env), email: mailOn(env) });
   if (p === '/api/auth/me' && m === 'GET') return json({ user: selfUser(user) });
   if (p === '/api/auth/google' && m === 'GET') return googleStart(req, env, url);
   if (p === '/api/auth/google/callback' && m === 'GET') return googleCallback(req, env, url);
@@ -523,7 +558,7 @@ async function api(req, env, ctx, url) {
     const email = str(b.email, 254, 'Email').trim().toLowerCase();
     const username = str(b.username, 20, 'Username').trim();
     const pw = str(b.password, 200, 'Password');
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail(400, 'Enter a valid email address.');
+    if (!validEmail(email)) fail(400, 'Enter a valid email address.');
     checkUsername(username);
     if (pw.length < 8) fail(400, 'Use at least 8 characters for your password.');
     const id = randomId(12);
@@ -533,7 +568,72 @@ async function api(req, env, ctx, url) {
       const taken = await env.DB.prepare('SELECT 1 FROM users WHERE username = ?').bind(username).first();
       fail(409, taken ? 'That username is taken.' : 'There’s already an account with that email. Sign in instead.');
     }
+    if (mailOn(env)) later(ctx, () => sendConfirmation(env, id, email, net));
     return json({ user: selfUser(await env.DB.prepare(`SELECT *, ${PK_COUNT} FROM users WHERE id = ?`).bind(id).first()) }, 200, { 'Set-Cookie': await startSession(env, id) });
+  }
+  if (p === '/api/auth/forgot' && m === 'POST') {
+    const b = await readBody(req);
+    const email = str(b.email, 254, 'Email').trim().toLowerCase();
+    if (!validEmail(email)) fail(400, 'Enter a valid email address.');
+    await limit(env, `forgot:${net}`, 10, 3600);
+    const who = await sha256(email);
+    await limit(env, `forgot:${who}`, 3, 3600);
+    await limit(env, `forgot-day:${who}`, 5, 86400);
+    // Same answer, same work before answering, whether or not the account exists: the lookup happens afterwards.
+    if (mailOn(env)) later(ctx, async () => {
+      const u = await env.DB.prepare('SELECT id, email FROM users WHERE email = ?').bind(email).first();
+      if (!u) return;
+      const token = randomId(32), hash = await sha256(token), t = Date.now();
+      await env.DB.prepare('INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)').bind(hash, u.id, new Date(t + RESET_MS).toISOString()).run();
+      // Only the newest link works, but older ones (and anyone's expired ones) go only once this one is sent:
+      // if the send fails or the budget is spent, the last link that did arrive still works.
+      if (await deliver(env, 'reset', { to: u.email, ...resetEmail(`${SITE}/reset?token=${token}`) }))
+        // Only links issued before this one: two requests racing must never delete each other's link.
+        await env.DB.prepare('DELETE FROM password_resets WHERE (user_id = ? AND used_at IS NULL AND expires_at < ?) OR expires_at < ?').bind(u.id, new Date(t + RESET_MS).toISOString(), new Date(t).toISOString()).run();
+    });
+    return json({ ok: true });
+  }
+  if (p === '/api/auth/reset' && m === 'POST') {
+    const b = await readBody(req);
+    await limit(env, `reset:${net}`, 30, 3600);
+    const token = str(b.token, 100, 'Token');
+    const pw = str(b.password, 200, 'Password');
+    // Checked before the token is spent, so a too-short password doesn't burn the link.
+    if (pw.length < 8) fail(400, 'Use at least 8 characters for your password.');
+    if (!token) fail(400, RESET_FAIL);
+    const hash = await hashPassword(pw);
+    // Spending the token is one statement, so two clicks of the same link can't both get through.
+    const row = await env.DB.prepare('UPDATE password_resets SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ? RETURNING user_id')
+      .bind(now(), await sha256(token), now()).first();
+    if (!row) fail(400, RESET_FAIL);
+    const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(row.user_id).first();
+    if (!u) fail(400, RESET_FAIL);
+    // The inbox is proven now. A reset is a full recovery: every session and every passkey goes, since whoever had
+    // the account may have added one, and a passkey would outlive the new password.
+    const [, , , gone] = await env.DB.batch([
+      env.DB.prepare('UPDATE users SET pw_hash = ?, email_verified = 1 WHERE id = ?').bind(hash, u.id),
+      env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id),
+      env.DB.prepare('DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL').bind(u.id),
+      env.DB.prepare('DELETE FROM passkeys WHERE user_id = ?').bind(u.id),
+      env.DB.prepare('DELETE FROM webauthn_challenges WHERE user_id = ?').bind(u.id),
+    ]);
+    const removed = gone?.meta?.changes || 0;
+    if (u.email) later(ctx, () => deliver(env, 'reset', { to: u.email, ...passwordChangedEmail(SITE, removed) }));
+    const set = await startSession(env, u.id);
+    return json({ user: selfUser(await env.DB.prepare(`SELECT *, ${PK_COUNT} FROM users WHERE id = ?`).bind(u.id).first()), removed_passkeys: removed }, 200, { 'Set-Cookie': set });
+  }
+  if (p === '/api/auth/verify-email' && m === 'POST') {
+    const b = await readBody(req);
+    await limit(env, `verify:${net}`, 30, 3600);
+    const token = str(b.token, 100, 'Token');
+    if (!token) fail(400, CONFIRM_FAIL);
+    const row = await env.DB.prepare('UPDATE email_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ? RETURNING user_id, email')
+      .bind(now(), await sha256(token), now()).first();
+    if (!row) fail(400, CONFIRM_FAIL);
+    // Only if the account still has the address the link was sent to.
+    const res = await env.DB.prepare('UPDATE users SET email_verified = 1 WHERE id = ? AND email = ?').bind(row.user_id, row.email).run();
+    if (!res.meta.changes) fail(400, CONFIRM_FAIL);
+    return json({ ok: true });
   }
   if (p === '/api/auth/login' && m === 'POST') {
     const b = await readBody(req);
@@ -599,6 +699,14 @@ async function api(req, env, ctx, url) {
     // Passkeys survive a password change, so the owner is shown how many there are in case one isn't theirs.
     return json({ ok: true, passkeys: u.passkey_count || 0 });
   }
+  if (p === '/api/me/verify-email/resend' && m === 'POST') {
+    const u = need();
+    if (u.email_verified) fail(400, 'Your email is already confirmed.');
+    if (!u.email) fail(400, 'There’s no email on your account.');
+    await limit(env, `confirm:${u.id}`, 3, 3600);
+    if (mailOn(env)) later(ctx, () => sendConfirmation(env, u.id, u.email));
+    return json({ ok: true });
+  }
   if (p === '/api/me' && m === 'DELETE') {
     const u = need();
     // Likes and comments on other people's decks go with the account, so their counts come down first.
@@ -607,6 +715,8 @@ async function api(req, env, ctx, url) {
       env.DB.prepare('UPDATE decks SET comment_count = MAX(0, comment_count - (SELECT COUNT(*) FROM comments c WHERE c.deck_id = decks.id AND c.user_id = ?)) WHERE id IN (SELECT deck_id FROM comments WHERE user_id = ?)').bind(u.id, u.id),
       env.DB.prepare('DELETE FROM passkeys WHERE user_id = ?').bind(u.id),
       env.DB.prepare('DELETE FROM webauthn_challenges WHERE user_id = ?').bind(u.id),
+      env.DB.prepare('DELETE FROM password_resets WHERE user_id = ?').bind(u.id),
+      env.DB.prepare('DELETE FROM email_tokens WHERE user_id = ?').bind(u.id),
       env.DB.prepare('DELETE FROM users WHERE id = ?').bind(u.id),
     ]);
     return json({ ok: true }, 200, { 'Set-Cookie': cookie(COOKIE, '', 0) });
@@ -776,8 +886,11 @@ async function api(req, env, ctx, url) {
     await limit(env, `report:${ip}`, 6, 3600);
     const message = str(b.message, 4000, 'Message').trim();
     if (message.length < 5) fail(400, 'Tell us a little more about what happened.');
+    // A reply-to that isn't a usable address is dropped rather than refusing the report.
+    const given = str(b.email, 254, 'Email').trim();
+    const replyTo = validEmail(given) ? given : '';
     await env.DB.prepare('INSERT INTO reports (message, email, page, agent, user_id) VALUES (?, ?, ?, ?, ?)')
-      .bind(message, str(b.email, 254, 'Email').trim(), str(b.page, 500, 'Page'), (req.headers.get('User-Agent') || '').slice(0, 300), user?.id || null).run();
+      .bind(message, replyTo, str(b.page, 500, 'Page'), (req.headers.get('User-Agent') || '').slice(0, 300), user?.id || null).run();
     return json({ ok: true });
   }
 

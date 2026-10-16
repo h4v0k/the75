@@ -20,7 +20,13 @@ async function call<T>(method: string, path: string, body?: unknown, keepalive =
 }
 
 /* accounts */
-export const authConfig = () => call<{ google: boolean }>('GET', '/auth/config');
+export const authConfig = () => call<{ google: boolean; email?: boolean }>('GET', '/auth/config');
+/* emailed links: always "ok" for forgot, whether or not the account exists */
+export const forgotPassword = (email: string) => call<{ ok: true }>('POST', '/auth/forgot', { email });
+/** Resetting signs out everywhere and removes every passkey; `removed_passkeys` says how many went. */
+export const resetPassword = (token: string, password: string) => call<{ user: User; removed_passkeys?: number }>('POST', '/auth/reset', { token, password });
+export const verifyEmail = (token: string) => call<{ ok: true }>('POST', '/auth/verify-email', { token });
+export const resendConfirmation = () => call<{ ok: true }>('POST', '/me/verify-email/resend', {});
 export const me = async () => (await call<{ user: User | null }>('GET', '/auth/me')).user;
 export const signup = async (email: string, username: string, password: string) => (await call<{ user: User }>('POST', '/auth/signup', { email, username, password })).user;
 export const login = async (login: string, password: string) => (await call<{ user: User }>('POST', '/auth/login', { login, password })).user;

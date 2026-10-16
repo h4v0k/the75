@@ -5,10 +5,13 @@ import { d1 } from './d1-shim.mjs';
 import worker from '../worker/index.js';
 
 const env = { DB: d1(), ASSETS: { fetch: () => new Response('asset') } };
-const ctx = { waitUntil: p => p };
+// waitUntil work (emails) is collected so tests can wait for it.
+const pending = [];
+const ctx = { waitUntil: p => { pending.push(p); return p; } };
+const flush = async () => { while (pending.length) await pending.shift(); };
 const ORIGIN = 'https://the75mtg.us';
 
-function client(ip = '1.1.1.1') {
+function client(ip = '1.1.1.1', e = env) {
   let jar = '';
   return async (method, path, body, headers = {}) => {
     const req = new Request(ORIGIN + path, {
@@ -16,7 +19,7 @@ function client(ip = '1.1.1.1') {
       headers: { 'CF-Connecting-IP': ip, ...(jar ? { Cookie: jar } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json', Origin: ORIGIN } : {}), ...headers },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
-    const res = await worker.fetch(req, env, ctx);
+    const res = await worker.fetch(req, e, ctx);
     const set = res.headers.getSetCookie?.() || [];
     for (const c of set) { const [kv] = c.split(';'); if (kv.startsWith('t75s=')) jar = /Max-Age=0/.test(c) ? '' : kv; }
     const text = await res.text();
@@ -525,5 +528,199 @@ await t('Google linking an unverified email drops its passkeys', async () => {
   const db = env.DB._db;
   assert.equal(db.prepare('SELECT google_sub, pw_hash FROM users WHERE id = ?').get(id).pw_hash, null);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?').get(id).n, 0);
+});
+/* ---------------- email: reset and confirmation ---------------- */
+const sent = [];
+const MAILER = { send: async m => { sent.push(m); } };
+const menv = { ...env, SMTP_USER: 'u@the75.gg', SMTP_PASS: 'app-pass', MAIL_FROM: 'noreply@the75.gg', MAILER };
+const { createHash } = await import('node:crypto');
+const hashTok = tok => createHash('sha256').update(tok).digest('base64url');
+const linkToken = (m, path) => m.text.match(new RegExp(`/${path}\\?token=([A-Za-z0-9_-]+)`))[1];
+await t('email is off without the three secrets', async () => {
+  assert.equal((await anon('GET', '/api/auth/config')).data.email, false);
+  assert.equal((await client('10.8.0.1', menv)('GET', '/api/auth/config')).data.email, true);
+  // MAILER alone isn't "on": forgot answers the same and sends nothing.
+  const off = client('10.8.0.2', { ...env, MAILER });
+  const r = await off('POST', '/api/auth/forgot', { email: 'h@x.com' });
+  assert.equal(r.status, 200); assert.deepEqual(r.data, { ok: true });
+  await flush(); assert.equal(sent.length, 0);
+});
+await t('signup sends a confirmation; the link confirms once', async () => {
+  const c = client('10.8.0.3', menv);
+  const r = await c('POST', '/api/auth/signup', { email: 'mail@x.com', username: 'mailer', password: 'longenough' });
+  assert.equal(r.data.user.email_verified, false);
+  await flush();
+  assert.equal(sent.length, 1); assert.equal(sent[0].to, 'mail@x.com'); assert.equal(sent[0].subject, 'Confirm your email for the75');
+  assert.match(sent[0].raw, /\r\nSubject: Confirm your email for the75\r\n/); assert.match(sent[0].html, /\[the75\]/);
+  const tok = linkToken(sent[0], 'verify-email');
+  // Links always point at the real site, not at the Host the request came in on (here the75mtg.us).
+  assert.ok(sent[0].text.includes('https://the75.gg/verify-email?token='), 'link uses SITE');
+  // A different device, signed out, can use the link.
+  const other = client('10.8.0.4', menv);
+  assert.deepEqual((await other('POST', '/api/auth/verify-email', { token: tok })).data, { ok: true });
+  assert.equal((await other('POST', '/api/auth/verify-email', { token: tok })).status, 400);
+  assert.equal((await c('GET', '/api/auth/me')).data.user.email_verified, true);
+  assert.equal((await c('POST', '/api/me/verify-email/resend', {})).status, 400, 'already confirmed');
+  sent.length = 0;
+});
+await t('a confirmation link only counts for the address it was sent to', async () => {
+  const c = client('10.8.0.5', menv);
+  await c('POST', '/api/auth/signup', { email: 'move@x.com', username: 'mover', password: 'longenough' });
+  await flush(); const tok = linkToken(sent.pop(), 'verify-email');
+  env.DB._db.prepare("UPDATE users SET email = 'moved@x.com' WHERE username = 'mover'").run();
+  assert.equal((await c('POST', '/api/auth/verify-email', { token: tok })).status, 400);
+  assert.equal((await c('GET', '/api/auth/me')).data.user.email_verified, false);
+});
+await t('confirmation resends are limited', async () => {
+  const c = client('10.8.0.6', menv);
+  await c('POST', '/api/auth/signup', { email: 'again@x.com', username: 'resender', password: 'longenough' });
+  for (let i = 0; i < 3; i++) assert.equal((await c('POST', '/api/me/verify-email/resend', {})).status, 200);
+  assert.equal((await c('POST', '/api/me/verify-email/resend', {})).status, 429);
+  await flush();
+  // Only the newest link is kept.
+  assert.equal(env.DB._db.prepare("SELECT COUNT(*) AS n FROM email_tokens WHERE email = 'again@x.com'").get().n, 1);
+  assert.equal((await anon('POST', '/api/me/verify-email/resend', {})).status, 401);
+  sent.length = 0;
+});
+await t('forgot answers the same for known and unknown emails', async () => {
+  const known = await client('10.8.0.7', menv)('POST', '/api/auth/forgot', { email: 'Mail@X.com' });
+  const unknown = await client('10.8.0.8', menv)('POST', '/api/auth/forgot', { email: 'nobody-here@x.com' });
+  assert.equal(known.status, unknown.status); assert.deepEqual(known.data, unknown.data); assert.deepEqual(known.data, { ok: true });
+  await flush();
+  assert.equal(sent.length, 1); assert.equal(sent[0].to, 'mail@x.com'); assert.equal(sent[0].subject, 'Reset your the75 password');
+});
+await t('reset tokens are stored only as hashes and work once', async () => {
+  const tok = linkToken(sent.shift(), 'reset');
+  const rows = env.DB._db.prepare('SELECT * FROM password_resets').all();
+  assert.ok(rows.some(r => r.token_hash === hashTok(tok)));
+  assert.ok(!JSON.stringify(rows).includes(tok), 'no plaintext token stored');
+  // Sessions from before the reset all end.
+  const before = client('10.8.0.9', menv); await before('POST', '/api/auth/login', { login: 'mailer', password: 'longenough' });
+  assert.equal((await before('GET', '/api/auth/me')).data.user.username, 'mailer');
+  // A confirmed account's passkeys go too: whoever had the account may have added one.
+  assert.equal((await addPasskey(before, await softKey())).status, 200);
+  const c = client('10.8.0.10', menv);
+  assert.equal((await c('POST', '/api/auth/reset', { token: tok, password: 'short' })).status, 400, 'bad password');
+  const r = await c('POST', '/api/auth/reset', { token: tok, password: 'brandnewpass' });
+  assert.equal(r.status, 200, JSON.stringify(r.data)); assert.equal(r.data.user.username, 'mailer'); assert.match(r.headers.get('Set-Cookie'), /^t75s=/);
+  assert.equal(r.data.removed_passkeys, 1); assert.equal(r.data.user.passkeys, 0);
+  assert.equal((await c('GET', '/api/auth/me')).data.user.username, 'mailer');
+  assert.equal((await before('GET', '/api/auth/me')).data.user, null);
+  const again = await client('10.8.0.11', menv)('POST', '/api/auth/reset', { token: tok, password: 'anotherpass' });
+  assert.equal(again.status, 400); assert.equal(again.data.error, 'That reset link has expired or was already used. Request a new one.');
+  assert.equal((await client('10.8.0.12')('POST', '/api/auth/login', { login: 'mailer', password: 'brandnewpass' })).status, 200);
+  await flush();
+  const notice = sent.pop();
+  assert.equal(notice.subject, 'Your the75 password was changed');
+  assert.match(notice.text, /Every device was signed out, and the account’s passkey was removed\./);
+});
+await t('expired reset links and older links are refused', async () => {
+  const f = client('10.8.0.13', menv);
+  await f('POST', '/api/auth/forgot', { email: 'again@x.com' }); await flush();
+  const first = linkToken(sent.pop(), 'reset');
+  await f('POST', '/api/auth/forgot', { email: 'again@x.com' }); await flush();
+  const second = linkToken(sent.pop(), 'reset');
+  assert.equal((await f('POST', '/api/auth/reset', { token: first, password: 'brandnewpass' })).status, 400, 'replaced by the newer link');
+  env.DB._db.prepare("UPDATE password_resets SET expires_at = '2000-01-01T00:00:00.000Z' WHERE token_hash = ?").run(hashTok(second));
+  assert.equal((await f('POST', '/api/auth/reset', { token: second, password: 'brandnewpass' })).status, 400, 'expired');
+  assert.equal((await f('POST', '/api/auth/reset', { token: 'x'.repeat(43), password: 'brandnewpass' })).status, 400);
+});
+await t('two overlapping reset requests never cancel each other', async () => {
+  // Each send waits on a gate, so request B's send starts before A's finishes.
+  const gates = [], slow = { send: m => new Promise(res => gates.push(() => { sent.push(m); res(); })) };
+  const genv = { ...menv, MAILER: slow };
+  assert.equal((await client('10.8.0.30', menv)('POST', '/api/auth/signup', { email: 'racer@x.com', username: 'resetracer', password: 'longenough' })).status, 200); await flush(); sent.length = 0;
+  const g = client('10.8.0.31', genv);
+  await g('POST', '/api/auth/forgot', { email: 'racer@x.com' });
+  await g('POST', '/api/auth/forgot', { email: 'racer@x.com' });
+  for (let i = 0; gates.length < 2 && i < 200; i++) await new Promise(r => setTimeout(r, 5));
+  assert.equal(gates.length, 2, `both sends started (${gates.length})`);
+  // Let A finish completely (its clean-up included) while B is still sending, then let B finish.
+  const [a] = pending; gates[0](); await a; gates[1](); await flush();
+  const newest = linkToken(sent[1], 'reset');
+  assert.equal((await client('10.8.0.32', menv)('POST', '/api/auth/reset', { token: newest, password: 'racerspass1' })).status, 200, 'the newest link survives the race');
+});
+await t('a reset of a never-confirmed account confirms it and drops its passkeys', async () => {
+  const c = client('10.8.0.14', menv);
+  await c('POST', '/api/auth/signup', { email: 'squat2@x.com', username: 'squat2', password: 'longenough' });
+  await addPasskey(c, await softKey());
+  await flush(); sent.length = 0;
+  await client('10.8.0.15', menv)('POST', '/api/auth/forgot', { email: 'squat2@x.com' }); await flush();
+  const r = await client('10.8.0.15', menv)('POST', '/api/auth/reset', { token: linkToken(sent.pop(), 'reset'), password: 'ownerspass' });
+  assert.equal(r.data.user.email_verified, true); assert.equal(r.data.user.passkeys, 0); assert.equal(r.data.removed_passkeys, 1);
+  // Account deletion takes any outstanding links with it.
+  const d = client('10.8.0.16', menv); await d('POST', '/api/auth/login', { login: 'squat2', password: 'ownerspass' });
+  const id = uid('squat2');
+  await client('10.8.0.15', menv)('POST', '/api/auth/forgot', { email: 'squat2@x.com' }); await flush();
+  const links = () => env.DB._db.prepare('SELECT (SELECT COUNT(*) FROM password_resets WHERE user_id = ?) AS r, (SELECT COUNT(*) FROM email_tokens WHERE user_id = ?) AS e').get(id, id);
+  assert.ok(links().r > 0 && links().e > 0, 'both kinds of link exist before deletion');
+  assert.equal((await d('DELETE', '/api/me', {})).status, 200);
+  assert.equal(env.DB._db.prepare('SELECT (SELECT COUNT(*) FROM password_resets WHERE user_id = ?) + (SELECT COUNT(*) FROM email_tokens WHERE user_id = ?) AS n').get(id, id).n, 0);
+  sent.length = 0;
+});
+await t('forgot is rate limited per email', async () => {
+  for (let i = 0; i < 3; i++) assert.equal((await client(`10.8.1.${i}`, menv)('POST', '/api/auth/forgot', { email: 'limit@x.com' })).status, 200);
+  assert.equal((await client('10.8.1.9', menv)('POST', '/api/auth/forgot', { email: 'LIMIT@x.com ' })).status, 429);
+});
+await t('forgot is capped per address per day', async () => {
+  const day = env.DB._db.prepare('INSERT INTO hits (key, at) VALUES (?, ?)');
+  for (let i = 0; i < 5; i++) day.run('forgot-day:' + hashTok('daily@x.com'), Math.floor(Date.now() / 1000) - 7200);
+  assert.equal((await client('10.8.2.1', menv)('POST', '/api/auth/forgot', { email: 'daily@x.com' })).status, 429);
+});
+// Runs fn with console.error captured; returns what was logged.
+const quietly = async fn => { const err = console.error, logged = []; console.error = (...a) => { logged.push(a.join(' ')); }; try { await fn(); await flush(); } finally { console.error = err; } return logged; };
+const fillHits = (key, n) => { const t0 = Math.floor(Date.now() / 1000), ins = env.DB._db.prepare('INSERT INTO hits (key, at) VALUES (?, ?)'); for (let i = 0; i < n; i++) ins.run(key, t0); };
+const clearHits = key => env.DB._db.prepare('DELETE FROM hits WHERE key = ?').run(key);
+await t('a full confirmation budget doesn’t block reset emails', async () => {
+  await flush(); sent.length = 0;
+  fillHits('mail:confirm', 30);
+  let r;
+  const logged = await quietly(async () => { r = await client('10.8.2.2', menv)('POST', '/api/auth/signup', { email: 'capped@x.com', username: 'capped', password: 'longenough' }); });
+  assert.equal(r.status, 200); assert.equal(sent.length, 0);
+  assert.ok(logged.some(l => /confirm budget/.test(l)), 'logged with the budget name');
+  const f = await client('10.8.2.3', menv)('POST', '/api/auth/forgot', { email: 'capped@x.com' });
+  assert.deepEqual(f.data, { ok: true }); await flush();
+  assert.equal(sent.length, 1); assert.equal(sent[0].subject, 'Reset your the75 password');
+  sent.length = 0; clearHits('mail:confirm');
+});
+await t('one network gets at most 20 sign-up confirmations a day', async () => {
+  fillHits('confirm-day:10.8.3.1', 20);
+  let r;
+  const logged = await quietly(async () => { r = await client('10.8.3.1', menv)('POST', '/api/auth/signup', { email: 'netcap@x.com', username: 'netcap', password: 'longenough' }); });
+  assert.equal(r.status, 200, 'the sign-up still works'); assert.equal(sent.length, 0);
+  assert.ok(logged.some(l => /confirm-day/.test(l)));
+  // A resend from Settings later isn't counted against the network.
+  const later = client('10.8.3.1', menv); await later('POST', '/api/auth/login', { login: 'netcap', password: 'longenough' });
+  assert.equal((await later('POST', '/api/me/verify-email/resend', {})).status, 200); await flush();
+  assert.equal(sent.length, 1); assert.equal(sent.pop().to, 'netcap@x.com');
+});
+await t('the last link keeps working when a newer one isn’t sent', async () => {
+  await client('10.8.3.2', menv)('POST', '/api/auth/forgot', { email: 'capped@x.com' }); await flush();
+  const first = linkToken(sent.pop(), 'reset');
+  fillHits('mail:reset', 60);
+  const logged = await quietly(() => client('10.8.3.3', menv)('POST', '/api/auth/forgot', { email: 'capped@x.com' }));
+  assert.equal(sent.length, 0); assert.ok(logged.some(l => /reset budget/.test(l)));
+  clearHits('mail:reset');
+  assert.equal((await client('10.8.3.4', menv)('POST', '/api/auth/reset', { token: first, password: 'stillworks' })).status, 200);
+  await flush(); sent.length = 0;
+  // Same for confirmation links when the mail server fails.
+  const c = client('10.8.3.5', menv);
+  await c('POST', '/api/auth/signup', { email: 'flaky@x.com', username: 'flaky', password: 'longenough' }); await flush();
+  const confirm = linkToken(sent.pop(), 'verify-email');
+  const down = { ...menv, MAILER: { send: async () => { throw new Error('smtp down'); } } };
+  const c2 = client('10.8.3.6', down); await c2('POST', '/api/auth/login', { login: 'flaky', password: 'longenough' });
+  const failed = await quietly(() => c2('POST', '/api/me/verify-email/resend', {}));
+  assert.ok(failed.some(l => /confirm send failed/.test(l)));
+  assert.deepEqual((await c('POST', '/api/auth/verify-email', { token: confirm })).data, { ok: true });
+});
+await t('emails with commas, quotes or brackets are refused', async () => {
+  const c = client('10.8.2.4', menv);
+  for (const email of ['a,b@x.com', '"a"@x.com', 'a<b>@x.com', 'a b@x.com', 'a@x.com,b@y.com']) {
+    assert.equal((await c('POST', '/api/auth/signup', { email, username: 'oddmail', password: 'longenough' })).status, 400, email);
+    assert.equal((await c('POST', '/api/auth/forgot', { email })).status, 400, email);
+  }
+  // A bad reply-to on a report is dropped, not refused.
+  assert.equal((await c('POST', '/api/reports', { message: 'Something broke here', email: 'x@y.com, z@w.com' })).status, 200);
+  assert.equal(env.DB._db.prepare("SELECT email FROM reports WHERE message = 'Something broke here'").get().email, '');
 });
 console.log(`\n${n} API checks passed`);
