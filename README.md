@@ -24,6 +24,12 @@ Live at the Worker named `the75` on Cloudflare, deployed from this repo on every
 
 Moxfield's terms don't allow reading decks without permission, so Moxfield links and profiles stay off until you have an approved user agent from support@moxfield.com. Add it as a Worker secret named `MOXFIELD_USER_AGENT` and they turn on; until then the page walks people through exporting files from Moxfield.
 
+## Deck images
+
+Every deck page has an **Image** button that draws a shareable PNG of the deck in the browser (`src/lib/deckimage.ts`, no libraries), with every card in its chosen printing: stacked columns or a grid, grouped by type, color or mana value, duplicates shown once with a count, foils with a sheen, sideboard, mana curve, colors, optional price and a headline (e.g. "1st · Pioneer Challenge"). Sizes: Wide (fits the deck), Instagram 4:5 (2160 × 2700) and Story 9:16 (1440 × 2560). Download, copy or share it from the phone's share sheet. Public decks show their link in the footer; private decks show only the75.gg.
+
+Card images load straight from Scryfall. If a browser won't let a canvas read them back, the image is redrawn from `/api/img/<size>/<printing id>`, a same-origin copy the Worker fetches from cards.scryfall.io only and caches at the edge.
+
 ## Deck registration sheets
 
 Every deck page has a **Registration sheet** button that fills in the DCI deck registration sheet (same layout, US Letter): name and Wizards Account from Settings (private, only returned to the account owner), deck name, designer, every card and both totals. Event, location and card order are remembered in the browser. It builds a real one-page PDF (`src/lib/dcipdf.ts`, no libraries) so it prints at true size with no browser margins. The on-screen preview is `src/components/deck/RegSheet.tsx` and `src/styles/regsheet.css`.

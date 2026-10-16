@@ -15,6 +15,7 @@ import { imgUrl } from '../lib/data';
 import { ago, autoCover, deckColors, fmtDate, linePrice, sum, type GroupMode, type SortKey } from '../lib/cards';
 import { exportList } from '../lib/decklist';
 import { RegSheetModal } from '../components/deck/RegSheet';
+import { DeckImageModal } from '../components/deck/DeckImage';
 import type { ImportEntry } from '../lib/convert';
 import { isLegal } from '../lib/legality';
 import { massEntry } from '../lib/tcgplayer';
@@ -43,7 +44,7 @@ export function DeckPage({ id }: { id: string }) {
   const [group, setGroup] = useState<GroupMode>(pref('group', 'type'));
   const [sort, setSort] = useState<SortKey>(pref('sort', 'mv'));
   const [highlight, setHighlight] = useState<Set<string>>(new Set());
-  const [modal, setModal] = useState<null | { kind: 'card'; key: string } | { kind: 'import' | 'bulk' | 'export' | 'reg' | 'settings' | 'delete' }>(null);
+  const [modal, setModal] = useState<null | { kind: 'card'; key: string } | { kind: 'import' | 'bulk' | 'export' | 'image' | 'reg' | 'settings' | 'delete' }>(null);
   const [editing, setEditing] = useState(query.get('edit') === '1');
   // Follows ?edit=1 when it changes (e.g. after "Copy to my decks" lands on the new deck).
   const editQ = query.get('edit') === '1';
@@ -265,6 +266,12 @@ export function DeckPage({ id }: { id: string }) {
   const sideLines = useMemo(() => lines.filter(l => l.b === 'side'), [lines]);
   const counts = useMemo(() => ({ main: sum(lines.filter(l => l.b === 'main'), l => l.q), side: sum(sideLines, l => l.q), maybe: sum(lines.filter(l => l.b === 'maybe'), l => l.q) }), [lines]);
 
+  // For the deck image: private decks show only the site address, never their link.
+  const imgDeck = useMemo(() => ({
+    name: row?.name || '', format: row?.format || 'standard', designer: row?.owner_profile?.username || '',
+    url: row?.is_public ? `the75.gg/decks/${row.id}` : 'the75.gg',
+    cover: (row?.cover && lines.some(l => l.p === row.cover) ? row.cover : autoCover(lines)) || '',
+  }), [row?.name, row?.format, row?.owner_profile?.username, row?.is_public, row?.id, row?.cover, lines]);
   if (loading) return <Spinner label="Loading deck…" />;
   if (error) return <div className="wrap page"><ErrorBox error={error} onRetry={load} /></div>;
   if (linesError) return <div className="wrap page"><ErrorBox error={linesError} onRetry={retryLines} /></div>;
@@ -309,6 +316,7 @@ export function DeckPage({ id }: { id: string }) {
             {!isOwner && <button className={`btn ${row.liked ? 'liked' : ''}`} onClick={toggleLike} aria-pressed={!!row.liked}><Icon name="heart" />{row.liked ? 'Liked' : 'Like'}</button>}
             <a className="btn" href={me.url} target="_blank" rel="noopener noreferrer"><Icon name="cart" />Buy</a>
             <button className="btn" onClick={() => setModal({ kind: 'export' })}><Icon name="download" />Export</button>
+            <button className="btn" onClick={() => setModal({ kind: 'image' })} title="A picture of the deck to post or share"><Icon name="image" />Image</button>
             <button className="btn" onClick={() => setModal({ kind: 'reg' })} title="Wizards deck registration sheet, filled in"><Icon name="list" />Registration sheet</button>
             <Menu label={<Icon name="dots" />} className="btn" title="More">
               <MenuItem icon="share" onClick={share}>Copy link</MenuItem>
@@ -421,6 +429,7 @@ export function DeckPage({ id }: { id: string }) {
       {modal?.kind === 'import' && <ImportModal onClose={() => setModal(null)} onApply={applyImport} defaultMode={entries.length ? 'add' : 'replace'} />}
       {modal?.kind === 'bulk' && <ImportModal title="Edit as text" defaultMode="replace" onClose={() => setModal(null)} onApply={applyImport} initialText={exportList(lines, 'moxfield', { maybe: true }).replace('SIDEBOARD:', 'Sideboard')} />}
       {modal?.kind === 'export' && <ExportModal lines={lines} name={row.name} onClose={() => setModal(null)} />}
+      {modal?.kind === 'image' && <DeckImageModal lines={lines} deck={imgDeck} onClose={() => setModal(null)} />}
       {modal?.kind === 'reg' && <RegSheetModal lines={lines} deckName={row.name} designer={row.owner_profile?.username || ''} onClose={() => setModal(null)} />}
       {modal?.kind === 'settings' && <SettingsModal deck={row} onClose={() => setModal(null)} onSave={patchRow} />}
       {modal?.kind === 'delete' && (
