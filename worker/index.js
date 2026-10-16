@@ -340,7 +340,7 @@ async function openChallenge(env, id) {
     // subtle.verify compares in constant time.
     if (!(await crypto.subtle.verify('HMAC', await challengeKey(env), b64urlDecode(mac), new TextEncoder().encode(payload)))) return null;
     const d = JSON.parse(new TextDecoder().decode(b64urlDecode(payload)));
-    return d.k === 'auth' && typeof d.c === 'string' && typeof d.e === 'number' && d.e > Date.now() ? d : null;
+    return d.k === 'auth' && typeof d.c === 'string' && typeof d.e === 'number' && d.e > Date.now() && d.e <= Date.now() + CHALLENGE_MS ? d : null; // never honour a longer life than we issue
   } catch { return null; }
 }
 const PASSKEY_FAIL = 'That passkey didn’t work. Try again.';

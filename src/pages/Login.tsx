@@ -67,6 +67,8 @@ function usePasskeySignIn(enabled: boolean, onSignedIn: (u: User) => void, onErr
     };
     const arm = async () => {
       stop(); paused = false;
+      // Keep options ready for the button even where autofill isn't supported (Safari 15), so its prompt opens straight from the click.
+      if (alive && !fresh()) options().catch(() => {});
       if (!alive || noAutofill || halted || !shown()) return; // wake() calls back when the page is in front again
       const g = gen;
       if (!(await autofillSupported())) { noAutofill = true; return; }
