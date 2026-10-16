@@ -41,9 +41,8 @@ export type Layout = {
 };
 
 const CARD_RATIO = 680 / 488;
-const PEEK = 0.135;   // how much of a card shows above the next one in a stack: its name bar
-const PER_COL = 7;     // most cards in one stack before it splits into another column
-const SIDE_PER_COL = 10; // a typical sideboard stays one column
+const PEEK = 0.12;    // how much of a card shows above the next one in a stack: its name bar
+const SIDE_PER_COL = 10; // on wide images a typical sideboard stays one column
 
 function tilesOf(lines: Line[]): Tile[] {
   const by = new Map<string, Tile>();
@@ -75,59 +74,67 @@ function splitEven<T>(a: T[], max: number): T[][] {
   return out;
 }
 
+/** Spacing for each size, in px. Kept tight so the cards get the room. */
+function metrics(size: ImgSize) {
+  const S = SIZES[size], u = S.w / 100, tall = size !== 'wide';
+  return tall
+    ? { u, tall, pad: 2.6 * u, gap: 1.0 * u, headerH: 24 * u, footerH: 4.8 * u, labelH: 3.4 * u }
+    : { u, tall, pad: 1.8 * u, gap: 0.7 * u, headerH: 8.4 * u, footerH: 2.8 * u, labelH: 1.8 * u };
+}
+
 export function layoutDeck(lines: Line[], opt: ImgOptions): Layout {
   const S = SIZES[opt.size];
   const W = S.w, u = W / 100;
   const tall = opt.size !== 'wide';
-  const pad = tall ? 4 * u : 2.6 * u;
-  const gap = tall ? 1.6 * u : 1.1 * u;
-  const headerH = tall ? 30 * u : 9.6 * u;
-  const footerH = tall ? 6.5 * u : 3.4 * u;
-  const labelH = tall ? 4.4 * u : 2.2 * u;
+  const M = metrics(opt.size);
+  const { pad, gap, headerH, footerH, labelH } = M;
   const secs = sections(lines, opt);
   const innerW = W - pad * 2;
-  const contentTop = headerH + pad * 0.8;
+  const contentTop = headerH + pad * 0.6;
 
   // Columns of cards (stacks) or rows of tiles (grid) for a given number of columns across.
   type Built = { items: Placed[]; height: number; cw: number };
-  const build = (k: number): Built => {
+  const build = (k: number, perCol: number): Built => {
     const items: Placed[] = [];
     if (opt.layout === 'stacks') {
-      type Col = { tiles: Tile[]; label?: Section; side: boolean; firstSide: boolean };
-      const cols: Col[] = [];
-      let sawSide = false;
-      for (const s of secs) splitEven(s.tiles, s.side ? SIDE_PER_COL : PER_COL).forEach((tiles, i) => {
-        cols.push({ tiles, label: i === 0 ? s : undefined, side: s.side, firstSide: s.side && !sawSide });
-        if (s.side) sawSide = true;
-      });
-      k = Math.min(k, cols.length);
-      // An extra half gap before the sideboard leaves room for a divider.
-      const cw = (innerW - gap * (k - 1) - (sawSide ? gap : 0)) / k, ch = cw * CARD_RATIO, peek = ch * PEEK;
-      let y = contentTop, x = 0, inRow = 0, rowH = 0;
-      let row: Placed[] = [];
-      const rows: Placed[][] = [row];
-      for (const c of cols) {
-        const sideLeft = c.firstSide ? cols.filter(x => x.side).length : 0;
-        if (inRow === k || (c.firstSide && inRow > 0 && inRow + sideLeft > k && sideLeft <= k)) { y += rowH + gap * 1.4; x = 0; inRow = 0; rowH = 0; rows.push(row = []); }
-        if (c.firstSide && inRow > 0) { x += gap; const d: Placed = { k: 'divider', x: pad + x - gap, y, h: 0 }; items.push(d); row.push(d); }
-        const cx = pad + x;
-        if (c.label) { const l: Placed = { k: 'label', x: cx, y, w: cw, text: c.label.label, count: c.label.count, side: c.label.side }; items.push(l); row.push(l); }
-        const top = y + labelH;
-        c.tiles.forEach((t, i) => { const p: Placed = { k: 'card', x: cx, y: top + i * peek, w: cw, h: ch, tile: t, badge: true }; items.push(p); row.push(p); });
-        rowH = Math.max(rowH, labelH + (c.tiles.length - 1) * peek + ch);
-        x += cw + gap; inRow++;
-      }
-      // Dividers run the height of their row; rows narrower than the canvas are centered.
-      let ry = contentTop;
-      for (const r of rows) {
-        let min = Infinity, max = -Infinity, bottom = ry;
-        for (const it of r) if (it.k !== 'divider') { min = Math.min(min, it.x); max = Math.max(max, it.x + it.w); if (it.k === 'card') bottom = Math.max(bottom, it.y + it.h); }
-        for (const it of r) if (it.k === 'divider') it.h = bottom - it.y;
-        const dx = pad + (innerW - (max - min)) / 2 - min;
-        if (dx > 0.5 && isFinite(dx)) for (const it of r) it.x += dx;
-        ry = bottom + gap * 1.4;
-      }
-      return { items, height: y + rowH - contentTop, cw };
+      // Masonry: k lanes across; each section (split into stacks of at most perCol) drops into the
+      // shortest lane, so short sections tuck under others instead of leaving holes. The sideboard
+      // gets its own lane(s) on the right, behind a divider.
+      // Each section is a block of side-by-side stacks (one per perCol cards).
+      type Block = { sec: Section; stacks: Tile[][] };
+      const mainB: Block[] = [], sideB: Block[] = [];
+      for (const s of secs) (s.side ? sideB : mainB).push({ sec: s, stacks: splitEven(s.tiles, s.side && !tall ? Math.max(perCol, SIDE_PER_COL) : perCol) });
+      const widest = Math.max(1, ...mainB.map(b => b.stacks.length));
+      const sideLanes = sideB.length ? Math.min(sideB[0].stacks.length, Math.max(1, k - widest)) : 0;
+      const mainLanes = Math.max(widest, Math.min(k - sideLanes, sum(mainB, b => b.stacks.length) || 1));
+      const lanes = mainLanes + sideLanes;
+      const cw = (innerW - gap * (lanes - 1) - (sideLanes ? gap : 0)) / lanes, ch = cw * CARD_RATIO, peek = ch * PEEK;
+      const laneX = (i: number) => pad + i * (cw + gap) + (sideLanes && i >= mainLanes ? gap : 0);
+      const laneH: number[] = Array(lanes).fill(0);
+      // Drop a block where its lanes are lowest, so short sections tuck under others instead of leaving holes.
+      const place = (b: Block, from: number, to: number) => {
+        let m = Math.min(b.stacks.length, to - from);
+        const stacks = m < b.stacks.length ? splitEven(b.sec.tiles, Math.ceil(b.sec.tiles.length / m)) : b.stacks;
+        m = stacks.length;
+        let bestI = from, bestTop = Infinity;
+        for (let i = from; i + m <= to; i++) {
+          const top = Math.max(...laneH.slice(i, i + m));
+          if (top < bestTop - 0.5) { bestTop = top; bestI = i; }
+        }
+        let y = contentTop + bestTop + (bestTop ? gap * 1.1 : 0);
+        items.push({ k: 'label', x: laneX(bestI), y, w: m * (cw + gap) - gap, text: b.sec.label, count: b.sec.count, side: b.sec.side });
+        y += labelH;
+        stacks.forEach((tiles, j) => {
+          const x = laneX(bestI + j);
+          tiles.forEach((t, i) => items.push({ k: 'card', x, y: y + i * peek, w: cw, h: ch, tile: t, badge: true }));
+          laneH[bestI + j] = y + (tiles.length - 1) * peek + ch - contentTop;
+        });
+      };
+      for (const b of mainB) place(b, 0, mainLanes);
+      for (const b of sideB) place(b, mainLanes, lanes);
+      const height = Math.max(...laneH);
+      if (sideLanes) items.push({ k: 'divider', x: laneX(mainLanes) - gap, y: contentTop, h: height });
+      return { items, height, cw };
     }
     // grid: tiles flow on from one section to the next; a section's label sits over its first tile,
     // and the sideboard always starts its own row.
@@ -161,31 +168,42 @@ export function layoutDeck(lines: Line[], opt: ImgOptions): Layout {
     return { items, height: y - gap - contentTop, cw };
   };
 
-  const maxK = opt.layout === 'stacks' ? Math.max(1, secs.reduce((n, s) => n + Math.ceil(s.tiles.length / (s.side ? SIDE_PER_COL : PER_COL)), 0)) : Math.max(1, sum(secs, s => s.tiles.length));
-  const fixed = headerH + pad * 0.8 + pad * 0.9 + footerH;
+  const fixed = contentTop + pad * 0.6 + footerH;
   const targetH = W * S.ratio;
-  const maxCw = tall ? 28 * u : 14 * u; // never let a handful of cards blow up to poster size
+  const avail = targetH - fixed;
+  const maxCw = tall ? 30 * u : 18 * u; // never let a handful of cards blow up to poster size
+  const nTiles = Math.max(1, sum(secs, s => s.tiles.length));
+  const tries: [number, number][] = [];
+  if (opt.layout === 'stacks') { for (let per = 4; per <= 14; per++) for (let k = 1; k <= nTiles; k++) tries.push([k, per]); }
+  else for (let k = 1; k <= nTiles; k++) tries.push([k, 0]);
   let best: Built | null = null, bestScore = Infinity;
-  for (let k = 1; k <= Math.max(maxK, 2); k++) {
-    const b = build(k);
-    if (b.cw > maxCw && k < maxK) continue;
+  for (const [k, per] of tries) {
+    const b = fill(build(k, per));
+    if (b.cw > maxCw) continue;
     const H = b.height + fixed;
-    // Exact sizes: must fit; prefer the biggest cards. Wide: closest to 16:9.
-    const score = S.exact ? (H <= targetH ? -b.cw : 1e6 + H) : Math.abs(H / W - S.ratio);
+    // Exact sizes: must fit; prefer the biggest cards. Wide: biggest cards that stay landscape-ish.
+    const score = S.exact ? (H <= targetH + 0.5 ? -b.cw : 1e6 + H) : (H / W <= 0.74 ? -b.cw : 1e6 + H / W);
     if (score < bestScore) { bestScore = score; best = b; }
   }
-  let b = best!;
-  let H = S.exact ? targetH : Math.round(b.height + fixed);
-  // Still too tall for an exact size even at the most columns: shrink everything into the content area.
-  const avail = H - fixed;
-  if (S.exact && b.height > avail) {
-    const s = avail / b.height;
-    const ox = pad + (innerW - innerW * s) / 2;
-    b = { ...b, cw: b.cw * s, items: b.items.map(it => scaleItem(it, s, pad, contentTop, ox)) };
-  } else if (S.exact) {
-    // Fits: center the cards in the space between header and footer.
+  let b = best || fill(build(nTiles, 14));
+  const H = S.exact ? targetH : Math.round(b.height + fixed);
+  if (S.exact) {
+    // Center the cards in the space between header and footer.
     const dy = (avail - b.height) / 2;
-    b = { ...b, items: b.items.map(it => ({ ...it, y: it.y + dy })) };
+    if (dy > 0.5) b = { ...b, items: b.items.map(it => ({ ...it, y: it.y + dy })) };
+  }
+
+  // Grow (or shrink) the cards to use the whole content area: as wide as the canvas and, on exact sizes,
+  // as tall as the space between header and footer.
+  function fill(b: Built): Built {
+    let minX = Infinity, maxX = -Infinity;
+    for (const it of b.items) if (it.k !== 'divider') { minX = Math.min(minX, it.x); maxX = Math.max(maxX, it.x + it.w); }
+    if (!isFinite(minX) || b.height <= 0) return b;
+    const wScale = innerW / (maxX - minX);
+    const s = Math.min(wScale, S.exact ? avail / b.height : wScale);
+    if (Math.abs(s - 1) < 0.002) return b;
+    const ox = pad + (innerW - (maxX - minX) * s) / 2;
+    return { height: b.height * s, cw: b.cw * s, items: b.items.map(it => scaleItem(it, s, minX, contentTop, ox)) };
   }
 
   const main = lines.filter(l => l.b === 'main');
@@ -201,8 +219,8 @@ export function layoutDeck(lines: Line[], opt: ImgOptions): Layout {
   };
 }
 
-function scaleItem(it: Placed, s: number, pad: number, top: number, ox: number): Placed {
-  const x = ox + (it.x - pad) * s, y = top + (it.y - top) * s;
+function scaleItem(it: Placed, s: number, x0: number, top: number, ox: number): Placed {
+  const x = ox + (it.x - x0) * s, y = top + (it.y - top) * s;
   if (it.k === 'card') return { ...it, x, y, w: it.w * s, h: it.h * s };
   if (it.k === 'label') return { ...it, x, y, w: it.w * s };
   return { ...it, x, y, h: it.h * s };
@@ -292,25 +310,25 @@ export async function renderDeck(canvas: HTMLCanvasElement, lines: Line[], deck:
   ctx.restore();
   ctx.fillStyle = T.accent; ctx.fillRect(0, hh - u * 0.18, W, u * 0.18);
 
-  const pad = tall ? 4 * u : 2.6 * u;
+  const pad = metrics(opt.size).pad;
   const statsW = tall ? 0 : 30 * u;
   const titleMax = W - pad * 2 - statsW;
   ctx.textBaseline = 'alphabetic';
   // Kicker: the headline if given ("1st · Pioneer Challenge"), else the format.
   const kicker = (opt.headline.trim() || FORMAT_LABEL[deck.format]).toUpperCase();
-  const kSize = tall ? 2.6 * u : 1.15 * u, tSize = tall ? 6.4 * u : 3.4 * u, sSize = tall ? 2.6 * u : 1.2 * u;
-  const titleY = tall ? 14 * u : hh * 0.62;
+  const kSize = tall ? 2.4 * u : 1.1 * u, tSize = tall ? 6.2 * u : 3.2 * u, sSize = tall ? 2.5 * u : 1.15 * u;
+  const titleY = tall ? 12.6 * u : hh * 0.6;
   ctx.font = `800 ${kSize}px ${MONO}`; ctx.fillStyle = T.accent;
   ctx.fillText(fit(ctx, kicker, titleMax), pad, titleY - tSize * 1.02);
   ctx.font = `800 ${tSize}px ${FONT}`; ctx.fillStyle = T.text;
   ctx.fillText(fit(ctx, deck.name || 'Untitled deck', titleMax), pad, titleY);
   const sub = [deck.designer && `by ${deck.designer}`, opt.headline.trim() && FORMAT_LABEL[deck.format], `${L.mainCount} main`, L.sideCount ? `${L.sideCount} side` : '', opt.price && L.price ? `$${L.price.toFixed(2)}` : ''].filter(Boolean).join('  ·  ');
   ctx.font = `500 ${sSize}px ${FONT}`; ctx.fillStyle = T.muted;
-  ctx.fillText(fit(ctx, sub, titleMax), pad, titleY + sSize * 1.75);
+  ctx.fillText(fit(ctx, sub, tall && opt.curve ? titleMax - 36 * u : titleMax), pad, titleY + sSize * 1.75);
 
   // Color pips + mana curve, top right (wide) or under the title (tall).
   const pr = tall ? 1.5 * u : 0.75 * u;
-  let px = tall ? pad + pr : W - pad - statsW + pr, py = tall ? hh - 4.6 * u : hh * 0.26;
+  let px = tall ? pad + pr : W - pad - statsW + pr, py = tall ? hh - 3.2 * u : hh * 0.26;
   for (const c of L.colors.split('')) {
     ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fillStyle = PIP[c]; ctx.fill();
     ctx.lineWidth = u * 0.12; ctx.strokeStyle = opt.theme === 'dark' ? 'rgba(255,255,255,.4)' : 'rgba(0,0,0,.45)'; ctx.stroke();
@@ -318,7 +336,7 @@ export async function renderDeck(canvas: HTMLCanvasElement, lines: Line[], deck:
   }
   if (opt.curve && L.curve.some(n => n)) {
     const cwid = tall ? 34 * u : 22 * u, chgt = tall ? 7 * u : 4.2 * u;
-    const cx = W - pad - cwid, cy = tall ? hh - chgt - 1.4 * u : hh * 0.36;
+    const cx = W - pad - cwid, cy = tall ? hh - chgt - 1.2 * u : hh * 0.36;
     const max = Math.max(...L.curve), bw = cwid / 7;
     ctx.textAlign = 'center';
     L.curve.forEach((n, i) => {
@@ -335,8 +353,8 @@ export async function renderDeck(canvas: HTMLCanvasElement, lines: Line[], deck:
   // Section labels and dividers
   for (const it of L.items) {
     if (it.k === 'label') {
-      const ls = (tall ? 2.3 : 1.05) * L.cw / (tall ? 28 * u : 14 * u) * u * (tall ? 1.5 : 1.6);
-      const size = Math.max(tall ? 1.8 * u : 0.95 * u, Math.min(tall ? 2.6 * u : 1.25 * u, ls));
+      // Labels scale with the cards, within readable limits.
+      const size = Math.max(tall ? 1.8 * u : 0.9 * u, Math.min(tall ? 2.6 * u : 1.3 * u, L.cw * 0.085));
       const label = it.text.toUpperCase(), count = String(it.count);
       ctx.font = `800 ${size}px ${MONO}`;
       const full = ctx.measureText(label + '  ' + count).width;
@@ -408,7 +426,7 @@ export async function renderDeck(canvas: HTMLCanvasElement, lines: Line[], deck:
   // Footer: the75 wordmark and where to find the deck.
   const fy = L.footer.y, fh = L.footer.h;
   ctx.fillStyle = T.line; ctx.fillRect(pad, fy, W - pad * 2, Math.max(1, u * 0.06));
-  const fs = tall ? 2.6 * u : 1.3 * u, base = fy + fh * 0.62;
+  const fs = tall ? 2.3 * u : 1.15 * u, base = fy + fh * 0.66;
   ctx.font = `800 ${fs}px ${MONO}`;
   let x = pad;
   for (const [t, col, w] of [['[', T.accent, 800], ['the', T.text, 500], ['75', T.text, 800], [']', T.accent, 800]] as const) {
