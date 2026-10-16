@@ -16,7 +16,10 @@ type Info = { first: string; last: string; wizards: string; table: string; event
 
 // Line counts come from the PDF so the preview and the printout always agree.
 
-const today = () => { const d = new Date(); return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`; };
+/** Today as YYYY-MM-DD in local time, the value a date input uses. */
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/** YYYY-MM-DD → M/D/YYYY, as written on the sheet. */
+const usDate = (iso: string) => { const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${+m[2]}/${+m[3]}/${m[1]}` : iso; };
 
 /** One row per card name per board (two printings of Mountain become one line), sorted. */
 function rows(lines: Line[], board: 'main' | 'side', sort: Sort): Row[] {
@@ -68,7 +71,7 @@ export function RegSheetModal({ lines, deckName, designer, onClose }: { lines: L
       api.updateMe({ reg: { first: info.first.trim(), last: info.last.trim(), wizards: info.wizards.trim() } })
         .then(setUser).catch((e: any) => toast(`Couldn’t save your details: ${e.message}`, 'bad'));
     }
-    const bytes = dciPdf({ ...info, dci: info.wizards }, main, side, pdfName);
+    const bytes = dciPdf({ ...info, date: usDate(info.date), dci: info.wizards }, main, side, pdfName);
     return new File([bytes], `${pdfName.replace(/[\\/:*?"<>|]+/g, '')}.pdf`, { type: 'application/pdf' });
   };
   // Opens the PDF in a new tab, where the browser's own viewer prints or saves it at full size.
@@ -84,7 +87,7 @@ export function RegSheetModal({ lines, deckName, designer, onClose }: { lines: L
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
   };
 
-  const sheet = <Sheet info={info} main={main} side={side} mainCount={mainCount} sideCount={sideCount} />;
+  const sheet = <Sheet info={{ ...info, date: usDate(info.date) }} main={main} side={side} mainCount={mainCount} sideCount={sideCount} />;
   return (
     <Modal title="Deck registration sheet" onClose={onClose} wide="xl" footer={<>
       <button className="btn ghost" onClick={onClose}>Close</button>
@@ -109,7 +112,7 @@ export function RegSheetModal({ lines, deckName, designer, onClose }: { lines: L
             <label className="field"><span>Event</span><input value={info.event} onChange={set('event')} maxLength={80} placeholder="e.g. RCQ, Modern" /></label>
             <label className="field"><span>Location</span><input value={info.location} onChange={set('location')} maxLength={80} placeholder="Store or venue" /></label>
             <div className="field-row">
-              <label className="field"><span>Date</span><input value={info.date} onChange={set('date')} maxLength={20} /></label>
+              <label className="field"><span>Date</span><input type="date" value={info.date} onChange={set('date')} required /></label>
               <label className="field"><span>Table # (optional)</span><input value={info.table} onChange={set('table')} maxLength={6} inputMode="numeric" /></label>
             </div>
           </fieldset>
