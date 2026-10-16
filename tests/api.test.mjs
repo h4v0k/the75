@@ -635,7 +635,8 @@ await t('two overlapping reset requests never cancel each other', async () => {
   await g('POST', '/api/auth/forgot', { email: 'racer@x.com' });
   for (let i = 0; gates.length < 2 && i < 200; i++) await new Promise(r => setTimeout(r, 5));
   assert.equal(gates.length, 2, `both sends started (${gates.length})`);
-  gates[0](); await new Promise(r => setTimeout(r, 20)); gates[1](); await flush();
+  // Let A finish completely (its clean-up included) while B is still sending, then let B finish.
+  const [a] = pending; gates[0](); await a; gates[1](); await flush();
   const newest = linkToken(sent[1], 'reset');
   assert.equal((await client('10.8.0.32', menv)('POST', '/api/auth/reset', { token: newest, password: 'racerspass1' })).status, 200, 'the newest link survives the race');
 });
