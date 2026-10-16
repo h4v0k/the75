@@ -5,65 +5,50 @@
 .reg-warn { margin: 0; padding: 10px 12px 10px 28px; border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--text); font-size: 13px; }
 .reg-warn li + li { margin-top: 4px; }
 .reg-preview { background: #fff; border-radius: var(--radius); padding: 12px; overflow: auto; max-height: 75vh; box-shadow: inset 0 0 0 1px var(--line); }
-.reg-preview .reg-sheet { zoom: .62; margin: 0 auto; }
+.reg-preview .dci-page { zoom: .6; margin: 0 auto; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
 @media (max-width: 860px) {
   .reg-layout { grid-template-columns: 1fr; }
-  .reg-preview .reg-sheet { zoom: .42; }
+  .reg-preview .dci-page { zoom: .4; }
 }
 
-/* The sheet is drawn at print size (US Letter inside .35in margins) in plain black on white. */
-.reg-sheet { width: 7.8in; height: 10.25in; box-sizing: border-box; display: grid; grid-template-columns: .85in minmax(0, 1fr); gap: .14in; color: #000; background: #fff; font-family: Archivo, Arial, sans-serif; font-size: 10pt; line-height: 1.15; }
-.reg-sheet * { box-sizing: border-box; }
-.reg-sheet b { font-weight: 600; }
-.rs-label { display: block; font-size: 6.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #333; }
+/* The DCI sheet, drawn as a full US Letter page; every piece is placed in inches. */
+.dci-page { position: relative; width: 8.5in; height: 11in; overflow: hidden; background: #fff; color: #000; font-family: "Times New Roman", Times, serif; line-height: 1; }
+.dci-page * { box-sizing: border-box; }
+.dci-t { position: absolute; white-space: nowrap; transform: translateY(-.8em); }
+.dci-t.b { font-weight: 700; }
+.dci-t.c { text-align: center; }
+.dci-t.r { text-align: right; }
+.dci-t.v { font-family: Helvetica, Arial, sans-serif; overflow: hidden; text-overflow: ellipsis; }
+.dci-line { position: absolute; height: 0; border-top: .75pt solid #000; }
+.dci-box { position: absolute; border: 1pt solid #000; }
+.dci-big { display: flex; align-items: center; justify-content: center; font-family: Helvetica, Arial, sans-serif; font-size: 13pt; font-weight: 700; }
+.dci-cell { display: flex; align-items: center; border-width: 1.25pt; }
+.dci-cell + .dci-cell { border-top-width: 0; }
+.dci-cl { flex: none; align-self: stretch; display: flex; align-items: center; justify-content: flex-end; padding-right: 4px; border-right: 1pt solid #000; font-size: 6.5pt; }
+.dci-cv { flex: 1; min-width: 0; padding: 0 6px; font-family: Helvetica, Arial, sans-serif; font-size: 10pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dci-strip { border-width: 1.25pt; }
+.dci-digit { border-width: .75pt; display: flex; align-items: center; justify-content: center; font-family: Helvetica, Arial, sans-serif; font-size: 11pt; font-weight: 700; transform: rotate(-90deg); }
+.dci-rot { position: absolute; writing-mode: vertical-rl; transform: rotate(180deg); display: flex; align-items: center; gap: 10px; padding: 4px 0; overflow: hidden; }
+.dci-box.dci-rot { border-width: 1.25pt; }
+.dci-rl { font-style: italic; font-size: 6.5pt; }
+.dci-rot b { font-family: Helvetica, Arial, sans-serif; font-size: 12pt; font-weight: 700; white-space: nowrap; }
+.dci-rot-val { justify-content: center; font-family: Helvetica, Arial, sans-serif; font-size: 8pt; font-weight: 700; white-space: nowrap; }
+.dci-official { border-width: 1.25pt; }
+.dci-official table { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; }
+.dci-official td { border: .75pt solid #000; padding: 0 4px; font-size: 5.5pt; vertical-align: middle; }
+.dci-official tr:first-child td { border-top: 0; }
+.dci-official tr:last-child td { border-bottom: 0; }
+.dci-official td:first-child { border-left: 0; }
+.dci-official td:last-child { border-right: 0; }
+.dci-official td.b { font-weight: 700; }
+.dci-slash { margin-left: 1.1in; }
 
-.rs-strip { display: flex; flex-direction: column; gap: 0; border: 1.5px solid #000; }
-.rs-initial, .rs-sf { writing-mode: vertical-rl; transform: rotate(180deg); display: flex; flex-direction: column; gap: 3px; padding: 6px 5px; border-top: 1px solid #000; overflow: hidden; }
-.rs-initial { height: 1.3in; border-top: 0; background: #000; color: #fff; align-items: center; }
-.rs-initial .rs-label { color: #fff; font-size: 6pt; }
-.rs-initial b { font-size: 34pt; font-weight: 800; line-height: 1; writing-mode: horizontal-tb; transform: rotate(180deg); margin: auto 0; }
-.rs-strip-fields { display: flex; flex-direction: column; flex: 1; }
-.rs-sf { flex: 2; }
-.rs-sf.wide { flex: 3; }
-.rs-sf.narrow { flex: 1; }
-.rs-sf b { font-size: 13pt; white-space: nowrap; }
-
-.rs-body { display: flex; flex-direction: column; min-width: 0; }
-.rs-head { border: 1.5px solid #000; margin-bottom: .1in; }
-.rs-title { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; background: #000; color: #fff; padding: 5px 8px; }
-.rs-title h2 { margin: 0; font-size: 14pt; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; }
-.rs-title p { margin: 0; font-size: 7pt; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
-.rs-fields { display: grid; grid-template-columns: 1.2in 1fr 1fr; }
-.rs-f { padding: 4px 7px 5px; border-top: 1px solid #000; border-left: 1px solid #000; min-height: .42in; }
-.rs-f:first-child, .rs-f:nth-child(4) { border-left: 0; }
-.rs-f:nth-child(4) { grid-column: 1 / span 2; }
-.rs-f b { display: block; font-size: 10.5pt; min-height: 1.2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.rs-cols { display: grid; grid-template-columns: 1fr 1fr; gap: .14in; flex: 1; min-height: 0; }
-.rs-col { display: flex; flex-direction: column; min-width: 0; }
-.rs-col h3 { margin: 0; padding: 3px 6px; background: #000; color: #fff; font-size: 8pt; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
-.rs-col h3 + .rs-lines { margin-bottom: 0; }
-.rs-col .rs-lines + h3 { margin-top: .08in; }
-.rs-lines { width: 100%; border-collapse: collapse; table-layout: fixed; border: 1.5px solid #000; border-top: 0; }
-.rs-lines th { font-size: 6pt; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; text-align: left; padding: 2px 5px; border-bottom: 1px solid #000; color: #333; }
-.rs-lines td { height: .205in; padding: 0 5px; border-bottom: .5px solid #888; font-size: 9.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rs-lines tr:last-child td { border-bottom: 0; }
-.rs-lines .rs-q { width: .62in; text-align: center; border-right: 1px solid #000; font-family: "JetBrains Mono", Menlo, monospace; font-weight: 700; }
-.rs-total { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: .06in; border: 1.5px solid #000; padding: 4px 8px; font-size: 7.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
-.rs-total b { font-family: "JetBrains Mono", Menlo, monospace; font-size: 13pt; font-weight: 800; min-width: .5in; text-align: right; }
-
-.rs-official { margin-top: .1in; border: 1.5px dashed #000; padding: 5px 8px 7px; }
-.rs-off-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 3px; }
-.rs-off-grid div { display: flex; align-items: flex-end; gap: 4px; font-size: 7pt; font-weight: 600; white-space: nowrap; }
-.rs-off-grid i { flex: 1; border-bottom: 1px solid #000; height: 1em; min-width: .2in; }
-.rs-off-grid em { font-style: normal; }
-
-/* Printing: only the sheet, on one page. */
+/* Printing: only the sheet, one full page with no browser margins. */
 @media screen { .reg-print { display: none; } }
 @media print {
-  @page { size: letter portrait; margin: .35in; }
-  body.reg-printing { display: block; background: #fff !important; min-height: 0; }
+  @page { size: letter portrait; margin: 0; }
+  body.reg-printing { display: block; background: #fff !important; min-height: 0; margin: 0; }
   body.reg-printing > *:not(.reg-print) { display: none !important; }
   body.reg-printing .reg-print { display: block; }
-  .reg-sheet { -webkit-print-color-adjust: exact; print-color-adjust: exact; break-inside: avoid; }
+  .dci-page { -webkit-print-color-adjust: exact; print-color-adjust: exact; break-inside: avoid; break-after: avoid; }
 }
