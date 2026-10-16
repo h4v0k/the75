@@ -23,11 +23,13 @@ export function CardsPage() {
   const sort = (query.get('sort') || 'relevance') as CardSort;
   const [shown, setShown] = useState(PAGE);
   const [text, setText] = useState<Record<string, CardText> | null>(null);
+  const [textFailed, setTextFailed] = useState(false);
+  const [textTries, setTextTries] = useState(0);
   const [help, setHelp] = useState(false);
   const [adv, setAdv] = useState(() => !(query.get('q') || '').trim());
   useEffect(() => { if ((query.get('q') || '') !== dq) setQuery({ q: dq || null }); setShown(PAGE); }, [dq]);
   const res = useMemo(() => (db && dq.trim() ? searchCards(db.cards, dq, text, { format, sort }) : null), [db, dq, format, sort, text]);
-  useEffect(() => { if (res?.needsText && !text) loadText().then(setText).catch(() => toast('Couldn’t load rules text for that search', 'bad')); }, [res?.needsText]);
+  useEffect(() => { if (res?.needsText && !text) { setTextFailed(false); loadText().then(setText, () => setTextFailed(true)); } }, [res?.needsText, textTries]);
   if (error) return <div className="wrap page"><ErrorBox error={error} /></div>;
   return (
     <div className="wrap page">
@@ -46,7 +48,9 @@ export function CardsPage() {
       {adv && <SearchForm onSearch={s => { setQ(s); if (s.trim()) setAdv(false); }} onClear={() => setQ('')} />}
       {!db ? <Spinner label="Loading cards…" /> : !dq.trim() ? <SearchIntro onTry={setQ} /> : res?.error ? (
         <Empty title="Couldn’t read that search" icon="warn"><p>{res.error}. <button className="link-btn" onClick={() => setHelp(true)}>See search tips</button></p></Empty>
-      ) : res && res.needsText && !text ? <Spinner label="Loading rules text…" /> : res && res.total ? (
+      ) : res && res.needsText && !text ? (textFailed
+        ? <Empty title="Couldn’t load rules text" icon="warn"><p>That search needs card rules text, and it didn’t load.</p><button className="btn" onClick={() => setTextTries(n => n + 1)}>Try again</button></Empty>
+        : <Spinner label="Loading rules text…" />) : res && res.total ? (
         <>
           <p className="muted small">{res.total.toLocaleString()} card{res.total === 1 ? '' : 's'}</p>
           <div className="card-grid">

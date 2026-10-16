@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Avatar, ErrorBox, Icon, Spinner, useAsync } from '../ui';
 import { Markdown } from '../Markdown';
 import { Link } from '../../router';
@@ -12,18 +12,30 @@ export function Comments({ deckId, deckOwner, onCount }: { deckId: string; deckO
   const { data, error, loading, reload } = useAsync(() => api.comments(deckId), [deckId]);
   const [extra, setExtra] = useState<Comment[]>([]);
   const [gone, setGone] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState<Set<string>>(new Set());
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
-  const list = [...(data || []), ...extra].filter(c => !gone.has(c.id));
+  // Loaded and newly posted comments merge by id, so a reload that already includes your post doesn't show it twice.
+  const list = useMemo(() => {
+    const seen = new Set<string>();
+    return [...(data?.comments || []), ...extra].filter(c => !gone.has(c.id) && !seen.has(c.id) && !!seen.add(c.id));
+  }, [data, extra, gone]);
   const post = async () => {
     const t = body.trim();
     if (!t) return;
     setBusy(true);
-    try { const c = await api.addComment(deckId, t); setExtra(x => [...x, c]); setBody(''); onCount(list.length + 1); }
+    try {
+      const r = await api.addComment(deckId, t);
+      setExtra(x => [...x, r.comment]); setBody('');
+      onCount(r.count ?? (list.some(c => c.id === r.comment.id) ? list.length : list.length + 1));
+    }
     catch (e: any) { toast(e.message, 'bad'); } finally { setBusy(false); }
   };
   const del = async (id: string) => {
-    try { await api.deleteComment(id); setGone(g => new Set(g).add(id)); onCount(list.length - 1); } catch (e: any) { toast(e.message, 'bad'); }
+    setDeleting(d => new Set(d).add(id));
+    try { const r = await api.deleteComment(id); setGone(g => new Set(g).add(id)); onCount(r?.count ?? list.length - 1); }
+    catch (e: any) { toast(e.message, 'bad'); }
+    finally { setDeleting(d => { const n = new Set(d); n.delete(id); return n; }); }
   };
   if (loading) return <Spinner />;
   if (error) return <ErrorBox error={error} onRetry={reload} />;
@@ -39,7 +51,7 @@ export function Comments({ deckId, deckOwner, onCount }: { deckId: string; deckO
               {c.user_id === deckOwner && <span className="tag accent">Author</span>}
               <span className="muted">{ago(c.created_at)}</span>
               {user && (c.user_id === user.id || deckOwner === user.id || user.is_admin) && (
-                <button className="link-btn danger" onClick={() => del(c.id)}><Icon name="trash" size={12} />Delete</button>
+                <button className="link-btn danger" disabled={deleting.has(c.id)} onClick={() => del(c.id)}><Icon name="trash" size={12} />Delete</button>
               )}
             </div>
             <Markdown text={c.body} compact />

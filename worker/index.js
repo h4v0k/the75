@@ -7,12 +7,17 @@ const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper',
 const SESSION_DAYS = 60;
 const COOKIE = 't75s';
 const now = () => new Date().toISOString();
+// Keep in sync with the Content-Security-Policy line in public/_headers (identical except %CSP_SCRIPT_HASH%, filled in at runtime).
+// _headers rules don't apply to responses the Worker builds itself, so the deck preview page sets these explicitly.
+const CSP = "default-src 'self'; script-src 'self' %CSP_SCRIPT_HASH%; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cards.scryfall.io https://svgs.scryfall.io; connect-src 'self' https://lahrijpkftuyfbkartqs.supabase.co; frame-ancestors 'none'; base-uri 'none'; object-src 'self' blob:; form-action 'self'";
 
 /* ---------------- helpers ---------------- */
-class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
-const fail = (status, message) => { throw new HttpError(status, message); };
+class HttpError extends Error { constructor(status, message, headers) { super(message); this.status = status; this.headers = headers; } }
+const fail = (status, message, headers) => { throw new HttpError(status, message, headers); };
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
-  status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers },
+  status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
+    // API responses are data, never pages: no sniffing, no framing, nothing runs if one is opened directly.
+    'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'", 'Referrer-Policy': 'strict-origin-when-cross-origin', ...headers },
 });
 const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const randomId = (bytes = 16) => b64url(crypto.getRandomValues(new Uint8Array(bytes)));
@@ -77,22 +82,32 @@ async function migrate(db) {
   migrated = true;
 }
 
-/** Counts attempts per key and refuses once `max` happen inside `windowSec`. */
-async function limit(env, key, max, windowSec) {
+/** Counts attempts per key and refuses once `max` happen inside `windowSec`. `cost` counts one request as several attempts.
+ *  Returns the rowids of the recorded attempts, so refund() can take back exactly those. */
+async function limit(env, key, max, windowSec, cost = 1) {
   // Record the attempt and count in one batch, so a burst of parallel requests can't all see the old count.
   const t = Math.floor(Date.now() / 1000);
   // Recorded only while under the limit, so refused requests don't extend a lockout.
-  const res = await env.DB.prepare('INSERT INTO hits (key, at) SELECT ?, ? WHERE (SELECT COUNT(*) FROM hits WHERE key = ? AND at > ?) < ?')
-    .bind(key, t, key, t - windowSec, max).run();
-  if (Math.random() < 0.05) await env.DB.prepare("DELETE FROM hits WHERE at < ? AND key NOT LIKE 'view:%'").bind(t - 86400).run();
-  if (!res.meta.changes) fail(429, 'Too many attempts. Wait a few minutes and try again.');
+  const res = await env.DB.prepare('INSERT INTO hits (key, at) SELECT ?, ? WHERE (SELECT COUNT(*) FROM hits WHERE key = ? AND at > ?) + ? <= ?')
+    .bind(key, t, key, t - windowSec, cost, max).run();
+  // View de-dup rows (`view:`) outlive the day-long windows; they go after 90 days.
+  if (Math.random() < 0.05) await env.DB.prepare("DELETE FROM hits WHERE (at < ? AND key NOT LIKE 'view:%') OR at < ?").bind(t - 86400, t - 90 * 86400).run();
+  if (!res.meta.changes) {
+    // The oldest attempt still in the window is the first to expire, which is when there's room again.
+    const old = await env.DB.prepare('SELECT MIN(at) AS at FROM hits WHERE key = ? AND at > ?').bind(key, t - windowSec).first();
+    const wait = old?.at != null ? Math.min(windowSec, Math.max(1, old.at + windowSec - t + 1)) : windowSec;
+    fail(429, 'Too many attempts. Wait a few minutes and try again.', { 'Retry-After': String(wait) });
+  }
+  const ids = [res.meta.last_row_id];
+  if (cost > 1) {
+    const more = await env.DB.batch(Array.from({ length: cost - 1 }, () => env.DB.prepare('INSERT INTO hits (key, at) VALUES (?, ?)').bind(key, t)));
+    for (const r of more) if (r?.meta?.last_row_id != null) ids.push(r.meta.last_row_id);
+  }
+  return ids;
 }
-/** Failed attempts only: counted without recording, recorded separately on failure. */
-async function recentFails(env, key, windowSec) {
-  const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE key = ? AND at > ?').bind(key, Math.floor(Date.now() / 1000) - windowSec).first();
-  return row.n;
-}
-
+/** Takes back exactly the attempt(s) a limit() call recorded (its returned rowids), so only failures end up counting. */
+const refund = (env, ids) => ids?.length
+  ? env.DB.prepare(`DELETE FROM hits WHERE rowid IN (${ids.map(() => '?').join(',')})`).bind(...ids).run() : Promise.resolve();
 const publicUser = u => u && ({ id: u.id, username: u.username, bio: u.bio, avatar: u.avatar, created_at: u.created_at });
 const selfUser = u => u && ({ ...publicUser(u), email: u.email, is_admin: !!u.is_admin, has_password: !!u.pw_hash, google: !!u.google_sub,
   reg: { first: u.reg_first || '', last: u.reg_last || '', wizards: u.reg_wizards || '' } });
@@ -151,7 +166,7 @@ async function googleCallback(req, env, url) {
   if (!res.ok || !tok.id_token) return back('Google sign-in failed. Try again.');
   // The token came straight from Google over TLS, so its claims can be read without re-checking the signature.
   const claims = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(tok.id_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
-  if (claims.aud !== env.GOOGLE_CLIENT_ID || !claims.sub) return back('Google sign-in failed. Try again.');
+  if (claims.aud !== env.GOOGLE_CLIENT_ID || !claims.sub || (claims.iss !== 'https://accounts.google.com' && claims.iss !== 'accounts.google.com')) return back('Google sign-in failed. Try again.');
   const email = claims.email_verified ? String(claims.email || '').toLowerCase() : null;
   let user = await env.DB.prepare('SELECT * FROM users WHERE google_sub = ?').bind(claims.sub).first();
   if (!user && email) {
@@ -232,7 +247,7 @@ async function listDecks(env, url, user) {
   if (q.get('card')) { where.push('d.names LIKE ?'); args.push(`%|${q.get('card').toLowerCase().slice(0, 160).replace(/[%_]/g, '')}|%`); }
   if (q.get('featured') === '1') where.push('d.featured = 1');
   if (!mine && q.get('complete') !== '0') where.push('d.card_count >= 60');
-  const order = { likes: 'd.like_count DESC, d.updated_at DESC', views: 'd.view_count DESC, d.updated_at DESC', new: 'd.created_at DESC' }[q.get('sort')] || 'd.updated_at DESC';
+  const order = { likes: 'd.like_count DESC, d.updated_at DESC, d.id DESC', views: 'd.view_count DESC, d.updated_at DESC, d.id DESC', new: 'd.created_at DESC, d.id DESC' }[q.get('sort')] || 'd.updated_at DESC, d.id DESC';
   const per = Math.min(60, Math.max(1, +q.get('per') || 24));
   const page = Math.max(0, +q.get('page') || 0);
   const rows = await env.DB.prepare(`SELECT ${DECK_LIST_COLS} FROM decks d JOIN users u ON u.id = d.owner WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ? OFFSET ?`)
@@ -251,15 +266,23 @@ async function getDeck(env, id, user) {
 
 async function ownDeck(env, id, user) {
   if (!user) fail(401, 'Sign in first');
-  const d = await env.DB.prepare('SELECT owner FROM decks WHERE id = ?').bind(id).first();
+  const d = await env.DB.prepare('SELECT owner, updated_at FROM decks WHERE id = ?').bind(id).first();
   if (!d) fail(404, 'Deck not found');
   if (d.owner !== user.id && !user.is_admin) fail(403, 'That isn’t your deck');
+  return d;
+}
+const MAX_DECKS = 1000;
+/** Refuses when saving `adding` more decks would put the user over the cap. */
+async function deckRoom(env, userId, adding = 1) {
+  const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM decks WHERE owner = ?').bind(userId).first();
+  if (n + adding > MAX_DECKS) fail(409, 'You’ve reached the 1,000-deck limit');
 }
 
 /* ---------------- router ---------------- */
 async function readBody(req) {
-  const t = req.headers.get('Content-Type') || '';
-  if (!t.includes('application/json')) fail(415, 'Send JSON');
+  // The media type must be exactly JSON (a plain form post can't send that without a CORS preflight).
+  if (!/^application\/json\s*(;\s*charset=[^;]+)?$/i.test((req.headers.get('Content-Type') || '').trim())) fail(415, 'Send JSON');
+  if (Number(req.headers.get('Content-Length')) > 200000) fail(413, 'Too big');
   const text = await req.text();
   if (text.length > 200000) fail(413, 'Too big');
   try { return text ? JSON.parse(text) : {}; } catch { fail(400, 'Bad JSON'); }
@@ -269,9 +292,10 @@ async function api(req, env, ctx, url) {
   const p = url.pathname.replace(/\/+$/, '');
   const m = req.method;
   // Writes must come from our own pages: blocks other sites from using someone's session cookie.
+  // Browsers always send one of these two on a cross-site write; a request with neither isn't from a page of ours.
   if (m !== 'GET' && m !== 'HEAD') {
     const origin = req.headers.get('Origin');
-    if (origin && origin !== url.origin) fail(403, 'Cross-site request blocked');
+    if (origin ? origin !== url.origin : req.headers.get('Sec-Fetch-Site') !== 'same-origin') fail(403, 'Cross-site request blocked');
   }
   await migrate(env.DB);
   const user = await currentUser(req, env);
@@ -285,7 +309,7 @@ async function api(req, env, ctx, url) {
 
   if (p === '/api/auth/signup' && m === 'POST') {
     const b = await readBody(req);
-    await limit(env, `signup:${ip}`, 8, 3600);
+    await limit(env, `signup:${ip}`, 30, 3600);
     const email = str(b.email, 254, 'Email').trim().toLowerCase();
     const username = str(b.username, 20, 'Username').trim();
     const pw = str(b.password, 200, 'Password');
@@ -304,19 +328,17 @@ async function api(req, env, ctx, url) {
   if (p === '/api/auth/login' && m === 'POST') {
     const b = await readBody(req);
     const login = str(b.login, 254, 'Email').trim().toLowerCase();
-    await limit(env, `login:${ip}`, 20, 900);
-    await limit(env, `login:${ip}:${login}`, 8, 900);
+    // Counted up front so parallel guesses can't slip past, then taken back on success: only failures count.
+    // Per IP (and per IP + account) only; a global per-account lock would let anyone lock a victim out.
+    const ipHit = await limit(env, `login:${ip}`, 20, 900);
+    let loginHit;
+    try { loginHit = await limit(env, `login:${ip}:${login}`, 8, 900); } catch (e) { await refund(env, ipHit); throw e; }
     const u = await env.DB.prepare('SELECT * FROM users WHERE email = ? OR username = ?').bind(login, login).first();
-    // Across all IPs, an account takes 100 wrong passwords per 15 minutes before pausing password sign-in.
-    const failKey = `loginfail:${u ? u.id : login}`;
-    if (await recentFails(env, failKey, 900) >= 100) fail(429, 'Too many attempts. Wait a few minutes and try again.');
     const pw = str(b.password, 200, 'Password');
     // Unknown accounts still pay for a hash, so timing doesn't reveal which accounts exist.
     const ok = u?.pw_hash ? await checkPassword(pw, u.pw_hash) : (await hashPassword(pw), false);
-    if (!ok) {
-      await env.DB.prepare('INSERT INTO hits (key, at) VALUES (?, ?)').bind(failKey, Math.floor(Date.now() / 1000)).run();
-      fail(401, u && !u.pw_hash && u.google_sub ? 'This account signs in with Google.' : 'That email or password isn’t right.');
-    }
+    if (!ok) fail(401, u && !u.pw_hash && u.google_sub ? 'This account signs in with Google.' : 'That email or password isn’t right.');
+    await refund(env, ipHit); await refund(env, loginHit);
     return json({ user: selfUser(u) }, 200, { 'Set-Cookie': await startSession(env, u.id) });
   }
   if (p === '/api/auth/logout' && m === 'POST') {
@@ -384,6 +406,7 @@ async function api(req, env, ctx, url) {
   if (p === '/api/decks' && m === 'POST') {
     const u = need(); if (!u.username) fail(400, 'Pick a username first');
     await limit(env, `deck:${u.id}`, 60, 3600);
+    await deckRoom(env, u.id);
     const b = await readBody(req);
     const d = deckPatch({ name: 'Untitled deck', format: 'modern', ...b });
     const id = deckId();
@@ -416,7 +439,10 @@ async function api(req, env, ctx, url) {
         if (!u.username) fail(400, 'Pick a username first');
         const b = await readBody(req);
         if (!Array.isArray(b.decks) || !b.decks.length || b.decks.length > 10) fail(400, 'Send 1 to 10 decks at a time');
-        await limit(env, `import-save:${u.id}`, 60, 86400);
+        // Counts decks saved, not requests.
+        // Room is checked first, so a refused save doesn't burn any of the day's allowance.
+        await deckRoom(env, u.id, b.decks.length);
+        await limit(env, `import-save:${u.id}`, 300, 86400, b.decks.length);
         const rows = b.decks.map(x => deckPatch({ name: 'Imported deck', format: 'modern', is_public: 0, ...(x && typeof x === 'object' ? x : {}) }));
         const ids = rows.map(() => deckId());
         await env.DB.batch(rows.map((d, i) => {
@@ -435,10 +461,27 @@ async function api(req, env, ctx, url) {
     const id = r[1];
     if (m === 'GET') return json(await getDeck(env, id, user));
     if (m === 'PATCH') {
-      await ownDeck(env, id, user);
-      const d = deckPatch(await readBody(req));
-      if (Object.keys(d).length) await env.DB.prepare(`UPDATE decks SET ${Object.keys(d).map(k => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).bind(...Object.values(d), now(), id).run();
-      return json({ ok: true, updated_at: now() });
+      const cur = await ownDeck(env, id, user);
+      await limit(env, `patch:${user.id}`, 1800, 3600);
+      const body = await readBody(req);
+      const seen = body.if_updated_at;
+      if (seen !== undefined && typeof seen !== 'string') fail(400, 'if_updated_at must be text');
+      const conflict = () => json({ error: 'This deck was changed somewhere else.', conflict: true, updated_at: cur.updated_at }, 409);
+      if (seen !== undefined && seen !== cur.updated_at) return conflict();
+      const d = deckPatch(body);
+      if (!Object.keys(d).length) return json({ ok: true, updated_at: cur.updated_at });
+      // Strictly after the deck's previous stamp, so two writes in the same millisecond still get different versions.
+      const prev = Date.parse(cur.updated_at);
+      const t = new Date(Math.max(Date.now(), Number.isFinite(prev) ? prev + 1 : 0)).toISOString();
+      // The check is part of the UPDATE, so two saves racing from the same version can't both win.
+      const res = await env.DB.prepare(`UPDATE decks SET ${Object.keys(d).map(k => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?${seen !== undefined ? ' AND updated_at = ?' : ''}`)
+        .bind(...Object.values(d), t, id, ...(seen !== undefined ? [seen] : [])).run();
+      if (!res.meta.changes) {
+        const now2 = await env.DB.prepare('SELECT updated_at FROM decks WHERE id = ?').bind(id).first();
+        if (!now2) fail(404, 'Deck not found');
+        cur.updated_at = now2.updated_at; return conflict();
+      }
+      return json({ ok: true, updated_at: t });
     }
     if (m === 'DELETE') { await ownDeck(env, id, user); await env.DB.prepare('DELETE FROM decks WHERE id = ?').bind(id).run(); return json({ ok: true }); }
   }
@@ -459,11 +502,15 @@ async function api(req, env, ctx, url) {
       const deck = await env.DB.prepare('SELECT owner, is_public FROM decks WHERE id = ?').bind(id).first();
       if (!deck || (!deck.is_public && deck.owner !== u.id)) fail(404, 'Deck not found');
       if (m === 'POST') {
-        const res = await env.DB.prepare('INSERT OR IGNORE INTO likes (user_id, deck_id) VALUES (?, ?)').bind(u.id, id).run();
-        if (res.meta.changes) await env.DB.prepare('UPDATE decks SET like_count = like_count + 1 WHERE id = ?').bind(id).run();
+        await env.DB.batch([
+          env.DB.prepare('INSERT OR IGNORE INTO likes (user_id, deck_id) VALUES (?, ?)').bind(u.id, id),
+          env.DB.prepare('UPDATE decks SET like_count = (SELECT COUNT(*) FROM likes WHERE deck_id = ?) WHERE id = ?').bind(id, id),
+        ]);
       } else {
-        const res = await env.DB.prepare('DELETE FROM likes WHERE user_id = ? AND deck_id = ?').bind(u.id, id).run();
-        if (res.meta.changes) await env.DB.prepare('UPDATE decks SET like_count = MAX(0, like_count - 1) WHERE id = ?').bind(id).run();
+        await env.DB.batch([
+          env.DB.prepare('DELETE FROM likes WHERE user_id = ? AND deck_id = ?').bind(u.id, id),
+          env.DB.prepare('UPDATE decks SET like_count = (SELECT COUNT(*) FROM likes WHERE deck_id = ?) WHERE id = ?').bind(id, id),
+        ]);
       }
       return json({ ok: true });
     }
@@ -488,7 +535,7 @@ async function api(req, env, ctx, url) {
         const cid = randomId(10);
         await env.DB.batch([
           env.DB.prepare('INSERT INTO comments (id, deck_id, user_id, body) VALUES (?, ?, ?, ?)').bind(cid, id, u.id, body),
-          env.DB.prepare('UPDATE decks SET comment_count = comment_count + 1 WHERE id = ?').bind(id),
+          env.DB.prepare('UPDATE decks SET comment_count = (SELECT COUNT(*) FROM comments WHERE deck_id = ?) WHERE id = ?').bind(id, id),
         ]);
         return json({ comment: { id: cid, body, created_at: now(), user_id: u.id, author: { username: u.username, avatar: u.avatar } } });
       }
@@ -501,7 +548,7 @@ async function api(req, env, ctx, url) {
     if (c.user_id !== u.id && c.owner !== u.id && !u.is_admin) fail(403, 'You can’t delete that comment');
     await env.DB.batch([
       env.DB.prepare('DELETE FROM comments WHERE id = ?').bind(r[1]),
-      env.DB.prepare('UPDATE decks SET comment_count = MAX(0, comment_count - 1) WHERE id = ?').bind(c.deck_id),
+      env.DB.prepare('UPDATE decks SET comment_count = (SELECT COUNT(*) FROM comments WHERE deck_id = ?) WHERE id = ?').bind(c.deck_id, c.deck_id),
     ]);
     return json({ ok: true });
   }
@@ -542,13 +589,85 @@ async function api(req, env, ctx, url) {
   fail(404, 'Not found');
 }
 
+/* ---------------- link previews and sitemap ---------------- */
+const SITE = 'https://the75.mpr0317.workers.dev';
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The app's index.html with this public deck's title, description and cover art in the share tags; the plain page for anything else. */
+async function deckPage(req, env, url, id) {
+  try {
+    await migrate(env.DB);
+    const d = await env.DB.prepare('SELECT d.name, d.format, d.description, d.cover, d.card_count, d.side_count, u.username FROM decks d JOIN users u ON u.id = d.owner WHERE d.id = ? AND d.is_public = 1').bind(id).first();
+    if (!d) return env.ASSETS.fetch(req);
+    const res = await env.ASSETS.fetch(new Request(new URL('/', req.url)));
+    if (!res.ok) return env.ASSETS.fetch(req);
+    const title = `${d.name} · ${cap(d.format)} deck on the75`;
+    const desc = [`${d.card_count}-card ${d.format} deck with a ${d.side_count}-card sideboard by ${d.username}.`, (d.description || '').trim().slice(0, 150)].filter(Boolean).join(' ');
+    const art = /^[0-9a-f]{8}-/.test(d.cover || '') ? `https://cards.scryfall.io/art_crop/front/${d.cover[0]}/${d.cover[1]}/${d.cover}.jpg` : null;
+    // Replacer functions, so "$&" and friends in a deck name stay literal.
+    const set = (html, re, v) => html.replace(re, (_, a, b) => a + esc(v) + b);
+    let html = await res.text();
+    html = set(html, /(<title>)[^<]*(<\/title>)/, title);
+    html = set(html, /(<meta property="og:title" content=")[^"]*(")/, title);
+    html = set(html, /(<meta name="twitter:title" content=")[^"]*(")/, title);
+    html = set(html, /(<meta property="og:description" content=")[^"]*(")/, desc);
+    html = set(html, /(<meta name="twitter:description" content=")[^"]*(")/, desc);
+    if (art) {
+      html = set(html, /(<meta property="og:image" content=")[^"]*(")/, art);
+      html = set(html, /(<meta name="twitter:image" content=")[^"]*(")/, art);
+    }
+    const headers = new Headers(res.headers);
+    for (const h of ['Content-Length', 'ETag', 'Content-Encoding']) headers.delete(h);
+    headers.set('Cache-Control', 'public, max-age=300'); // short, since the deck can go private or change
+    // The page's single inline <script> is allowed by hash; with none, nothing inline is allowed.
+    const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
+    let hash = '';
+    if (inline.length === 1) hash = `'sha256-${btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inline[0][1]))))) }'`;
+    headers.set('Content-Security-Policy', CSP.replace(' %CSP_SCRIPT_HASH%', hash ? ' ' + hash : ''));
+    headers.set('X-Content-Type-Options', 'nosniff');
+    headers.set('X-Frame-Options', 'DENY');
+    headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+    return new Response(html, { status: 200, headers });
+  } catch (e) { console.error(e); return env.ASSETS.fetch(req); }
+}
+
+async function sitemap(req, env, ctx) {
+  const edge = typeof caches !== 'undefined' ? caches.default : null;
+  const u = new URL(req.url);
+  const key = new Request(u.origin + u.pathname); // no query string, so ?x=1 can't bypass or fill the cache
+  const hit = edge && await edge.match(key);
+  if (hit) return hit;
+  const res = await buildSitemap(env);
+  if (edge) { const p = edge.put(key, res.clone()).catch(e => console.error(e)); ctx?.waitUntil?.(p); }
+  return res;
+}
+async function buildSitemap(env) {
+  await migrate(env.DB);
+  const rows = await env.DB.prepare('SELECT id, updated_at FROM decks WHERE is_public = 1 ORDER BY updated_at DESC, id DESC LIMIT 5000').all();
+  const urls = ['/', '/decks', '/cards', '/meta', '/events', '/formats'].map(p => `<url><loc>${SITE}${p}</loc></url>`)
+    .concat(rows.results.map(d => `<url><loc>${SITE}/decks/${esc(d.id)}</loc><lastmod>${esc(String(d.updated_at).slice(0, 10))}</lastmod></url>`));
+  return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`,
+    { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    if (!url.pathname.startsWith('/api/')) {
+      let m;
+      if (req.method === 'GET' && url.pathname === '/sitemap.xml') {
+        try { return await sitemap(req, env, ctx); } catch (e) { console.error(e); return json({ error: 'Something went wrong on our end. Try again.' }, 500); }
+      }
+      if (req.method === 'GET' && (m = url.pathname.match(/^\/decks\/([A-Za-z0-9]{6,16})\/?$/))) return deckPage(req, env, url, m[1]);
+      return env.ASSETS.fetch(req);
+    }
     try { return await api(req, env, ctx, url); }
     catch (e) {
-      if (e instanceof HttpError) return json({ error: e.message }, e.status);
+      // retry_after mirrors the Retry-After header in the body, since the app reads error bodies, not headers.
+      if (e instanceof HttpError) return json({ error: e.message, ...(e.headers?.['Retry-After'] ? { retry_after: +e.headers['Retry-After'] } : {}) }, e.status, e.headers);
       console.error(e);
       return json({ error: 'Something went wrong on our end. Try again.' }, 500);
     }

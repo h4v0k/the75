@@ -51,7 +51,7 @@ export function App() {
 const ROUTES: [string, (p: Record<string, string>) => ReactElement][] = [
   ['/', () => <Home />],
   ['/decks', () => <Browse />],
-  ['/decks/:id', p => <DeckPage id={p.id} />],
+  ['/decks/:id', p => <DeckPage key={p.id} id={p.id} />],
   ['/my/decks', () => <MyDecks />],
   ['/import', () => <ImportPage />],
   ['/cards', () => <CardsPage />],
@@ -108,7 +108,7 @@ function TopBar() {
     <header className="topbar">
       <div className="topbar-inner wrap">
         <Link to="/" className="brand" aria-label="the75 home"><Wordmark /></Link>
-        <button className="icon-btn nav-toggle" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(o => !o)}><Icon name="list" /></button>
+        <button className="icon-btn nav-toggle" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen(o => !o)}><Icon name="list" /></button>
         <nav className={`nav ${open ? 'open' : ''}`} aria-label="Main">
           {nav.map(([to, label]) => <Link key={to} to={to} className={path === to || (to !== '/' && path.startsWith(to + '/')) ? 'active' : ''}>{label}</Link>)}
         </nav>
@@ -126,7 +126,7 @@ function TopBar() {
               <MenuItem icon="back" onClick={async () => { await signOut(); navigate('/'); toast('Signed out'); }}>Sign out</MenuItem>
             </Menu>
           ) : (
-            <><Link to={`/login?next=${encodeURIComponent(path)}`} className="btn ghost">Sign in</Link><Link to="/signup" className="btn primary hide-sm">Sign up</Link></>
+            <><Link to={`/login?next=${encodeURIComponent(path)}`} className="btn ghost">Sign in</Link><Link to="/signup" className="btn primary">Sign up</Link></>
           )}
         </div>
       </div>

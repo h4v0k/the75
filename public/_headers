@@ -4,7 +4,12 @@
 /data/v/*
   Cache-Control: public, max-age=31536000, immutable
 
+# Keep the Content-Security-Policy below in sync with CSP in worker/index.js (the deck preview page sets it there, since _headers
+# doesn't apply to Worker-built responses).
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'self'; script-src 'self' %CSP_SCRIPT_HASH%; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cards.scryfall.io https://svgs.scryfall.io; connect-src 'self' https://lahrijpkftuyfbkartqs.supabase.co; frame-ancestors 'none'; base-uri 'none'; object-src 'self' blob:; form-action 'self'

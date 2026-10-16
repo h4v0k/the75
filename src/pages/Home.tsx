@@ -8,7 +8,7 @@ import { pref, useAuth } from '../state';
 import * as api from '../lib/api';
 import * as ms from '../lib/metascout';
 import { ago } from '../lib/cards';
-import { FORMAT_LABEL, type DeckRow, type Format } from '../lib/types';
+import { FORMATS, FORMAT_LABEL, type DeckRow, type Format } from '../lib/types';
 
 export function Home() {
   const { user } = useAuth();
@@ -36,10 +36,10 @@ export function Home() {
             <p className="hero-sub">The Magic deck builder for 60 cards and a sideboard.</p>
             <p className="lead">Paste a list from Arena, MTGO or Moxfield and get a priced, legality-checked deck in seconds. Pick the exact printing you want with its real art, see what’s winning on MTGO and in paper, and buy the whole 75 on TCGplayer in one click.</p>
             <div className="row-gap">
-              <button className="btn primary big" onClick={start}><Icon name="upload" />Build or import a deck</button>
+              <button className="btn primary big" onClick={start}><Icon name="upload" />{user ? 'Build or import a deck' : 'Sign up to build a deck'}</button>
               <Link to="/meta" className="btn big">See the meta</Link>
             </div>
-            <p className="muted small hero-formats">Standard · Pioneer · Modern · Legacy · Vintage · Pauper · Premodern</p>
+            <p className="muted small hero-formats">{FORMATS.map((f, i) => <span key={f}>{i > 0 && ' · '}<Link to={`/decks?format=${f}`}>{FORMAT_LABEL[f]}</Link></span>)}</p>
           </div>
           {top && top.archetypes.length > 0 && (
             <div className="hero-card">

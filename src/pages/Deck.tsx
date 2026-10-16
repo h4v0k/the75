@@ -30,7 +30,7 @@ function merged(list: DeckEntry[]): DeckEntry[] {
 }
 
 export function DeckPage({ id }: { id: string }) {
-  const { user } = useAuth();
+  const { user, ready: authReady } = useAuth();
   const { query } = useRoute();
   const [row, setRow] = useState<DeckRow | null>(null);
   const [entries, setEntries] = useState<DeckEntry[]>([]);
@@ -45,25 +45,30 @@ export function DeckPage({ id }: { id: string }) {
   const [highlight, setHighlight] = useState<Set<string>>(new Set());
   const [modal, setModal] = useState<null | { kind: 'card'; key: string } | { kind: 'import' | 'bulk' | 'export' | 'reg' | 'settings' | 'delete' }>(null);
   const [editing, setEditing] = useState(query.get('edit') === '1');
+  // Follows ?edit=1 when it changes (e.g. after "Copy to my decks" lands on the new deck).
+  const editQ = query.get('edit') === '1';
+  useEffect(() => { setEditing(editQ); }, [editQ]);
   const isOwner = !!user && !!row && user.id === row.owner;
   const editable = isOwner && editing;
-  const { lines, ready } = useLines(entries);
+  const { lines, ready, error: linesError, retry: retryLines } = useLines(entries);
 
   /* ---------- load ---------- */
   const loadSeq = useRef(0);
   const uid = user?.id;
+  const updatedAt = useRef<string | undefined>(undefined);
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
     setLoading(true); setError(null);
     try {
       const d = await api.getDeck(id);
       if (seq !== loadSeq.current) return;
-      setRow(d); setEntries((d.cards || []).filter(e => e && e.o && e.q > 0));
+      updatedAt.current = d.updated_at; setRow(d); setEntries((d.cards || []).filter(e => e && e.o && e.q > 0));
       if (!uid || uid !== d.owner) api.recordView(d.id);
     } catch (e: any) { if (seq === loadSeq.current) { if (e.status === 404) setRow(null); else setError(e); } }
     finally { if (seq === loadSeq.current) setLoading(false); }
   }, [id, uid]);
-  useEffect(() => { load(); }, [load]);
+  // Wait for sign-in to settle, so your own private deck doesn't flash "not found" and your own views aren't counted.
+  useEffect(() => { if (authReady) load(); }, [load, authReady]);
   useEffect(() => () => { loadSeq.current++; }, []);
   useEffect(() => { if (query.get('import') === '1' && isOwner) { setEditing(true); setModal({ kind: 'import' }); setQuery({ import: null, edit: '1' }); } }, [isOwner]);
 
@@ -71,15 +76,38 @@ export function DeckPage({ id }: { id: string }) {
   const pending = useRef<api.DeckWrite>({});
   const timer = useRef<number | undefined>(undefined);
   const inflight = useRef<Promise<void>>(Promise.resolve());
-  const flush = useCallback(() => {
+  const dead = useRef(false); // set on unmount and after delete: nothing may save or re-arm a timer after that
+  const fails = useRef(0); // failures in a row, for the backoff
+  const toasted = useRef(false); // one toast per failure streak
+  const conflictRef = useRef(false);
+  const stuckRef = useRef(false); // last save failed with a 4xx that retrying won't fix
+  const stashKey = `the75:unsaved:${id}`;
+  const [stashed, setStashed] = useState<api.DeckWrite | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const flush = useCallback((last = false) => {
     inflight.current = inflight.current.then(async () => {
+      if ((dead.current && !last) || conflictRef.current) return;
       const p = pending.current; pending.current = {};
       if (!Object.keys(p).length) return;
       setStatus('Saving…');
-      try { await api.saveDeck(id, p); if (!Object.keys(pending.current).length) setStatus('Saved'); }
-      catch (e: any) {
-        pending.current = { ...p, ...pending.current }; setStatus('Not saved'); toast(`Couldn’t save: ${e.message}`, 'bad');
-        clearTimeout(timer.current); timer.current = window.setTimeout(() => flushRef.current(), 5000);
+      try {
+        const r = await api.saveDeck(id, p, updatedAt.current);
+        fails.current = 0; toasted.current = false; stuckRef.current = false; try { sessionStorage.removeItem(stashKey); } catch { /* ignore */ }
+        if (r.updated_at) { updatedAt.current = r.updated_at; setRow(x => x && { ...x, updated_at: r.updated_at }); }
+        if (!Object.keys(pending.current).length) setStatus('Saved');
+      } catch (e: any) {
+        pending.current = { ...p, ...pending.current };
+        if (e.status === 409 && e.body?.conflict) { conflictRef.current = true; clearTimeout(timer.current); setConflict(true); return; }
+        setStatus('Not saved');
+        stuckRef.current = !!e.status && e.status < 500 && e.status !== 429;
+        if (!toasted.current) { toasted.current = true; toast(`Couldn’t save: ${e.message}`, 'bad'); }
+        // Only a dropped connection or a server error is worth retrying; a 4xx will fail the same way again.
+        if ((!e.status || e.status >= 500 || e.status === 429) && !dead.current) {
+          const ra = Number(e.body?.retry_after ?? e.body?.retryAfter ?? e.retryAfter);
+          // Never retry before the server says the limit clears; otherwise back off 5s, 10s, 20s… up to a minute.
+          const wait = Math.max(Math.min(60000, 5000 * 2 ** fails.current++), Number.isFinite(ra) && ra > 0 ? ra * 1000 : 0);
+          clearTimeout(timer.current); timer.current = window.setTimeout(() => flushRef.current(), wait);
+        }
       }
     });
     return inflight.current;
@@ -87,21 +115,57 @@ export function DeckPage({ id }: { id: string }) {
   const flushRef = useRef(flush); flushRef.current = flush;
   const queue = useCallback((patch: api.DeckWrite) => {
     pending.current = { ...pending.current, ...patch };
+    if (conflictRef.current) return;
     setStatus('Saving…');
     clearTimeout(timer.current);
-    timer.current = window.setTimeout(flush, 700);
+    timer.current = window.setTimeout(() => flush(), 700);
   }, [flush]);
   useEffect(() => {
-    const warn = (e: BeforeUnloadEvent) => { if (Object.keys(pending.current).length) { flush(); e.preventDefault(); e.returnValue = ''; } };
+    const has = () => Object.keys(pending.current).length > 0;
+    const stuck = () => has() && (conflictRef.current || stuckRef.current);
+    const stash = () => { try { if (stuck()) sessionStorage.setItem(stashKey, JSON.stringify(pending.current)); } catch { /* storage unavailable */ } };
+    const warn = (e: BeforeUnloadEvent) => { if (has()) { flush(); if (stuck()) stash(); e.preventDefault(); e.returnValue = ''; } };
+    // Phones often skip beforeunload, so also save when the tab is hidden or the page is put away.
+    const away = () => { if (has() && !conflictRef.current) { clearTimeout(timer.current); flush(); } stash(); };
+    const hidden = () => { if (document.visibilityState === 'hidden') away(); };
     window.addEventListener('beforeunload', warn);
-    return () => { window.removeEventListener('beforeunload', warn); clearTimeout(timer.current); flush(); };
-  }, [flush]);
+    window.addEventListener('pagehide', away);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      window.removeEventListener('beforeunload', warn); window.removeEventListener('pagehide', away); document.removeEventListener('visibilitychange', hidden);
+      stash(); clearTimeout(timer.current); flush(true);
+    };
+  }, [flush, stashKey]);
+  // Unsaved edits stashed by an earlier visit (a conflict or rejected save) are offered back once the deck has loaded.
+  useEffect(() => {
+    if (!row || !isOwner) return;
+    try { const raw = sessionStorage.getItem(stashKey); if (raw) setStashed(JSON.parse(raw)); } catch { /* ignore */ }
+  }, [!!row, isOwner, stashKey]);
+  const settleStash = (restore: boolean) => {
+    const w = stashed; setStashed(null);
+    try { sessionStorage.removeItem(stashKey); } catch { /* ignore */ }
+    if (restore && w) {
+      if (w.cards) setEntries(w.cards);
+      const { cards, ...rest } = w; void cards;
+      if (Object.keys(rest).length) setRow(r => r && { ...r, ...rest } as DeckRow);
+      queue(w);
+    }
+  };
+  useEffect(() => { dead.current = false; return () => { dead.current = true; clearTimeout(timer.current); }; }, []);
+  const loadLatest = () => {
+    stuckRef.current = false; try { sessionStorage.removeItem(stashKey); } catch { /* ignore */ }
+    conflictRef.current = false; setConflict(false); pending.current = {}; fails.current = 0; toasted.current = false; clearTimeout(timer.current);
+    lastSummary.current = ''; setStatus(''); load();
+  };
+  const keepMine = () => { conflictRef.current = false; setConflict(false); updatedAt.current = undefined; flush(); };
 
   // Price, colors and cover are worked out here (the server only stores them) once printings have loaded.
   const lastSummary = useRef('');
   useEffect(() => {
     if (!isOwner || !ready || !row) return;
-    const buy = lines.filter(l => l.b !== 'maybe');
+    // Never save a price worked out before every card's printing is in (it would read as $0).
+    // `ready` means every card's printing file has been tried; a card with no printings is skipped, not waited on.
+    const buy = lines.filter(l => l.b !== 'maybe' && l.print);
     const price = Math.round(sum(buy, l => (linePrice(l) || 0) * l.q) * 100) / 100;
     const colors = deckColors(lines);
     const cover = row.cover && lines.some(l => l.p === row.cover) ? row.cover : autoCover(lines);
@@ -184,7 +248,8 @@ export function DeckPage({ id }: { id: string }) {
     } catch (e: any) { toast(e.message, 'bad'); }
   };
   const remove = async () => {
-    try { clearTimeout(timer.current); pending.current = {}; await api.deleteDeck(id); toast('Deck deleted'); navigate('/my/decks'); } catch (e: any) { toast(e.message, 'bad'); }
+    dead.current = true; clearTimeout(timer.current); pending.current = {};
+    try { await api.deleteDeck(id); toast('Deck deleted'); navigate('/my/decks'); } catch (e: any) { dead.current = false; toast(e.message, 'bad'); }
   };
   const feature = async () => {
     if (!row) return;
@@ -202,6 +267,7 @@ export function DeckPage({ id }: { id: string }) {
 
   if (loading) return <Spinner label="Loading deck…" />;
   if (error) return <div className="wrap page"><ErrorBox error={error} onRetry={load} /></div>;
+  if (linesError) return <div className="wrap page"><ErrorBox error={linesError} onRetry={retryLines} /></div>;
   if (!row) return <div className="wrap page"><Empty title="Deck not found" icon="warn"><p>It may have been deleted or made private.</p><Link to="/decks" className="btn">Browse decks</Link></Empty></div>;
 
   const cover = imgUrl(row.cover || autoCover(lines), 'art_crop');
@@ -265,7 +331,7 @@ export function DeckPage({ id }: { id: string }) {
           <button className={tab === 'primer' ? 'on' : ''} onClick={() => setTab('primer')}>Primer</button>
           <button className={tab === 'comments' ? 'on' : ''} onClick={() => setTab('comments')}>Comments <span className="count">{row.comment_count}</span></button>
         </nav>
-        {isOwner && <span className={`save-state ${status === 'Not saved' ? 'bad' : ''}`} aria-live="polite">{status}{status === 'Not saved' && <button className="link-btn" onClick={flush}>Retry</button>}</span>}
+        {isOwner && <span className={`save-state ${status === 'Not saved' ? 'bad' : ''}`} aria-live="polite">{status}{status === 'Not saved' && <button className="link-btn" onClick={() => flush()}>Retry</button>}</span>}
       </div>
 
       <div className="wrap deck-layout">
@@ -337,6 +403,16 @@ export function DeckPage({ id }: { id: string }) {
         </aside>
       </div>
 
+      {conflict && (
+        <Modal title="This deck was changed on another device or tab." onClose={() => {}} footer={<><button className="btn" onClick={keepMine}>Keep mine</button><button className="btn primary" onClick={loadLatest}>Load the latest</button></>}>
+          <p>“Load the latest” drops your unsaved changes and shows the newest version. “Keep mine” saves your version over it.</p>
+        </Modal>
+      )}
+      {stashed && !conflict && (
+        <Modal title="You have unsaved changes from earlier. Restore them?" onClose={() => settleStash(false)} footer={<><button className="btn" onClick={() => settleStash(false)}>Discard</button><button className="btn primary" onClick={() => settleStash(true)}>Restore</button></>}>
+          <p>These edits couldn’t be saved last time. Restoring puts them back and saves them over the current version.</p>
+        </Modal>
+      )}
       {modal?.kind === 'card' && modalLine && (
         <CardModal line={modalLine} format={row.format} editable={isOwner} isCover={row.cover === modalLine.p}
           onClose={() => setModal(null)} onChange={p => { if (!editing) { setEditing(true); setQuery({ edit: '1' }); } changeLine(modalLine, p); }}

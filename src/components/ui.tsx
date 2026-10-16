@@ -10,6 +10,7 @@ const P: Record<string, string> = {
   x: 'M6 6l12 12M18 6 6 18',
   heart: 'M12 20s-7-4.4-9.3-9C1.2 7.9 3 4.5 6.4 4.5c2 0 3.4 1.1 4.1 2.3h3c.7-1.2 2.1-2.3 4.1-2.3C21 4.5 22.8 7.9 21.3 11 19 15.6 12 20 12 20z',
   eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  'eye-off': 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 4l16 16',
   chat: 'M4 5h16v11H8l-4 4z',
   cart: 'M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2M9 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm9 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
@@ -62,7 +63,18 @@ export function Modal({ title, onClose, children, wide = false, footer }: { titl
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.stopPropagation(); onClose(); return; }
+      if (e.key !== 'Tab' || !ref.current) return;
+      // Keep Tab / Shift+Tab inside the dialog.
+      const items = Array.from(ref.current.querySelectorAll<HTMLElement>('a[href],button,input,select,textarea,[tabindex]'))
+        .filter(el => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled && el.offsetParent !== null);
+      if (!items.length) { e.preventDefault(); ref.current.focus(); return; }
+      const first = items[0], last = items[items.length - 1], cur = document.activeElement;
+      if (!ref.current.contains(cur)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && cur === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && cur === last) { e.preventDefault(); first.focus(); }
+    };
     document.addEventListener('keydown', onKey, true);
     document.body.classList.add('modal-open');
     setTimeout(() => (ref.current?.querySelector('input,textarea,select,button.primary') as HTMLElement | null)?.focus(), 30);
@@ -72,7 +84,7 @@ export function Modal({ title, onClose, children, wide = false, footer }: { titl
   // otherwise trap the popup inside its own box.
   return createPortal(
     <div className="modal-back" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`modal ${wide === 'xl' ? 'xl' : wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} ref={ref}>
+      <div className={`modal ${wide === 'xl' ? 'xl' : wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} tabIndex={-1} ref={ref}>
         <div className="modal-head"><h2>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" /></button></div>
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}

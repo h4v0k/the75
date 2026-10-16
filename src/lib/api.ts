@@ -1,7 +1,8 @@
 // Calls to the site's own API (worker/index.js).
 import type { Comment, DeckEntry, DeckRow, Format, RegInfo, User } from './types';
 
-export class ApiError extends Error { constructor(public status: number, message: string) { super(message); } }
+/** `body` is the parsed JSON of an error response (e.g. {conflict: true, updated_at} on a 409). */
+export class ApiError extends Error { constructor(public status: number, message: string, public body?: any) { super(message); } }
 
 async function call<T>(method: string, path: string, body?: unknown, keepalive = false): Promise<T> {
   let res: Response;
@@ -13,7 +14,7 @@ async function call<T>(method: string, path: string, body?: unknown, keepalive =
     });
   } catch { throw new ApiError(0, 'Can’t reach the75 right now. Check your connection and try again.'); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, data.error || `Something went wrong (${res.status})`);
+  if (!res.ok) throw new ApiError(res.status, data.error || `Something went wrong (${res.status})`, data);
   return data as T;
 }
 
@@ -49,14 +50,16 @@ export type DeckWrite = Partial<Pick<DeckRow, 'name' | 'format' | 'description' 
 export const getDeck = (id: string) => call<DeckRow>('GET', `/decks/${id}`);
 export const createDeck = (d: DeckWrite) => call<DeckRow>('POST', '/decks', d);
 // keepalive lets the last save finish even if the tab is closing (requests up to 64 KB).
-export const saveDeck = (id: string, d: DeckWrite) => { const body = JSON.stringify(d); return call<{ ok: true; updated_at: string }>('PATCH', `/decks/${id}`, d, body.length < 60000); };
+// if_updated_at makes the server refuse (409) a save over a deck that changed elsewhere.
+export const saveDeck = (id: string, d: DeckWrite, ifUpdatedAt?: string) => { const w = ifUpdatedAt ? { ...d, if_updated_at: ifUpdatedAt } : d; const body = JSON.stringify(w); return call<{ ok: true; updated_at: string }>('PATCH', `/decks/${id}`, w, body.length < 60000); };
 export const deleteDeck = (id: string) => call('DELETE', `/decks/${id}`, {});
 export const setLike = (id: string, on: boolean) => call(on ? 'POST' : 'DELETE', `/decks/${id}/like`, {});
 export const recordView = (id: string) => { call('POST', `/decks/${id}/view`, {}).catch(() => {}); };
 export const setFeatured = (id: string, on: boolean) => call('POST', `/decks/${id}/feature`, { on });
-export const comments = async (id: string) => (await call<{ comments: Comment[] }>('GET', `/decks/${id}/comments`)).comments;
-export const addComment = async (id: string, body: string) => (await call<{ comment: Comment }>('POST', `/decks/${id}/comments`, { body })).comment;
-export const deleteComment = (id: string) => call('DELETE', `/comments/${id}`, {});
+// `count` is the deck's comment total when the server sends one.
+export const comments = (id: string) => call<{ comments: Comment[]; count?: number }>('GET', `/decks/${id}/comments`);
+export const addComment = (id: string, body: string) => call<{ comment: Comment; count?: number }>('POST', `/decks/${id}/comments`, { body });
+export const deleteComment = (id: string) => call<{ count?: number }>('DELETE', `/comments/${id}`, {});
 
 /* reports & admin */
 export const sendReport = (r: { message: string; email: string; page: string; website?: string }) => call('POST', '/reports', r);

@@ -24,6 +24,18 @@ t('blank lines between groups are not a sideboard', () => {
   const p = parseList('4 A\n4 B\n\n4 C\n4 D\n\n4 E');
   assert.ok(p.lines.every(l => l.board === 'main'));
 });
+t('a 60-card list grouped by section with lands last stays all main', () => {
+  const grp = (p, n) => Array.from({ length: n }, (_, i) => `4 ${p} ${i}`).join('\n');
+  const p = parseList(grp('Creature', 6) + '\n\n' + grp('Spell', 6) + '\n\n4 Mountain\n4 Island\n4 Swamp');
+  assert.equal(p.lines.reduce((s, l) => s + l.qty, 0), 60);
+  assert.ok(p.lines.every(l => l.board === 'main'));
+});
+t('60 + 15 mtgo list splits into main and sideboard', () => {
+  const rows = (p, n) => Array.from({ length: n }, (_, i) => `${p} ${i}`);
+  const p = parseList(rows('4 Main', 15).join('\n') + '\n\n' + rows('3 Side', 5).join('\n'));
+  assert.equal(p.lines.filter(l => l.board === 'main').reduce((s, l) => s + l.qty, 0), 60);
+  assert.equal(p.lines.filter(l => l.board === 'side').reduce((s, l) => s + l.qty, 0), 15);
+});
 t('SB: prefix, x quantities, comments, Arena name line', () => {
   const p = parseList('About\nName Izzet Prowess\n// comment\n4x Opt\nSB: 2 Abrade\nCounterspell x3');
   assert.equal(p.title, 'Izzet Prowess');
