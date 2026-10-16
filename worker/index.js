@@ -494,23 +494,30 @@ const RESET_FAIL = 'That reset link has expired or was already used. Request a n
 const CONFIRM_FAIL = 'That confirmation link has expired or was already used.';
 /** Runs mail work after the response, so how long a request takes says nothing about whether an account exists. */
 const later = (ctx, work) => ctx.waitUntil(work().catch(e => console.error('mail', e)));
-/** Every email counts against a site-wide daily cap, so a flood can't burn the Workspace sending quota.
- *  Past it, mail is skipped quietly: the request already got its (identical) answer. */
-async function deliver(env, msg) {
-  try { await limit(env, 'mail:all', 500, 86400); }
-  catch (e) { if (e instanceof HttpError && e.status === 429) { console.warn('mail: daily cap reached, not sending'); return; } throw e; }
-  await sendMail(env, msg);
+/** Daily sending budgets, kept apart so a flood of sign-ups can't use up the mail that password resets need. */
+const MAIL_BUDGETS = { reset: 300, confirm: 150 };
+/** Hits `limit` without failing the request: true if there was room. Used for caps that should skip mail quietly. */
+async function room(env, key, max, windowSec) {
+  try { await limit(env, key, max, windowSec); return true; }
+  catch (e) { if (e instanceof HttpError && e.status === 429) return false; throw e; }
+}
+/** Sends one email against a budget ('reset' or 'confirm'). Returns true only if it was handed to the mail server;
+ *  a full budget or a failed send is logged and returns false (the request already got its identical answer). */
+async function deliver(env, budget, msg) {
+  if (!(await room(env, `mail:${budget}`, MAIL_BUDGETS[budget], 86400))) { console.error(`mail: daily ${budget} budget (${MAIL_BUDGETS[budget]}) reached, not sending`); return false; }
+  try { return await sendMail(env, msg); }
+  catch (e) { console.error(`mail: ${budget} send failed`, e); return false; }
 }
 
-async function sendConfirmation(env, userId, email) {
-  const token = randomId(32), t = Date.now();
-  // A new link replaces older ones (and expired rows anywhere go too).
-  await env.DB.batch([
-    env.DB.prepare('DELETE FROM email_tokens WHERE user_id = ? OR expires_at < ?').bind(userId, new Date(t).toISOString()),
-    env.DB.prepare('INSERT INTO email_tokens (token_hash, user_id, email, expires_at) VALUES (?, ?, ?, ?)').bind(await sha256(token), userId, email, new Date(t + CONFIRM_MS).toISOString()),
-  ]);
+/** Sends a confirmation link. `net` (sign-ups only) caps how many one network can trigger a day. */
+async function sendConfirmation(env, userId, email, net) {
+  if (net && !(await room(env, `confirm-day:${net}`, 20, 86400))) { console.error(`mail: confirm-day limit reached for ${net}, not sending`); return; }
+  const token = randomId(32), hash = await sha256(token), t = Date.now();
+  await env.DB.prepare('INSERT INTO email_tokens (token_hash, user_id, email, expires_at) VALUES (?, ?, ?, ?)').bind(hash, userId, email, new Date(t + CONFIRM_MS).toISOString()).run();
   // Links always point at the real site, never at whatever Host a request claimed.
-  await deliver(env, { to: email, ...confirmEmail(`${SITE}/verify-email?token=${token}`) });
+  // Older links are dropped only once the new one is on its way, so a failed send leaves the last one working.
+  if (await deliver(env, 'confirm', { to: email, ...confirmEmail(`${SITE}/verify-email?token=${token}`) }))
+    await env.DB.prepare('DELETE FROM email_tokens WHERE (user_id = ? AND token_hash <> ?) OR expires_at < ?').bind(userId, hash, new Date(t).toISOString()).run();
 }
 
 
@@ -559,7 +566,7 @@ async function api(req, env, ctx, url) {
       const taken = await env.DB.prepare('SELECT 1 FROM users WHERE username = ?').bind(username).first();
       fail(409, taken ? 'That username is taken.' : 'There’s already an account with that email. Sign in instead.');
     }
-    if (mailOn(env)) later(ctx, () => sendConfirmation(env, id, email));
+    if (mailOn(env)) later(ctx, () => sendConfirmation(env, id, email, net));
     return json({ user: selfUser(await env.DB.prepare(`SELECT *, ${PK_COUNT} FROM users WHERE id = ?`).bind(id).first()) }, 200, { 'Set-Cookie': await startSession(env, id) });
   }
   if (p === '/api/auth/forgot' && m === 'POST') {
@@ -574,13 +581,12 @@ async function api(req, env, ctx, url) {
     if (mailOn(env)) later(ctx, async () => {
       const u = await env.DB.prepare('SELECT id, email FROM users WHERE email = ?').bind(email).first();
       if (!u) return;
-      const token = randomId(32), t = Date.now();
-      // Only the newest link works: older unused ones (and anyone's expired ones) are dropped.
-      await env.DB.batch([
-        env.DB.prepare('DELETE FROM password_resets WHERE (user_id = ? AND used_at IS NULL) OR expires_at < ?').bind(u.id, new Date(t).toISOString()),
-        env.DB.prepare('INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), u.id, new Date(t + RESET_MS).toISOString()),
-      ]);
-      await deliver(env, { to: u.email, ...resetEmail(`${SITE}/reset?token=${token}`) });
+      const token = randomId(32), hash = await sha256(token), t = Date.now();
+      await env.DB.prepare('INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)').bind(hash, u.id, new Date(t + RESET_MS).toISOString()).run();
+      // Only the newest link works, but older ones (and anyone's expired ones) go only once this one is sent:
+      // if the send fails or the budget is spent, the last link that did arrive still works.
+      if (await deliver(env, 'reset', { to: u.email, ...resetEmail(`${SITE}/reset?token=${token}`) }))
+        await env.DB.prepare('DELETE FROM password_resets WHERE (user_id = ? AND used_at IS NULL AND token_hash <> ?) OR expires_at < ?').bind(u.id, hash, new Date(t).toISOString()).run();
     });
     return json({ ok: true });
   }
@@ -609,7 +615,7 @@ async function api(req, env, ctx, url) {
       env.DB.prepare('DELETE FROM webauthn_challenges WHERE user_id = ?').bind(u.id),
     ]);
     const removed = gone?.meta?.changes || 0;
-    if (u.email) later(ctx, () => deliver(env, { to: u.email, ...passwordChangedEmail(SITE, removed) }));
+    if (u.email) later(ctx, () => deliver(env, 'reset', { to: u.email, ...passwordChangedEmail(SITE, removed) }));
     const set = await startSession(env, u.id);
     return json({ user: selfUser(await env.DB.prepare(`SELECT *, ${PK_COUNT} FROM users WHERE id = ?`).bind(u.id).first()), removed_passkeys: removed }, 200, { 'Set-Cookie': set });
   }
@@ -877,8 +883,9 @@ async function api(req, env, ctx, url) {
     await limit(env, `report:${ip}`, 6, 3600);
     const message = str(b.message, 4000, 'Message').trim();
     if (message.length < 5) fail(400, 'Tell us a little more about what happened.');
-    const replyTo = str(b.email, 254, 'Email').trim();
-    if (replyTo && !validEmail(replyTo)) fail(400, 'Enter a valid email address, or leave it blank.');
+    // A reply-to that isn't a usable address is dropped rather than refusing the report.
+    const given = str(b.email, 254, 'Email').trim();
+    const replyTo = validEmail(given) ? given : '';
     await env.DB.prepare('INSERT INTO reports (message, email, page, agent, user_id) VALUES (?, ?, ?, ?, ?)')
       .bind(message, replyTo, str(b.page, 500, 'Page'), (req.headers.get('User-Agent') || '').slice(0, 300), user?.id || null).run();
     return json({ ok: true });

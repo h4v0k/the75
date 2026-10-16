@@ -652,21 +652,51 @@ await t('forgot is capped per address per day', async () => {
   for (let i = 0; i < 5; i++) day.run('forgot-day:' + hashTok('daily@x.com'), Math.floor(Date.now() / 1000) - 7200);
   assert.equal((await client('10.8.2.1', menv)('POST', '/api/auth/forgot', { email: 'daily@x.com' })).status, 429);
 });
-await t('the site-wide mail cap skips sending without changing answers', async () => {
-  const c = client('10.8.2.2', menv);
-  await c('POST', '/api/auth/signup', { email: 'capped@x.com', username: 'capped', password: 'longenough' });
+// Runs fn with console.error captured; returns what was logged.
+const quietly = async fn => { const err = console.error, logged = []; console.error = (...a) => { logged.push(a.join(' ')); }; try { await fn(); await flush(); } finally { console.error = err; } return logged; };
+const fillHits = (key, n) => { const t0 = Math.floor(Date.now() / 1000), ins = env.DB._db.prepare('INSERT INTO hits (key, at) VALUES (?, ?)'); for (let i = 0; i < n; i++) ins.run(key, t0); };
+const clearHits = key => env.DB._db.prepare('DELETE FROM hits WHERE key = ?').run(key);
+await t('a full confirmation budget doesn’t block reset emails', async () => {
   await flush(); sent.length = 0;
-  const t0 = Math.floor(Date.now() / 1000), ins = env.DB._db.prepare("INSERT INTO hits (key, at) VALUES ('mail:all', ?)");
-  const room = 500 - env.DB._db.prepare("SELECT COUNT(*) AS n FROM hits WHERE key = 'mail:all'").get().n;
-  for (let i = 0; i < room; i++) ins.run(t0);
-  const warn = console.warn; let warned = 0; console.warn = () => { warned++; };
-  try {
-    const r = await client('10.8.2.3', menv)('POST', '/api/auth/forgot', { email: 'capped@x.com' });
-    assert.equal(r.status, 200); assert.deepEqual(r.data, { ok: true });
-    await flush();
-  } finally { console.warn = warn; }
-  assert.equal(sent.length, 0); assert.equal(warned, 1);
-  env.DB._db.prepare("DELETE FROM hits WHERE key = 'mail:all'").run();
+  fillHits('mail:confirm', 150);
+  let r;
+  const logged = await quietly(async () => { r = await client('10.8.2.2', menv)('POST', '/api/auth/signup', { email: 'capped@x.com', username: 'capped', password: 'longenough' }); });
+  assert.equal(r.status, 200); assert.equal(sent.length, 0);
+  assert.ok(logged.some(l => /confirm budget/.test(l)), 'logged with the budget name');
+  const f = await client('10.8.2.3', menv)('POST', '/api/auth/forgot', { email: 'capped@x.com' });
+  assert.deepEqual(f.data, { ok: true }); await flush();
+  assert.equal(sent.length, 1); assert.equal(sent[0].subject, 'Reset your the75 password');
+  sent.length = 0; clearHits('mail:confirm');
+});
+await t('one network gets at most 20 sign-up confirmations a day', async () => {
+  fillHits('confirm-day:10.8.3.1', 20);
+  let r;
+  const logged = await quietly(async () => { r = await client('10.8.3.1', menv)('POST', '/api/auth/signup', { email: 'netcap@x.com', username: 'netcap', password: 'longenough' }); });
+  assert.equal(r.status, 200, 'the sign-up still works'); assert.equal(sent.length, 0);
+  assert.ok(logged.some(l => /confirm-day/.test(l)));
+  // A resend from Settings later isn't counted against the network.
+  const later = client('10.8.3.1', menv); await later('POST', '/api/auth/login', { login: 'netcap', password: 'longenough' });
+  assert.equal((await later('POST', '/api/me/verify-email/resend', {})).status, 200); await flush();
+  assert.equal(sent.length, 1); assert.equal(sent.pop().to, 'netcap@x.com');
+});
+await t('the last link keeps working when a newer one isn’t sent', async () => {
+  await client('10.8.3.2', menv)('POST', '/api/auth/forgot', { email: 'capped@x.com' }); await flush();
+  const first = linkToken(sent.pop(), 'reset');
+  fillHits('mail:reset', 300);
+  const logged = await quietly(() => client('10.8.3.3', menv)('POST', '/api/auth/forgot', { email: 'capped@x.com' }));
+  assert.equal(sent.length, 0); assert.ok(logged.some(l => /reset budget/.test(l)));
+  clearHits('mail:reset');
+  assert.equal((await client('10.8.3.4', menv)('POST', '/api/auth/reset', { token: first, password: 'stillworks' })).status, 200);
+  await flush(); sent.length = 0;
+  // Same for confirmation links when the mail server fails.
+  const c = client('10.8.3.5', menv);
+  await c('POST', '/api/auth/signup', { email: 'flaky@x.com', username: 'flaky', password: 'longenough' }); await flush();
+  const confirm = linkToken(sent.pop(), 'verify-email');
+  const down = { ...menv, MAILER: { send: async () => { throw new Error('smtp down'); } } };
+  const c2 = client('10.8.3.6', down); await c2('POST', '/api/auth/login', { login: 'flaky', password: 'longenough' });
+  const failed = await quietly(() => c2('POST', '/api/me/verify-email/resend', {}));
+  assert.ok(failed.some(l => /confirm send failed/.test(l)));
+  assert.deepEqual((await c('POST', '/api/auth/verify-email', { token: confirm })).data, { ok: true });
 });
 await t('emails with commas, quotes or brackets are refused', async () => {
   const c = client('10.8.2.4', menv);
@@ -674,6 +704,8 @@ await t('emails with commas, quotes or brackets are refused', async () => {
     assert.equal((await c('POST', '/api/auth/signup', { email, username: 'oddmail', password: 'longenough' })).status, 400, email);
     assert.equal((await c('POST', '/api/auth/forgot', { email })).status, 400, email);
   }
-  assert.equal((await c('POST', '/api/reports', { message: 'Something broke here', email: 'x@y.com, z@w.com' })).status, 400);
+  // A bad reply-to on a report is dropped, not refused.
+  assert.equal((await c('POST', '/api/reports', { message: 'Something broke here', email: 'x@y.com, z@w.com' })).status, 200);
+  assert.equal(env.DB._db.prepare("SELECT email FROM reports WHERE message = 'Something broke here'").get().email, '');
 });
 console.log(`\n${n} API checks passed`);
