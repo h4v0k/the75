@@ -590,7 +590,7 @@ async function api(req, env, ctx, url) {
 }
 
 /* ---------------- link previews and sitemap ---------------- */
-const SITE = 'https://the75.mpr0317.workers.dev';
+const SITE = 'https://the75.gg';
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
