@@ -58,8 +58,14 @@ async function build() {
     await cp('data-build', `${out}/data/v/${dataVer}`, { recursive: true });
     await writeFile(`${out}/data/manifest.json`, JSON.stringify({ v: dataVer, ...meta }));
   } else console.warn('no card data: run `node scripts/cards.mjs` first');
-  await writeFile(`${out}/index.html`, html.replace('%DATA%', dataVer));
+  const page = html.replace('%DATA%', dataVer);
+  await writeFile(`${out}/index.html`, page);
   await cp('public', out, { recursive: true });
+  // The CSP allows only the one inline script (theme + data version) by hash, and its text changes with each build.
+  const inline = page.match(/<script>([\s\S]*?)<\/script>/);
+  if (!inline) throw new Error('index.html has no inline <script> to hash for the CSP');
+  const headersFile = `${out}/_headers`;
+  await writeFile(headersFile, (await readFile(headersFile, 'utf8')).replaceAll('%CSP_SCRIPT_HASH%', `'sha256-${createHash('sha256').update(inline[1]).digest('base64')}'`));
   console.log(`built ${js} (${(result.metafile.outputs[js].bytes / 1024).toFixed(0)} KB)`);
 }
 

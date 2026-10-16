@@ -51,7 +51,8 @@ export function parseList(text: string): Parsed {
   if (!sawHeader && block > 0) {
     const last = out.filter(l => l.block === block), rest = out.filter(l => l.block !== block);
     const lastN = last.reduce((n, l) => n + l.qty, 0), restN = rest.reduce((n, l) => n + l.qty, 0);
-    if (lastN <= 15 && restN >= 40) for (const l of last) if (l.board === 'main') l.board = 'side';
+    // Only when what comes before is a full 60+ deck; a list grouped by section (creatures, spells, 12 lands) is all main.
+    if (lastN <= 15 && restN >= 60) for (const l of last) if (l.board === 'main') l.board = 'side';
   }
   for (const l of out) delete l.block;
   return { lines: out, title, skipped };

@@ -111,6 +111,7 @@ export function ImportPage() {
   useEffect(() => {
     if (!user) return;
     const onMsg = async (e: MessageEvent) => {
+      if (e.source !== window.opener) return;
       const decks = readGoldfishMessage(e);
       if (!decks || gotGoldfish.current) return;
       gotGoldfish.current = true;

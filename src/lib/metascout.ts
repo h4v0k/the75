@@ -134,7 +134,7 @@ export const finishLabel = (n: number | null | undefined) => {
 export const pct = (x: number | null | undefined, d = 1) => (x == null ? '—' : `${(x * 100).toFixed(d)}%`);
 
 /* ---------------- winningest lists ---------------- */
-// Same idea as Benchmark: score = event weight × log2(players ÷ finish), so winning a big event beats
+// Score = event weight × log2(players ÷ finish), so winning a big event beats
 // winning a small one and a Top 8 at an RC beats most small-event wins.
 export const CATEGORY_WEIGHT: Record<EventCategory, number> = { pro: 1.5, rc: 1.25, large: 1.0, local: 0.6, online: 0.5 };
 export function listScore(cat: EventCategory, players: number | null | undefined, finish: number | null | undefined) {

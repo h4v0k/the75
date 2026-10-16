@@ -87,16 +87,25 @@ export function ImportModal({ onClose, onApply, defaultMode, initialText = '', t
   const [how, setHow] = useState<'add' | 'replace'>(defaultMode);
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState<string[]>([]);
+  // Replacing the deck with a list that has unrecognized lines waits for a yes, so nothing is dropped silently.
+  const [confirm, setConfirm] = useState<{ entries: ImportEntry[]; missing: string[]; title?: string } | null>(null);
   const go = async () => {
     setBusy(true); setMissing([]);
     try {
       const db = await loadDb();
       const r = await fromText(db, text);
       if (!r.entries.length) { setMissing(r.missing); toast('No cards found in that list', 'bad'); return; }
+      if (r.missing.length && how === 'replace') { setConfirm({ entries: r.entries, missing: r.missing, title: r.title }); return; }
       if (r.missing.length) toast(`Skipped ${r.missing.length} card${r.missing.length > 1 ? 's' : ''} we couldn’t find`, 'bad');
       onApply(r.entries, how, { title: r.title });
     } catch (e: any) { toast(e.message, 'bad'); } finally { setBusy(false); }
   };
+  if (confirm) return (
+    <Modal title={title} onClose={onClose} wide footer={<><button className="btn ghost" onClick={() => setConfirm(null)}>Go back</button><button className="btn primary" onClick={() => onApply(confirm.entries, how, { title: confirm.title })}>Apply without them</button></>}>
+      <p className="form-error">We couldn’t find {confirm.missing.length} line{confirm.missing.length > 1 ? 's' : ''}. They will be left out of the deck:</p>
+      <ul className="missing-list">{confirm.missing.map((m, i) => <li key={i}>{m}</li>)}</ul>
+    </Modal>
+  );
   return (
     <Modal title={title} onClose={onClose} wide footer={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" onClick={go} disabled={busy || !text.trim()}>{busy ? 'Reading…' : how === 'replace' ? 'Replace deck' : 'Add cards'}</button></>}>
       <textarea className="list-input" rows={16} value={text} onChange={e => setText(e.target.value)} spellCheck={false} autoFocus

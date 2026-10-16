@@ -1,0 +1,32 @@
+/* Touch screens: every control gets at least a 44px tap area.
+   Named zz- so it loads after every other sheet (build.mjs adds src/styles/*.css alphabetically) and wins ties. */
+@media (pointer: coarse) {
+  .btn, .btn.small, .segmented button, .chip, .chip.dr-toggle, .tabs button, .menu-item, .legal-toggle, .foot-report.link-btn,
+  .sf-toggle, .ev-cat, .sf-field .segmented button, .mu-filters .segmented button,
+  .folder-list > button, .folder-row > button:first-child, .account-btn, .picker-list button, .field.choice label { min-height: 44px; height: auto; }
+  .row-main { min-height: 44px; align-self: stretch; } /* the card name is the deck row's main tap target */
+  .mu-filters .segmented button { padding: 0 14px; }
+  .icon-btn, .folder-row .icon-btn { min-width: 44px; width: 44px; min-height: 44px; height: auto; }
+  .folder-row .icon-btn { opacity: 1; } /* no hover on touch, so rename/delete must always show */
+  .mini { min-width: 44px; width: 44px; min-height: 44px; height: auto; }
+  .legal-toggle { right: 0; padding: 0 12px; }
+  .nav a { display: inline-flex; align-items: center; min-height: 44px; }
+
+  /* Small text-style buttons keep their look; an invisible box around them takes the tap. */
+  .link-btn { position: relative; }
+  .link-btn::after { content: ''; position: absolute; inset: -10px -8px; }
+  td .link-btn::after, li .link-btn::after { inset: -4px -6px; } /* dense lists: don't reach into the next row */
+
+  input[type=text], input[type=email], input[type=password], input[type=date], input[type=search], input:not([type]), select, textarea,
+  .gsearch input, .add-input input, .global-search .add-input input, .picker.compact .add-input input,
+  .sf-field input, .sf-field select, .mu-filters .select-inline select, .runs input[type=date] { min-height: 44px; }
+
+  .check-row, .check-field { min-height: 44px; margin: 0; display: flex; align-items: center; }
+  input[type=checkbox], input[type=radio] { width: 20px; height: 20px; }
+}
+/* Deck rows on phones: the two 44px +/- buttons need room, so drop the set code (it's in the card popup). */
+@media (pointer: coarse) and (max-width: 640px) {
+  .row .set-code { display: none; }
+  .visual-card .qty-ctl { display: none !important; } /* 44px buttons would cover the art and count; edit in Text or Table view */
+  .qty-ctl { gap: 2px; padding-right: 2px; }
+}

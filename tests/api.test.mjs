@@ -186,4 +186,94 @@ await t('deleting an account fixes counts on other decks', async () => {
   const r = await c('GET', `/api/decks/${deck.id}`);
   assert.equal(r.data.like_count, 0); assert.equal(r.data.comment_count, 0);
 });
+await t('writes need Origin or Sec-Fetch-Site, and exact JSON', async () => {
+  const send = (headers) => worker.fetch(new Request(ORIGIN + '/api/reports', { method: 'POST', headers: { 'CF-Connecting-IP': '9.9.9.1', ...headers }, body: JSON.stringify({ message: 'hello there' }) }), env, ctx);
+  assert.equal((await send({ 'Content-Type': 'application/json' })).status, 403);
+  assert.equal((await send({ 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'cross-site' })).status, 403);
+  assert.equal((await send({ 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' })).status, 200);
+  assert.equal((await send({ 'Content-Type': 'application/json; charset=utf-8', Origin: ORIGIN })).status, 200);
+  assert.equal((await send({ 'Content-Type': 'text/plain; x=application/json', Origin: ORIGIN })).status, 415);
+  assert.equal((await send({ 'Content-Type': 'application/json', Origin: ORIGIN, 'Content-Length': '999999' })).status, 413);
+});
+await t('API responses carry hardening headers', async () => {
+  const r = await anon('GET', '/api/auth/config');
+  assert.equal(r.headers.get('X-Content-Type-Options'), 'nosniff'); assert.match(r.headers.get('Content-Security-Policy'), /default-src 'none'/);
+});
+await t('only failed logins count toward the IP limit', async () => {
+  const c = client('10.0.0.1');
+  for (let i = 0; i < 22; i++) assert.equal((await c('POST', '/api/auth/login', { login: 'havok', password: 'newpassword1' })).status, 200, 'login ' + i);
+  for (let i = 0; i < 8; i++) assert.equal((await c('POST', '/api/auth/login', { login: 'havok', password: 'wrongwrong' })).status, 401);
+  assert.equal((await c('POST', '/api/auth/login', { login: 'havok', password: 'wrongwrong' })).status, 429);
+});
+await t('no account-wide lockout from other IPs', async () => {
+  for (let k = 0; k < 4; k++) { const x = client('10.1.0.' + k); for (let i = 0; i < 8; i++) await x('POST', '/api/auth/login', { login: 'carol', password: 'wrongwrong' }); }
+  const c = client('10.1.1.1');
+  assert.equal((await c('POST', '/api/auth/login', { login: 'carol', password: 'longenough' })).status, 200);
+});
+await t('if_updated_at detects concurrent edits', async () => {
+  const c = client('10.2.0.1');
+  await c('POST', '/api/auth/signup', { email: 'race@x.com', username: 'racer', password: 'longenough' });
+  const d = (await c('POST', '/api/decks', { name: 'Race' })).data;
+  // Freeze the clock so every write lands in the same millisecond; versions must still differ and stay increasing.
+  const realNow = Date.now; Date.now = () => Date.parse(d.updated_at);
+  let r1;
+  try { r1 = await c('PATCH', `/api/decks/${d.id}`, { name: 'One', if_updated_at: d.updated_at }); } finally { Date.now = realNow; }
+  assert.equal(r1.status, 200); assert.ok(r1.data.updated_at > d.updated_at, 'updated_at strictly increases');
+  assert.equal((await c('GET', `/api/decks/${d.id}`)).data.updated_at, r1.data.updated_at);
+  const r2 = await c('PATCH', `/api/decks/${d.id}`, { name: 'Two', if_updated_at: d.updated_at });
+  assert.equal(r2.status, 409); assert.equal(r2.data.conflict, true); assert.equal(r2.data.updated_at, r1.data.updated_at);
+  assert.equal((await c('GET', `/api/decks/${d.id}`)).data.name, 'One');
+  assert.equal((await c('PATCH', `/api/decks/${d.id}`, { name: 'Three' })).status, 200);
+});
+await t('deck cap and PATCH limit', async () => {
+  const c = client('10.3.0.1');
+  await c('POST', '/api/auth/signup', { email: 'cap@x.com', username: 'capper', password: 'longenough' });
+  const uid = env.DB._db.prepare("SELECT id FROM users WHERE username = 'capper'").get().id;
+  const ins = env.DB._db.prepare("INSERT INTO decks (id, owner, name, format) VALUES (?, ?, 'x', 'modern')");
+  for (let i = 0; i < 1000; i++) ins.run('fill' + String(i).padStart(6, '0'), uid);
+  const r = await c('POST', '/api/decks', { name: 'one too many' });
+  assert.equal(r.status, 409); assert.match(r.data.error, /1,000-deck limit/);
+  assert.equal((await c('POST', '/api/import/save', { decks: [{ name: 'y' }] })).status, 409);
+  const now = Math.floor(Date.now() / 1000);
+  for (let i = 0; i < 1800; i++) env.DB._db.prepare('INSERT INTO hits (key, at) VALUES (?, ?)').run('patch:' + uid, now);
+  const lim = await c('PATCH', '/api/decks/fill000000', { name: 'z' });
+  assert.equal(lim.status, 429); assert.ok(Number(lim.headers.get('Retry-After')) > 0, 'Retry-After on 429');
+});
+await t('imports count decks per day', async () => {
+  const c = client('10.4.0.1');
+  await c('POST', '/api/auth/signup', { email: 'imp@x.com', username: 'importer', password: 'longenough' });
+  const uid = env.DB._db.prepare("SELECT id FROM users WHERE username = 'importer'").get().id;
+  const now = Math.floor(Date.now() / 1000);
+  for (let i = 0; i < 295; i++) env.DB._db.prepare('INSERT INTO hits (key, at) VALUES (?, ?)').run('import-save:' + uid, now);
+  assert.equal((await c('POST', '/api/import/save', { decks: Array.from({ length: 6 }, () => ({})) })).status, 429);
+  assert.equal((await c('POST', '/api/import/save', { decks: Array.from({ length: 5 }, () => ({})) })).status, 200);
+});
+await t('deck pages get per-deck previews; sitemap lists public decks', async () => {
+  const e2 = { ...env, ASSETS: { fetch: r => new Response('<title>the75</title><meta property="og:title" content="the75"><meta property="og:image" content="/x.png"><meta name="twitter:image" content="/x.png">', { headers: { 'Content-Type': 'text/html' } }) } };
+  const c = client('10.5.0.1');
+  await c('POST', '/api/auth/signup', { email: 'prev@x.com', username: 'previewer', password: 'longenough' });
+  const d = (await c('POST', '/api/decks', { name: 'A <b>"Deck"</b> $&', format: 'pauper', is_public: true, cover: P1 })).data;
+  const html = await (await worker.fetch(new Request(ORIGIN + '/decks/' + d.id), e2, ctx)).text();
+  assert.match(html, /<title>A &lt;b&gt;&quot;Deck&quot;&lt;\/b&gt; \$&amp; · Pauper deck on the75<\/title>/);
+  assert.match(html, /art_crop\/front\/a\/a\/aaaa1111-/);
+  await c('PATCH', `/api/decks/${d.id}`, { is_public: false });
+  assert.doesNotMatch(await (await worker.fetch(new Request(ORIGIN + '/decks/' + d.id), e2, ctx)).text(), /Pauper/);
+  await c('PATCH', `/api/decks/${d.id}`, { is_public: true });
+  const sm = await worker.fetch(new Request(ORIGIN + '/sitemap.xml'), env, ctx);
+  assert.equal(sm.headers.get('Content-Type').split(';')[0], 'application/xml');
+  assert.match(await sm.text(), new RegExp('/decks/' + d.id));
+  // The Worker builds the preview itself, so _headers can't apply: it must carry the security headers (and a script hash).
+  const e3 = { ...env, ASSETS: { fetch: () => new Response('<title>the75</title><script>window.x=1</script>', { headers: { 'Content-Type': 'text/html' } }) } };
+  const pr = await worker.fetch(new Request(ORIGIN + '/decks/' + d.id), e3, ctx);
+  const csp = pr.headers.get('Content-Security-Policy');
+  assert.match(csp, /script-src 'self' 'sha256-[A-Za-z0-9+/]+=*'/); assert.match(csp, /object-src 'self' blob:/); assert.doesNotMatch(csp, /CSP_SCRIPT_HASH/);
+  assert.equal(pr.headers.get('X-Content-Type-Options'), 'nosniff'); assert.equal(pr.headers.get('X-Frame-Options'), 'DENY');
+  assert.equal(pr.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin');
+  assert.equal(pr.headers.get('Strict-Transport-Security'), 'max-age=31536000; includeSubDomains');
+  assert.equal(pr.headers.get('Permissions-Policy'), 'camera=(), microphone=(), geolocation=(), payment=()');
+  // Same policy text as public/_headers, apart from the hash.
+  const { readFileSync } = await import('node:fs');
+  const fileCsp = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8').match(/Content-Security-Policy: (.+)/)[1];
+  assert.equal(csp.replace(/ 'sha256-[^']+'/, ' %CSP_SCRIPT_HASH%'), fileCsp);
+});
 console.log(`\n${n} API checks passed`);

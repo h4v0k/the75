@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, navigate, useRoute } from '../router';
 import { toast, useAuth } from '../state';
 import * as api from '../lib/api';
+import { Icon } from '../components/ui';
 
 const GoogleMark = () => (
   <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
@@ -13,17 +14,27 @@ const GoogleMark = () => (
   </svg>
 );
 
+// Only the messages the Worker's Google callback can send are shown; anything else gets a generic line.
+const GOOGLE_ERRORS = [
+  'That sign-in link expired. Try again.',
+  'Google sign-in was cancelled.',
+  'Google sign-in failed. Try again.',
+];
+const GOOGLE_FALLBACK = 'Google sign-in didn’t work. Please try again.';
+
 const safeNext = (n: string | null) => (n && n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/\\') ? n : '/');
 
 export function LoginPage({ mode }: { mode: 'signin' | 'signup' }) {
   const { user, setUser } = useAuth();
   const { query } = useRoute();
   const next = safeNext(query.get('next'));
-  const urlError = query.get('error') || '';
+  const rawError = query.get('error');
+  const urlError = rawError ? (GOOGLE_ERRORS.includes(rawError) ? rawError : GOOGLE_FALLBACK) : '';
   const [login, setLogin] = useState('');
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [pw, setPw] = useState('');
+  const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [google, setGoogle] = useState(false);
@@ -52,13 +63,15 @@ export function LoginPage({ mode }: { mode: 'signin' | 'signup' }) {
     finally { setBusy(false); }
   };
 
+  const errId = err ? 'auth-error' : undefined;
+  const bad = err ? true : undefined;
   const other = (mode === 'signin' ? '/signup' : '/login') + (next !== '/' ? `?next=${encodeURIComponent(next)}` : '');
   return (
     <div className="wrap page narrow">
       <div className="auth-card">
         <h1>{mode === 'signin' ? 'Sign in' : 'Create your account'}</h1>
         <p className="muted">{mode === 'signin' ? 'Welcome back.' : 'Save decks, share them, like and comment on other players’ lists.'}</p>
-        {urlError && <p className="form-error" role="alert">{urlError}</p>}
+        {urlError && <p className="form-error" role="alert" id="auth-url-error">{urlError}</p>}
 
         {google && (
           <>
@@ -69,17 +82,22 @@ export function LoginPage({ mode }: { mode: 'signin' | 'signup' }) {
           </>
         )}
 
-        <form onSubmit={e => { e.preventDefault(); submit(); }}>
+        <form noValidate onSubmit={e => { e.preventDefault(); submit(); }}>
           {mode === 'signin' ? (
-            <label className="field"><span>Email or username</span><input value={login} onChange={e => setLogin(e.target.value)} autoComplete="username" autoCapitalize="none" /></label>
+            <label className="field"><span>Email or username</span><input value={login} onChange={e => setLogin(e.target.value)} autoComplete="username" autoCapitalize="none" enterKeyHint="next" aria-invalid={bad} aria-describedby={errId} /></label>
           ) : (
             <>
-              <label className="field"><span>Email</span><input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" /></label>
-              <label className="field"><span>Username</span><input value={username} onChange={e => setUsername(e.target.value.trim())} maxLength={20} autoComplete="username" autoCapitalize="none" /></label>
+              <label className="field"><span>Email</span><input type="email" inputMode="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" autoCapitalize="none" enterKeyHint="next" aria-invalid={bad} aria-describedby={errId} /></label>
+              <label className="field"><span>Username</span><input value={username} onChange={e => setUsername(e.target.value.trim())} maxLength={20} autoComplete="username" autoCapitalize="none" enterKeyHint="next" aria-invalid={bad} aria-describedby={errId} /></label>
             </>
           )}
-          <label className="field"><span>Password{mode === 'signup' ? ' (at least 8 characters)' : ''}</span><input type="password" value={pw} onChange={e => setPw(e.target.value)} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} /></label>
-          {err && <p className="form-error" role="alert">{err}</p>}
+          <div className="field"><label htmlFor="auth-pw"><span>Password{mode === 'signup' ? ' (at least 8 characters)' : ''}</span></label>
+            <div className="pw-wrap">
+              <input id="auth-pw" type={showPw ? 'text' : 'password'} value={pw} onChange={e => setPw(e.target.value)} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} enterKeyHint="go" aria-invalid={bad} aria-describedby={errId} />
+              <button type="button" className="icon-btn pw-toggle" aria-label={showPw ? 'Hide password' : 'Show password'} aria-pressed={showPw} onClick={() => setShowPw(v => !v)}><Icon name={showPw ? 'eye-off' : 'eye'} /></button>
+            </div>
+          </div>
+          {err && <p className="form-error" role="alert" id="auth-error">{err}</p>}
           <button className="btn primary block" disabled={busy}>{busy ? 'One moment…' : mode === 'signin' ? 'Sign in' : 'Create account'}</button>
         </form>
 

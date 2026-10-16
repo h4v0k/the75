@@ -40,10 +40,24 @@ export const deckUrl = (site, id) => ({
   tappedout: `https://tappedout.net/mtg-decks/${id}/`, scryfall: `https://scryfall.com/decks/${id}`, tcgplayer: `https://infinite.tcgplayer.com/magic-the-gathering/deck/x/${id}`,
 })[site];
 
+const bare = h => h.replace(/^www\./i, '').toLowerCase();
+const sameSite = (a, b) => bare(a) === bare(b);
+
 async function get(url, { type = 'json', headers = {}, site } = {}) {
   let res;
-  try { res = await fetch(url, { headers: { 'User-Agent': UA, Accept: type === 'json' ? 'application/json' : 'text/plain, text/html, */*', ...headers }, redirect: 'follow', signal: AbortSignal.timeout(12000) }); }
-  catch { throw new ImportError('failed', `${SITES[site]} didn’t answer. Try again in a minute.`, 502); }
+  try {
+    // Redirects are followed by hand and only within the original host (or its www. twin), so a compromised or open-redirecting
+    // site can't point the Worker at some other server.
+    const host = new URL(url).host;
+    for (let hops = 0; ; hops++) {
+      res = await fetch(url, { headers: { 'User-Agent': UA, Accept: type === 'json' ? 'application/json' : 'text/plain, text/html, */*', ...headers }, redirect: 'manual', signal: AbortSignal.timeout(12000) });
+      if (res.status < 300 || res.status >= 400 || !res.headers.get('Location')) break;
+      const next = new URL(res.headers.get('Location'), url);
+      if (hops >= 3 || next.protocol !== 'https:' || !sameSite(next.host, host)) throw new ImportError('failed', `${SITES[site]} sent us somewhere unexpected, so the deck wasn’t imported.`, 502);
+      url = next.href;
+    }
+  }
+  catch (e) { if (e instanceof ImportError) throw e; throw new ImportError('failed', `${SITES[site]} didn’t answer. Try again in a minute.`, 502); }
   if (res.status === 404 || res.status === 410) throw new ImportError('not_found', `${SITES[site]} says that deck doesn’t exist or isn’t public.`, 404);
   if (res.status === 401 || res.status === 403 || res.status === 429 || res.status === 503) throw new ImportError('blocked', `${SITES[site]} didn’t let the75 read that deck. Export it from ${SITES[site]} and drop the file here instead.`, 502);
   if (!res.ok) throw new ImportError('failed', `${SITES[site]} returned an error (${res.status}).`, 502);

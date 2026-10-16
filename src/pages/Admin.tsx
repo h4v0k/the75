@@ -83,7 +83,7 @@ function ReportsPanel() {
               <p className="report-msg">{x.message}</p>
               <div className="small report-meta">
                 {x.email ? <a href={`mailto:${x.email}`}>{x.email}</a> : <span className="muted">no email</span>}
-                {x.page && (/^(\/(?!\/)|https?:\/\/)/.test(x.page) ? <> · <a href={x.page}>{x.page}</a></> : <> · {x.page}</>)}
+                {x.page && (/^(\/(?![\/\\])|https?:\/\/)/.test(x.page) ? <> · <a href={x.page}>{x.page}</a></> : <> · {x.page}</>)}
               </div>
               {x.agent && <div className="muted small report-meta">{x.agent}</div>}
               <div className="row-gap report-actions">

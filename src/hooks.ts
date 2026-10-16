@@ -1,34 +1,38 @@
 // Fills deck entries in with their cards and printings once the card database (and the needed printing files) load.
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { loadDb, printingsFor, type Db } from './lib/data';
 import type { DeckEntry, Line, Printing } from './lib/types';
 
-export function useLines(entries: DeckEntry[]): { lines: Line[]; db: Db | null; ready: boolean; error: Error | null } {
+export function useLines(entries: DeckEntry[]): { lines: Line[]; db: Db | null; ready: boolean; error: Error | null; retry: () => void } {
   const [db, setDb] = useState<Db | null>(null);
   const [prints, setPrints] = useState<Map<string, Printing[]>>(new Map());
+  // Cards whose printing file has been read (a card can have none, so `prints` alone can't say).
+  const [done, setDone] = useState<Set<string>>(new Set());
   const [error, setError] = useState<Error | null>(null);
-  const [ready, setReady] = useState(false);
+  const [tries, setTries] = useState(0);
   const want = useMemo(() => [...new Set(entries.map(e => e.o))].sort().join(','), [entries]);
-  useEffect(() => { loadDb().then(setDb, setError); }, []);
+  useEffect(() => { if (!db) loadDb().then(setDb, setError); }, [tries]);
   useEffect(() => {
     let alive = true;
-    const ids = want ? want.split(',') : [];
-    const missing = ids.filter(o => !prints.has(o));
-    if (!missing.length) { setReady(true); return; }
+    const missing = (want ? want.split(',') : []).filter(o => !done.has(o));
+    if (!missing.length) return;
     printingsFor(missing).then(m => {
       if (!alive) return;
       setPrints(p => { const n = new Map(p); m.forEach((v, k) => n.set(k, v)); return n; });
-      setReady(true);
+      setDone(d => new Set([...d, ...missing]));
     }, e => alive && setError(e));
     return () => { alive = false; };
-  }, [want]);
+  }, [want, tries]);
+  const retry = useCallback(() => { setError(null); setTries(t => t + 1); }, []);
   const lines = useMemo(() => entries.map(e => {
     const card = db?.byId.get(e.o);
     const list = prints.get(e.o);
     const print = list?.find(p => p.id === e.p) || (card ? list?.find(p => p.id === card.d) : undefined) || list?.[0];
     return { ...e, card, print };
   }), [entries, db, prints]);
-  return { lines, db, ready: !!db && ready, error };
+  // Ready means the printings for the current cards are in, not just that something loaded once.
+  const ready = !!db && (want ? want.split(',') : []).every(o => done.has(o));
+  return { lines, db, ready, error, retry };
 }
 
 /** Every printing of the cards in a list, for pickers. */
