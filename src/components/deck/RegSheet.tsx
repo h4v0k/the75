@@ -1,8 +1,7 @@
 // Deck registration sheet in the layout of the DCI Magic deck registration sheet (US Letter).
 // Everything we know is filled in (name and Wizards Account from Settings, deck name, cards, totals);
 // event details are typed once and remembered. Printed with the browser's print dialog, which also saves PDFs.
-import { useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Icon, Modal, Segmented } from '../ui';
 import { Link } from '../../router';
 import { pref, setPref, toast, useAuth } from '../../state';
@@ -13,6 +12,14 @@ import type { Line } from '../../lib/types';
 type Sort = 'type' | 'az' | 'deck';
 type Row = { q: number; name: string; land: boolean };
 type Info = { first: string; last: string; wizards: string; table: string; event: string; location: string; date: string; deck: string; designer: string };
+
+const esc = (t: string) => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+/** Page styles for the print tab: plain white page, the sheet at full size, no site chrome. */
+const PRINT_CSS = `@page{size:letter portrait;margin:0}html,body{margin:0;padding:0;background:#fff!important;color:#000;display:block;min-height:0;color-scheme:light}
+.dci-page{margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.print-bar{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px;font:16px/1.4 system-ui,sans-serif;color:#333;text-align:center}
+.print-bar button{font:700 20px system-ui,sans-serif;padding:14px 28px;border-radius:10px;border:0;background:#121318;color:#fff}
+@media print{.print-bar{display:none}}`;
 
 const MAIN_LEFT = 32;   // lines in the "Main Deck" column
 const MAIN_RIGHT = 12;  // lines in "Main Deck Continued", above the sideboard
@@ -61,25 +68,20 @@ export function RegSheetModal({ lines, deckName, designer, onClose }: { lines: L
   if (main.length > MAIN_LEFT + MAIN_RIGHT) warnings.push(`Only ${MAIN_LEFT + MAIN_RIGHT} different main-deck cards fit on the sheet. ${main.length - MAIN_LEFT - MAIN_RIGHT} won’t print.`);
   if (side.length > SIDE_ROWS) warnings.push(`Only ${SIDE_ROWS} different sideboard cards fit on the sheet.`);
 
-  // While this window is open, printing (from the button or the browser's own Print/Share menu) prints only the sheet.
-  // The class stays on until the window closes: iPhone Safari returns from print() and fires afterprint before it
-  // captures the page, so switching it off after printing would print the whole site.
-  useEffect(() => {
-    document.body.classList.add('reg-printing');
-    return () => document.body.classList.remove('reg-printing');
-  }, []);
   // The page title becomes the PDF's file name when it's saved from the print dialog.
   const pdfName = ['Decklist', [info.last.trim(), info.first.trim()].filter(Boolean).join(', '), info.deck.trim()].filter(Boolean).join(' - ');
-  useEffect(() => {
-    const title = document.title;
-    return () => { document.title = title; };
-  }, []);
-  useEffect(() => { document.title = pdfName; }, [pdfName]);
+  const previewRef = useRef<HTMLDivElement>(null);
 
   const print = () => {
     setPref('reg:event', info.event); setPref('reg:location', info.location); setPref('reg:sort', sort);
-    // Print first, inside the tap, so Safari doesn't block it; save details afterwards.
-    window.print();
+    // The sheet prints from a tab of its own holding nothing else, so no browser can print the site around it.
+    // The tab is opened inside the tap (so it isn't blocked) and prints itself once loaded.
+    const w = window.open('', '_blank');
+    if (!w) { toast('Allow pop-ups for the75 to print the sheet', 'bad'); return; }
+    const styles = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].map(l => `<link rel="stylesheet" href="${esc(l.href)}">`).join('');
+    w.document.open();
+    w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=816"><title>${esc(pdfName)}</title>${styles}<style>${PRINT_CSS}</style></head><body><div class="print-bar"><button type="button" onclick="print()">Print or save PDF</button><span>Use Share › Print, or Save to Files, if the print screen didn’t open.</span></div>${previewRef.current?.innerHTML || ''}<script>addEventListener('load',function(){setTimeout(function(){print()},400)})</script></body></html>`);
+    w.document.close();
     if (nameChanged && remember) {
       api.updateMe({ reg: { first: info.first.trim(), last: info.last.trim(), wizards: info.wizards.trim() } })
         .then(setUser).catch((e: any) => toast(`Couldn’t save your details: ${e.message}`, 'bad'));
@@ -123,9 +125,8 @@ export function RegSheetModal({ lines, deckName, designer, onClose }: { lines: L
           {warnings.length > 0 && <ul className="reg-warn" role="status">{warnings.map(w => <li key={w}>{w}</li>)}</ul>}
           <button type="submit" hidden />
         </form>
-        <div className="reg-preview" aria-label="Preview of the registration sheet">{sheet}</div>
+        <div className="reg-preview" ref={previewRef} aria-label="Preview of the registration sheet">{sheet}</div>
       </div>
-      {createPortal(<div className="reg-print">{sheet}</div>, document.body)}
     </Modal>
   );
 }

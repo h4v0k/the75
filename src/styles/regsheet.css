@@ -42,13 +42,4 @@
 .dci-official td:last-child { border-right: 0; }
 .dci-official td.b { font-weight: 700; }
 .dci-slash { margin-left: 1.1in; }
-
-/* Printing: only the sheet, one full page with no browser margins. */
-@media screen { .reg-print { display: none; } }
-@media print {
-  @page { size: letter portrait; margin: 0; }
-  body.reg-printing { display: block; background: #fff !important; min-height: 0; margin: 0; }
-  body.reg-printing > *:not(.reg-print) { display: none !important; }
-  body.reg-printing .reg-print { display: block; }
-  .dci-page { -webkit-print-color-adjust: exact; print-color-adjust: exact; break-inside: avoid; break-after: avoid; }
-}
+/* Printing happens in a tab of its own; see PRINT_CSS in RegSheet.tsx. */
