@@ -623,10 +623,15 @@ await t('reset tokens are stored only as hashes and work once', async () => {
 });
 await t('expired reset links and older links are refused', async () => {
   const f = client('10.8.0.13', menv);
-  await f('POST', '/api/auth/forgot', { email: 'again@x.com' }); await flush();
-  const first = linkToken(sent.pop(), 'reset');
-  await f('POST', '/api/auth/forgot', { email: 'again@x.com' }); await flush();
-  const second = linkToken(sent.pop(), 'reset');
+  // Both requests in the same millisecond (as happens on a fast machine): the newer link must still win.
+  const realNow = Date.now, frozen = realNow(); Date.now = () => frozen;
+  let first, second;
+  try {
+    await f('POST', '/api/auth/forgot', { email: 'again@x.com' }); await flush();
+    first = linkToken(sent.pop(), 'reset');
+    await f('POST', '/api/auth/forgot', { email: 'again@x.com' }); await flush();
+    second = linkToken(sent.pop(), 'reset');
+  } finally { Date.now = realNow; }
   assert.equal((await f('POST', '/api/auth/reset', { token: first, password: 'brandnewpass' })).status, 400, 'replaced by the newer link');
   env.DB._db.prepare("UPDATE password_resets SET expires_at = '2000-01-01T00:00:00.000Z' WHERE token_hash = ?").run(hashTok(second));
   assert.equal((await f('POST', '/api/auth/reset', { token: second, password: 'brandnewpass' })).status, 400, 'expired');
