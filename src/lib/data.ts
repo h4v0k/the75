@@ -3,13 +3,28 @@
 import type { Card, CardText, Printing, SetInfo } from './types';
 
 declare global { interface Window { __T75_DATA__?: string } }
-const VER = (typeof window !== 'undefined' && window.__T75_DATA__ && window.__T75_DATA__ !== '%DATA%' ? window.__T75_DATA__ : 'none');
-const base = () => `/data/v/${VER}`;
+let VER = (typeof window !== 'undefined' && window.__T75_DATA__ && window.__T75_DATA__ !== '%DATA%' ? window.__T75_DATA__ : 'none');
 
-async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${base()}/${path}`);
-  if (!res.ok) throw new Error(res.status === 404 ? 'The card database is updating. Reload in a minute.' : `Couldn't load card data (${res.status})`);
-  return res.json();
+/** The data version the live site is serving now (each deploy ships a new one and drops the old). */
+async function currentVersion(): Promise<string | null> {
+  try {
+    const r = await fetch('/data/manifest.json', { cache: 'no-store' });
+    return r.ok && (r.headers.get('content-type') || '').includes('json') ? ((await r.json()).v || null) : null;
+  } catch { return null; }
+}
+
+async function getJson<T>(path: string, retry = true): Promise<T> {
+  const res = await fetch(`/data/v/${VER}/${path}`);
+  const isJson = (res.headers.get('content-type') || '').includes('json');
+  if (res.ok && isJson) return res.json();
+  // A page opened before a deploy asks for the old data folder, and the site answers with its own page
+  // (or a 404). Switch to the current folder and try once more.
+  const gone = res.status === 404 || (res.ok && !isJson);
+  if (gone && retry) {
+    const v = await currentVersion();
+    if (v && v !== VER) { VER = v; return getJson<T>(path, false); }
+  }
+  throw new Error(gone ? 'the75 was just updated. Reload the page to load the new card data.' : `Couldn't load card data (${res.status})`);
 }
 
 export type Db = {
