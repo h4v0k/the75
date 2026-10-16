@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 
 const out = await build({ entryPoints: ['tests/unit-entry.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
 const mod = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
-const { parseList, exportList, searchCards, parseQuery, validateDeck, norm } = mod;
+const { parseList, exportList, searchCards, parseQuery, validateDeck, norm, dciPdf } = mod;
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
 t('arena list with set codes and sideboard', () => {
@@ -107,6 +107,19 @@ t('form output is searchable', () => {
   assert.deepEqual(names(buildQuery(form({ colorless: true, kind: 'permanent' }))).sort(), ['Black Lotus', 'Island']);
   assert.deepEqual(names(buildQuery(form({ format: 'vintage', status: 'restricted' }))), ['Black Lotus']);
   assert.equal(parseQuery(buildQuery(form({ name: 'a:b', text: 'x "y"', type: 'legendary goblin' }))).error, undefined);
+});
+t('DCI registration sheet PDF', () => {
+  const pdf = Buffer.from(dciPdf({ first: 'Mike', last: 'Rivera', dci: '1234567890', table: '', event: 'RCQ', location: 'Tampa', date: '10/15/2026', deck: 'Burn (test)', designer: 'havok' },
+    [{ q: 4, name: 'Lightning Bolt' }, { q: 3, name: 'Kozilek’s Command' }, { q: 20, name: 'Mountain' }], [{ q: 2, name: 'Lim-Dûl’s Vault' }], 'Decklist - Rivera, Mike')).toString('latin1');
+  assert.ok(pdf.startsWith('%PDF-1.4') && pdf.trimEnd().endsWith('%%EOF'));
+  assert.match(pdf, /\(Lightning Bolt\) Tj/);
+  assert.match(pdf, /\(Kozilek\x92s Command\) Tj/);
+  assert.match(pdf, /\(Lim-D\xfbl\x92s Vault\) Tj/);
+  assert.match(pdf, /\(Burn \\\(test\\\)\) Tj/);
+  assert.match(pdf, /\(27\) Tj/);
+  const xref = +pdf.match(/startxref\n(\d+)/)[1];
+  assert.equal(pdf.slice(xref, xref + 4), 'xref');
+  for (const [, i, off] of [...pdf.slice(xref).matchAll(/^(\d{10}) 00000 n $/gm)].map((m, k) => [m, k + 1, +m[1]])) assert.equal(pdf.slice(off, off + `${i} 0 obj`.length), `${i} 0 obj`);
 });
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');
