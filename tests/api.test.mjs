@@ -672,7 +672,7 @@ const fillHits = (key, n) => { const t0 = Math.floor(Date.now() / 1000), ins = e
 const clearHits = key => env.DB._db.prepare('DELETE FROM hits WHERE key = ?').run(key);
 await t('a full confirmation budget doesn’t block reset emails', async () => {
   await flush(); sent.length = 0;
-  fillHits('mail:confirm', 150);
+  fillHits('mail:confirm', 30);
   let r;
   const logged = await quietly(async () => { r = await client('10.8.2.2', menv)('POST', '/api/auth/signup', { email: 'capped@x.com', username: 'capped', password: 'longenough' }); });
   assert.equal(r.status, 200); assert.equal(sent.length, 0);
@@ -696,7 +696,7 @@ await t('one network gets at most 20 sign-up confirmations a day', async () => {
 await t('the last link keeps working when a newer one isn’t sent', async () => {
   await client('10.8.3.2', menv)('POST', '/api/auth/forgot', { email: 'capped@x.com' }); await flush();
   const first = linkToken(sent.pop(), 'reset');
-  fillHits('mail:reset', 300);
+  fillHits('mail:reset', 60);
   const logged = await quietly(() => client('10.8.3.3', menv)('POST', '/api/auth/forgot', { email: 'capped@x.com' }));
   assert.equal(sent.length, 0); assert.ok(logged.some(l => /reset budget/.test(l)));
   clearHits('mail:reset');

@@ -34,13 +34,16 @@ Email and password sign-in works out of the box. To add "Continue with Google", 
 
 ## Email (optional)
 
-Password reset ("Forgot password?") and email confirmation send mail through Google Workspace SMTP (`smtp.gmail.com:465`, TLS, `worker/mail.js`, no libraries). Add three Worker secrets in Cloudflare:
+Password reset ("Forgot password?") and email confirmation send mail from `noreply@the75.gg` through [Resend](https://resend.com) (`worker/mail.js`, no libraries). Add two Worker secrets in Cloudflare (Workers → the75 → Settings → Variables and Secrets):
 
-- `SMTP_USER`: the Workspace user that sends (e.g. `you@the75.gg`)
-- `SMTP_PASS`: an app password for that user (Google Account → Security → 2-Step Verification → App passwords)
-- `MAIL_FROM`: the From address, e.g. `noreply@the75.gg`, set up as an alias of that user ("Send mail as")
+- `RESEND_API_KEY`: a Resend API key with sending access to the75.gg (the domain must be verified in Resend)
+- `MAIL_FROM`: `noreply@the75.gg`
 
-Until all three are set, the email features stay hidden and nothing is sent. Links in emails always point at https://the75.gg. Reset links last an hour and confirmation links a day; both are single use and stored only as SHA-256 hashes. A reset signs the account out everywhere, removes its passkeys and confirms its email. "Forgot password" answers the same whether or not an account exists, and is limited per address (3 an hour, 5 a day). Daily sending budgets are kept apart so sign-up spam can't starve password resets: 300 reset emails and 150 confirmation emails a day site-wide, and 20 sign-up confirmations a day per network. Past a budget, mail is skipped (and logged) while the request still succeeds; an older link is only replaced once a newer one has actually been sent.
+Google Workspace SMTP also works instead of Resend: set `SMTP_USER` (the sending Workspace user) and `SMTP_PASS` (its app password) rather than `RESEND_API_KEY`, with `MAIL_FROM` as a "Send mail as" alias of that user.
+
+Daily budgets fit Resend's free plan (100 a day): 60 for reset links and "password changed" notices, 30 for sign-up confirmations.
+
+Until `MAIL_FROM` and a sender are set, the email features stay hidden and nothing is sent. Links in emails always point at https://the75.gg. Reset links last an hour and confirmation links a day; both are single use and stored only as SHA-256 hashes. A reset signs the account out everywhere, removes its passkeys and confirms its email. "Forgot password" answers the same whether or not an account exists, and is limited per address (3 an hour, 5 a day). Daily sending budgets are kept apart so sign-up spam can't starve password resets: 300 reset emails and 150 confirmation emails a day site-wide, and 20 sign-up confirmations a day per network. Past a budget, mail is skipped (and logged) while the request still succeeds; an older link is only replaced once a newer one has actually been sent.
 
 ## Passkeys
 

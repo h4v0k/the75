@@ -1,7 +1,9 @@
-// Outgoing email through Google Workspace SMTP (smtp.gmail.com:465, implicit TLS, AUTH PLAIN with an app password).
-// Off unless SMTP_USER, SMTP_PASS and MAIL_FROM are all set; every caller treats "off" as "do nothing".
+// Outgoing email. Resend's HTTPS API when RESEND_API_KEY is set (the live setup); Google Workspace SMTP
+// (smtp.gmail.com:465, implicit TLS, AUTH PLAIN with an app password) when SMTP_USER and SMTP_PASS are set instead.
+// Off unless MAIL_FROM and one of those is set; every caller treats "off" as "do nothing".
 
-export const mailOn = env => !!(env.SMTP_USER && env.SMTP_PASS && env.MAIL_FROM);
+const viaResend = env => !!env.RESEND_API_KEY;
+export const mailOn = env => !!(env.MAIL_FROM && (viaResend(env) || (env.SMTP_USER && env.SMTP_PASS)));
 
 const CRLF = '\r\n';
 const enc = new TextEncoder();
@@ -112,6 +114,7 @@ export async function sendMail(env, { to, subject, text, html }, opts = {}) {
   if (!mailOn(env)) return false;
   const raw = buildMessage({ from: env.MAIL_FROM, to, subject, text, html });
   if (env.MAILER?.send) { await env.MAILER.send({ to, subject, text, html, raw }); return true; }
+  if (viaResend(env)) return sendResend(env, { to, subject, text, html }, opts);
   // Imported here, not at the top, so Node can load the Worker for tests without Cloudflare's runtime.
   const connect = opts.connect || (await import('cloudflare:sockets')).connect;
   const socket = connect({ hostname: 'smtp.gmail.com', port: 465 }, { secureTransport: 'on' });
@@ -128,6 +131,20 @@ export async function sendMail(env, { to, subject, text, html }, opts = {}) {
     clearTimeout(timer);
     try { await socket.close(); } catch { /* already closed */ }
   }
+  return true;
+}
+
+/** Resend's API (https://resend.com/docs/api-reference/emails/send-email). The same header checks as SMTP apply. */
+async function sendResend(env, { to, subject, text, html }, opts = {}) {
+  buildMessage({ from: env.MAIL_FROM, to, subject, text, html }); // throws on bad addresses or line breaks in headers
+  const res = await (opts.fetch || fetch)('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: `the75 <${env.MAIL_FROM}>`, to: [to], subject, text, html }),
+    signal: AbortSignal.timeout(opts.timeoutMs ?? 10000),
+  });
+  // Never echo the key; Resend's error body says what was wrong (unverified domain, bad address, limit).
+  if (!res.ok) throw new Error(`Resend ${res.status}: ${(await res.text()).slice(0, 300)}`);
   return true;
 }
 

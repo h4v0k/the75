@@ -244,6 +244,20 @@ await (async () => {
   const crlf = buildMessage({ ...mailBase, text: 'one\ntwo' });
   assert.equal(Buffer.from(crlf.split('Content-Transfer-Encoding: base64\r\n\r\n')[1].split('\r\n--')[0], 'base64').toString(), 'one\r\ntwo');
   n++; console.log('ok sendMail times out, reports failed connects and closes the socket');
+  // Resend: one JSON POST with the key as a bearer token; failures carry Resend's message but never the key.
+  const renv = { RESEND_API_KEY: 're_secret', MAIL_FROM: 'noreply@the75.gg' };
+  let call;
+  const okFetch = async (url, init) => { call = { url, init }; return new Response('{"id":"1"}', { status: 200 }); };
+  assert.equal(await sendMail(renv, { to: 'p@x.com', subject: 'Reset', text: 't', html: 'h' }, { fetch: okFetch }), true);
+  assert.equal(call.url, 'https://api.resend.com/emails');
+  assert.equal(call.init.headers.Authorization, 'Bearer re_secret');
+  assert.deepEqual(JSON.parse(call.init.body), { from: 'the75 <noreply@the75.gg>', to: ['p@x.com'], subject: 'Reset', text: 't', html: 'h' });
+  const badFetch = async () => new Response('{"message":"The the75.gg domain is not verified"}', { status: 403 });
+  const err = await sendMail(renv, { to: 'p@x.com', subject: 's', text: 't', html: 'h' }, { fetch: badFetch }).catch(e => e);
+  assert.match(err.message, /Resend 403: .*not verified/); assert.ok(!err.message.includes('re_secret'));
+  await assert.rejects(sendMail(renv, { to: 'p@x.com\r\nBcc: z@x.com', subject: 's', text: 't', html: 'h' }, { fetch: okFetch }));
+  assert.equal(await sendMail({ RESEND_API_KEY: 're_x' }, { to: 'p@x.com', subject: 's', text: 't', html: 'h' }), false, 'off without MAIL_FROM');
+  n++; console.log('ok Resend sending');
 })();
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');

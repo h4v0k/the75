@@ -495,7 +495,8 @@ const CONFIRM_FAIL = 'That confirmation link has expired or was already used.';
 /** Runs mail work after the response, so how long a request takes says nothing about whether an account exists. */
 const later = (ctx, work) => ctx.waitUntil(work().catch(e => console.error('mail', e)));
 /** Daily sending budgets, kept apart so a flood of sign-ups can't use up the mail that password resets need. */
-const MAIL_BUDGETS = { reset: 300, confirm: 150 };
+// Resend's free plan sends 100 a day: resets get the larger share so sign-up confirmations can never starve them.
+const MAIL_BUDGETS = { reset: 60, confirm: 30 };
 /** Hits `limit` without failing the request: true if there was room. Used for caps that should skip mail quietly. */
 async function room(env, key, max, windowSec) {
   try { await limit(env, key, max, windowSec); return true; }
