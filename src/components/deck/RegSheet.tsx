@@ -1,29 +1,20 @@
 // Deck registration sheet in the layout of the DCI Magic deck registration sheet (US Letter).
 // Everything we know is filled in (name and Wizards Account from Settings, deck name, cards, totals);
-// event details are typed once and remembered. Printed with the browser's print dialog, which also saves PDFs.
-import { useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+// event details are typed once and remembered. The printout is a real PDF (lib/dcipdf.ts) so it prints at true size.
+import { useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Icon, Modal, Segmented } from '../ui';
 import { Link } from '../../router';
 import { pref, setPref, toast, useAuth } from '../../state';
 import * as api from '../../lib/api';
 import { listName } from '../../lib/decklist';
+import { dciPdf, MAIN_LEFT, MAIN_RIGHT, SIDE_ROWS } from '../../lib/dcipdf';
 import type { Line } from '../../lib/types';
 
 type Sort = 'type' | 'az' | 'deck';
 type Row = { q: number; name: string; land: boolean };
 type Info = { first: string; last: string; wizards: string; table: string; event: string; location: string; date: string; deck: string; designer: string };
 
-const esc = (t: string) => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
-/** Page styles for the print tab: plain white page, the sheet at full size, no site chrome. */
-const PRINT_CSS = `@page{size:letter portrait;margin:0}html,body{margin:0;padding:0;background:#fff!important;color:#000;display:block;min-height:0;color-scheme:light}
-.dci-page{margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.print-bar{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px;font:16px/1.4 system-ui,sans-serif;color:#333;text-align:center}
-.print-bar button{font:700 20px system-ui,sans-serif;padding:14px 28px;border-radius:10px;border:0;background:#121318;color:#fff}
-@media print{.print-bar{display:none}}`;
-
-const MAIN_LEFT = 32;   // lines in the "Main Deck" column
-const MAIN_RIGHT = 12;  // lines in "Main Deck Continued", above the sideboard
-const SIDE_ROWS = 15;
+// Line counts come from the PDF so the preview and the printout always agree.
 
 const today = () => { const d = new Date(); return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`; };
 
@@ -70,18 +61,28 @@ export function RegSheetModal({ lines, deckName, designer, onClose }: { lines: L
 
   // The page title becomes the PDF's file name when it's saved from the print dialog.
   const pdfName = ['Decklist', [info.last.trim(), info.first.trim()].filter(Boolean).join(', '), info.deck.trim()].filter(Boolean).join(' - ');
-  const previewRef = useRef<HTMLDivElement>(null);
 
-  const print = () => {
+  const makePdf = () => {
     setPref('reg:event', info.event); setPref('reg:location', info.location); setPref('reg:sort', sort);
-    // The sheet prints from a tab of its own holding nothing else, so no browser can print the site around it.
-    // The tab is opened inside the tap (so it isn't blocked) and prints itself once loaded.
-    const w = window.open('', '_blank');
-    if (!w) { toast('Allow pop-ups for the75 to print the sheet', 'bad'); return; }
-    const styles = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].map(l => `<link rel="stylesheet" href="${esc(l.href)}">`).join('');
-    w.document.open();
-    w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=816"><title>${esc(pdfName)}</title>${styles}<style>${PRINT_CSS}</style></head><body><div class="print-bar"><button type="button" onclick="print()">Print or save PDF</button><span>Use Share › Print, or Save to Files, if the print screen didn’t open.</span></div>${previewRef.current?.innerHTML || ''}<script>addEventListener('load',function(){setTimeout(function(){print()},400)})</script></body></html>`);
-    w.document.close();
+    if (nameChanged && remember) {
+      api.updateMe({ reg: { first: info.first.trim(), last: info.last.trim(), wizards: info.wizards.trim() } })
+        .then(setUser).catch((e: any) => toast(`Couldn’t save your details: ${e.message}`, 'bad'));
+    }
+    const bytes = dciPdf({ ...info, dci: info.wizards }, main, side, pdfName);
+    return new File([bytes], `${pdfName.replace(/[\\/:*?"<>|]+/g, '')}.pdf`, { type: 'application/pdf' });
+  };
+  // Opens the PDF in a new tab, where the browser's own viewer prints or saves it at full size.
+  const print = () => {
+    const url = URL.createObjectURL(makePdf());
+    if (!window.open(url, '_blank')) location.assign(url);
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+  const download = () => {
+    const file = makePdf();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+  };
     if (nameChanged && remember) {
       api.updateMe({ reg: { first: info.first.trim(), last: info.last.trim(), wizards: info.wizards.trim() } })
         .then(setUser).catch((e: any) => toast(`Couldn’t save your details: ${e.message}`, 'bad'));
@@ -92,7 +93,8 @@ export function RegSheetModal({ lines, deckName, designer, onClose }: { lines: L
   return (
     <Modal title="Deck registration sheet" onClose={onClose} wide="xl" footer={<>
       <button className="btn ghost" onClick={onClose}>Close</button>
-      <button className="btn primary" onClick={print}><Icon name="download" />Print or save PDF</button>
+      <button className="btn" onClick={download}><Icon name="download" />Download PDF</button>
+      <button className="btn primary" onClick={print}><Icon name="list" />Open PDF to print</button>
     </>}>
       <div className="reg-layout">
         <form className="reg-form" onSubmit={e => { e.preventDefault(); print(); }}>
@@ -125,7 +127,7 @@ export function RegSheetModal({ lines, deckName, designer, onClose }: { lines: L
           {warnings.length > 0 && <ul className="reg-warn" role="status">{warnings.map(w => <li key={w}>{w}</li>)}</ul>}
           <button type="submit" hidden />
         </form>
-        <div className="reg-preview" ref={previewRef} aria-label="Preview of the registration sheet">{sheet}</div>
+        <div className="reg-preview" aria-label="Preview of the registration sheet">{sheet}</div>
       </div>
     </Modal>
   );
