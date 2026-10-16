@@ -20,6 +20,7 @@ export function SettingsPage() {
   const [pwBusy, setPwBusy] = useState(false);
   const [pwErr, setPwErr] = useState('');
   const [pwMsg, setPwMsg] = useState('');
+  const [pwReauth, setPwReauth] = useState(false);
   const [del, setDel] = useState(false);
   useEffect(() => { setUsername(user?.username || ''); setBio(user?.bio || ''); }, [user?.id]);
 
@@ -42,7 +43,7 @@ export function SettingsPage() {
     try { setUser(await api.updateMe({ avatar: '' })); toast('Picture removed', 'ok'); } catch (e: any) { toast(e.message, 'bad'); }
   };
   const savePassword = async () => {
-    setPwErr(''); setPwMsg('');
+    setPwErr(''); setPwMsg(''); setPwReauth(false);
     if (user.has_password && !cur) { setPwErr('Enter your current password.'); return; }
     if (pw.length < 8) { setPwErr('Use at least 8 characters for the new password.'); return; }
     if (pw !== pw2) { setPwErr('The two new passwords don’t match.'); return; }
@@ -55,7 +56,7 @@ export function SettingsPage() {
       setPwMsg((user.has_password ? 'Password changed.' : 'Password set.') + (n > 0 ? ` You have ${n} passkey${n === 1 ? '' : 's'}. Remove any you don’t recognise below.` : ''));
       setUser({ ...user, has_password: true });
       toast(user.has_password ? 'Password changed' : 'Password set', 'ok');
-    } catch (e: any) { setPwErr(e.message); }
+    } catch (e: any) { setPwErr(e.message); setPwReauth(isReauth(e)); }
     finally { setPwBusy(false); }
   };
 
@@ -95,6 +96,7 @@ export function SettingsPage() {
           <label className="field"><span>New password again</span><input type="password" value={pw2} onChange={e => setPw2(e.target.value)} autoComplete="new-password" /></label>
           {pwErr && <p className="form-error" role="alert">{pwErr}</p>}
           {pwMsg && <p className="muted" role="status">{pwMsg}</p>}
+          {pwReauth && <div className="row-end"><button type="button" className="btn" onClick={() => signInAgain(setUser, '/login?next=/settings')}>Sign in again</button></div>}
           <div className="row-end"><button className="btn primary" disabled={pwBusy}>{pwBusy ? 'Saving…' : user.has_password ? 'Change password' : 'Set password'}</button></div>
         </form>
       </section>
@@ -168,6 +170,12 @@ function DeleteModal({ name, onClose, onDone }: { name: string; onClose: () => v
 }
 
 const REFRESH_MS = 4 * 60 * 1000; // server challenges last 5 minutes
+/** For a 403 {reauth}: sign out (first, or the sign-in page would bounce straight back) and come back here after. */
+async function signInAgain(setUser: (u: null) => void, to: string) {
+  await api.logout().catch(() => {});
+  setUser(null);
+  navigate(to);
+}
 const REAUTH_MSG = 'For your security, sign in again to add a passkey.';
 const isReauth = (e: unknown) => e instanceof api.ApiError && e.status === 403 && !!e.body?.reauth;
 
@@ -183,17 +191,21 @@ function PasskeysPanel() {
   // Creation options fetched as the add form opens, so create() runs straight from the "Continue" click
   // (Safari only shows its prompt close to a user gesture).
   const prepared = useRef<{ options: CreationOptionsJSON; at: number } | null>(null);
+  // Each opening of the add form gets a number; a prefetch that lands after its form closed (or a newer one opened) is dropped.
+  const opening = useRef(0);
   const needReauth = () => { setNaming(null); setReauth(true); };
-  const prefetch = () => api.passkeyRegOptions().then(options => { prepared.current = { options, at: Date.now() }; }, e => { if (isReauth(e)) needReauth(); });
 
   useEffect(() => { api.passkeys().then(setList, (e: Error) => setErr(e.message)); }, [user?.id]);
   // Coming back from "Sign in again" lands on /settings#passkeys.
   useEffect(() => { if (list && location.hash === '#passkeys') document.getElementById('passkeys')?.scrollIntoView(); }, [list === null]);
+  // Fetched once as the form opens; if it's left open past REFRESH_MS, save() fetches fresh options at click time instead.
   useEffect(() => {
     if (!adding) return;
-    prefetch();
-    const timer = window.setInterval(() => { if (!prepared.current || Date.now() - prepared.current.at > REFRESH_MS) prefetch(); }, 30000);
-    return () => { clearInterval(timer); prepared.current = null; };
+    const mine = ++opening.current;
+    api.passkeyRegOptions().then(
+      options => { if (opening.current === mine) prepared.current = { options, at: Date.now() }; },
+      e => { if (opening.current === mine && isReauth(e)) needReauth(); });
+    return () => { opening.current++; prepared.current = null; };
   }, [adding]);
   const update = (next: Passkey[]) => { setList(next); if (user) setUser({ ...user, passkeys: next.length }); };
 
@@ -215,7 +227,6 @@ function PasskeysPanel() {
         if (isReauth(e)) { needReauth(); return; }
         // A cancelled prompt never reached the server, so its challenge is still good for another try.
         if (isCancel(e)) { prepared.current = ready; return; }
-        prefetch();
         if (e instanceof DOMException && e.name === 'InvalidStateError') throw new Error('This device already has a passkey for your account.');
         throw e instanceof api.ApiError ? e : new Error('Your device couldn’t make a passkey. Try again.');
       }
@@ -226,12 +237,6 @@ function PasskeysPanel() {
     if (!list || !confirm(`Remove the passkey “${p.name}”? You won’t be able to sign in with it any more.`)) return;
     try { await api.deletePasskey(p.id); update(list.filter(x => x.id !== p.id)); toast('Passkey removed', 'ok'); }
     catch (e) { toast(e instanceof Error ? e.message : 'Couldn’t remove it', 'bad'); }
-  };
-  const signInAgain = async () => {
-    await api.logout().catch(() => {});
-    // Signed out first, or the sign-in page would bounce straight back here.
-    setUser(null);
-    navigate('/login?next=/settings%23passkeys');
   };
 
   return (
@@ -258,7 +263,7 @@ function PasskeysPanel() {
       {reauth ? (
         <>
           <p className="form-error" role="alert">{REAUTH_MSG}</p>
-          <div className="row-end"><button className="btn primary" onClick={signInAgain}>Sign in again</button></div>
+          <div className="row-end"><button className="btn primary" onClick={() => signInAgain(setUser, '/login?next=/settings%23passkeys')}>Sign in again</button></div>
         </>
       ) : (
         <div className="row-end"><button className="btn primary" disabled={!supported || !list || list.length >= 10} onClick={() => setNaming({ name: guessDeviceName() })}>Add a passkey</button></div>

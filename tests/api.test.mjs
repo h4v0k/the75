@@ -454,10 +454,46 @@ await t('expired challenges are refused', async () => {
   env.DB._db.prepare("UPDATE webauthn_challenges SET expires_at = '2000-01-01T00:00:00.000Z' WHERE challenge = ?").run(options.challenge);
   assert.equal((await c('POST', '/api/passkeys/register/verify', { ...(await attest(k, options)), name: 'x' })).status, 400);
   assert.equal((await addPasskey(c, k)).status, 200);
+  // Sign-in challenge ids are signed: forge one with the stored key to get an expired-but-genuine id.
+  const { createHmac } = await import('node:crypto');
+  const secret = env.DB._db.prepare('SELECT webauthn_key FROM settings WHERE id = 1').get().webauthn_key;
+  const forge = (c, e) => { const pl = Buffer.from(JSON.stringify({ c, e, k: 'auth' })).toString('base64url'); return `${pl}.${createHmac('sha256', secret).update(pl).digest('base64url')}`; };
   const anonC = client('10.7.0.7');
+  const ch = b64u(crypto.getRandomValues(new Uint8Array(32)));
+  const verify = async challengeId => (await anonC('POST', '/api/passkeys/auth/verify', { ...(await assertion(k, ch, { count: 1 })), challengeId })).status;
+  assert.equal(await verify(forge(ch, Date.now() - 1000)), 401, 'expired');
+  // The same forge with a live expiry works, which shows the expiry was the only thing wrong.
+  assert.equal(await verify(forge(ch, Date.now() + 60000)), 200);
+});
+await t('sign-in challenge ids can’t be altered and are single use', async () => {
+  const c = await signedUp('10.7.0.10', 'tamper');
+  const k = await softKey(); await addPasskey(c, k);
+  const anonC = client('10.7.0.11');
   const o = (await anonC('POST', '/api/passkeys/auth/options', {})).data;
-  env.DB._db.prepare("UPDATE webauthn_challenges SET expires_at = '2000-01-01T00:00:00.000Z' WHERE id = ?").run(o.challengeId);
-  assert.equal((await anonC('POST', '/api/passkeys/auth/verify', { ...(await assertion(k, o.options.challenge, { count: 1 })), challengeId: o.challengeId })).status, 401);
+  assert.equal(env.DB._db.prepare('SELECT COUNT(*) AS n FROM webauthn_challenges WHERE user_id IS NULL').get().n, 0, 'nothing stored for sign-in options');
+  const body = { ...(await assertion(k, o.options.challenge, { count: 1 })), challengeId: o.challengeId };
+  const [pl, mac] = o.challengeId.split('.');
+  const later = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(pl, 'base64url')), e: Date.now() + 864e5 })).toString('base64url');
+  for (const bad of [`${later}.${mac}`, `${pl}.${mac.slice(0, -2)}AA`, pl, `${pl}.${mac}.x`, '']) {
+    assert.equal((await anonC('POST', '/api/passkeys/auth/verify', { ...body, challengeId: bad })).status, 401, bad);
+  }
+  assert.equal((await anonC('POST', '/api/passkeys/auth/verify', body)).status, 200);
+  assert.equal((await anonC('POST', '/api/passkeys/auth/verify', body)).status, 401, 'replay');
+});
+await t('a first password needs a recent sign-in', async () => {
+  const c = await signedUp('10.7.0.12', 'nopass');
+  env.DB._db.prepare("UPDATE users SET pw_hash = NULL WHERE username = 'nopass'").run();
+  assert.equal((await c('POST', '/api/me/password', { password: 'newpassword' })).status, 200);
+  env.DB._db.prepare("UPDATE users SET pw_hash = NULL WHERE username = 'nopass'").run();
+  env.DB._db.prepare("UPDATE sessions SET created_at = '2000-01-01T00:00:00.000Z' WHERE user_id = ?").run(uid('nopass'));
+  const r = await c('POST', '/api/me/password', { password: 'newpassword' });
+  assert.equal(r.status, 403); assert.equal(r.data.reauth, true);
+});
+await t('sign-in limits count an IPv6 /64 as one address', async () => {
+  const v6 = ip => client(ip);
+  for (let i = 0; i < 20; i++) await v6(`2001:db8:5:6::${i.toString(16)}`)('POST', '/api/auth/login', { login: 'nobody' + i, password: 'wrongwrong' });
+  assert.equal((await v6('2001:0db8:0005:0006:ffff::1')('POST', '/api/auth/login', { login: 'x', password: 'wrongwrong' })).status, 429);
+  assert.equal((await v6('2001:db8:5:7::1')('POST', '/api/auth/login', { login: 'x', password: 'wrongwrong' })).status, 401);
 });
 await t('ten passkeys at most; a known credential id gets the generic error', async () => {
   const c = await signedUp('10.7.0.8', 'collector');
@@ -473,13 +509,6 @@ await t('password change reports passkeys', async () => {
   const c = client('10.7.0.8'); await c('POST', '/api/auth/login', { login: 'collector', password: 'longenough' });
   const r = await c('POST', '/api/me/password', { current: 'longenough', password: 'longenough2' });
   assert.equal(r.status, 200); assert.equal(r.data.passkeys, 10);
-});
-await t('sign-in challenges are capped', async () => {
-  const ins = env.DB._db.prepare("INSERT INTO webauthn_challenges (id, challenge, kind, expires_at) VALUES (?, 'x', 'auth', '2999-01-01T00:00:00.000Z')");
-  for (let i = 0; i < 5000; i++) ins.run('flood' + i);
-  assert.equal((await client('10.7.1.1')('POST', '/api/passkeys/auth/options', {})).status, 429);
-  env.DB._db.prepare("DELETE FROM webauthn_challenges WHERE id LIKE 'flood%'").run();
-  assert.equal((await client('10.7.1.1')('POST', '/api/passkeys/auth/options', {})).status, 200);
 });
 await t('Google linking an unverified email drops its passkeys', async () => {
   const c = await signedUp('10.7.1.2', 'squatter');

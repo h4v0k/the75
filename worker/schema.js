@@ -105,4 +105,15 @@ export const MIGRATIONS = [
      expires_at TEXT NOT NULL
    );
    CREATE INDEX webauthn_challenges_exp ON webauthn_challenges(expires_at)`,
+  // Sign-in challenges are signed, not stored (see challengeKey in index.js): settings holds the signing key when
+  // WEBAUTHN_SECRET isn't set, and webauthn_used remembers challenges already used until they expire.
+  `CREATE TABLE settings (
+     id INTEGER PRIMARY KEY CHECK (id = 1),
+     webauthn_key TEXT NOT NULL
+   );
+   CREATE TABLE webauthn_used (
+     challenge TEXT PRIMARY KEY,
+     expires_at INTEGER NOT NULL
+   );
+   CREATE INDEX webauthn_used_exp ON webauthn_used(expires_at)`,
 ];

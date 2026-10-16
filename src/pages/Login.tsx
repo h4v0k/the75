@@ -28,62 +28,92 @@ const PASSKEY_FALLBACK = 'That passkey didn’t work. Try again.';
 // Server challenges last 5 minutes; anything older than this is replaced before it can go stale.
 const REFRESH_MS = 4 * 60 * 1000;
 
-/** Passkey sign-in two ways: the username field's autofill (a conditional request kept open in the background and
- *  re-armed with fresh options as they age) and the button (options fetched ahead, so the browser prompt opens straight
- *  from the click). Errors are only reported once a passkey has been picked; before that, failures retry quietly. */
+/** Passkey sign-in two ways: the username field's autofill (a conditional request kept open in the background) and the
+ *  button. Both use the same prefetched options, so a page load costs one options request and the button's prompt opens
+ *  straight from the click. Errors are only reported once a passkey has been picked; before that, failures retry quietly
+ *  with backoff, and only while the page is visible and focused. */
 function usePasskeySignIn(enabled: boolean, onSignedIn: (u: User) => void, onError: (msg: string) => void) {
   const [busy, setBusy] = useState<'' | 'wait' | 'verify'>('');
   const cbs = useRef({ onSignedIn, onError });
   cbs.current = { onSignedIn, onError };
-  const ctl = useRef<{ pause: () => void; arm: () => void; take: () => api.AuthOptions | null; refill: () => void } | null>(null);
+  const ctl = useRef<{ pause: () => void; arm: () => void; take: () => api.AuthOptions | null } | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
-    let alive = true, gen = 0, retryTimer = 0, armedAt = 0, verifying = false, filling = false, noAutofill = false, paused = false;
+    type Opts = api.AuthOptions & { at: number };
+    let alive = true, gen = 0, retryTimer = 0, fails = 0, quick = 0;
+    let verifying = false, paused = false, halted = false, noAutofill = false;
     let auto: AbortController | null = null;
-    let cache: (api.AuthOptions & { at: number }) | null = null;
-    const fail = (e: unknown) => cbs.current.onError(e instanceof api.ApiError ? e.message : PASSKEY_FALLBACK);
-    const refill = () => {
-      if (filling || !alive) return;
-      filling = true;
-      api.passkeyAuthOptions().then(o => { if (alive) cache = { ...o, at: Date.now() }; }, () => {}).finally(() => { filling = false; });
+    let opts: Opts | null = null, loading: Promise<Opts> | null = null;
+    const fresh = () => (opts && Date.now() - opts.at < REFRESH_MS ? opts : null);
+    const options = (): Promise<Opts> => {
+      const f = fresh();
+      if (f) return Promise.resolve(f);
+      return loading ||= api.passkeyAuthOptions().then(o => (opts = { ...o, at: Date.now() })).finally(() => { loading = null; });
     };
+    const shown = () => document.visibilityState === 'visible' && document.hasFocus();
+    // Re-arming closes an open autofill list, so not while someone is in the username field.
+    const inUsername = () => !!document.activeElement?.getAttribute('autocomplete')?.includes('webauthn');
     // Bumping gen orphans whatever the previous arm() was waiting on.
     const stop = () => { gen++; clearTimeout(retryTimer); auto?.abort(); auto = null; };
-    const retry = (ms: number) => { const g = gen; retryTimer = window.setTimeout(() => { if (g === gen) arm(); }, ms); };
+    // Backoff 1s, 2s, 4s… up to a minute. A browser that refuses straight away five times running is left alone
+    // until the user comes back to the page.
+    const failed = (startedAt: number) => {
+      fails++;
+      quick = Date.now() - startedAt < 1000 ? quick + 1 : 0;
+      if (quick >= 5) { halted = true; return; }
+      const g = gen;
+      retryTimer = window.setTimeout(() => { if (g === gen) arm(); }, Math.min(60000, 1000 * 2 ** (fails - 1)));
+    };
     const arm = async () => {
       stop(); paused = false;
+      if (!alive || noAutofill || halted || !shown()) return; // wake() calls back when the page is in front again
       const g = gen;
-      armedAt = Date.now();
-      if (noAutofill) return;
       if (!(await autofillSupported())) { noAutofill = true; return; }
       if (!alive || g !== gen) return;
       const ctrl = new AbortController();
       auto = ctrl;
-      let o: api.AuthOptions, cred: AssertionJSON;
-      try { o = await api.passkeyAuthOptions(); } catch { if (g === gen) retry(30000); return; }
+      let o: Opts, cred: AssertionJSON;
+      const started = Date.now();
+      try { o = await options(); } catch { if (g === gen) failed(started); return; }
       if (g !== gen) return;
-      try { cred = await getPasskey(o.options, { mediation: 'conditional', signal: ctrl.signal }); } catch { if (g === gen) retry(1000); return; }
+      const asked = Date.now();
+      try { cred = await getPasskey(o.options, { mediation: 'conditional', signal: ctrl.signal }); } catch { if (g === gen) failed(asked); return; }
       if (g !== gen || !alive) return;
-      // A passkey was picked: from here on, failures are worth telling the user about.
-      auto = null; verifying = true; setBusy('verify');
+      // A passkey was picked: its challenge is spent, and from here on failures are worth telling the user about.
+      auto = null; opts = null; fails = quick = 0; verifying = true; setBusy('verify');
       try { cbs.current.onSignedIn(await api.passkeyAuthVerify(cred, o.challengeId)); }
-      catch (e) { if (alive) { fail(e); arm(); } }
+      catch (e) { if (alive) { cbs.current.onError(e instanceof api.ApiError ? e.message : PASSKEY_FALLBACK); verifying = false; arm(); } }
       finally { verifying = false; if (alive) setBusy(''); }
     };
+    // The user is looking again: forget past failures and get autofill going if it isn't.
+    const wake = () => {
+      if (!alive || !shown()) return;
+      fails = quick = 0; halted = false;
+      if (!verifying && !paused && (!auto || (!fresh() && !inUsername()))) arm();
+    };
+    // Options are replaced before their challenge expires, unless the user is busy in the username field.
     const tick = () => {
-      if (!alive || document.visibilityState !== 'visible') return;
-      if (!verifying && !paused && Date.now() - armedAt > REFRESH_MS) arm();
-      if (!cache || Date.now() - cache.at > REFRESH_MS) refill();
+      if (!alive || verifying || paused || inUsername()) return;
+      if (auto && !fresh()) arm();
+      else if (noAutofill && !fresh() && document.visibilityState === 'visible') options().catch(() => {});
     };
+    const onBlur = (e: FocusEvent) => { if (e.target instanceof Element && e.target.getAttribute('autocomplete')?.includes('webauthn')) setTimeout(tick, 0); };
     const timer = window.setInterval(tick, 30000);
-    document.addEventListener('visibilitychange', tick);
-    arm(); refill();
+    window.addEventListener('focus', wake);
+    document.addEventListener('visibilitychange', wake);
+    document.addEventListener('focusout', onBlur);
+    options().catch(() => {});
+    arm();
     ctl.current = {
-      pause: () => { stop(); paused = true; }, arm, refill,
-      take: () => { const c = cache && Date.now() - cache.at < REFRESH_MS ? cache : null; cache = null; return c; },
+      pause: () => { stop(); paused = true; }, arm,
+      // The button takes the shared options: the autofill request using them has just been stopped.
+      take: () => { const f = fresh(); opts = null; return f; },
     };
-    return () => { alive = false; stop(); clearInterval(timer); document.removeEventListener('visibilitychange', tick); ctl.current = null; };
+    return () => {
+      alive = false; stop(); clearInterval(timer); ctl.current = null;
+      window.removeEventListener('focus', wake); document.removeEventListener('visibilitychange', wake); document.removeEventListener('focusout', onBlur);
+    };
   }, [enabled]);
 
   const button = async () => {
@@ -99,7 +129,7 @@ function usePasskeySignIn(enabled: boolean, onSignedIn: (u: User) => void, onErr
       return;
     } catch (e) { if (!isCancel(e)) cbs.current.onError(e instanceof api.ApiError ? e.message : PASSKEY_FALLBACK); }
     finally { setBusy(''); }
-    c?.refill(); c?.arm();
+    c?.arm();
   };
   return { busy, button };
 }

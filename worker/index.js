@@ -290,7 +290,59 @@ async function deckRoom(env, userId, adding = 1) {
 const PASSKEY_MAX = 10;
 const CHALLENGE_MS = 5 * 60 * 1000;
 const REAUTH_MS = 15 * 60 * 1000;
-const AUTH_CHALLENGES_MAX = 5000;
+
+/** Planting a passkey or a first password is a way to stay in for good, so a stolen session cookie alone mustn't be
+ *  enough: these need a sign-in from the last 15 minutes. The client sees `reauth` and offers to sign in again. */
+function requireFresh(u, message) {
+  if (!(Date.parse(u.session_created_at) > Date.now() - REAUTH_MS)) fail(403, message, undefined, { reauth: true });
+  return u;
+}
+
+/** Rate-limit bucket for an address: IPv6 users usually get a whole /64, so counting single addresses would let one
+ *  person rotate through billions of them. */
+function ipBucket(raw) {
+  const ip = String(raw || 'local').trim().toLowerCase();
+  if (!ip.includes(':')) return ip;
+  const v4 = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+  if (v4) return v4[1];
+  const [head, tail] = ip.split('::');
+  const h = head ? head.split(':') : [], t = tail ? tail.split(':') : [];
+  const groups = tail === undefined ? h : [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t];
+  return groups.slice(0, 4).map(g => g.replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
+
+/* Sign-in challenges are stateless: the id is the challenge and its expiry, signed with a key only the Worker has.
+   Nothing is stored until one is used, so there's no shared pool for anyone to fill. */
+let hmacKey = null;
+function challengeKey(env) {
+  hmacKey ||= (async () => {
+    let secret = env.WEBAUTHN_SECRET;
+    if (!secret) {
+      // First use: make a key and keep it in the database. Racing isolates both insert-or-ignore, then read the winner.
+      await env.DB.prepare('INSERT OR IGNORE INTO settings (id, webauthn_key) VALUES (1, ?)').bind(randomId(32)).run();
+      secret = (await env.DB.prepare('SELECT webauthn_key FROM settings WHERE id = 1').first()).webauthn_key;
+    }
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+  })().catch(e => { hmacKey = null; throw e; });
+  return hmacKey;
+}
+async function signChallenge(env, challenge) {
+  const payload = b64urlEncode(new TextEncoder().encode(JSON.stringify({ c: challenge, e: Date.now() + CHALLENGE_MS, k: 'auth' })));
+  const mac = await crypto.subtle.sign('HMAC', await challengeKey(env), new TextEncoder().encode(payload));
+  return `${payload}.${b64urlEncode(mac)}`;
+}
+/** The challenge inside a signed id, or null if the id is forged, altered or expired. */
+async function openChallenge(env, id) {
+  if (typeof id !== 'string' || id.length > 400) return null;
+  const [payload, mac, extra] = id.split('.');
+  if (!payload || !mac || extra !== undefined) return null;
+  try {
+    // subtle.verify compares in constant time.
+    if (!(await crypto.subtle.verify('HMAC', await challengeKey(env), b64urlDecode(mac), new TextEncoder().encode(payload)))) return null;
+    const d = JSON.parse(new TextDecoder().decode(b64urlDecode(payload)));
+    return d.k === 'auth' && typeof d.c === 'string' && typeof d.e === 'number' && d.e > Date.now() ? d : null;
+  } catch { return null; }
+}
 const PASSKEY_FAIL = 'That passkey didn’t work. Try again.';
 const PK_ID = /^\/api\/passkeys\/([A-Za-z0-9_-]{1,1400})$/;
 const bytesField = (v, name) => { try { return b64urlDecode(v); } catch { fail(400, `${name} is missing`); } };
@@ -299,24 +351,17 @@ async function newChallenge(env, userId, kind) {
   const id = randomId(16), challenge = randomId(32);
   // Expired rows go on every insert (indexed, so cheap), which keeps the table to about five minutes of traffic.
   await env.DB.prepare('DELETE FROM webauthn_challenges WHERE expires_at < ?').bind(now()).run();
-  // Anyone can ask for sign-in challenges, so their total is capped too: a flood gets 429s, not a huge table.
-  const res = await env.DB.prepare(`INSERT INTO webauthn_challenges (id, user_id, challenge, kind, expires_at) SELECT ?, ?, ?, ?, ?
-      WHERE ? <> 'auth' OR (SELECT COUNT(*) FROM webauthn_challenges WHERE kind = 'auth') < ?`)
-    .bind(id, userId, challenge, kind, new Date(Date.now() + CHALLENGE_MS).toISOString(), kind, AUTH_CHALLENGES_MAX).run();
-  if (!res.meta.changes) fail(429, 'Too many attempts. Wait a few minutes and try again.', { 'Retry-After': '60' });
+  // Only registration uses this table: those are per signed-in user and capped by the per-user limit.
+  await env.DB.prepare('INSERT INTO webauthn_challenges (id, user_id, challenge, kind, expires_at) VALUES (?, ?, ?, ?, ?)')
+    .bind(id, userId, challenge, kind, new Date(Date.now() + CHALLENGE_MS).toISOString()).run();
   return { id, challenge };
 }
 
-async function passkeys(req, env, url, p, m, user, need, ip) {
+async function passkeys(req, env, url, p, m, user, need, net) {
   // The relying party is whatever host served this request, so previews and localhost work as well as the75.gg.
   const rpId = url.hostname;
   let r;
-  // Adding a passkey is a way to stay in forever, so a stolen session cookie alone mustn't be enough: it needs a recent sign-in.
-  const fresh = () => {
-    const u = need();
-    if (!(Date.parse(u.session_created_at) > Date.now() - REAUTH_MS)) fail(403, 'For your security, sign in again to add a passkey.', undefined, { reauth: true });
-    return u;
-  };
+  const fresh = () => requireFresh(need(), 'For your security, sign in again to add a passkey.');
 
   if (p === '/api/passkeys/register/options' && m === 'POST') {
     const u = fresh();
@@ -375,25 +420,30 @@ async function passkeys(req, env, url, p, m, user, need, ip) {
   }
 
   if (p === '/api/passkeys/auth/options' && m === 'POST') {
-    await limit(env, `pkopt:${ip}`, 120, 900);
-    const { id, challenge } = await newChallenge(env, null, 'auth');
+    await limit(env, `pkopt:${net}`, 120, 900);
+    const challenge = randomId(32);
     // No allowCredentials: the passkey itself says whose it is, so nobody has to type a username.
-    return json({ challengeId: id, options: { challenge, rpId, allowCredentials: [], userVerification: 'preferred', timeout: 120000 } });
+    return json({ challengeId: await signChallenge(env, challenge), options: { challenge, rpId, allowCredentials: [], userVerification: 'preferred', timeout: 120000 } });
   }
 
   if (p === '/api/passkeys/auth/verify' && m === 'POST') {
     const b = await readBody(req);
-    const hit = await limit(env, `pkauth:${ip}`, 30, 900);
+    const hit = await limit(env, `pkauth:${net}`, 30, 900);
     const res = b.response || {};
     // Every failure gets the same message, so probing can't tell an unknown passkey from a bad signature.
     const no = () => fail(401, PASSKEY_FAIL);
     let clientBytes, authBytes, sig;
     try { clientBytes = b64urlDecode(res.clientDataJSON); authBytes = b64urlDecode(res.authenticatorData); sig = b64urlDecode(res.signature); } catch { no(); }
     if (typeof b.challengeId !== 'string' || typeof b.id !== 'string') no();
-    const ch = await env.DB.prepare("DELETE FROM webauthn_challenges WHERE id = ? AND kind = 'auth' RETURNING challenge, expires_at").bind(b.challengeId).first();
-    if (!ch || ch.expires_at < now()) no();
+    const ch = await openChallenge(env, b.challengeId);
+    if (!ch) no();
     const c = checkClientData(clientBytes, 'webauthn.get', url.origin);
-    if (!c || c.challenge !== ch.challenge) no();
+    if (!c || c.challenge !== ch.c) no();
+    // Single use: the first verify of a challenge records it, and any later one hits the primary key.
+    const t = Date.now();
+    await env.DB.prepare('DELETE FROM webauthn_used WHERE expires_at < ?').bind(t).run();
+    try { await env.DB.prepare('INSERT INTO webauthn_used (challenge, expires_at) VALUES (?, ?)').bind(ch.c, ch.e).run(); }
+    catch (e) { if (isUnique(e)) no(); throw e; }
     const pk = await env.DB.prepare('SELECT pk.*, u.webauthn_id FROM passkeys pk JOIN users u ON u.id = pk.user_id WHERE pk.id = ?').bind(b.id).first();
     if (!pk) no();
     if (res.userHandle != null && res.userHandle !== '' && res.userHandle !== pk.webauthn_id) no();
@@ -459,6 +509,7 @@ async function api(req, env, ctx, url) {
   await migrate(env.DB);
   const user = await currentUser(req, env);
   const ip = req.headers.get('CF-Connecting-IP') || 'local';
+  const net = ipBucket(ip); // for sign-in limits: the address's /64 on IPv6
   let r;
 
   if (p === '/api/auth/config' && m === 'GET') return json({ google: googleOn(env) });
@@ -468,7 +519,7 @@ async function api(req, env, ctx, url) {
 
   if (p === '/api/auth/signup' && m === 'POST') {
     const b = await readBody(req);
-    await limit(env, `signup:${ip}`, 30, 3600);
+    await limit(env, `signup:${net}`, 30, 3600);
     const email = str(b.email, 254, 'Email').trim().toLowerCase();
     const username = str(b.username, 20, 'Username').trim();
     const pw = str(b.password, 200, 'Password');
@@ -489,9 +540,9 @@ async function api(req, env, ctx, url) {
     const login = str(b.login, 254, 'Email').trim().toLowerCase();
     // Counted up front so parallel guesses can't slip past, then taken back on success: only failures count.
     // Per IP (and per IP + account) only; a global per-account lock would let anyone lock a victim out.
-    const ipHit = await limit(env, `login:${ip}`, 20, 900);
+    const ipHit = await limit(env, `login:${net}`, 20, 900);
     let loginHit;
-    try { loginHit = await limit(env, `login:${ip}:${login}`, 8, 900); } catch (e) { await refund(env, ipHit); throw e; }
+    try { loginHit = await limit(env, `login:${net}:${login}`, 8, 900); } catch (e) { await refund(env, ipHit); throw e; }
     const u = await env.DB.prepare(`SELECT *, ${PK_COUNT} FROM users WHERE email = ? OR username = ?`).bind(login, login).first();
     const pw = str(b.password, 200, 'Password');
     // Unknown accounts still pay for a hash, so timing doesn't reveal which accounts exist.
@@ -509,7 +560,7 @@ async function api(req, env, ctx, url) {
   // Everything below needs to know who's asking only for some routes.
   const need = () => { if (!user) fail(401, 'Sign in first'); return user; };
 
-  if (p.startsWith('/api/passkeys')) return passkeys(req, env, url, p, m, user, need, ip);
+  if (p.startsWith('/api/passkeys')) return passkeys(req, env, url, p, m, user, need, net);
 
   if (p === '/api/me' && m === 'PATCH') {
     const u = need(); const b = await readBody(req);
@@ -535,6 +586,8 @@ async function api(req, env, ctx, url) {
   if (p === '/api/me/password' && m === 'POST') {
     const u = need(); const b = await readBody(req);
     await limit(env, `pw:${u.id}`, 10, 3600);
+    // A first password on a Google- or passkey-only account is a new way in, so it needs a recent sign-in too.
+    if (!u.pw_hash) requireFresh(u, 'For your security, sign in again to set a password.');
     if (u.pw_hash && !(await checkPassword(str(b.current, 200, 'Password'), u.pw_hash))) fail(401, 'Your current password isn’t right.');
     const pw = str(b.password, 200, 'Password');
     if (pw.length < 8) fail(400, 'Use at least 8 characters for your password.');
