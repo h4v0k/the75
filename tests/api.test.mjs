@@ -29,7 +29,14 @@ function client(ip = '1.1.1.1', e = env) {
 }
 
 const O1 = '4457ed35-7c10-48c8-9776-456485fdf070', P1 = 'aaaa1111-0000-0000-0000-000000000002';
-let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('ok', name); };
+// On GitHub, a failure is also printed as an annotation so it shows on the commit without opening the logs.
+let n = 0; const t = async (name, fn) => {
+  try { await fn(); } catch (e) {
+    if (process.env.GITHUB_ACTIONS) console.log(`::error title=API test failed: ${name.replace(/[\r\n:,]/g, ' ')}::${String(e?.message || e).replace(/\r?\n/g, '%0A').slice(0, 900)}`);
+    throw e;
+  }
+  n++; console.log('ok', name);
+};
 
 const a = client(), b = client('2.2.2.2'), anon = client('3.3.3.3');
 
