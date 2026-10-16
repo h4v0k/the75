@@ -45,7 +45,8 @@ function cookies(req) {
   return out;
 }
 /** A same-site path to send someone back to after signing in; anything else becomes "/". */
-const safePath = p => (typeof p === 'string' && /^\/(?![\/\\])[\x21-\x5b\x5d-\x7e]*$/.test(p) && p.length < 300 ? p : '/');
+// After signing in, go back where you were, unless that was a sign-in, forgot, reset or confirm page.
+const safePath = p => (typeof p === 'string' && /^\/(?![\/\\])[\x21-\x5b\x5d-\x7e]*$/.test(p) && p.length < 300 && !/^\/(login|signup|forgot|reset|verify-email)(?=[/?#]|$)/.test(p) ? p : '/');
 const cookie = (name, value, maxAge, extra = '') => `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}${extra}`;
 
 /* ---------------- passwords (PBKDF2, the strongest Workers allows) ---------------- */

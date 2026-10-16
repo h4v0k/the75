@@ -136,7 +136,9 @@ function usePasskeySignIn(enabled: boolean, onSignedIn: (u: User) => void, onErr
   return { busy, button };
 }
 
-const safeNext = (n: string | null) => (n && n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/\\') ? n : '/');
+// Sign-in pages (and the forgot/reset/confirm pages) are never somewhere to come back to after signing in.
+const AUTH_PAGE = /^\/(login|signup|forgot|reset|verify-email)(?=[/?#]|$)/;
+const safeNext = (n: string | null) => (n && n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/\\') && !AUTH_PAGE.test(n) ? n : '/');
 
 export function LoginPage({ mode }: { mode: 'signin' | 'signup' }) {
   const { user, setUser } = useAuth();

@@ -132,7 +132,7 @@ function TopBar() {
               <MenuItem icon="back" onClick={async () => { await signOut(); navigate('/'); toast('Signed out'); }}>Sign out</MenuItem>
             </Menu>
           ) : (
-            <><Link to={`/login?next=${encodeURIComponent(path)}`} className="btn ghost">Sign in</Link><Link to="/signup" className="btn primary">Sign up</Link></>
+            <><Link to={/^\/(login|signup|forgot|reset|verify-email)(?=[/?#]|$)/.test(path) ? '/login' : `/login?next=${encodeURIComponent(path)}`} className="btn ghost">Sign in</Link><Link to="/signup" className="btn primary">Sign up</Link></>
           )}
         </div>
       </div>

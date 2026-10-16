@@ -168,7 +168,7 @@ await t('delete deck and account', async () => {
 });
 await t('sign-in redirects stay on this site', async () => {
   const envG = { ...env, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' };
-  for (const [next, want] of [['/decks/abc', '/decks/abc'], ['/\\evil.com', '/'], ['//evil.com', '/'], ['https://evil.com', '/']]) {
+  for (const [next, want] of [['/decks/abc', '/decks/abc'], ['/\\evil.com', '/'], ['//evil.com', '/'], ['https://evil.com', '/'], ['/forgot', '/'], ['/login?next=/x', '/'], ['/reset?token=abc', '/'], ['/verify-email', '/'], ['/forgotten-decks', '/forgotten-decks']]) {
     const res = await worker.fetch(new Request(ORIGIN + '/api/auth/google?next=' + encodeURIComponent(next)), envG, ctx);
     const c = res.headers.get('Set-Cookie') || '';
     assert.equal(decodeURIComponent(c.split(';')[0].split('=')[1]).split('|')[1], want, next);
