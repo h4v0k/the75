@@ -82,4 +82,27 @@ export const MIGRATIONS = [
   `ALTER TABLE users ADD COLUMN reg_first TEXT NOT NULL DEFAULT '';
    ALTER TABLE users ADD COLUMN reg_last TEXT NOT NULL DEFAULT '';
    ALTER TABLE users ADD COLUMN reg_wizards TEXT NOT NULL DEFAULT ''`,
+  // Passkeys. webauthn_id is the random user handle authenticators keep (never the real user id, which is public).
+  `ALTER TABLE users ADD COLUMN webauthn_id TEXT;
+   CREATE UNIQUE INDEX users_webauthn ON users(webauthn_id);
+   CREATE TABLE passkeys (
+     id TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     public_key_jwk TEXT NOT NULL,
+     alg INTEGER NOT NULL,
+     sign_count INTEGER NOT NULL DEFAULT 0,
+     transports TEXT NOT NULL DEFAULT '',
+     name TEXT NOT NULL DEFAULT '',
+     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+     last_used_at TEXT
+   );
+   CREATE INDEX passkeys_user ON passkeys(user_id);
+   CREATE TABLE webauthn_challenges (
+     id TEXT PRIMARY KEY,
+     user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+     challenge TEXT NOT NULL,
+     kind TEXT NOT NULL,
+     expires_at TEXT NOT NULL
+   );
+   CREATE INDEX webauthn_challenges_exp ON webauthn_challenges(expires_at)`,
 ];

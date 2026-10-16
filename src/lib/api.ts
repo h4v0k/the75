@@ -1,5 +1,6 @@
 // Calls to the site's own API (worker/index.js).
-import type { Comment, DeckEntry, DeckRow, Format, RegInfo, User } from './types';
+import type { Comment, DeckEntry, DeckRow, Format, Passkey, RegInfo, User } from './types';
+import { createPasskey, getPasskey, type CreationOptionsJSON, type RequestOptionsJSON } from './webauthn';
 
 /** `body` is the parsed JSON of an error response (e.g. {conflict: true, updated_at} on a 409). */
 export class ApiError extends Error { constructor(public status: number, message: string, public body?: any) { super(message); } }
@@ -28,6 +29,20 @@ export const googleUrl = (next = location.pathname) => `/api/auth/google?next=${
 export const updateMe = async (patch: Partial<Pick<User, 'username' | 'bio' | 'avatar'>> & { reg?: Partial<RegInfo> }) => (await call<{ user: User }>('PATCH', '/me', patch)).user;
 export const changePassword = (current: string, password: string) => call('POST', '/me/password', { current, password });
 export const deleteAccount = () => call('DELETE', '/me', {});
+/* passkeys: options come from the Worker, the browser signs, the Worker checks */
+export async function passkeySignIn(mediation?: CredentialMediationRequirement, signal?: AbortSignal) {
+  const { options, challengeId } = await call<{ options: RequestOptionsJSON; challengeId: string }>('POST', '/passkeys/auth/options', {});
+  const cred = await getPasskey(options, { mediation, signal });
+  return (await call<{ user: User }>('POST', '/passkeys/auth/verify', { ...cred, challengeId })).user;
+}
+export async function addPasskey(name: string) {
+  const { options } = await call<{ options: CreationOptionsJSON }>('POST', '/passkeys/register/options', {});
+  const cred = await createPasskey(options);
+  return (await call<{ passkey: Passkey }>('POST', '/passkeys/register/verify', { ...cred, name })).passkey;
+}
+export const passkeys = async () => (await call<{ passkeys: Passkey[] }>('GET', '/passkeys')).passkeys;
+export const renamePasskey = (id: string, name: string) => call('PATCH', `/passkeys/${id}`, { name });
+export const deletePasskey = (id: string) => call('DELETE', `/passkeys/${id}`, {});
 export const profile = (name: string) => call<{ user: User; stats: { decks: number; likes: number } }>('GET', `/users/${encodeURIComponent(name)}`);
 
 /* decks */

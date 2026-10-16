@@ -1,9 +1,11 @@
 // Sign in and sign up.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, navigate, useRoute } from '../router';
 import { toast, useAuth } from '../state';
 import * as api from '../lib/api';
 import { Icon } from '../components/ui';
+import { autofillSupported, isCancel, passkeysSupported } from '../lib/webauthn';
+import type { User } from '../lib/types';
 
 const GoogleMark = () => (
   <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
@@ -22,6 +24,8 @@ const GOOGLE_ERRORS = [
 ];
 const GOOGLE_FALLBACK = 'Google sign-in didn’t work. Please try again.';
 
+const PASSKEY_FALLBACK = 'That passkey didn’t work. Try again.';
+
 const safeNext = (n: string | null) => (n && n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/\\') ? n : '/');
 
 export function LoginPage({ mode }: { mode: 'signin' | 'signup' }) {
@@ -38,11 +42,33 @@ export function LoginPage({ mode }: { mode: 'signin' | 'signup' }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [google, setGoogle] = useState(false);
+  const [pkBusy, setPkBusy] = useState(false);
+  const passkey = mode === 'signin' && passkeysSupported();
+  // The autofill request waits in the background until it's used or the page goes; only one can be open at once.
+  const autofill = useRef<AbortController | null>(null);
 
   useEffect(() => { let alive = true; api.authConfig().then(c => alive && setGoogle(!!c.google), () => {}); return () => { alive = false; }; }, []);
   useEffect(() => { if (user) navigate(next, { replace: true }); }, [user, next]);
   useEffect(() => { setErr(''); }, [mode]);
+  useEffect(() => {
+    if (!passkey) return;
+    const ctrl = new AbortController();
+    autofill.current = ctrl;
+    autofillSupported().then(ok => ok && !ctrl.signal.aborted && api.passkeySignIn('conditional', ctrl.signal).then(signedIn, e => {
+      if (!ctrl.signal.aborted && !isCancel(e)) setErr(e instanceof api.ApiError ? e.message : PASSKEY_FALLBACK);
+    }));
+    return () => ctrl.abort();
+  }, [passkey]);
   if (user) return null;
+
+  function signedIn(u: User) { setUser(u); toast('Signed in', 'ok'); navigate(next); }
+  const passkeyButton = async () => {
+    autofill.current?.abort();
+    setErr(''); setPkBusy(true);
+    try { signedIn(await api.passkeySignIn()); }
+    catch (e) { if (!isCancel(e)) setErr(e instanceof api.ApiError ? e.message : PASSKEY_FALLBACK); }
+    finally { setPkBusy(false); }
+  };
 
   const submit = async () => {
     setErr('');
@@ -73,10 +99,11 @@ export function LoginPage({ mode }: { mode: 'signin' | 'signup' }) {
         <p className="muted">{mode === 'signin' ? 'Welcome back.' : 'Save decks, share them, like and comment on other players’ lists.'}</p>
         {urlError && <p className="form-error" role="alert" id="auth-url-error">{urlError}</p>}
 
-        {google && (
+        {(google || passkey) && (
           <>
             <div className="auth-quick">
-              <a className="btn block auth-google" href={api.googleUrl(next)}><GoogleMark />Continue with Google</a>
+              {passkey && <button type="button" className="btn block auth-google" onClick={passkeyButton} disabled={pkBusy}><Icon name="key" size={18} />{pkBusy ? 'Waiting for your passkey…' : 'Sign in with a passkey'}</button>}
+              {google && <a className="btn block auth-google" href={api.googleUrl(next)}><GoogleMark />Continue with Google</a>}
             </div>
             <div className="auth-or"><span>or use {mode === 'signin' ? 'your password' : 'email'}</span></div>
           </>
@@ -84,7 +111,7 @@ export function LoginPage({ mode }: { mode: 'signin' | 'signup' }) {
 
         <form noValidate onSubmit={e => { e.preventDefault(); submit(); }}>
           {mode === 'signin' ? (
-            <label className="field"><span>Email or username</span><input value={login} onChange={e => setLogin(e.target.value)} autoComplete="username" autoCapitalize="none" enterKeyHint="next" aria-invalid={bad} aria-describedby={errId} /></label>
+            <label className="field"><span>Email or username</span><input value={login} onChange={e => setLogin(e.target.value)} autoComplete="username webauthn" autoCapitalize="none" enterKeyHint="next" aria-invalid={bad} aria-describedby={errId} /></label>
           ) : (
             <>
               <label className="field"><span>Email</span><input type="email" inputMode="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" autoCapitalize="none" enterKeyHint="next" aria-invalid={bad} aria-describedby={errId} /></label>

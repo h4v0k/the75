@@ -2,6 +2,7 @@
 // Everything else is the static site, served straight from assets without running this code.
 import { MIGRATIONS } from './schema.js';
 import { ImportError, fetchDeck, listUserDecks, parseLink } from './importers.js';
+import { AT, UP, b64urlDecode, b64urlEncode, cborDecode, checkClientData, coseToJwk, parseAuthData, rpIdHashOk, verifyAssertion } from './webauthn.js';
 
 const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'];
 const SESSION_DAYS = 60;
@@ -109,14 +110,16 @@ async function limit(env, key, max, windowSec, cost = 1) {
 const refund = (env, ids) => ids?.length
   ? env.DB.prepare(`DELETE FROM hits WHERE rowid IN (${ids.map(() => '?').join(',')})`).bind(...ids).run() : Promise.resolve();
 const publicUser = u => u && ({ id: u.id, username: u.username, bio: u.bio, avatar: u.avatar, created_at: u.created_at });
-const selfUser = u => u && ({ ...publicUser(u), email: u.email, is_admin: !!u.is_admin, has_password: !!u.pw_hash, google: !!u.google_sub,
+// selfUser needs passkey_count from the row; select users with this alongside.
+const PK_COUNT = '(SELECT COUNT(*) FROM passkeys pk WHERE pk.user_id = users.id) AS passkey_count';
+const selfUser = u => u && ({ ...publicUser(u), email: u.email, is_admin: !!u.is_admin, has_password: !!u.pw_hash, google: !!u.google_sub, passkeys: u.passkey_count || 0,
   reg: { first: u.reg_first || '', last: u.reg_last || '', wizards: u.reg_wizards || '' } });
 
 async function currentUser(req, env) {
   const tok = cookies(req)[COOKIE];
   if (!tok) return null;
   const sid = await sha256(tok);
-  const row = await env.DB.prepare('SELECT u.* , s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ?').bind(sid).first();
+  const row = await env.DB.prepare('SELECT users.*, s.expires_at, ' + PK_COUNT + ' FROM sessions s JOIN users ON users.id = s.user_id WHERE s.id = ?').bind(sid).first();
   if (!row) return null;
   if (row.expires_at < now()) { await env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(sid).run(); return null; }
   return row;
@@ -175,7 +178,11 @@ async function googleCallback(req, env, url) {
       // Someone may have signed up with this address and a password without owning it. Google has proven
       // who owns it, so the unverified password and any sessions it opened are dropped.
       const stmts = [env.DB.prepare('UPDATE users SET google_sub = ?, email_verified = 1' + (user.email_verified ? '' : ', pw_hash = NULL') + ' WHERE id = ?').bind(claims.sub, user.id)];
-      if (!user.email_verified) stmts.push(env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id));
+      // Passkeys too: a squatter could have added one before the real owner showed up.
+      if (!user.email_verified) stmts.push(
+        env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
+        env.DB.prepare('DELETE FROM passkeys WHERE user_id = ?').bind(user.id),
+        env.DB.prepare('DELETE FROM webauthn_challenges WHERE user_id = ?').bind(user.id));
       await env.DB.batch(stmts);
     }
   }
@@ -278,6 +285,139 @@ async function deckRoom(env, userId, adding = 1) {
   if (n + adding > MAX_DECKS) fail(409, 'You’ve reached the 1,000-deck limit');
 }
 
+/* ---------------- passkeys (WebAuthn; the crypto is in webauthn.js) ---------------- */
+const PASSKEY_MAX = 10;
+const CHALLENGE_MS = 5 * 60 * 1000;
+const PASSKEY_FAIL = 'That passkey didn’t work. Try again.';
+const PK_ID = /^\/api\/passkeys\/([A-Za-z0-9_-]{1,1400})$/;
+const bytesField = (v, name) => { try { return b64urlDecode(v); } catch { fail(400, `${name} is missing`); } };
+
+async function newChallenge(env, userId, kind) {
+  const id = randomId(16), challenge = randomId(32);
+  const stmts = [env.DB.prepare('INSERT INTO webauthn_challenges (id, user_id, challenge, kind, expires_at) VALUES (?, ?, ?, ?, ?)')
+    .bind(id, userId, challenge, kind, new Date(Date.now() + CHALLENGE_MS).toISOString())];
+  if (Math.random() < 0.1) stmts.push(env.DB.prepare('DELETE FROM webauthn_challenges WHERE expires_at < ?').bind(now()));
+  await env.DB.batch(stmts);
+  return { id, challenge };
+}
+
+async function passkeys(req, env, url, p, m, user, need, ip) {
+  // The relying party is whatever host served this request, so previews and localhost work as well as the75.gg.
+  const rpId = url.hostname;
+  let r;
+
+  if (p === '/api/passkeys/register/options' && m === 'POST') {
+    const u = need();
+    await limit(env, `pkreg:${u.id}`, 30, 3600);
+    // The handle authenticators store is random, so a passkey never carries the account's real id.
+    if (!u.webauthn_id) await env.DB.prepare('UPDATE users SET webauthn_id = ? WHERE id = ? AND webauthn_id IS NULL').bind(randomId(32), u.id).run();
+    const handle = (await env.DB.prepare('SELECT webauthn_id FROM users WHERE id = ?').bind(u.id).first()).webauthn_id;
+    const { challenge } = await newChallenge(env, u.id, 'reg');
+    const existing = (await env.DB.prepare('SELECT id, transports FROM passkeys WHERE user_id = ?').bind(u.id).all()).results;
+    return json({ options: {
+      challenge, rp: { id: rpId, name: 'the75' },
+      user: { id: handle, name: u.username || u.email || 'the75 player', displayName: u.username || u.email || 'the75 player' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'preferred' },
+      attestation: 'none', timeout: 120000,
+      excludeCredentials: existing.map(c => ({ type: 'public-key', id: c.id, ...(c.transports ? { transports: c.transports.split(',') } : {}) })),
+    } });
+  }
+
+  if (p === '/api/passkeys/register/verify' && m === 'POST') {
+    const u = need(); const b = await readBody(req);
+    const name = str(b.name, 60, 'Name').trim() || 'Passkey';
+    const res = b.response || {};
+    const clientBytes = bytesField(res.clientDataJSON, 'clientDataJSON');
+    const c = checkClientData(clientBytes, 'webauthn.create', url.origin);
+    if (!c) fail(400, 'That passkey couldn’t be added. Try again.');
+    // Single use: the challenge is gone whether or not the rest checks out.
+    const ch = await env.DB.prepare("DELETE FROM webauthn_challenges WHERE challenge = ? AND kind = 'reg' AND user_id = ? RETURNING expires_at").bind(c.challenge, u.id).first();
+    if (!ch || ch.expires_at < now()) fail(400, 'That took too long. Try adding the passkey again.');
+    let auth, key;
+    try {
+      const [att] = cborDecode(bytesField(res.attestationObject, 'attestationObject'));
+      if (!(att instanceof Map) || !(att.get('authData') instanceof Uint8Array)) throw new Error('bad attestation');
+      auth = parseAuthData(att.get('authData'));
+      if (!(auth.flags & AT) || !auth.credId) throw new Error('no credential');
+      key = coseToJwk(auth.cose);
+    } catch { fail(400, 'That passkey couldn’t be added. Your device may not support the kinds of keys the75 uses.'); }
+    if (!(await rpIdHashOk(auth, rpId)) || !(auth.flags & UP)) fail(400, 'That passkey couldn’t be added. Try again.');
+    const credId = b64urlEncode(auth.credId);
+    if (b.id !== credId || (b.rawId !== undefined && b.rawId !== credId)) fail(400, 'That passkey couldn’t be added. Try again.');
+    const count = (await env.DB.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?').bind(u.id).first()).n;
+    if (count >= PASSKEY_MAX) fail(400, `You can have up to ${PASSKEY_MAX} passkeys. Remove one first.`);
+    const transports = (Array.isArray(b.transports) ? b.transports : Array.isArray(res.transports) ? res.transports : [])
+      .filter(t => typeof t === 'string' && /^[a-z-]{1,20}$/.test(t)).slice(0, 8).join(',');
+    try {
+      await env.DB.prepare('INSERT INTO passkeys (id, user_id, public_key_jwk, alg, sign_count, transports, name) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .bind(credId, u.id, JSON.stringify(key.jwk), key.alg, auth.signCount, transports, name).run();
+    } catch (e) { if (isUnique(e)) fail(409, 'That passkey is already saved.'); throw e; }
+    return json({ passkey: { id: credId, name, created_at: now(), last_used_at: null } });
+  }
+
+  if (p === '/api/passkeys/auth/options' && m === 'POST') {
+    await limit(env, `pkopt:${ip}`, 30, 900);
+    const { id, challenge } = await newChallenge(env, null, 'auth');
+    // No allowCredentials: the passkey itself says whose it is, so nobody has to type a username.
+    return json({ challengeId: id, options: { challenge, rpId, allowCredentials: [], userVerification: 'preferred', timeout: 120000 } });
+  }
+
+  if (p === '/api/passkeys/auth/verify' && m === 'POST') {
+    const b = await readBody(req);
+    const hit = await limit(env, `pkauth:${ip}`, 30, 900);
+    const res = b.response || {};
+    // Every failure gets the same message, so probing can't tell an unknown passkey from a bad signature.
+    const no = () => fail(401, PASSKEY_FAIL);
+    let clientBytes, authBytes, sig;
+    try { clientBytes = b64urlDecode(res.clientDataJSON); authBytes = b64urlDecode(res.authenticatorData); sig = b64urlDecode(res.signature); } catch { no(); }
+    if (typeof b.challengeId !== 'string' || typeof b.id !== 'string') no();
+    const ch = await env.DB.prepare("DELETE FROM webauthn_challenges WHERE id = ? AND kind = 'auth' RETURNING challenge, expires_at").bind(b.challengeId).first();
+    if (!ch || ch.expires_at < now()) no();
+    const c = checkClientData(clientBytes, 'webauthn.get', url.origin);
+    if (!c || c.challenge !== ch.challenge) no();
+    const pk = await env.DB.prepare('SELECT pk.*, u.webauthn_id FROM passkeys pk JOIN users u ON u.id = pk.user_id WHERE pk.id = ?').bind(b.id).first();
+    if (!pk) no();
+    if (res.userHandle != null && res.userHandle !== '' && res.userHandle !== pk.webauthn_id) no();
+    let auth; try { auth = parseAuthData(authBytes); } catch { no(); }
+    if (!(await rpIdHashOk(auth, rpId)) || !(auth.flags & UP)) no();
+    if (!(await verifyAssertion(JSON.parse(pk.public_key_jwk), pk.alg, authBytes, clientBytes, sig))) no();
+    // A counter that goes backwards means two copies of the same key exist: refuse it.
+    if (pk.sign_count && auth.signCount && auth.signCount <= pk.sign_count) no();
+    // Compare-and-set, so two racing sign-ins with the same counter can't both pass.
+    const upd = await env.DB.prepare('UPDATE passkeys SET sign_count = ?, last_used_at = ? WHERE id = ? AND sign_count = ?').bind(auth.signCount, now(), pk.id, pk.sign_count).run();
+    if (!upd.meta.changes) no();
+    await refund(env, hit);
+    const u = await env.DB.prepare(`SELECT *, ${PK_COUNT} FROM users WHERE id = ?`).bind(pk.user_id).first();
+    return json({ user: selfUser(u) }, 200, { 'Set-Cookie': await startSession(env, u.id) });
+  }
+
+  if (p === '/api/passkeys' && m === 'GET') {
+    const u = need();
+    const { results } = await env.DB.prepare('SELECT id, name, created_at, last_used_at FROM passkeys WHERE user_id = ? ORDER BY created_at').bind(u.id).all();
+    return json({ passkeys: results });
+  }
+  if ((r = p.match(PK_ID)) && (m === 'PATCH' || m === 'DELETE')) {
+    const u = need();
+    const pk = await env.DB.prepare('SELECT id FROM passkeys WHERE id = ? AND user_id = ?').bind(r[1], u.id).first();
+    if (!pk) fail(404, 'That passkey isn’t on your account.');
+    if (m === 'PATCH') {
+      const b = await readBody(req);
+      const name = str(b.name, 60, 'Name').trim();
+      if (!name) fail(400, 'Give the passkey a name.');
+      await env.DB.prepare('UPDATE passkeys SET name = ? WHERE id = ?').bind(name, pk.id).run();
+      return json({ ok: true });
+    }
+    // Leave at least one way back in. The count check and delete run together, so two parallel deletes can't both pass.
+    const res = await env.DB.prepare(`DELETE FROM passkeys WHERE id = ? AND (
+        (SELECT pw_hash IS NOT NULL OR google_sub IS NOT NULL FROM users WHERE id = ?)
+        OR (SELECT COUNT(*) FROM passkeys WHERE user_id = ?) > 1)`).bind(pk.id, u.id, u.id).run();
+    if (!res.meta.changes) fail(400, 'Add another way to sign in before removing your last passkey.');
+    return json({ ok: true });
+  }
+  fail(404, 'Not found');
+}
+
 /* ---------------- router ---------------- */
 async function readBody(req) {
   // The media type must be exactly JSON (a plain form post can't send that without a CORS preflight).
@@ -323,7 +463,7 @@ async function api(req, env, ctx, url) {
       const taken = await env.DB.prepare('SELECT 1 FROM users WHERE username = ?').bind(username).first();
       fail(409, taken ? 'That username is taken.' : 'There’s already an account with that email. Sign in instead.');
     }
-    return json({ user: selfUser(await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first()) }, 200, { 'Set-Cookie': await startSession(env, id) });
+    return json({ user: selfUser(await env.DB.prepare(`SELECT *, ${PK_COUNT} FROM users WHERE id = ?`).bind(id).first()) }, 200, { 'Set-Cookie': await startSession(env, id) });
   }
   if (p === '/api/auth/login' && m === 'POST') {
     const b = await readBody(req);
@@ -333,7 +473,7 @@ async function api(req, env, ctx, url) {
     const ipHit = await limit(env, `login:${ip}`, 20, 900);
     let loginHit;
     try { loginHit = await limit(env, `login:${ip}:${login}`, 8, 900); } catch (e) { await refund(env, ipHit); throw e; }
-    const u = await env.DB.prepare('SELECT * FROM users WHERE email = ? OR username = ?').bind(login, login).first();
+    const u = await env.DB.prepare(`SELECT *, ${PK_COUNT} FROM users WHERE email = ? OR username = ?`).bind(login, login).first();
     const pw = str(b.password, 200, 'Password');
     // Unknown accounts still pay for a hash, so timing doesn't reveal which accounts exist.
     const ok = u?.pw_hash ? await checkPassword(pw, u.pw_hash) : (await hashPassword(pw), false);
@@ -349,6 +489,8 @@ async function api(req, env, ctx, url) {
 
   // Everything below needs to know who's asking only for some routes.
   const need = () => { if (!user) fail(401, 'Sign in first'); return user; };
+
+  if (p.startsWith('/api/passkeys')) return passkeys(req, env, url, p, m, user, need, ip);
 
   if (p === '/api/me' && m === 'PATCH') {
     const u = need(); const b = await readBody(req);
@@ -369,7 +511,7 @@ async function api(req, env, ctx, url) {
       try { await env.DB.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).bind(...args, u.id).run(); }
       catch (e) { if (isUnique(e)) fail(409, 'That username is taken.'); throw e; }
     }
-    return json({ user: selfUser(await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(u.id).first()) });
+    return json({ user: selfUser(await env.DB.prepare(`SELECT *, ${PK_COUNT} FROM users WHERE id = ?`).bind(u.id).first()) });
   }
   if (p === '/api/me/password' && m === 'POST') {
     const u = need(); const b = await readBody(req);
@@ -390,6 +532,8 @@ async function api(req, env, ctx, url) {
     await env.DB.batch([
       env.DB.prepare('UPDATE decks SET like_count = MAX(0, like_count - (SELECT COUNT(*) FROM likes l WHERE l.deck_id = decks.id AND l.user_id = ?)) WHERE id IN (SELECT deck_id FROM likes WHERE user_id = ?)').bind(u.id, u.id),
       env.DB.prepare('UPDATE decks SET comment_count = MAX(0, comment_count - (SELECT COUNT(*) FROM comments c WHERE c.deck_id = decks.id AND c.user_id = ?)) WHERE id IN (SELECT deck_id FROM comments WHERE user_id = ?)').bind(u.id, u.id),
+      env.DB.prepare('DELETE FROM passkeys WHERE user_id = ?').bind(u.id),
+      env.DB.prepare('DELETE FROM webauthn_challenges WHERE user_id = ?').bind(u.id),
       env.DB.prepare('DELETE FROM users WHERE id = ?').bind(u.id),
     ]);
     return json({ ok: true }, 200, { 'Set-Cookie': cookie(COOKIE, '', 0) });
