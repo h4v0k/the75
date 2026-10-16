@@ -2,6 +2,8 @@
 // `wrangler deploy` runs the build first (see "build"), which downloads the day's card data from Scryfall.
 {
   "name": "the75",
+  // Deploys from GitHub leave variables set in the Cloudflare dashboard alone (secrets are always kept).
+  "keep_vars": true,
   // the75.gg is the real address; www and the old workers.dev address send people there (see index.html).
   "routes": [
     { "pattern": "the75.gg", "custom_domain": true },
