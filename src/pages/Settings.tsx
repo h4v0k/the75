@@ -126,7 +126,7 @@ function RegPanel() {
           <label className="field"><span>First name</span><input value={first} onChange={e => setFirst(e.target.value)} maxLength={40} autoComplete="given-name" /></label>
           <label className="field"><span>Last name</span><input value={last} onChange={e => setLast(e.target.value)} maxLength={40} autoComplete="family-name" /></label>
         </div>
-        <label className="field"><span>Wizards Account email or ID (optional)</span><input value={wizards} onChange={e => setWizards(e.target.value)} maxLength={100} autoComplete="off" autoCapitalize="none" placeholder="The email on your Wizards Account / Companion" /></label>
+        <label className="field"><span>DCI # or Wizards Account email (optional)</span><input value={wizards} onChange={e => setWizards(e.target.value)} maxLength={100} autoComplete="off" autoCapitalize="none" placeholder="Digits fill the DCI # boxes, one per box" /></label>
         {err && <p className="form-error" role="alert">{err}</p>}
         <div className="row-end"><button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save details'}</button></div>
       </form>

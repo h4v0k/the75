@@ -1,7 +1,7 @@
-// Deck registration sheet in the layout of Wizards of the Coast's Magic decklist form.
+// Deck registration sheet in the layout of the DCI Magic deck registration sheet (US Letter).
 // Everything we know is filled in (name and Wizards Account from Settings, deck name, cards, totals);
 // event details are typed once and remembered. Printed with the browser's print dialog, which also saves PDFs.
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, Modal, Segmented } from '../ui';
 import { Link } from '../../router';
@@ -14,8 +14,8 @@ type Sort = 'type' | 'az' | 'deck';
 type Row = { q: number; name: string; land: boolean };
 type Info = { first: string; last: string; wizards: string; table: string; event: string; location: string; date: string; deck: string; designer: string };
 
-const MAIN_LEFT = 32;   // rows in the "Main Deck" column
-const MAIN_RIGHT = 17;  // rows in "Main Deck Continued", above the sideboard
+const MAIN_LEFT = 32;   // lines in the "Main Deck" column
+const MAIN_RIGHT = 12;  // lines in "Main Deck Continued", above the sideboard
 const SIDE_ROWS = 15;
 
 const today = () => { const d = new Date(); return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`; };
@@ -58,6 +58,8 @@ export function RegSheetModal({ lines, deckName, designer, onClose }: { lines: L
   if (!info.first.trim() || !info.last.trim()) warnings.push('Add your first and last name. Judges match the sheet to your Wizards Account.');
   if (mainCount < 60) warnings.push(`Your main deck has ${mainCount} cards. Constructed decks need at least 60.`);
   if (sideCount > 15) warnings.push(`Your sideboard has ${sideCount} cards. The limit is 15.`);
+  if (main.length > MAIN_LEFT + MAIN_RIGHT) warnings.push(`Only ${MAIN_LEFT + MAIN_RIGHT} different main-deck cards fit on the sheet. ${main.length - MAIN_LEFT - MAIN_RIGHT} won’t print.`);
+  if (side.length > SIDE_ROWS) warnings.push(`Only ${SIDE_ROWS} different sideboard cards fit on the sheet.`);
 
   const print = async () => {
     setPref('reg:event', info.event); setPref('reg:location', info.location); setPref('reg:sort', sort);
@@ -89,7 +91,7 @@ export function RegSheetModal({ lines, deckName, designer, onClose }: { lines: L
               <label className="field"><span>First name</span><input value={info.first} onChange={set('first')} maxLength={40} autoComplete="given-name" /></label>
               <label className="field"><span>Last name</span><input value={info.last} onChange={set('last')} maxLength={40} autoComplete="family-name" /></label>
             </div>
-            <label className="field"><span>Wizards Account email or ID</span><input value={info.wizards} onChange={set('wizards')} maxLength={100} autoCapitalize="none" /></label>
+            <label className="field"><span>DCI # or Wizards Account email</span><input value={info.wizards} onChange={set('wizards')} maxLength={100} autoCapitalize="none" /></label>
             {user ? (nameChanged && <label className="check-row"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> Save these to my settings for next time</label>)
               : <p className="muted small"><Link to="/login">Sign in</Link> to have these filled in every time.</p>}
             {user && !nameChanged && saved.last && <p className="muted small">From your <Link to="/settings#registration">settings</Link>. Only you can see them.</p>}
@@ -119,64 +121,103 @@ export function RegSheetModal({ lines, deckName, designer, onClose }: { lines: L
   );
 }
 
-function Lines({ rows, count }: { rows: Row[]; count: number }) {
-  const n = Math.max(count, rows.length);
+// Positions below are inches on the page, measured from the DCI sheet. Text sits on its line (y = the line).
+const LINE = 0.25;
+const at = (x: number, y: number, w?: number) => ({ left: `${x}in`, top: `${y}in`, ...(w != null ? { width: `${w}in` } : {}) });
+
+/** A label (or filled-in value) whose baseline sits at y. */
+function T({ x, y, w, size, bold, className = '', children }: { x: number; y: number; w?: number; size: number; bold?: boolean; className?: string; children: ReactNode }) {
+  return <span className={`dci-t ${bold ? 'b' : ''} ${className}`} style={{ ...at(x, y, w), fontSize: `${size}pt` }}>{children}</span>;
+}
+
+/** Blank card lines: a short # line and a long name line, filled from rows. */
+function CardLines({ x, y, n, rows }: { x: number; y: number; n: number; rows: Row[] }) {
+  return <>{Array.from({ length: n }, (_, i) => {
+    const ly = y + i * LINE, r = rows[i];
+    return (
+      <div key={i}>
+        <i className="dci-line" style={at(x, ly, 0.61)} />
+        <i className="dci-line" style={at(x + 0.76, ly, 2.63)} />
+        {r && <T x={x} y={ly - 0.04} w={0.61} size={10} className="v c">{r.q}</T>}
+        {r && <T x={x + 0.8} y={ly - 0.04} w={2.58} size={10} className="v">{r.name}</T>}
+      </div>
+    );
+  })}</>;
+}
+
+/** A box on the page; children are its contents. */
+function Box({ x, y, w, h, className = '', children }: { x: number; y: number; w: number; h: number; className?: string; children?: ReactNode }) {
+  return <div className={`dci-box ${className}`} style={{ ...at(x, y, w), height: `${h}in` }}>{children}</div>;
+}
+
+/** A labelled cell in the header tables: right-aligned label, value after the divider. */
+function Cell({ x, y, labelW, w, label, value }: { x: number; y: number; labelW: number; w: number; label: string; value: string }) {
   return (
-    <table className="rs-lines">
-      <thead><tr><th className="rs-q"># in deck</th><th>Card name</th></tr></thead>
-      <tbody>{Array.from({ length: n }, (_, i) => <tr key={i}><td className="rs-q">{rows[i]?.q ?? ''}</td><td>{rows[i]?.name ?? ''}</td></tr>)}</tbody>
-    </table>
+    <Box x={x} y={y} w={w} h={0.335} className="dci-cell">
+      <span className="dci-cl" style={{ width: `${labelW}in` }}>{label}</span>
+      <span className="dci-cv">{value}</span>
+    </Box>
   );
 }
 
 function Sheet({ info, main, side, mainCount, sideCount }: { info: Info; main: Row[]; side: Row[]; mainCount: number; sideCount: number }) {
-  const left = main.slice(0, MAIN_LEFT), right = main.slice(MAIN_LEFT);
+  const left = main.slice(0, MAIN_LEFT), right = main.slice(MAIN_LEFT, MAIN_LEFT + MAIN_RIGHT);
+  const dci = info.wizards.trim();
+  const digits = /^\d{1,10}$/.test(dci) ? dci.split('') : null;
   return (
-    <div className="reg-sheet">
-      <aside className="rs-strip">
-        <div className="rs-initial"><span className="rs-label">First letter of last name</span><b>{info.last.trim().charAt(0).toUpperCase()}</b></div>
-        <div className="rs-strip-fields">
-          <div className="rs-sf"><span className="rs-label">Last name</span><b>{info.last}</b></div>
-          <div className="rs-sf"><span className="rs-label">First name</span><b>{info.first}</b></div>
-          <div className="rs-sf wide"><span className="rs-label">Wizards Account</span><b>{info.wizards}</b></div>
-          <div className="rs-sf narrow"><span className="rs-label">Table #</span><b>{info.table}</b></div>
-        </div>
-      </aside>
-      <div className="rs-body">
-        <header className="rs-head">
-          <div className="rs-title"><h2>Deck Registration Sheet</h2><p>Print clearly using English card names</p></div>
-          <div className="rs-fields">
-            <div className="rs-f"><span className="rs-label">Date</span><b>{info.date}</b></div>
-            <div className="rs-f grow"><span className="rs-label">Event</span><b>{info.event}</b></div>
-            <div className="rs-f grow"><span className="rs-label">Location</span><b>{info.location}</b></div>
-            <div className="rs-f grow"><span className="rs-label">Deck name</span><b>{info.deck}</b></div>
-            <div className="rs-f grow"><span className="rs-label">Deck designer</span><b>{info.designer}</b></div>
-          </div>
-        </header>
-        <div className="rs-cols">
-          <section className="rs-col">
-            <h3>Main deck</h3>
-            <Lines rows={left} count={MAIN_LEFT} />
-            <div className="rs-total"><span>Total number of cards in main deck</span><b>{mainCount}</b></div>
-          </section>
-          <section className="rs-col">
-            <h3>Main deck continued</h3>
-            <Lines rows={right} count={MAIN_RIGHT} />
-            <h3>Sideboard</h3>
-            <Lines rows={side} count={SIDE_ROWS} />
-            <div className="rs-total"><span>Total number of cards in sideboard</span><b>{sideCount}</b></div>
-          </section>
-        </div>
-        <footer className="rs-official">
-          <span className="rs-label">For official use only</span>
-          <div className="rs-off-grid">
-            <div><span>Deck check rd #</span><i /></div>
-            <div><span>Status</span><i /></div>
-            <div><span>Judge</span><i /></div>
-            <div><span>Main / SB</span><i /><em>/</em><i /></div>
-          </div>
-        </footer>
-      </div>
+    <div className="dci-page">
+      <T x={1.88} y={0.57} size={14.5} bold className="serif">DECK REGISTRATION SHEET</T>
+
+      <T x={5.62} y={0.52} w={0.56} size={6.5} className="serif c">Table<br />Number</T>
+      <Box x={6.18} y={0.41} w={0.76} h={0.35} className="dci-big">{info.table}</Box>
+      <T x={6.97} y={0.52} w={0.68} size={6.5} className="serif r">First Letter of<br />Last Name</T>
+      <Box x={7.67} y={0.41} w={0.33} h={0.35} className="dci-big">{info.last.trim().charAt(0).toUpperCase()}</Box>
+
+      <Cell x={1.87} y={0.755} w={3.28} labelW={0.76} label="Date:" value={info.date} />
+      <Cell x={1.87} y={1.09} w={3.28} labelW={0.76} label="Location:" value={info.location} />
+      <Cell x={5.15} y={0.755} w={2.85} labelW={0.74} label="Event:" value={info.event} />
+      <Cell x={5.15} y={1.09} w={2.85} labelW={0.74} label="Deck Name:" value={info.deck} />
+      <Cell x={5.15} y={1.425} w={2.85} labelW={0.74} label="Deck Designer:" value={info.designer} />
+      <T x={0.5} y={1.68} size={12.5} bold className="serif">PRINT CLEARLY USING ENGLISH CARD NAMES</T>
+
+      {/* Left strip, read bottom to top: Last Name, First Name, DCI # with one box per digit. */}
+      <Box x={0.37} y={1.94} w={0.34} h={8.73} className="dci-strip" />
+      {Array.from({ length: 10 }, (_, i) => <Box key={i} x={0.37} y={1.94 + i * 0.335} w={0.34} h={0.335} className="dci-digit">{digits ? digits[9 - i] ?? '' : ''}</Box>)}
+      {digits === null && dci && <div className="dci-rot dci-rot-val" style={{ ...at(0.37, 1.94, 0.34), height: '3.35in' }}>{dci}</div>}
+      <div className="dci-rot" style={{ ...at(0.37, 5.29, 0.34), height: '0.4in' }}><span className="dci-rl">DCI #:</span></div>
+      <Box x={0.37} y={5.69} w={0.34} h={2.49} className="dci-rot"><span className="dci-rl">First Name:</span><b>{info.first}</b></Box>
+      <Box x={0.37} y={8.18} w={0.34} h={2.49} className="dci-rot"><span className="dci-rl">Last Name:</span><b>{info.last}</b></Box>
+
+      <T x={0.86} y={2.07} size={12} bold className="serif">Main Deck:</T>
+      <T x={0.86} y={2.32} size={10} bold className="serif"># in deck:</T>
+      <T x={1.69} y={2.32} size={10} bold className="serif">Card Name:</T>
+      <CardLines x={0.86} y={2.585} n={MAIN_LEFT} rows={left} />
+
+      <T x={4.67} y={2.07} size={12} bold className="serif">Main Deck Continued:</T>
+      <T x={4.67} y={2.32} size={10} bold className="serif"># in deck:</T>
+      <T x={5.5} y={2.32} size={10} bold className="serif">Card Name:</T>
+      <CardLines x={4.67} y={2.585} n={MAIN_RIGHT} rows={right} />
+
+      <T x={4.67} y={5.615} size={12} bold className="serif">Sideboard:</T>
+      <T x={4.67} y={5.85} size={10} bold className="serif"># in deck:</T>
+      <T x={5.5} y={5.85} size={10} bold className="serif">Card Name:</T>
+      <CardLines x={4.67} y={6.08} n={SIDE_ROWS} rows={side} />
+
+      <T x={4.67} y={9.92} size={10} bold className="serif">Total Number of Cards in Sideboard:</T>
+      <Box x={7.28} y={9.64} w={0.77} h={0.3} className="dci-big">{sideCount || ''}</Box>
+      <T x={0.86} y={10.67} size={10} bold className="serif">Total Number of Cards in Main Deck:</T>
+      <Box x={3.48} y={10.39} w={0.77} h={0.31} className="dci-big">{mainCount || ''}</Box>
+
+      <Box x={4.44} y={10.03} w={3.61} h={0.67} className="dci-official">
+        <table>
+          <tbody>
+            <tr><td className="b">FOR OFFICAL USE ONLY</td><td>Main/SB:<span className="dci-slash">/</span></td></tr>
+            <tr><td>Deck Check Rd #:</td><td>Deck Check Rd #:</td></tr>
+            <tr><td>Status:</td><td>Status:</td></tr>
+            <tr><td>Judge:</td><td>Judge:</td></tr>
+          </tbody>
+        </table>
+      </Box>
     </div>
   );
 }

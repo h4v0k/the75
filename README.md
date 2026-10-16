@@ -26,7 +26,7 @@ Moxfield's terms don't allow reading decks without permission, so Moxfield links
 
 ## Deck registration sheets
 
-Every deck page has a **Registration sheet** button that fills in a sheet in the layout of Wizards' Magic decklist form: name and Wizards Account from Settings (private, only returned to the account owner), deck name, designer, every card and both totals. Event, location and card order are remembered in the browser. It prints with the browser's print dialog, which also saves a PDF. The layout lives in `src/components/deck/RegSheet.tsx` and `src/styles/regsheet.css`.
+Every deck page has a **Registration sheet** button that fills in the DCI deck registration sheet (same layout, US Letter): name and Wizards Account from Settings (private, only returned to the account owner), deck name, designer, every card and both totals. Event, location and card order are remembered in the browser. It prints with the browser's print dialog, which also saves a PDF. The layout lives in `src/components/deck/RegSheet.tsx` and `src/styles/regsheet.css`.
 
 ## Google sign-in (optional)
 
