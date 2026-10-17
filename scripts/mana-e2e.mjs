@@ -60,9 +60,15 @@ for (const [i, d] of created.entries()) {
       await page.waitForSelector('.mana-num, .mana .form-error, .mana .muted', { timeout: 120000 });
       await page.waitForSelector('.mana-num', { timeout: 120000 }).catch(() => {});
       await page.waitForTimeout(600);
+      // Cast odds fill in from a web worker; on the phone run, wait for them (up to 5 minutes) and time it.
+      if (label === 'phone') {
+        const t0 = Date.now();
+        await page.waitForFunction(() => !document.querySelector('.modal')?.textContent?.includes('Working it out'), null, { timeout: 300000, polling: 1000 }).catch(() => log.push('  cast odds still working after 5 minutes'));
+        log.push(`  cast odds took ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+      }
       const modal = page.locator('.modal');
       await modal.screenshot({ path: `e2e/${i}-${d.format}-${label}.png` }).catch(async () => page.screenshot({ path: `e2e/${i}-${d.format}-${label}.png`, fullPage: true }));
-      if (label === 'phone') log.push(`\n### ${d.format} — ${d.name}\n${(await modal.innerText()).slice(0, 3500)}`);
+      if (label === 'phone') log.push(`\n### ${d.format} — ${d.name}\n${(await modal.innerText()).slice(0, 7000)}`);
       const sideways = await page.evaluate(() => [...document.querySelectorAll('.modal *')].some(e => e.getBoundingClientRect().right > innerWidth + 2 && !e.closest('.mana-table-wrap')));
       if (sideways) log.push(`  ${label}: something in the panel runs off the screen`);
     } catch (e) { log.push(`  ${label} ${d.name}: FAILED ${e.message.split('\n')[0]}`); await page.screenshot({ path: `e2e/${i}-${label}-fail.png`, fullPage: true }).catch(() => {}); }

@@ -41,7 +41,7 @@ export type LandInfo = {
   /** Thriving land: makes its own color plus one other color chosen as it enters. */
   choose?: boolean;
   /** Fetch land: which basic types it can find, whether only basics, whether the land arrives tapped, life paid. */
-  fetch?: { types: string[]; basicOnly: boolean; tapped: boolean; life: number };
+  fetch?: { types: string[]; basicOnly: boolean; tapped: boolean; life: number; untapIf4?: boolean };
   /** Abilities besides making mana (creature lands, channel, cycling, Cabal Coffers…). */
   utility: string[];
   category: string;
@@ -54,6 +54,8 @@ export type LandInfo = {
   artifact?: boolean;
   /** Spell on the front, land on the back (Sink into Stupor // Soporific Springs). */
   mdfc: boolean;
+  /** A land creature (Dryad Arbor): summoning sick the turn it arrives. */
+  creature?: boolean;
 };
 
 export type LandSource = { n: string; t: string; x?: string; pm?: string; k?: string; f?: { n: string; t: string; m?: string; x?: string }[] };
@@ -132,7 +134,7 @@ export function classifyLand(c: LandSource): LandInfo | null {
     const ftypes = /basic land/i.test(what) ? [...TYPES] : typeList(what);
     const untapLater = /untap that land/i.test(text);
     const life = /Pay 1 life/i.test(text.split('Search')[0]) ? 1 : 0;
-    if (ftypes.length) fetch = { types: ftypes, basicOnly, tapped: !!fm[2] && !untapLater ? true : !!fm[2], life };
+    if (ftypes.length) fetch = { types: ftypes, basicOnly, tapped: !!fm[2], life, ...(fm[2] && untapLater ? { untapIf4: true } : {}) };
   }
 
   // What's left after mana abilities and enters text is something else the land does.
@@ -197,7 +199,7 @@ export function classifyLand(c: LandSource): LandInfo | null {
     const g = colors.split('').filter(c => !free.includes(c)).join('');
     if (g) { gated = { colors: g, value: gatedValue || 0.25 }; colors = colors.split('').filter(c => free.includes(c)).join(''); }
   }
-  return { verge, gated, name: face.name, colors, colorless, anyColor: anyColor && colors.length >= 5, types, basic, enters, needs, painPerUse, pathway: face.pathway || chooseType, choose: choose || undefined, restricted: restricted || undefined, artifact: /\bArtifact\b/.test(face.type) || undefined, fetch, utility, category, mdfc: face.mdfc };
+  return { verge, gated, name: face.name, colors, colorless, anyColor: anyColor && colors.length >= 5, types, basic, enters, needs, painPerUse, pathway: face.pathway || chooseType, choose: choose || undefined, restricted: restricted || undefined, artifact: /\bArtifact\b/.test(face.type) || undefined, fetch, utility, category, mdfc: face.mdfc, ...(/\bCreature\b/.test(face.type) ? { creature: true } : {}) };
 }
 
 /** Odds-ish weight that this land is untapped on turns 1–3, used to rank lands for fast decks. */

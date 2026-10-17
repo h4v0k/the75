@@ -32,3 +32,5 @@
 .mana-how summary { cursor: pointer; font-weight: 600; }
 .mana-how ul { padding-left: 18px; line-height: 1.5; }
 .mana-how li { margin-bottom: 6px; }
+.mana-odds td.num { white-space: nowrap; }
+.mana .segmented { margin-right: 8px; }

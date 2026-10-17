@@ -19,6 +19,8 @@
 import { classifyLand, COLORS, BASIC_TYPE, TYPE_COLOR, type Color, type LandInfo } from './lands';
 import { FORMATS, type Card, type CardText, type Format } from './types';
 import { exactCast, pipsOf, target, BIT, type LandGroup } from './exact';
+import { landCard, spellCard, costOf, landDropChance } from './castodds';
+import type { GCard, Cost } from './castsim';
 
 /* ---------------- Karsten's model, computed exactly ---------------- */
 
@@ -173,7 +175,13 @@ export type ManaReport = {
   notes: string[];
   /** Every card with 2+ copies: Karsten's rule-of-thumb verdict and its exact odds to cast on curve. */
   cards: CardOdds[];
+  /** The deck as the goldfish model sees it (lib/castodds.ts), for the cast-odds worker. */
+  sim: SimInput;
 };
+export type SimSpell = { name: string; cost: string; turn: number; qty: number; X: Cost; permanent: boolean;
+  /** Karsten's target turned into "share of all games" for each mana base and play/draw. */
+  bar: { play: number; draw: number; planPlay: number; planDraw: number } };
+export type SimInput = { current: GCard[]; plan: GCard[]; spells: SimSpell[]; creatureMana: string[] };
 export type CardOdds = {
   name: string; cost: string; turn: number; qty: number; target: number;
   karsten: boolean;          // passes Karsten's source counts with your current lands
@@ -654,6 +662,29 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     });
   }
 
+  // The goldfish model's view of the deck: lands (current and recommended), mana creatures, everything else blank.
+  const simLands = (base: Base): GCard[] => [
+    ...[...base.values()].map(v => landCard(v.info, v.qty, colors.join(''))),
+    ...mdfcBase.map(([, info, qty]) => landCard(info, qty, colors.join(''))),
+  ];
+  const simSpells: GCard[] = pureSpells.map(d => spellCard(d.card.t, d.card.m || '', textOf(d.text), d.qty));
+  const creatureMana = pureSpells.filter((d, i) => simSpells[i].kind !== 'blank').map(d => d.name);
+  const fill = (ls: GCard[]): GCard[] => {
+    const used = [...ls, ...simSpells].reduce((t, c) => t + c.qty, 0);
+    return [...ls, ...simSpells.filter(c => c.kind !== 'blank'), { kind: 'blank', qty: Math.max(0, N - used + simSpells.filter(c => c.kind === 'blank').reduce((t, c) => t + c.qty, 0)) }];
+  };
+  const simCur = fill(simLands(curBase)), simPlan = fill(simLands(plan));
+  const landCards = (g: GCard[]) => g.filter(c => c.kind === 'land' || c.kind === 'fetch').reduce((t, c) => t + c.qty, 0);
+  const lc = landCards(simCur), lp = landCards(simPlan);
+  const simList: SimSpell[] = [];
+  for (const f of faces) {
+    if (f.qty < 2 || !f.cost || !pipsOf(f.cost).length) continue;
+    const T = Math.max(1, Math.min(7, f.mv));
+    const tg = target(T);
+    simList.push({ name: f.name, cost: f.cost, turn: T, qty: f.qty, X: costOf(f.cost, f.mv), permanent: f.permanent,
+      bar: { play: tg * landDropChance(N, lc, T, false), draw: tg * landDropChance(N, lc, T, true), planPlay: tg * landDropChance(N, lp, T, false), planDraw: tg * landDropChance(N, lp, T, true) } });
+  }
+
   // Report.
   const requirements: Requirement[] = reqList.map(r => ({ kind: r.kind, colors: r.colors, needed: r.needed, drivenBy: r.by, current: sources(curBase, r), recommended: sources(plan, r) }));
   const reason = (n: string, i: LandInfo) => {
@@ -691,6 +722,7 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     requirements, exceptions: [...new Set(exceptions.filter(e => !reqList.some(r => r.kind === e.kind && [...r.colors].sort().join('') === e.cs && r.needed >= e.needed)).map(e => e.label))].slice(0, 6),
     tapped: { current: tappedIn(curBase), recommended: tappedIn(plan), limit: tapLimit },
     picks, changes: { add: addL, remove: remL }, archetype: archOk, consider, notes, cards: cardOdds,
+    sim: { current: simCur, plan: simPlan, spells: simList, creatureMana },
   };
 }
 

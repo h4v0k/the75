@@ -23,6 +23,13 @@ async function hashDir(dir, skip = []) {
 async function build() {
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
+  // The cast-odds web worker is its own file; the app gets its hashed name through a define.
+  const wres = await esbuild.build({
+    entryPoints: ['src/workers/odds.ts'],
+    bundle: true, minify: !serve, format: 'iife', target: ['es2020', 'safari15'],
+    outdir: `${out}/assets`, entryNames: 'odds-worker-[hash]', metafile: true, logLevel: 'warning',
+  });
+  const workerFile = '/' + path.relative(out, Object.keys(wres.metafile.outputs).find(f => f.endsWith('.js')));
   const result = await esbuild.build({
     entryPoints: ['src/main.tsx'],
     bundle: true,
@@ -36,7 +43,7 @@ async function build() {
     entryNames: '[name]-[hash]',
     chunkNames: 'chunks/[name]-[hash]',
     metafile: true,
-    define: { 'process.env.NODE_ENV': JSON.stringify(serve ? 'development' : 'production') },
+    define: { 'process.env.NODE_ENV': JSON.stringify(serve ? 'development' : 'production'), __ODDS_WORKER__: JSON.stringify(workerFile) },
     logLevel: 'warning',
   });
   // src/styles.css first, then any extra sheets in src/styles/ (alphabetical).

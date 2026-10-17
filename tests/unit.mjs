@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { buildMessage, encodeHeader, sendMail, smtpDialog } from '../worker/mail.js';
 import { cborDecode, parseAuthData, derToRaw, coseToJwk } from '../worker/webauthn.js';
 
@@ -425,6 +426,41 @@ t('mana: a one-of splash doesn\'t weaken Pathways; tapped fetch targets don\'t c
   const ub = [card('B1', '{B}', 1), card('U1', '{U}', 1), card('U2', '{1}{U}', 2), card('B2', '{1}{B}', 2), card('U3', '{2}{U}', 3), card('B3', '{2}{B}', 3), card('U4', '{3}{U}', 4), card('B4', '{3}{B}', 4), land('Polluted Delta', 4), land('Undercity Sewers', 4), land('Island', 12)];
   const r2 = analyzeMana(ub, 'modern', MODERN, { fetches: true, shocks: true });
   assert.equal(r2.requirements.find(q => q.kind === 'untapped' && q.colors[0] === 'B').current, 0);
+});
+t('cast odds: exact solver matches the independent reference solver (fetches, Arbor, dorks, Cub, pathways, fast/slow/check lands)', () => {
+  const ref = JSON.parse(readFileSync(new URL('./fixtures/castsim-ref.json', import.meta.url), 'utf8'));
+  for (const c of ref) assert.ok(Math.abs(mod.makeModel(c.cards, c.X, c.t, c.onDraw, true).exact().p - c.expected) < 1e-9, c.id);
+});
+t('cast odds: sampled games agree with the exact answer', () => {
+  const ref = JSON.parse(readFileSync(new URL('./fixtures/castsim-ref.json', import.meta.url), 'utf8'));
+  for (const id of ['amp_dorks_t3', 'dork_t2_draw', 'fetch_basiconly_t2']) {
+    const c = ref.find(x => x.id === id);
+    const s = mod.makeModel(c.cards, c.X, c.t, c.onDraw, true).sample(20000, 3, 1);
+    assert.ok(Math.abs(s.p - c.expected) < 4 * Math.max(s.se, 0.002), `${id}: ${s.p} vs ${c.expected}`);
+  }
+});
+t('cast odds: deck cards as the model sees them', () => {
+  const arbor = classifyLand({ n: 'Dryad Arbor', t: 'Land Creature — Forest Dryad', x: '', pm: 'G' });
+  assert.deepEqual(mod.landCard(arbor, 1, 'G'), { kind: 'land', qty: 1, masks: [16], enters: 'untapped', needs: 0, types: 16, basic: false, creature: true });
+  const fp = mod.landCard(classifyLand(L('Fabled Passage')), 4, 'RG');
+  assert.equal(fp.kind, 'fetch'); assert.equal(fp.find.untapIf4, true); assert.equal(fp.find.basicOnly, true);
+  const wf = mod.landCard(classifyLand(L('Wooded Foothills')), 4, 'RG');
+  assert.deepEqual(wf.find, { types: 8 | 16, basicOnly: false, tapped: false, untapIf4: false });
+  const path = mod.landCard(classifyLand(L('Riverglide Pathway // Lavaglide Pathway')), 4, 'UR');
+  assert.deepEqual(path.masks, [2, 8]);
+  assert.deepEqual(mod.spellCard('Creature — Elf Druid', '{G}', '{T}: Add {G}.', 4), { kind: 'dork', qty: 4, cost: { pips: [16], generic: 0 }, prod: 16 });
+  assert.deepEqual(mod.spellCard('Creature — Bird', '{G}', 'Flying\n{T}: Add one mana of any color.', 4).prod, 31);
+  const cub = mod.spellCard('Creature — Badger Mole', '{1}{G}', 'When this creature enters, earthbend 1. (Target land you control becomes a 0/0 creature with haste that\'s still a land. Put a +1/+1 counter on it.)\nWhenever you tap a creature for mana, add an additional {G}.', 4);
+  assert.deepEqual(cub, { kind: 'amp', qty: 4, cost: { pips: [16], generic: 1 }, extra: 16 });
+  assert.equal(mod.spellCard('Instant', '{G}', 'Add {G}{G}.', 4).kind, 'blank');
+});
+t('cast odds: land-drop odds agree with the solver (one-drop with all-untapped Forests = hitting the first land drop)', () => {
+  for (const onDraw of [false, true]) {
+    const p = mod.makeModel([{ kind: 'land', qty: 17, masks: [16], enters: 'untapped', types: 16, basic: true }, { kind: 'blank', qty: 43 }], { pips: [16], generic: 0 }, 1, onDraw, true).exact().p;
+    assert.ok(Math.abs(p - mod.landDropChance(60, 17, 1, onDraw)) < 1e-12);
+    const p3 = mod.makeModel([{ kind: 'land', qty: 24, masks: [16], enters: 'untapped', types: 16, basic: true }, { kind: 'blank', qty: 36 }], { pips: [16], generic: 2 }, 3, onDraw, true).exact().p;
+    assert.ok(Math.abs(p3 - mod.landDropChance(60, 24, 3, onDraw)) < 1e-12);
+  }
 });
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');

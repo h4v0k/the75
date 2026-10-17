@@ -5,7 +5,8 @@ import { Icon, Mana, Modal, Spinner, copyText } from '../ui';
 import { toast, useDb } from '../../state';
 import { findCard, loadText, type Db } from '../../lib/data';
 import * as ms from '../../lib/metascout';
-import { analyzeMana, archetypeSimilarity, buildPool, X_ASSUMED, type ArchRef, type DeckCard, type ManaReport, type PoolLand } from '../../lib/mana';
+import { analyzeMana, archetypeSimilarity, buildPool, X_ASSUMED, type ArchRef, type DeckCard, type ManaReport, type PoolLand, type SimInput } from '../../lib/mana';
+import { queryKey, type OddsQuery } from '../../lib/castodds';
 import { FORMAT_LABEL, type CardText, type Format, type Line } from '../../lib/types';
 
 const COLOR_NAME: Record<string, string> = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green', C: 'Colorless' };
@@ -132,6 +133,8 @@ function ManaReportView({ r, format, opts, setOpts, onCopy }: { r: ManaReport; f
         <p className="muted small">Tapped lands: you {r.tapped.current}, plan {r.tapped.recommended}, comfortable limit about {r.tapped.limit} for this curve.</p>
       </section>
 
+      <CastOdds sim={r.sim} />
+
       <section>
         <div className="mana-section-head"><h3>Recommended lands</h3><button className="btn small" onClick={onCopy}><Icon name="copy" />Copy list</button></div>
         <ul className="mana-picks">
@@ -173,5 +176,111 @@ function ManaReportView({ r, format, opts, setOpts, onCopy }: { r: ManaReport; f
       </details>
       <p className="muted small">This is a recommendation only. Your deck isn't changed.</p>
     </>
+  );
+}
+
+declare const __ODDS_WORKER__: string;
+/** How many distinct questions the worker will answer (same de-duplication as useCastOdds). */
+function jobsFor(sim: SimInput): number {
+  const seen = new Set<string>();
+  const dorks = sim.creatureMana.length > 0;
+  for (const base of ['cur', 'plan']) for (const s of sim.spells) for (const d of [false, true]) {
+    seen.add(`${base}|${queryKey(s.X, s.turn, d, true)}`);
+    if (dorks) { seen.add(`${base}|${queryKey(s.X, s.turn, d, false)}`); if (s.turn >= 2) seen.add(`${base}|${queryKey(s.X, s.turn - 1, d, true)}`); }
+  }
+  return seen.size;
+}
+type Odds = { p: number; se: number; exact: boolean };
+const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
+
+/** Runs the cast-odds questions in a web worker, one at a time, and returns the answers as they come in. */
+function useCastOdds(sim: SimInput) {
+  const [res, setRes] = useState<Record<string, Odds>>({});
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setRes({});
+    let worker: Worker;
+    try { worker = new Worker(__ODDS_WORKER__); } catch { setFailed(true); return; }
+    const jobs: { key: string; cards: SimInput['current']; query: OddsQuery }[] = [];
+    const seen = new Set<string>();
+    const add = (base: 'cur' | 'plan', X: OddsQuery['X'], t: number, onDraw: boolean, creatures: boolean) => {
+      if (t < 1) return;
+      const key = `${base}|${queryKey(X, t, onDraw, creatures)}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      jobs.push({ key, cards: base === 'cur' ? sim.current : sim.plan, query: { key, X, t, onDraw, creatures } });
+    };
+    const dorks = sim.creatureMana.length > 0;
+    const spells = [...sim.spells].sort((a, b) => a.turn - b.turn);
+    // Your lands first (on curve, then without creatures, then a turn early), then the recommended lands.
+    for (const base of ['cur', 'plan'] as const) {
+      for (const s of spells) for (const d of [false, true]) add(base, s.X, s.turn, d, true);
+      if (dorks) {
+        for (const s of spells) for (const d of [false, true]) add(base, s.X, s.turn, d, false);
+        for (const s of spells) if (s.turn >= 2) for (const d of [false, true]) add(base, s.X, s.turn - 1, d, true);
+      }
+    }
+    let i = 0;
+    const next = () => { if (i < jobs.length) { const j = jobs[i++]; worker.postMessage({ id: i - 1, cards: j.cards, query: j.query, budget: 15000, samples: 20000 }); } };
+    worker.onmessage = (e: MessageEvent<{ id: number; p: number; se: number; exact: boolean; error?: string }>) => {
+      const j = jobs[e.data.id];
+      if (j && !e.data.error) setRes(r => ({ ...r, [j.key]: { p: e.data.p, se: e.data.se, exact: e.data.exact } }));
+      next();
+    };
+    worker.onerror = () => setFailed(true);
+    next();
+    return () => worker.terminate();
+  }, [sim]);
+  return { res, failed };
+}
+
+function CastOdds({ sim }: { sim: SimInput }) {
+  const { res, failed } = useCastOdds(sim);
+  const [base, setBase] = useState<'cur' | 'plan'>('cur');
+  const [creatures, setCreatures] = useState(true);
+  if (!sim.spells.length) return null;
+  const dorks = sim.creatureMana.length > 0;
+  const withDorks = dorks && creatures;
+  const get = (s: SimInput['spells'][number], t: number, onDraw: boolean, cr: boolean) => res[`${base}|${queryKey(s.X, t, onDraw, cr)}`];
+  const cell = (o: Odds | undefined, bar?: number) => !o ? <span className="muted">…</span>
+    : <span className={bar === undefined ? '' : o.p >= bar - 0.0005 ? 'ok-text' : 'bad-text'} title={o.exact ? 'Exact' : `From ${20000} shuffled games, ±${(o.se * 100).toFixed(1)}`}>{pct(o.p)}{!o.exact && <span className="muted small"> ±{(o.se * 100).toFixed(1)}</span>}</span>;
+  const total = jobsFor(sim), done = Object.keys(res).length;
+  return (
+    <section>
+      <h3>Cast on curve</h3>
+      <p className="muted small">How often you can cast each card on its turn, counting every game: real fetches (what's left to find, thinning, Fabled Passage), lands that enter tapped, Dryad Arbor's summoning sickness{dorks ? `, and your mana creatures (${sim.creatureMana.join(', ')})` : ''}. The best sequencing is found by search. Green meets Frank Karsten's bar, adjusted to count the games where you miss land drops too.</p>
+      <div className="mana-opts">
+        <div className="segmented" role="group" aria-label="Mana base">
+          <button className={base === 'cur' ? 'on' : ''} onClick={() => setBase('cur')}>Your lands</button>
+          <button className={base === 'plan' ? 'on' : ''} onClick={() => setBase('plan')}>Recommended</button>
+        </div>
+        {dorks && <div className="segmented" role="group" aria-label="Mana creatures">
+          <button className={creatures ? 'on' : ''} onClick={() => setCreatures(true)}>With mana creatures</button>
+          <button className={!creatures ? 'on' : ''} onClick={() => setCreatures(false)}>If they die</button>
+        </div>}
+      </div>
+      {failed && <p className="form-error small">Couldn't start the calculation in this browser.</p>}
+      <div className="mana-table-wrap">
+        <table className="mana-table mana-odds">
+          <thead><tr><th>Card</th><th className="num">Turn</th><th className="num">Play</th><th className="num">Draw</th>{withDorks && <th className="num">Turn early</th>}</tr></thead>
+          <tbody>
+            {[...sim.spells].sort((a, b) => a.turn - b.turn || a.name.localeCompare(b.name)).map(s => {
+              const bar = base === 'cur' ? { play: s.bar.play, draw: s.bar.draw } : { play: s.bar.planPlay, draw: s.bar.planDraw };
+              const early = withDorks && s.turn >= 2 ? [get(s, s.turn - 1, false, true), get(s, s.turn - 1, true, true)] : null;
+              return (
+                <tr key={s.name}>
+                  <td><span className="mana-target">{s.qty} {s.name} <Mana cost={s.cost} size={13} /></span><span className="muted small mana-why">bar {pct(bar.play)} / {pct(bar.draw)}</span></td>
+                  <td className="num">{s.turn}</td>
+                  <td className="num">{cell(get(s, s.turn, false, withDorks), bar.play)}</td>
+                  <td className="num">{cell(get(s, s.turn, true, withDorks), bar.draw)}</td>
+                  {withDorks && <td className="num">{early ? <>{cell(early[0])}<span className="muted small"> / </span>{cell(early[1])}</> : <span className="muted">–</span>}</td>}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {done < total && !failed && <Spinner label={`Working it out… ${Math.min(done, total)} of ${total}`} />}
+    </section>
   );
 }
