@@ -350,15 +350,30 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     const info = classifyLand({ n: d.card.n, t: d.card.t, pm: d.card.pm, k: d.card.k, f: d.text?.faces?.map(f => ({ n: f.n, t: f.t, m: f.m, x: f.x })) });
     if (info) mdfcBase.push([d.card.n, info, d.qty, v.source]);
   }
+  // A fetch is only as good as what's left to fetch: for each color, fetches count for at most 1.5× the fetchable
+  // lands that make that color (winning lists pair about 8 fetches with 5–6 targets).
+  const FETCH_PER_TARGET = 1.5;
   const sources = (base: Base, r: Req | Requirement): number => {
     let s = 0;
-    const allBase: Base = new Map(base);
-    const add = (info: LandInfo, qty: number, w: number) => {
-      if (r.kind === 'either') { const v = Math.max(...r.colors.map(c => landSource(info, c, allBase, nColors, false))); s += qty * v * w; }
-      else s += qty * landSource(info, r.colors[0], allBase, nColors, r.kind === 'untapped') * w;
-    };
-    for (const { info, qty } of base.values()) add(info, qty, 1);
-    for (const [, info, qty, w] of mdfcBase) if (r.kind !== 'untapped' || ['untapped', 'shock'].includes(info.enters)) add(info, qty, w);
+    const colorsFor = r.kind === 'either' ? r.colors : [r.colors[0]];
+    const untapped = r.kind === 'untapped';
+    let fetchSum = 0;
+    const targets = new Set<string>();
+    for (const [name, { info, qty }] of base) {
+      if (info.fetch) {
+        const v = Math.max(...colorsFor.map(c => landSource(info, c, base, nColors, untapped)));
+        if (v > 0) {
+          fetchSum += qty * v;
+          for (const [tn, t] of base) if (!t.info.fetch && (!info.fetch.basicOnly || t.info.basic) && t.info.types.some(x => info.fetch!.types.includes(x)) && colorsFor.some(c => t.info.colors.includes(c))) targets.add(tn);
+        }
+        continue;
+      }
+      s += qty * Math.max(...colorsFor.map(c => landSource(info, c, base, nColors, untapped)));
+      void name;
+    }
+    const targetCopies = [...targets].reduce((t, n) => t + (base.get(n)?.qty || 0), 0);
+    s += Math.min(fetchSum, FETCH_PER_TARGET * targetCopies);
+    for (const [, info, qty, w] of mdfcBase) if (!untapped || ['untapped', 'shock'].includes(info.enters)) s += qty * w * Math.max(...colorsFor.map(c => landSource(info, c, base, nColors, untapped)));
     if (r.kind === 'color') s += dorkBonus(r.colors[0]);
     return Math.round(s * 10) / 10;
   };
@@ -413,7 +428,7 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
   // Candidate lands.
   const inDeck = new Set(lands.map(d => d.card.n));
   const UTILITY_OK = new Set(['Creature land', 'Horizon land', 'Triome', 'Surveil land', 'Gain land', 'Scry land', 'Verge', 'Fast land', 'Slow land', 'Check land', 'Reveal land', 'Battle land', 'Pain land', 'Thriving land']);
-  const ANY_OK = /^(Mana Confluence|City of Brass|Gemstone Caverns|Cavern of Souls|Starting Town)$/;
+  const ANY_OK = /^(Mana Confluence|City of Brass|Starting Town)$/;
   const cands = pool.filter(p => {
     const i = p.info, n = p.card.n;
     if (archCore.has(n)) return true;

@@ -90,6 +90,8 @@ export function classifyLand(c: LandSource): LandInfo | null {
   // normal color source; the land still counts as a land.
   const restricted = /Spend this mana only|commander's color identity|in your commander|color identity of your commander/i.test(text);
   if (restricted || /commander/i.test(text)) colors = colors.length >= 5 ? '' : colors;
+  // Gemstone Caverns only makes colored mana if it started in your opening hand.
+  if (/luck counter/i.test(text)) colors = '';
   const anyColor = !choose && !restricted && /mana of any (one )?color|any color|mana of any type/i.test(text) && colors.length >= 5;
 
   let enters: Enters = 'untapped';
