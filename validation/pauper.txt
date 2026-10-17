@@ -1,4 +1,5 @@
-## pauper: 40 decks | land count: mean(ours-pro) 0.68, mean |diff| 1.13 | land overlap with pro (archetype mode) 76% vs archetype consensus 86% | blind: |diff| 3.60, overlap 51% | pro lists meeting Karsten targets 27% | our plans meeting targets 30%
+## pauper: 40 decks | land count: mean(ours-pro) 0.68, mean |diff| 1.13 | land overlap with pro (archetype mode) 80% vs archetype consensus 86% | blind: |diff| 3.60, overlap 53% | pro lists meeting Karsten targets 27% | our plans meeting targets 29% | basics avg pro 8.3, ours 8.7, blind 11.1, ours fewer than pro in 12/40
+basics: pro 15 | ours(arch) 16 | ours(blind) 15
 
 ### Mono-Blue (pauper, 1st, 2026-10-17) — archetype match 79%
 lands: pro 15 | ours(arch) 16 [archetype -0.1] | formula 19.2 → recommend 19 | archetype avg 15.6 | avg MV 2.18, cheap draw/ramp Ponder, Brainstorm, Mental Note, Thought Scour
@@ -7,6 +8,7 @@ tapped: pro 0 | ours 0 | limit 3
   pro lands: 15 Island
   ours (blind):    4 Seat of the Synod, 15 Island
   ours (archetype): 16 Island  [overlap with pro 100%, blind 100%]
+basics: pro 11 | ours(arch) 11 | ours(blind) 9
 
 ### Dimir Faeries (pauper, 1st, 2026-10-17) — archetype match 73%
 lands: pro 18 | ours(arch) 18 [archetype -0.4] | formula 22 → recommend 22 | archetype avg 18.1 | avg MV 2.57, cheap draw/ramp Brainstorm, Baleful Strix, Plunder the Trollshaws
@@ -16,10 +18,11 @@ tapped: pro 6 | ours 6 | limit 3
   need untapped U: 11 (Faerie Seer (U)) | pro 10 | ours 10
   need either U/B: 17 (Baleful Strix (UB)) | pro 17 | ours 18
   pro lands: 1 Swamp, 10 Island, 1 Bojuka Bog, 1 Dimir Aqueduct, 1 Seething Landscape, 4 Contaminated Aquifer
-  ours (blind):    4 Murky Sewer, 4 Seat of the Synod, 3 Theorix Annex, 3 Vault of Whispers, 8 Island
-  ours (archetype): 4 Contaminated Aquifer, 2 Murky Sewer, 1 Bojuka Bog, 10 Island, 1 Swamp  [overlap with pro 89%, blind 44%]
+  ours (blind):    4 Murky Sewer, 4 Seat of the Synod, 3 Theorix Annex, 2 Vault of Whispers, 8 Island, 1 Swamp
+  ours (archetype): 4 Contaminated Aquifer, 2 Murky Sewer, 1 Bojuka Bog, 10 Island, 1 Swamp  [overlap with pro 89%, blind 50%]
   consider: Seething Landscape 47%, Dimir Aqueduct 29%, Contaminated Landscape 25%, Ice Tunnel 20%
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  notes: Keeps at least 10 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 19 | ours(arch) 18 | ours(blind) 18
 
 ### Mono-Blue Faeries (pauper, 1st, 2026-10-17) — archetype match 85%
 lands: pro 19 | ours(arch) 18 [archetype 0.1] | formula 21.9 → recommend 22 | archetype avg 18.4 | avg MV 1.83, cheap draw/ramp Faerie Miscreant
@@ -30,31 +33,34 @@ tapped: pro 0 | ours 0 | limit 3
   ours (blind):    4 Seat of the Synod, 18 Island
   ours (archetype): 18 Island  [overlap with pro 95%, blind 95%]
   notes: Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 11 | ours(arch) 8 | ours(blind) 4
 
 ### W-U-R-G (pauper, 1st, 2026-10-16) — archetype match 89%
 lands: pro 19 | ours(arch) 19 [archetype] | formula 23.4 → recommend 23 | archetype avg 19.0 | avg MV 2.59, cheap draw/ramp Preordain, Brainstorm
-tapped: pro 5 | ours 10 | limit 3
-  need color W: 12 (Ephemerate (W)) | pro 4 | ours 8
-  need color U: 17 (Counterspell (UU)) | pro 12 | ours 13
-  need color R: 12 (Skred (R)) | pro 4 | ours 8
+tapped: pro 5 | ours 6 | limit 3
+  need color W: 12 (Ephemerate (W)) | pro 4 | ours 6
+  need color U: 17 (Counterspell (UU)) | pro 12 | ours 10
+  need color R: 12 (Skred (R)) | pro 4 | ours 5
   pro lands: 1 Rimewood Falls, 2 Volatile Fjord, 2 Glacial Floodplain, 3 Perilous Landscape, 7 Snow-Covered Island, 2 Snow-Covered Plains, 2 Snow-Covered Mountain
-  ours (blind):    4 Abandoned Campground, 4 Fatehold Annex, 4 Innovative Commons, 4 Seat of the Synod, 2 Dedicated Commons, 2 Great Furnace, 2 Peculiar Lighthouse, 1 Raucous Carnival
-  ours (archetype): 4 Perilous Landscape, 2 Abandoned Campground, 2 Dedicated Commons, 2 Fatehold Annex, 2 Glacial Floodplain, 2 Innovative Commons, 2 Peculiar Lighthouse, 2 Volatile Fjord, 1 Rimewood Falls  [overlap with pro 42%, blind 0%]
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+  ours (blind):    4 Abandoned Campground, 4 Innovative Commons, 3 Fatehold Annex, 3 Peculiar Lighthouse, 2 Dedicated Commons, 2 Seat of the Synod, 1 Raucous Carnival, 1 Snow-Covered Forest, 1 Snow-Covered Island, 1 Snow-Covered Mountain, 1 Snow-Covered Plains
+  ours (archetype): 4 Perilous Landscape, 2 Abandoned Campground, 2 Glacial Floodplain, 2 Volatile Fjord, 1 Rimewood Falls, 3 Snow-Covered Island, 3 Snow-Covered Mountain, 2 Snow-Covered Plains  [overlap with pro 79%, blind 16%]
+  notes: Keeps at least 10 basics, including Plain and Island and Mountain: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
   1-of exceptions: Pulse of Murasa (2G): 10 G sources
+basics: pro 5 | ours(arch) 1 | ours(blind) 3
 
 ### Sultai Rogue (pauper, 1st, 2026-10-16) — archetype match 81%
 lands: pro 17 | ours(arch) 17 [archetype -0.4] | formula 19.2 → recommend 19 | archetype avg 17.0 | avg MV 2.44, cheap draw/ramp Manamorphose, Thirsting Roots, Contentious Plan, Everflowing Chalice, Experimental Augury, Prologue to Phyresis
-tapped: pro 12 | ours 14.5 | limit 6
+tapped: pro 12 | ours 14 | limit 6
   need color U: 10 (Contentious Plan (1U)) | pro 3 | ours 6
   need color B: 9 (Infectious Inquiry (2B)) | pro 1.5 | ours 0.5
-  need color G: 11 (Thirsting Roots (G)) | pro 2 | ours 6
+  need color G: 11 (Thirsting Roots (G)) | pro 2 | ours 5
   need either U/R: 16 (Teach by Example (U/RU/R)) | pro 4.5 | ours 6.5
-  need either R/G: 10 (Manamorphose (1R/G)) | pro 3.5 | ours 6.5
+  need either R/G: 10 (Manamorphose (1R/G)) | pro 3.5 | ours 5.5
   pro lands: 1 Swamp, 1 Forest, 2 Island, 1 Mountain, 2 Peat Bog, 4 Hickory Woodlot, 2 Sandstone Needle, 4 Saprazzan Skerry
-  ours (blind):    4 Lakeside Shack, 4 Murky Sewer, 4 Theorix Annex, 4 Transformative Commons, 2 Formidable Commons, 1 Forest
-  ours (archetype): 4 Hickory Woodlot, 4 Lakeside Shack, 4 Saprazzan Skerry, 2 Peat Bog, 2 Sandstone Needle, 1 Transformative Commons  [overlap with pro 71%, blind 6%]
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+  ours (blind):    4 Lakeside Shack, 4 Murky Sewer, 4 Transformative Commons, 2 Formidable Commons, 2 Theorix Annex, 1 Forest, 1 Island, 1 Swamp
+  ours (archetype): 4 Hickory Woodlot, 4 Lakeside Shack, 4 Saprazzan Skerry, 2 Peat Bog, 2 Sandstone Needle, 1 Island  [overlap with pro 76%, blind 18%]
+  notes: Keeps at least 4 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+basics: pro 6 | ours(arch) 5 | ours(blind) 12
 
 ### Boros Aggro (pauper, 1st, 2026-10-16) — archetype match 77%
 lands: pro 20 | ours(arch) 20 [archetype] | formula 21.1 → recommend 21 | archetype avg 19.8 | avg MV 1.4, cheap draw/ramp Lembas
@@ -67,7 +73,8 @@ tapped: pro 7 | ours 8 | limit 3
   ours (blind):    4 Ancient Den, 4 Great Furnace, 1 Rustvale Bridge, 6 Mountain, 6 Plains
   ours (archetype): 4 Ancient Den, 3 Great Furnace, 3 Rustvale Bridge, 3 Wind-Scarred Crag, 2 Boros Garrison, 3 Mountain, 2 Plains  [overlap with pro 85%, blind 65%]
   consider: Adventurer's Inn 47%, Radiant Fountain 40%
-  notes: Your deck counts artifacts, so artifact lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  notes: Your deck counts artifacts, so artifact lands get extra weight. / Keeps at least 5 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 6 | ours(arch) 6 | ours(blind) 7
 
 ### Dimir (pauper, 1st, 2026-10-16) — archetype match 48%
 lands: pro 18 | ours(arch) 18 [formula] | formula 18.1 → recommend 18 | archetype avg 18.9 | avg MV 1.55, cheap draw/ramp Baleful Strix, Cryogen Relic, Vedalken Engineer, Reckoner's Bargain, Eviscerator's Insight
@@ -81,7 +88,8 @@ tapped: pro 4 | ours 4 | limit 3
   ours (blind):    4 Seat of the Synod, 4 Vault of Whispers, 3 Mistvault Bridge, 4 Island, 3 Swamp
   ours (archetype): 4 Mistvault Bridge, 4 Seat of the Synod, 4 Vault of Whispers, 4 Island, 2 Swamp  [overlap with pro 94%, blind 89%]
   consider: Bojuka Bog 33%, Dimir Aqueduct 33%
-  notes: Your deck counts artifacts, so artifact lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  notes: Your deck counts artifacts, so artifact lands get extra weight. / Keeps at least 6 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 19 | ours(arch) 19 | ours(blind) 16
 
 ### Red Madness (pauper, 1st, 2026-10-16) — archetype match 83%
 lands: pro 19 | ours(arch) 19 [archetype 0.2] | formula 20.3 → recommend 20 | archetype avg 18.7 | avg MV 2.12, cheap draw/ramp Grab the Prize, Twinned Vision, Highway Robbery, Faithless Looting
@@ -91,17 +99,19 @@ tapped: pro 0 | ours 0 | limit 3
   ours (blind):    4 Great Furnace, 16 Mountain
   ours (archetype): 19 Mountain  [overlap with pro 100%, blind 84%]
   notes: Your lands make no Island or Swamp mana and neither do Red Madness lists, so Sneaky Snacker is treated as not cast for its mana cost. / Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight.
+basics: pro 4 | ours(arch) 3 | ours(blind) 17
 
 ### Golgari Gardens (pauper, 1st, 2026-10-15) — archetype match 87%
 lands: pro 4 | ours(arch) 4 [archetype 0.3] | formula 22.6 → recommend 23 | archetype avg 4.0 | avg MV 2.89, cheap draw/ramp Lotus Petal, Gatecreeper Vine, Overgrown Battlement
-tapped: pro 0 | ours 1 | limit 3
+tapped: pro 0 | ours 0.5 | limit 3
   need color B: 10 (Dread Return (2BB)) | pro 1 | ours 2
-  need color G: 9 (Land Grant (1G)) | pro 3 | ours 4
+  need color G: 9 (Land Grant (1G)) | pro 3 | ours 3
   need untapped G: 9 (Roost Seek (G)) | pro 3 | ours 2
   pro lands: 1 Swamp, 3 Forest
   ours (blind):    4 Vault of Whispers, 2 Formidable Commons, 11 Forest, 6 Swamp
-  ours (archetype): 2 Formidable Commons, 2 Forest  [overlap with pro 50%, blind 100%]
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  ours (archetype): 1 Formidable Commons, 2 Forest, 1 Swamp  [overlap with pro 75%, blind 100%]
+  notes: Keeps at least 3 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 10 | ours(arch) 8 | ours(blind) 6
 
 ### Dimir Control (pauper, 1st, 2026-10-15) — archetype match 69%
 lands: pro 18 | ours(arch) 17 [archetype -0.8] | formula 20.5 → recommend 21 | archetype avg 18.3 | avg MV 2.4, cheap draw/ramp Preordain, Brainstorm, Baleful Strix, Plunder the Trollshaws
@@ -110,10 +120,11 @@ tapped: pro 7 | ours 9 | limit 3
   need color B: 11 (Cut Down (B)) | pro 8 | ours 10
   need either U/B: 17 (Baleful Strix (UB)) | pro 17 | ours 17
   pro lands: 1 Swamp, 9 Island, 1 Bojuka Bog, 1 Ice Tunnel, 1 Dimir Aqueduct, 1 Seething Landscape, 4 Contaminated Aquifer
-  ours (blind):    4 Murky Sewer, 4 Seat of the Synod, 4 Theorix Annex, 4 Vault of Whispers, 5 Island
-  ours (archetype): 4 Contaminated Aquifer, 2 Bojuka Bog, 2 Ice Tunnel, 1 Dimir Aqueduct, 7 Island, 1 Swamp  [overlap with pro 83%, blind 28%]
+  ours (blind):    4 Murky Sewer, 4 Seat of the Synod, 4 Theorix Annex, 3 Vault of Whispers, 5 Island, 1 Swamp
+  ours (archetype): 4 Contaminated Aquifer, 2 Bojuka Bog, 2 Ice Tunnel, 1 Dimir Aqueduct, 7 Island, 1 Swamp  [overlap with pro 83%, blind 33%]
   consider: Seat of the Synod 36%, Seething Landscape 28%
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+  notes: Keeps at least 9 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+basics: pro 0 | ours(arch) 0 | ours(blind) 7
 
 ### Grixis Affinity (pauper, 1st, 2026-10-15) — archetype match 70%
 lands: pro 19 | ours(arch) 19 [archetype 0.1] | formula 20 → recommend 20 | archetype avg 18.9 | avg MV 1.41, cheap draw/ramp Cryogen Relic, Reckoner's Bargain
@@ -127,7 +138,8 @@ tapped: pro 11 | ours 10 | limit 3
   pro lands: 1 Great Furnace, 4 Mistvault Bridge, 4 Drossforge Bridge, 4 Seat of the Synod, 3 Vault of Whispers, 3 Silverbluff Bridge
   ours (blind):    4 Great Furnace, 4 Seat of the Synod, 4 Vault of Whispers, 1 Mistvault Bridge, 3 Mountain, 2 Island, 2 Swamp
   ours (archetype): 4 Drossforge Bridge, 4 Mistvault Bridge, 4 Vault of Whispers, 3 Seat of the Synod, 2 Great Furnace, 2 Silverbluff Bridge  [overlap with pro 89%, blind 47%]
-  notes: Your deck counts artifacts, so artifact lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  notes: Your deck counts artifacts, so artifact lands get extra weight. / Keeps at least 1 basic, including Mountain: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 12 | ours(arch) 11 | ours(blind) 21
 
 ### Mono-Green (pauper, 1st, 2026-10-15) — archetype match 78%
 lands: pro 13 | ours(arch) 12 [archetype 0.3] | formula 21.4 → recommend 21 | archetype avg 12.2 | avg MV 2.72, cheap draw/ramp Fyndhorn Elves, Llanowar Elves, Priest of Titania
@@ -138,6 +150,7 @@ tapped: pro 0.5 | ours 0.5 | limit 3
   ours (blind):    21 Forest
   ours (archetype): 1 Gingerbread Cabin, 11 Forest  [overlap with pro 92%, blind 92%]
   notes: Mana creatures (Fyndhorn Elves, Llanowar Elves) count as half a source for spells costing 2 or more. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 0 | ours(arch) 0 | ours(blind) 6
 
 ### Esper Affinity (pauper, 1st, 2026-10-14) — archetype match 59%
 lands: pro 19 | ours(arch) 17 [archetype -1.4] | formula 19.3 → recommend 19 | archetype avg 18.3 | avg MV 1.46, cheap draw/ramp Baleful Strix, Cryogen Relic, Reckoner's Bargain
@@ -150,32 +163,35 @@ tapped: pro 8 | ours 7 | limit 3
   need untapped B: 11 (Blood Fountain (B)) | pro 4 | ours 3
   need either U/B: 17 (Baleful Strix (UB)) | pro 16 | ours 14
   pro lands: 3 Ancient Den, 4 Mistvault Bridge, 4 Razortide Bridge, 4 Seat of the Synod, 4 Vault of Whispers
-  ours (blind):    4 Seat of the Synod, 4 Vault of Whispers, 3 Ancient Den, 2 Goldmire Bridge, 1 Razortide Bridge, 3 Island, 2 Swamp
-  ours (archetype): 4 Seat of the Synod, 3 Ancient Den, 3 Mistvault Bridge, 3 Razortide Bridge, 3 Vault of Whispers, 1 Goldmire Bridge  [overlap with pro 84%, blind 63%]
+  ours (blind):    4 Seat of the Synod, 4 Vault of Whispers, 2 Ancient Den, 2 Goldmire Bridge, 1 Razortide Bridge, 3 Island, 2 Swamp, 1 Plains
+  ours (archetype): 4 Seat of the Synod, 3 Ancient Den, 3 Mistvault Bridge, 3 Razortide Bridge, 3 Vault of Whispers, 1 Goldmire Bridge  [overlap with pro 84%, blind 58%]
   notes: Your deck counts artifacts, so artifact lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 2 | ours(arch) 1 | ours(blind) 12
 
 ### Temur Tron (pauper, 1st, 2026-10-14) — archetype match 60%
 lands: pro 18 | ours(arch) 20 [archetype 2] | formula 26.6 → recommend 27 | archetype avg 17.7 | avg MV 4.14, cheap draw/ramp Crop Rotation
-tapped: pro 1 | ours 4 | limit 4
-  need color U: 8 (Unfathomable Truths (4U)) | pro 1 | ours 2.5
-  need color R: 10 (Breath Weapon (2R)) | pro 1 | ours 4.5
+tapped: pro 1 | ours 3 | limit 4
+  need color U: 8 (Unfathomable Truths (4U)) | pro 1 | ours 2
+  need color R: 10 (Breath Weapon (2R)) | pro 1 | ours 4
   need color G: 12 (Crop Rotation (G)) | pro 3 | ours 6
   pro lands: 2 Forest, 1 Bojuka Bog, 4 Urza's Mine, 4 Urza's Tower, 2 Conduit Pylons, 1 Haunted Fengraf, 4 Urza's Power Plant
-  ours (blind):    4 Great Furnace, 4 Innovative Commons, 4 Lakeside Shack, 2 Conduit Pylons, 1 Bleeding Woods, 1 Seat of the Synod, 9 Forest, 2 Mountain
-  ours (archetype): 4 Urza's Mine, 4 Urza's Power Plant, 4 Urza's Tower, 3 Thriving Grove, 2 Bleeding Woods, 2 Conduit Pylons, 1 Haunted Fengraf  [overlap with pro 83%, blind 22%]
-  notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+  ours (blind):    4 Great Furnace, 4 Innovative Commons, 4 Lakeside Shack, 2 Conduit Pylons, 1 Bleeding Woods, 9 Forest, 2 Mountain, 1 Island
+  ours (archetype): 4 Urza's Mine, 4 Urza's Power Plant, 4 Urza's Tower, 2 Bleeding Woods, 2 Conduit Pylons, 2 Thriving Grove, 1 Haunted Fengraf, 1 Forest  [overlap with pro 89%, blind 22%]
+  notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Keeps at least 2 basics, including Forest: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+basics: pro 9 | ours(arch) 9 | ours(blind) 6
 
 ### Dimir Control (pauper, 1st, 2026-10-14) — archetype match 79%
 lands: pro 18 | ours(arch) 18 [archetype] | formula 21.2 → recommend 21 | archetype avg 18.3 | avg MV 2.45, cheap draw/ramp Preordain, Baleful Strix, Plunder the Trollshaws
-tapped: pro 8 | ours 8 | limit 3
-  need color U: 16 (Counterspell (UU)) | pro 15 | ours 15
-  need color B: 12 (Baleful Strix (UB)) | pro 8 | ours 10
+tapped: pro 8 | ours 6.5 | limit 3
+  need color U: 16 (Counterspell (UU)) | pro 15 | ours 13
+  need color B: 12 (Baleful Strix (UB)) | pro 8 | ours 9
   need either U/B: 17 (Baleful Strix (UB)) | pro 17 | ours 16
   pro lands: 1 Swamp, 8 Island, 1 Bojuka Bog, 1 Ice Tunnel, 1 Dimir Aqueduct, 1 Volatile Fjord, 1 Seething Landscape, 4 Contaminated Aquifer
-  ours (blind):    4 Murky Sewer, 4 Seat of the Synod, 4 Theorix Annex, 4 Vault of Whispers, 5 Island
-  ours (archetype): 4 Contaminated Aquifer, 4 Murky Sewer, 2 Seething Landscape, 1 Bojuka Bog, 1 Dimir Aqueduct, 6 Island  [overlap with pro 72%, blind 28%]
+  ours (blind):    4 Murky Sewer, 4 Seat of the Synod, 4 Theorix Annex, 3 Vault of Whispers, 5 Island, 1 Swamp
+  ours (archetype): 4 Contaminated Aquifer, 2 Seething Landscape, 1 Bojuka Bog, 1 Dimir Aqueduct, 1 Murky Sewer, 7 Island, 2 Swamp  [overlap with pro 83%, blind 33%]
   consider: Ice Tunnel 29%
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+  notes: Keeps at least 9 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+basics: pro 9 | ours(arch) 11 | ours(blind) 12
 
 ### Azorius Familiars (pauper, 1st, 2026-10-13) — archetype match 65%
 lands: pro 18 | ours(arch) 19 [archetype 0.3] | formula 23.4 → recommend 23 | archetype avg 18.8 | avg MV 2.6, cheap draw/ramp Preordain
@@ -187,7 +203,8 @@ tapped: pro 7 | ours 5 | limit 3
   ours (blind):    4 Ancient Den, 4 Seat of the Synod, 3 Razortide Bridge, 7 Plains, 5 Island
   ours (archetype): 4 Azorius Chancery, 3 Contaminated Landscape, 1 Idyllic Beachfront, 8 Plains, 3 Island  [overlap with pro 33%, blind 0%]
   consider: Glacial Floodplain 39%, Ash Barrens 33%
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  notes: Keeps at least 10 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 10 | ours(arch) 10 | ours(blind) 16
 
 ### Golgari Gardens (pauper, 1st, 2026-10-12) — archetype match 89%
 lands: pro 19 | ours(arch) 19 [archetype] | formula 20.2 → recommend 20 | archetype avg 18.9 | avg MV 2.37, cheap draw/ramp Lembas, Ichor Wellspring, Fanatical Offering, Eviscerator's Insight
@@ -196,7 +213,9 @@ tapped: pro 8 | ours 8 | limit 4
   pro lands: 10 Swamp, 2 Bojuka Bog, 1 Haunted Mire, 4 Khalni Garden, 2 Witch's Cottage
   ours (blind):    4 Vault of Whispers, 11 Swamp, 5 Forest
   ours (archetype): 4 Khalni Garden, 2 Bojuka Bog, 2 Witch's Cottage, 1 Haunted Mire, 10 Swamp  [overlap with pro 100%, blind 53%]
+  notes: Keeps at least 9 basics, including Swamp: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics.
   1-of exceptions: Avenging Hunter (4G): 7 G sources
+basics: pro 8 | ours(arch) 18 | ours(blind) 14
 
 ### Turbo Fog (pauper, 1st, 2026-10-12) — archetype match 46%
 lands: pro 23 | ours(arch) 22 [formula] | formula 22.1 → recommend 22 | archetype avg 20.9 | avg MV 2.78, cheap draw/ramp Arcane Denial, Growth Spiral, Plunder the Trollshaws
@@ -208,6 +227,8 @@ tapped: pro 12 | ours 4 | limit 6
   ours (blind):    4 Lakeside Shack, 4 Seat of the Synod, 9 Forest, 5 Island
   ours (archetype): 4 Simic Growth Chamber, 9 Forest, 9 Island  [overlap with pro 52%, blind 30%]
   consider: Tangled Islet 48%, Heap Gate 32%, Khalni Garden 32%, Desert 32%, Manor Gate 32%, Paradox Gardens 20%
+  notes: Keeps at least 5 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics.
+basics: pro 14 | ours(arch) 14 | ours(blind) 18
 
 ### Mono-Red (pauper, 1st, 2026-10-12) — archetype match 83%
 lands: pro 18 | ours(arch) 18 [archetype] | formula 22 → recommend 22 | archetype avg 17.9 | avg MV 1.29, cheap draw/ramp none
@@ -218,18 +239,20 @@ tapped: pro 0 | ours 0 | limit 3
   ours (blind):    4 Great Furnace, 18 Mountain
   ours (archetype): 4 Great Furnace, 14 Mountain  [overlap with pro 100%, blind 100%]
   notes: Your deck counts artifacts, so artifact lands get extra weight. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 5 | ours(arch) 4 | ours(blind) 14
 
 ### Gruul Ruby Storm (pauper, 1st, 2026-10-10) — archetype match 65%
 lands: pro 17 | ours(arch) 18 [archetype 1.3] | formula 23.1 → recommend 23 | archetype avg 17.0 | avg MV 2.74, cheap draw/ramp Manamorphose, Spider Manifestation
-tapped: pro 12 | ours 14 | limit 6
-  need color R: 12 (Goblin Anarchomancer (RG)) | pro 10 | ours 9
-  need color G: 12 (Goblin Anarchomancer (RG)) | pro 2 | ours 8
+tapped: pro 12 | ours 13 | limit 6
+  need color R: 12 (Goblin Anarchomancer (RG)) | pro 10 | ours 8
+  need color G: 12 (Goblin Anarchomancer (RG)) | pro 2 | ours 7
   need either R/G: 17 (Goblin Anarchomancer (RG)) | pro 11 | ours 12
   pro lands: 5 Mountain, 4 Hickory Woodlot, 4 Sandstone Needle, 4 Geothermal Crevice
   ours (blind):    4 Bleeding Woods, 4 Great Furnace, 1 Konstrari Annex, 9 Forest, 5 Mountain
-  ours (archetype): 4 Geothermal Crevice, 4 Hickory Woodlot, 4 Sandstone Needle, 2 Bleeding Woods, 2 Konstrari Annex, 2 Forest  [overlap with pro 71%, blind 29%]
+  ours (archetype): 4 Geothermal Crevice, 4 Hickory Woodlot, 4 Sandstone Needle, 2 Bleeding Woods, 3 Forest, 1 Mountain  [overlap with pro 76%, blind 29%]
   consider: Gruul Turf 26%
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+  notes: Keeps at least 4 basics, including Mountain: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+basics: pro 11 | ours(arch) 16 | ours(blind) 11
 
 ### Boros Bully (pauper, 1st, 2026-10-10) — archetype match 40%
 lands: pro 19 | ours(arch) 23 [formula] | formula 22.7 → recommend 23 | archetype avg 18.0 | avg MV 2.1, cheap draw/ramp Pursue the Past
@@ -242,19 +265,21 @@ tapped: pro 5 | ours 3 | limit 3
   ours (blind):    4 Ancient Den, 4 Great Furnace, 2 Dedicated Commons, 2 Rustvale Bridge, 7 Plains, 4 Mountain
   ours (archetype): 4 Great Furnace, 3 Rustvale Bridge, 12 Plains, 4 Mountain  [overlap with pro 58%, blind 47%]
   consider: Idyllic Grange 49%
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  notes: Keeps at least 15 basics, including Plain: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 3 | ours(arch) 2 | ours(blind) 11
 
 ### W-U-R-G Flicker Tron (pauper, 1st, 2026-10-09) — archetype match 38%
 lands: pro 18 | ours(arch) 22 [formula] | formula 21.8 → recommend 22 | archetype avg 17.4 | avg MV 2.79, cheap draw/ramp Impulse, Crop Rotation, Prophetic Prism, Energy Refractor, Heritage Reclamation
 tapped: pro 2 | ours 6 | limit 6
-  need color U: 12 (Impulse (1U)) | pro 3.5 | ours 9.5
-  need color G: 13 (Crop Rotation (G)) | pro 1.5 | ours 9.5
+  need color U: 12 (Impulse (1U)) | pro 3.5 | ours 8.5
+  need color G: 13 (Crop Rotation (G)) | pro 1.5 | ours 8.5
   pro lands: 1 Forest, 2 Island, 1 Bojuka Bog, 1 Remote Isle, 4 Urza's Mine, 4 Urza's Tower, 1 Crystal Grotto, 4 Urza's Power Plant
-  ours (blind):    4 Seat of the Synod, 3 Razortide Bridge, 3 Simic Growth Chamber, 10 Forest, 2 Island
-  ours (archetype): 4 Lakeside Shack, 4 Urza's Mine, 4 Urza's Power Plant, 4 Urza's Tower, 2 Simic Growth Chamber, 2 Transformative Commons, 1 Conduit Pylons, 1 Tangled Islet  [overlap with pro 67%, blind 17%]
+  ours (blind):    4 Seat of the Synod, 4 Simic Growth Chamber, 1 Abandoned Campground, 1 Lakeside Shack, 1 Razortide Bridge, 8 Forest, 1 Island, 1 Mountain, 1 Plains
+  ours (archetype): 4 Simic Growth Chamber, 4 Urza's Mine, 4 Urza's Power Plant, 4 Urza's Tower, 2 Lakeside Shack, 1 Conduit Pylons, 1 Tangled Islet, 1 Forest, 1 Island  [overlap with pro 78%, blind 11%]
   consider: Tangled Islet 22%
-  notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+  notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Keeps at least 2 basics, including Island and Forest: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
   1-of exceptions: Ephemerate (W): 13 W sources; Breath Weapon (2R): 11 R sources; Thraben Charm (1W): 12 W sources; Stonehorn Dignitary (3W): 9 W sources
+basics: pro 0 | ours(arch) 0 | ours(blind) 6
 
 ### Esper Affinity (pauper, 1st, 2026-10-08) — archetype match 78%
 lands: pro 19 | ours(arch) 19 [archetype -0.1] | formula 19.9 → recommend 20 | archetype avg 19.3 | avg MV 1.32, cheap draw/ramp Baleful Strix, Cryogen Relic
@@ -267,9 +292,10 @@ tapped: pro 8 | ours 8 | limit 3
   need untapped B: 12 (Grim Bauble (B)) | pro 4 | ours 4
   need either U/B: 18 (Baleful Strix (UB)) | pro 16 | ours 16
   pro lands: 3 Ancient Den, 1 Goldmire Bridge, 4 Mistvault Bridge, 3 Razortide Bridge, 4 Seat of the Synod, 4 Vault of Whispers
-  ours (blind):    4 Ancient Den, 4 Seat of the Synod, 4 Vault of Whispers, 2 Razortide Bridge, 1 Goldmire Bridge, 3 Swamp, 2 Island
+  ours (blind):    4 Seat of the Synod, 4 Vault of Whispers, 3 Ancient Den, 2 Razortide Bridge, 1 Goldmire Bridge, 3 Swamp, 2 Island, 1 Plains
   ours (archetype): 4 Mistvault Bridge, 4 Seat of the Synod, 4 Vault of Whispers, 3 Ancient Den, 3 Razortide Bridge, 1 Goldmire Bridge  [overlap with pro 100%, blind 74%]
-  notes: Your deck counts artifacts, so artifact lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  notes: Your deck counts artifacts, so artifact lands get extra weight. / Keeps at least 1 basic, including Plain: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 3 | ours(arch) 6 | ours(blind) 12
 
 ### Orzhov Glintblade (pauper, 1st, 2026-10-06) — archetype match 65%
 lands: pro 20 | ours(arch) 19 [archetype -0.2] | formula 20.7 → recommend 21 | archetype avg 19.6 | avg MV 1.63, cheap draw/ramp Lembas, Eviscerator's Insight
@@ -282,46 +308,50 @@ tapped: pro 9 | ours 7 | limit 3
   ours (blind):    4 Ancient Den, 4 Vault of Whispers, 1 Goldmire Bridge, 6 Plains, 6 Swamp
   ours (archetype): 3 Ancient Den, 3 Goldmire Bridge, 3 Vault of Whispers, 2 Bojuka Bog, 2 Orzhov Basilica, 4 Plains, 2 Swamp  [overlap with pro 65%, blind 60%]
   consider: Kabira Crossroads 46%, Radiant Fountain 43%, Scoured Barrens 38%
-  notes: Your deck counts artifacts, so artifact lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  notes: Your deck counts artifacts, so artifact lands get extra weight. / Keeps at least 4 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 9 | ours(arch) 9 | ours(blind) 15
 
 ### Temur Aggro (pauper, 1st, 2026-10-06) — archetype match 100%
 lands: pro 20 | ours(arch) 20 [archetype] | formula 25.7 → recommend 26 | archetype avg 20.0 | avg MV 3.83, cheap draw/ramp Brainstorm
-tapped: pro 9 | ours 8.5 | limit 3
+tapped: pro 9 | ours 8 | limit 3
   need color U: 12 (Brainstorm (U)) | pro 8 | ours 9
   need color R: 12 (Lightning Bolt (R)) | pro 5 | ours 6
-  need color G: 12 (Arboreal Grazer (G)) | pro 9 | ours 12
-  need untapped G: 12 (Arboreal Grazer (G)) | pro 5 | ours 8
-  need either R/G: 14 (Writhing Chrysalis (2RG)) | pro 13 | ours 17
+  need color G: 12 (Arboreal Grazer (G)) | pro 9 | ours 11
+  need untapped G: 12 (Arboreal Grazer (G)) | pro 5 | ours 7
+  need either R/G: 14 (Writhing Chrysalis (2RG)) | pro 13 | ours 16
   pro lands: 5 Forest, 2 Island, 2 Mountain, 1 Bojuka Bog, 1 Mortuary Mire, 1 Tangled Islet, 1 Halimar Depths, 1 Volatile Fjord, 1 Wooded Ridgeline, 1 Izzet Boilerworks, 2 Bountiful Landscape, 2 Simic Growth Chamber
-  ours (blind):    4 Innovative Commons, 4 Peculiar Lighthouse, 2 Silverbluff Bridge, 1 Great Furnace, 1 Lakeside Shack, 1 Seat of the Synod, 13 Forest
-  ours (archetype): 2 Bountiful Landscape, 2 Innovative Commons, 2 Simic Growth Chamber, 1 Halimar Depths, 1 Izzet Boilerworks, 1 Peculiar Lighthouse, 1 Tangled Islet, 1 Volatile Fjord, 1 Wooded Ridgeline, 8 Forest  [overlap with pro 70%, blind 25%]
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  ours (blind):    4 Innovative Commons, 4 Peculiar Lighthouse, 2 Silverbluff Bridge, 1 Lakeside Shack, 13 Forest, 1 Island, 1 Mountain
+  ours (archetype): 2 Bountiful Landscape, 2 Innovative Commons, 2 Simic Growth Chamber, 1 Halimar Depths, 1 Izzet Boilerworks, 1 Tangled Islet, 1 Volatile Fjord, 1 Wooded Ridgeline, 7 Forest, 1 Island, 1 Mountain  [overlap with pro 80%, blind 35%]
+  notes: Keeps at least 9 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 6 | ours(arch) 6 | ours(blind) 7
 
 ### Jund Wildfire (pauper, 2nd, 2026-10-15) — archetype match 80%
 lands: pro 20 | ours(arch) 20 [archetype -0.1] | formula 18.8 → recommend 19 | archetype avg 20.4 | avg MV 1.93, cheap draw/ramp Lembas, Ichor Wellspring, Cleansing Wildfire, Fanatical Offering, Eviscerator's Insight
 tapped: pro 8 | ours 8 | limit 3
   need color B: 12 (Toxin Analysis (B)) | pro 9 | ours 8
-  need color R: 12 (Krark-Clan Shaman (R)) | pro 9 | ours 12
-  need color G: 10 (Writhing Chrysalis (2RG)) | pro 6 | ours 4
+  need color R: 12 (Krark-Clan Shaman (R)) | pro 9 | ours 11
+  need color G: 10 (Writhing Chrysalis (2RG)) | pro 6 | ours 5
   need untapped B: 12 (Refurbished Familiar (B)) | pro 5 | ours 4
-  need untapped R: 12 (Krark-Clan Shaman (R)) | pro 1 | ours 4
+  need untapped R: 12 (Krark-Clan Shaman (R)) | pro 1 | ours 3
   need either R/G: 14 (Writhing Chrysalis (2RG)) | pro 11 | ours 12
   pro lands: 3 Swamp, 2 Forest, 1 Mountain, 4 Slagwoods Bridge, 4 Drossforge Bridge, 4 Twisted Landscape, 2 Vault of Whispers
-  ours (blind):    4 Great Furnace, 4 Vault of Whispers, 2 Formidable Commons, 1 Bleeding Woods, 1 Strangled Cemetery, 1 Thriving Grove, 4 Mountain, 2 Swamp
-  ours (archetype): 4 Drossforge Bridge, 4 Slagwoods Bridge, 4 Twisted Landscape, 2 Vault of Whispers, 4 Mountain, 2 Swamp  [overlap with pro 85%, blind 25%]
-  notes: Your deck counts artifacts, so artifact lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  ours (blind):    4 Great Furnace, 4 Vault of Whispers, 2 Formidable Commons, 1 Slagwoods Bridge, 1 Strangled Cemetery, 4 Mountain, 2 Swamp, 1 Forest
+  ours (archetype): 4 Drossforge Bridge, 4 Slagwoods Bridge, 4 Twisted Landscape, 2 Vault of Whispers, 3 Mountain, 2 Swamp, 1 Forest  [overlap with pro 90%, blind 35%]
+  notes: Your deck counts artifacts, so artifact lands get extra weight. / Keeps at least 6 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
   1-of exceptions: Terminate (BR): 19 B/R sources
+basics: pro 11 | ours(arch) 8 | ours(blind) 3
 
 ### Jeskai Ephemerate (pauper, 2nd, 2026-10-15) — archetype match 76%
 lands: pro 19 | ours(arch) 20 [archetype 0.4] | formula 23.5 → recommend 24 | archetype avg 19.5 | avg MV 2.66, cheap draw/ramp Preordain, Brainstorm
-tapped: pro 4 | ours 10 | limit 3
-  need color W: 12 (Ephemerate (W)) | pro 4 | ours 9
-  need color U: 18 (Counterspell (UU)) | pro 11 | ours 14
-  need color R: 12 (Skred (R)) | pro 4 | ours 9
+tapped: pro 4 | ours 6 | limit 3
+  need color W: 12 (Ephemerate (W)) | pro 4 | ours 6
+  need color U: 18 (Counterspell (UU)) | pro 11 | ours 12
+  need color R: 12 (Skred (R)) | pro 4 | ours 6
   pro lands: 2 Volatile Fjord, 2 Glacial Floodplain, 4 Perilous Landscape, 7 Snow-Covered Island, 2 Snow-Covered Plains, 2 Snow-Covered Mountain
-  ours (blind):    4 Abandoned Campground, 4 Fatehold Annex, 4 Innovative Commons, 4 Seat of the Synod, 3 Dedicated Commons, 2 Great Furnace, 2 Peculiar Lighthouse, 1 Raucous Carnival
-  ours (archetype): 4 Perilous Landscape, 3 Abandoned Campground, 3 Innovative Commons, 2 Dedicated Commons, 2 Fatehold Annex, 2 Glacial Floodplain, 2 Peculiar Lighthouse, 2 Volatile Fjord  [overlap with pro 42%, blind 0%]
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+  ours (blind):    4 Abandoned Campground, 4 Fatehold Annex, 4 Innovative Commons, 3 Dedicated Commons, 3 Peculiar Lighthouse, 2 Seat of the Synod, 1 Great Furnace, 1 Snow-Covered Island, 1 Snow-Covered Mountain, 1 Snow-Covered Plains
+  ours (archetype): 4 Perilous Landscape, 2 Abandoned Campground, 2 Glacial Floodplain, 2 Volatile Fjord, 1 Dedicated Commons, 1 Innovative Commons, 5 Snow-Covered Island, 2 Snow-Covered Mountain, 1 Snow-Covered Plains  [overlap with pro 84%, blind 16%]
+  notes: Keeps at least 10 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+basics: pro 15 | ours(arch) 15 | ours(blind) 16
 
 ### Selesnya Bogles (pauper, 2nd, 2026-10-14) — archetype match 87%
 lands: pro 17 | ours(arch) 17 [archetype] | formula 20.3 → recommend 20 | archetype avg 17.0 | avg MV 1.56, cheap draw/ramp Abundant Growth, Malevolent Rumble
@@ -335,7 +365,8 @@ tapped: pro 0 | ours 0 | limit 3
   ours (blind):    4 Ancient Den, 10 Forest, 6 Plains
   ours (archetype): 2 Ash Barrens, 8 Forest, 7 Plains  [overlap with pro 82%, blind 82%]
   consider: Sheltering Landscape 26%
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  notes: Keeps at least 14 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 6 | ours(arch) 7 | ours(blind) 9
 
 ### Dimir Affinity (pauper, 2nd, 2026-10-13) — archetype match 57%
 lands: pro 19 | ours(arch) 19 [archetype 0.1] | formula 20 → recommend 20 | archetype avg 19.0 | avg MV 1.85, cheap draw/ramp Baleful Strix, Cryogen Relic, Reckoner's Bargain
@@ -347,53 +378,57 @@ tapped: pro 5 | ours 4 | limit 3
   pro lands: 2 Swamp, 4 Island, 4 Mistvault Bridge, 4 Seat of the Synod, 4 Vault of Whispers, 1 Silverbluff Bridge
   ours (blind):    4 Seat of the Synod, 4 Vault of Whispers, 3 Mistvault Bridge, 6 Swamp, 3 Island
   ours (archetype): 4 Mistvault Bridge, 4 Seat of the Synod, 4 Vault of Whispers, 6 Swamp, 1 Island  [overlap with pro 79%, blind 84%]
-  notes: Your deck counts artifacts, so artifact lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  notes: Your deck counts artifacts, so artifact lands get extra weight. / Keeps at least 3 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 4 | ours(arch) 2 | ours(blind) 3
 
 ### Esper (pauper, 2nd, 2026-10-10) — archetype match 70%
 lands: pro 19 | ours(arch) 19 [archetype -0.1] | formula 22.1 → recommend 22 | archetype avg 19.0 | avg MV 2.49, cheap draw/ramp Preordain, Baleful Strix
-tapped: pro 8 | ours 11 | limit 3
-  need color W: 12 (Dispatch (W)) | pro 6 | ours 8
+tapped: pro 8 | ours 10 | limit 3
+  need color W: 12 (Dispatch (W)) | pro 6 | ours 6
   need color U: 17 (Counterspell (UU)) | pro 13 | ours 14
   need color B: 12 (Cut Down (B)) | pro 8 | ours 9
   need either U/B: 18 (Baleful Strix (UB)) | pro 16 | ours 17
   pro lands: 1 Swamp, 2 Island, 1 Plains, 1 Ice Tunnel, 2 Ancient Den, 4 Mistvault Bridge, 2 Razortide Bridge, 3 Seat of the Synod, 2 Vault of Whispers, 1 Glacial Floodplain
-  ours (blind):    4 Abandoned Campground, 4 Fatehold Annex, 4 Murky Sewer, 3 Seat of the Synod, 2 Meticulous Commons, 2 Theorix Annex, 2 Vault of Whispers, 1 Neglected Manor
-  ours (archetype): 4 Mistvault Bridge, 3 Razortide Bridge, 3 Seat of the Synod, 2 Ancient Den, 2 Contaminated Aquifer, 2 Vault of Whispers, 1 Abandoned Campground, 1 Glacial Floodplain, 1 Meticulous Commons  [overlap with pro 74%, blind 26%]
+  ours (blind):    4 Abandoned Campground, 4 Fatehold Annex, 4 Murky Sewer, 3 Theorix Annex, 1 Meticulous Commons, 1 Neglected Manor, 1 Seat of the Synod, 1 Vault of Whispers, 1 Island, 1 Plains, 1 Swamp
+  ours (archetype): 4 Mistvault Bridge, 3 Razortide Bridge, 3 Seat of the Synod, 2 Ancient Den, 2 Contaminated Aquifer, 2 Vault of Whispers, 1 Glacial Floodplain, 1 Island, 1 Swamp  [overlap with pro 84%, blind 26%]
   consider: Ice Tunnel 42%, Idyllic Beachfront 40%, Contaminated Landscape 30%
-  notes: Your deck counts artifacts, so artifact lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+  notes: Your deck counts artifacts, so artifact lands get extra weight. / Keeps at least 5 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+basics: pro 8 | ours(arch) 8 | ours(blind) 5
 
 ### W-U-B-R-G Wildfire (pauper, 2nd, 2026-10-10) — archetype match 84%
 lands: pro 20 | ours(arch) 20 [archetype -0.1] | formula 19.1 → recommend 19 | archetype avg 20.0 | avg MV 1.8, cheap draw/ramp Baleful Strix, Cryogen Relic, Cleansing Wildfire, Eviscerator's Insight
-tapped: pro 11 | ours 11 | limit 3
+tapped: pro 11 | ours 10.5 | limit 3
   need color W: 12 (Dispatch (W)) | pro 3 | ours 3
   need color U: 12 (Baleful Strix (UB)) | pro 6 | ours 6
   need color B: 12 (Baleful Strix (UB)) | pro 6 | ours 10
   need color R: 12 (Galvanic Blast (R)) | pro 12 | ours 11
-  need color G: 10 (Nyxborn Hydra (XG)) | pro 3 | ours 4
+  need color G: 10 (Nyxborn Hydra (XG)) | pro 3 | ours 3
   need untapped B: 12 (Refurbished Familiar (B)) | pro 2 | ours 6
   need untapped R: 12 (Krark-Clan Shaman (R)) | pro 1 | ours 1
   need either U/B: 19 (Baleful Strix (UB)) | pro 12 | ours 15
-  need either R/G: 14 (Writhing Chrysalis (2RG)) | pro 14 | ours 13
+  need either R/G: 14 (Writhing Chrysalis (2RG)) | pro 14 | ours 12
   pro lands: 2 Swamp, 2 Forest, 2 Island, 1 Plains, 1 Mountain, 1 Ash Barrens, 2 Rustvale Bridge, 1 Slagwoods Bridge, 4 Drossforge Bridge, 4 Silverbluff Bridge
-  ours (blind):    4 Great Furnace, 4 Lakeside Shack, 4 Vault of Whispers, 2 Abandoned Campground, 2 Razortrap Gorge, 1 Formidable Commons, 1 Innovative Commons, 1 Meticulous Commons
-  ours (archetype): 3 Drossforge Bridge, 3 Silverbluff Bridge, 2 Lakeside Shack, 2 Rustvale Bridge, 1 Ash Barrens, 1 Command Bridge, 1 Slagwoods Bridge, 1 Vault of Whispers, 5 Swamp, 1 Mountain  [overlap with pro 65%, blind 0%]
+  ours (blind):    4 Lakeside Shack, 4 Vault of Whispers, 2 Abandoned Campground, 2 Razortrap Gorge, 1 Formidable Commons, 1 Innovative Commons, 4 Mountain, 1 Swamp
+  ours (archetype): 3 Drossforge Bridge, 3 Silverbluff Bridge, 2 Rustvale Bridge, 1 Ash Barrens, 1 Command Bridge, 1 Lakeside Shack, 1 Slagwoods Bridge, 6 Swamp, 1 Island, 1 Mountain  [overlap with pro 70%, blind 10%]
   consider: Command Bridge 20%, Seat of the Synod 20%, Vault of Whispers 20%
-  notes: Your deck counts artifacts, so artifact lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  notes: Your deck counts artifacts, so artifact lands get extra weight. / Keeps at least 8 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 4 | ours(arch) 6 | ours(blind) 6
 
 ### Naya Gates Soup (pauper, 2nd, 2026-10-10) — archetype match 34%
 lands: pro 21 | ours(arch) 20 [formula] | formula 20.4 → recommend 20 | archetype avg 20.0 | avg MV 2.36, cheap draw/ramp Open the Gates, Pursue the Past, Gatecreeper Vine, Malevolent Rumble
-tapped: pro 11 | ours 6 | limit 4
-  need color W: 12 (Sacred Cat (W)) | pro 10.3 | ours 12
+tapped: pro 11 | ours 5 | limit 4
+  need color W: 12 (Sacred Cat (W)) | pro 10.3 | ours 10
   need color R: 12 (Pursue the Past (RW)) | pro 4 | ours 10
   need color G: 12 (Open the Gates (G)) | pro 10.3 | ours 10
   need untapped W: 12 (Sacred Cat (W)) | pro 2 | ours 8
-  need either R/W: 19 (Pursue the Past (RW)) | pro 11 | ours 20
+  need either R/W: 19 (Pursue the Past (RW)) | pro 11 | ours 19
   need either R/G: 14 (Writhing Chrysalis (2RG)) | pro 11 | ours 12
-  need either G/W: 16 (Armadillo Cloak (1GW)) | pro 15.3 | ours 20
+  need either G/W: 16 (Armadillo Cloak (1GW)) | pro 15.3 | ours 19
   pro lands: 2 Forest, 2 Plains, 1 Cliffgate, 2 Heap Gate, 4 Manor Gate, 4 Citadel Gate, 4 Basilisk Gate, 2 Selesnya Guildgate
-  ours (blind):    4 Ancient Den, 4 Bleeding Woods, 4 Konstrari Annex, 2 Dedicated Commons, 1 Etched Cornfield, 1 Vigorbloom Annex, 4 Plains
-  ours (archetype): 4 Ancient Den, 4 Bleeding Woods, 4 Konstrari Annex, 2 Dedicated Commons, 1 Etched Cornfield, 1 Vigorbloom Annex, 4 Plains  [overlap with pro 10%, blind 10%]
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  ours (blind):    4 Ancient Den, 4 Bleeding Woods, 4 Konstrari Annex, 1 Dedicated Commons, 1 Vigorbloom Annex, 4 Plains, 1 Forest, 1 Mountain
+  ours (archetype): 4 Ancient Den, 4 Bleeding Woods, 4 Konstrari Annex, 1 Dedicated Commons, 1 Vigorbloom Annex, 4 Plains, 1 Forest, 1 Mountain  [overlap with pro 14%, blind 14%]
+  notes: Keeps at least 3 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 10 | ours(arch) 10 | ours(blind) 9
 
 ### Tireless Tribe (pauper, 2nd, 2026-10-10) — archetype match 67%
 lands: pro 19 | ours(arch) 20 [archetype 0.4] | formula 19.5 → recommend 19 | archetype avg 19.2 | avg MV 2.15, cheap draw/ramp Inside Out, Twinned Vision, Pursue the Past, Thrilling Discovery
@@ -406,7 +441,8 @@ tapped: pro 9 | ours 10 | limit 3
   ours (blind):    4 Ancient Den, 4 Great Furnace, 2 Rustvale Bridge, 6 Plains, 3 Mountain
   ours (archetype): 4 Escape Tunnel, 4 Wind-Scarred Crag, 2 Boros Garrison, 8 Plains, 2 Mountain  [overlap with pro 63%, blind 42%]
   consider: Fields of Strife 22%
-  notes: Your lands make no Island or Swamp mana and neither do Tireless Tribe lists, so Sneaky Snacker is treated as not cast for its mana cost. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  notes: Your lands make no Island or Swamp mana and neither do Tireless Tribe lists, so Sneaky Snacker is treated as not cast for its mana cost. / Keeps at least 8 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 13 | ours(arch) 13 | ours(blind) 16
 
 ### Simic Persistent Petitioners (pauper, 2nd, 2026-10-09) — archetype match 100%
 lands: pro 18 | ours(arch) 18 [archetype] | formula 22.1 → recommend 22 | archetype avg 18.0 | avg MV 2.33, cheap draw/ramp Pond Prophet, Bellowing Crier
@@ -418,32 +454,35 @@ tapped: pro 3 | ours 3 | limit 4
   pro lands: 6 Forest, 7 Island, 3 Tangled Islet, 2 Conduit Pylons
   ours (blind):    4 Seat of the Synod, 2 Simic Growth Chamber, 9 Forest, 7 Island
   ours (archetype): 3 Tangled Islet, 2 Conduit Pylons, 9 Island, 4 Forest  [overlap with pro 89%, blind 72%]
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  notes: Keeps at least 13 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 16 | ours(arch) 16 | ours(blind) 20
 
 ### Gruul Ramp (pauper, 2nd, 2026-10-09) — archetype match 72%
 lands: pro 16 | ours(arch) 16 [archetype -0.4] | formula 24 → recommend 24 | archetype avg 16.4 | avg MV 2.89, cheap draw/ramp Malevolent Rumble
-tapped: pro 0 | ours 0.5 | limit 3
-  need color R: 8 (Writhing Chrysalis (2RG)) | pro 2 | ours 7
+tapped: pro 0 | ours 0 | limit 3
+  need color R: 8 (Writhing Chrysalis (2RG)) | pro 2 | ours 6
   need color G: 10 (Arbor Elf (G)) | pro 14 | ours 10
-  need untapped G: 10 (Arbor Elf (G)) | pro 14 | ours 9
+  need untapped G: 10 (Arbor Elf (G)) | pro 14 | ours 10
   need either R/G: 12 (Writhing Chrysalis (2RG)) | pro 16 | ours 16
   pro lands: 14 Forest, 2 Mountain
   ours (blind):    4 Great Furnace, 14 Forest, 6 Mountain
-  ours (archetype): 1 Bleeding Woods, 9 Forest, 6 Mountain  [overlap with pro 69%, blind 100%]
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  ours (archetype): 10 Forest, 6 Mountain  [overlap with pro 75%, blind 100%]
+  notes: Keeps at least 16 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 5 | ours(arch) 11 | ours(blind) 11
 
 ### Abzan (pauper, 2nd, 2026-10-09)
 lands: pro 7 | ours(arch) 23 [formula] | formula 23.2 → recommend 23 | archetype avg - | avg MV 1.91, cheap draw/ramp none
-tapped: pro 2 | ours 4.5 | limit 3
-  need color W: 13 (Hinterland Sanctifier (W)) | pro 1 | ours 11
+tapped: pro 2 | ours 4 | limit 3
+  need color W: 13 (Hinterland Sanctifier (W)) | pro 1 | ours 10
   need color B: 14 (Bogwater Lumaret (BG)) | pro 1 | ours 9
   need color G: 14 (Bogwater Lumaret (BG)) | pro 7 | ours 12
   need untapped W: 13 (Hinterland Sanctifier (W)) | pro 0 | ours 5
   need untapped G: 13 (Arbor Elf (G)) | pro 5 | ours 9
   need either B/G: 21 (Bogwater Lumaret (BG)) | pro 7 | ours 18
   pro lands: 5 Forest, 1 Haunted Mire, 1 Radiant Grove
-  ours (blind):    4 Ancient Den, 4 Meticulous Commons, 2 Formidable Commons, 2 Neglected Manor, 1 Strangled Cemetery, 9 Forest, 1 Plains
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  ours (blind):    4 Ancient Den, 4 Meticulous Commons, 2 Formidable Commons, 1 Neglected Manor, 1 Strangled Cemetery, 9 Forest, 1 Plains, 1 Swamp
+  notes: Keeps at least 3 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 16 | ours(arch) 21 | ours(blind) 21
 
 ### Mono-Green Aggro (pauper, 3rd, 2026-10-16)
 lands: pro 16 | ours(arch) 21 [formula] | formula 21.4 → recommend 21 | archetype avg - | avg MV 1.55, cheap draw/ramp Thirsting Roots
@@ -453,30 +492,33 @@ tapped: pro 0 | ours 0 | limit 3
   pro lands: 16 Forest
   ours (blind):    21 Forest
   notes: Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 2 | ours(arch) 2 | ours(blind) 10
 
 ### Golgari Tron (pauper, 3rd, 2026-10-15) — archetype match 80%
 lands: pro 17 | ours(arch) 17 [archetype -0.4] | formula 18.2 → recommend 18 | archetype avg 17.3 | avg MV 1.93, cheap draw/ramp Candy Trail, Prophetic Prism, Energy Refractor, Ichor Wellspring, Malevolent Rumble, Eviscerator's Insight
-tapped: pro 0 | ours 1 | limit 6
-  need color B: 10 (Eviscerator's Insight (1B)) | pro 1 | ours 3
-  need color G: 10 (Malevolent Rumble (1G)) | pro 3 | ours 3
+tapped: pro 0 | ours 0 | limit 6
+  need color B: 10 (Eviscerator's Insight (1B)) | pro 1 | ours 2
+  need color G: 10 (Malevolent Rumble (1G)) | pro 3 | ours 2
   pro lands: 2 Forest, 4 Urza's Mine, 4 Urza's Tower, 2 Conduit Pylons, 1 Haunted Fengraf, 4 Urza's Power Plant
   ours (blind):    4 Vault of Whispers, 3 Formidable Commons, 1 Strangled Cemetery, 7 Forest, 3 Swamp
-  ours (archetype): 4 Urza's Mine, 4 Urza's Power Plant, 4 Urza's Tower, 2 Conduit Pylons, 2 Formidable Commons, 1 Haunted Fengraf  [overlap with pro 88%, blind 12%]
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+  ours (archetype): 4 Urza's Mine, 4 Urza's Power Plant, 4 Urza's Tower, 2 Conduit Pylons, 1 Haunted Fengraf, 1 Forest, 1 Swamp  [overlap with pro 94%, blind 12%]
+  notes: Keeps at least 2 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
   1-of exceptions: Blood Fountain (B): 11 B sources; Blood Fountain (B): 11 untapped B sources
+basics: pro 5 | ours(arch) 5 | ours(blind) 10
 
 ### Mardu (pauper, 3rd, 2026-10-06) — archetype match 74%
 lands: pro 21 | ours(arch) 20 [archetype] | formula 21.3 → recommend 21 | archetype avg 19.6 | avg MV 1.62, cheap draw/ramp Lembas, Pursue the Past
 tapped: pro 10 | ours 10 | limit 3
-  need color W: 12 (Dispatch (W)) | pro 14 | ours 16
-  need color R: 12 (Galvanic Blast (R)) | pro 13 | ours 10
-  need untapped W: 12 (Glint Hawk (W)) | pro 5 | ours 7
+  need color W: 12 (Dispatch (W)) | pro 14 | ours 15
+  need color R: 12 (Galvanic Blast (R)) | pro 13 | ours 11
+  need untapped W: 12 (Glint Hawk (W)) | pro 5 | ours 6
   need either R/W: 19 (Pursue the Past (RW)) | pro 20 | ours 19
   pro lands: 3 Plains, 2 Mountain, 1 Bojuka Bog, 2 Ancient Den, 4 Great Furnace, 2 Boros Garrison, 2 Rustvale Bridge, 2 Kabira Crossroads, 3 Wind-Scarred Crag
-  ours (blind):    4 Ancient Den, 4 Great Furnace, 3 Rustvale Bridge, 6 Plains, 4 Mountain
-  ours (archetype): 4 Rustvale Bridge, 3 Great Furnace, 2 Ancient Den, 2 Kabira Crossroads, 2 Wind-Scarred Crag, 1 Bojuka Bog, 1 Boros Garrison, 5 Plains  [overlap with pro 76%, blind 62%]
+  ours (blind):    4 Ancient Den, 4 Great Furnace, 3 Rustvale Bridge, 6 Plains, 3 Mountain, 1 Swamp
+  ours (archetype): 4 Rustvale Bridge, 3 Great Furnace, 2 Ancient Den, 2 Kabira Crossroads, 2 Wind-Scarred Crag, 1 Bojuka Bog, 1 Boros Garrison, 4 Plains, 1 Mountain  [overlap with pro 81%, blind 62%]
   consider: Shattered Landscape 48%
-  notes: Your lands make no Island mana and neither do Mardu Midrange lists, so Sneaky Snacker is treated as not cast for its mana cost. / Your deck counts artifacts, so artifact lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  notes: Your lands make no Island mana and neither do Mardu Midrange lists, so Sneaky Snacker is treated as not cast for its mana cost. / Your deck counts artifacts, so artifact lands get extra weight. / Keeps at least 5 basics, including Plain and Mountain: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 12 | ours(arch) 12 | ours(blind) 11
 
 ### Rakdos Madness (pauper, 4th, 2026-10-17) — archetype match 76%
 lands: pro 19 | ours(arch) 19 [archetype] | formula 19.2 → recommend 19 | archetype avg 19.1 | avg MV 1.41, cheap draw/ramp Grab the Prize, Sazacap's Brew, Faithless Looting
@@ -489,4 +531,4 @@ tapped: pro 6.5 | ours 6 | limit 3
   ours (blind):    4 Great Furnace, 4 Vault of Whispers, 6 Mountain, 5 Swamp
   ours (archetype): 4 Jagged Barrens, 2 Razortrap Gorge, 1 Rakdos Carnarium, 6 Mountain, 6 Swamp  [overlap with pro 84%, blind 53%]
   consider: Bojuka Bog 48%
-  notes: Your lands make no Island mana and neither do Rakdos Madness lists, so Sneaky Snacker is treated as not cast for its mana cost. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  notes: Your lands make no Island mana and neither do Rakdos Madness lists, so Sneaky Snacker is treated as not cast for its mana cost. / Keeps at least 10 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
