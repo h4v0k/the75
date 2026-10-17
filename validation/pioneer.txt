@@ -1,17 +1,17 @@
-## pioneer: 37 decks | land count: mean(ours-pro) -0.19, mean |diff| 0.46 | land overlap with pro (archetype mode) 82% | pro lists meeting Karsten targets 80% | our plans meeting targets 86%
+## pioneer: 37 decks | land count: mean(ours-pro) -0.22, mean |diff| 0.49 | land overlap with pro (archetype mode) 80% | pro lists meeting Karsten targets 81% | our plans meeting targets 86%
 
 ### Jund Sacrifice (pioneer, 1st, 2026-10-15) — archetype match 92%
 lands: pro 22 | ours(arch) 22 [archetype -0.3] | formula 17.1 → recommend 17 | archetype avg 21.8 | avg MV 1.63, cheap draw/ramp Deadly Dispute, Shambling Ghast, Greedy Freebooter, Biotech Specialist, The Sackville-Bagginses
 tapped: pro 0 | ours 0 | limit 3
-  need color B: 13 (Thoughtseize (B)) | pro 20 | ours 17
+  need color B: 13 (Thoughtseize (B)) | pro 20 | ours 18
   need color R: 13 (Biotech Specialist (RG)) | pro 12 | ours 13
   need color G: 13 (Biotech Specialist (RG)) | pro 14 | ours 13
-  need untapped B: 13 (Shambling Ghast (B)) | pro 20 | ours 17
+  need untapped B: 13 (Shambling Ghast (B)) | pro 20 | ours 18
   need either B/R: 18 (Mayhem Devil (1BR)) | pro 22 | ours 22
   need either R/G: 20 (Biotech Specialist (RG)) | pro 20 | ours 21
   pro lands: 2 Swamp, 4 Starting Town, 4 Blooming Marsh, 4 Overgrown Tomb, 2 Blazemire Verge, 2 Stomping Ground, 4 Blackcleave Cliffs
   ours (blind):    4 Blazemire Verge, 4 Thornspire Verge, 4 Wastewood Verge, 2 Blackcleave Cliffs, 2 Blooming Marsh, 1 Copperline Gorge
-  ours (archetype): 4 Blackcleave Cliffs, 4 Blazemire Verge, 4 Blooming Marsh, 4 Overgrown Tomb, 4 Stomping Ground, 1 Thornspire Verge, 1 Swamp  [overlap with pro 77%, blind 27%]
+  ours (archetype): 4 Blackcleave Cliffs, 4 Blazemire Verge, 4 Blooming Marsh, 4 Overgrown Tomb, 4 Stomping Ground, 1 Starting Town, 1 Swamp  [overlap with pro 82%, blind 27%]
   consider: Starting Town 25%
   notes: Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
@@ -38,15 +38,15 @@ tapped: pro 0 | ours 3 | limit 3
   notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
 ### Dimir Ninjas (pioneer, 1st, 2026-10-08) — archetype match 92%
-lands: pro 24 | ours(arch) 24 [archetype -0.1] | formula 21.2 → recommend 21 | archetype avg 23.9 | avg MV 2, cheap draw/ramp Faerie Miscreant, Moon-Circuit Hacker
+lands: pro 24 | ours(arch) 24 [archetype] | formula 21.6 → recommend 22 | archetype avg 23.9 | avg MV 2.22, cheap draw/ramp Faerie Miscreant, Moon-Circuit Hacker
 tapped: pro 0 | ours 0 | limit 3
-  need color U: 14 (Mockingbird (XU)) | pro 16 | ours 14
+  need color U: 14 (Faerie Miscreant (U)) | pro 16 | ours 14
   need color B: 16 (Sheoldred, the Apocalypse (2BB)) | pro 16 | ours 16
-  need untapped U: 14 (Mockingbird (XU)) | pro 16 | ours 14
+  need untapped U: 14 (Faerie Miscreant (U)) | pro 16 | ours 14
   need either U/B: 17 (Kaito, Bane of Nightmares (2UB)) | pro 20 | ours 17
   pro lands: 2 Swamp, 3 Island, 4 Mutavault, 4 Watery Grave, 4 Gloomlake Verge, 4 Darkslick Shores, 1 Otawara, Soaring City, 1 Takenuma, Abandoned Mire, 1 Urborg, Tomb of Yawgmoth
-  ours (blind):    4 Clearwater Pathway // Murkwater Pathway, 4 Gloomlake Verge, 3 Darkslick Shores, 1 Otawara, Soaring City, 1 Takenuma, Abandoned Mire, 1 Urborg, Tomb of Yawgmoth, 4 Swamp, 3 Island
-  ours (archetype): 4 Darkslick Shores, 4 Gloomlake Verge, 4 Mutavault, 4 Watery Grave, 3 Multiversal Passage, 1 Clearwater Pathway // Murkwater Pathway, 1 Otawara, Soaring City, 1 Takenuma, Abandoned Mire, 2 Swamp  [overlap with pro 83%, blind 63%]
+  ours (blind):    4 Clearwater Pathway // Murkwater Pathway, 4 Darkslick Shores, 4 Gloomlake Verge, 1 Otawara, Soaring City, 1 Takenuma, Abandoned Mire, 1 Urborg, Tomb of Yawgmoth, 4 Swamp, 3 Island
+  ours (archetype): 4 Darkslick Shores, 4 Gloomlake Verge, 4 Mutavault, 4 Watery Grave, 3 Multiversal Passage, 1 Clearwater Pathway // Murkwater Pathway, 1 Otawara, Soaring City, 1 Takenuma, Abandoned Mire, 2 Swamp  [overlap with pro 83%, blind 67%]
   consider: Urborg, Tomb of Yawgmoth 42%
   notes: Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
@@ -63,17 +63,17 @@ tapped: pro 0 | ours 0 | limit 3
   notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
 ### Izzet Creativity (pioneer, 1st, 2026-10-04) — archetype match 77%
-lands: pro 23 | ours(arch) 23 [archetype -0.4] (+1.6 MDFC) | formula 22 → recommend 20 | archetype avg 23.8 | avg MV 2.61, cheap draw/ramp Deduce, Volcanic Spite, Fires of Victory
+lands: pro 23 | ours(arch) 23 [archetype -0.4] (+1.6 MDFC) | formula 22.5 → recommend 21 | archetype avg 23.8 | avg MV 2.85, cheap draw/ramp Deduce, Volcanic Spite, Fires of Victory
 tapped: pro 2 | ours 2.5 | limit 4
-  need color U: 13 (Deduce (1U)) | pro 19.1 | ours 21.1
-  need color R: 23 (Indomitable Creativity (XRRR)) | pro 19.5 | ours 19.5
-  need either U/R: 19 (Prismari Command (1UR)) | pro 22.9 | ours 22.9
+  need color U: 13 (Deduce (1U)) | pro 20.4 | ours 22.4
+  need color R: 19 (Indomitable Creativity (XRRR)) | pro 20.8 | ours 20.8
+  need either U/R: 19 (Prismari Command (1UR)) | pro 24.2 | ours 24.2
   pro lands: 2 Mountain, 4 Steam Vents, 2 Fountainport, 2 Riverpyre Verge, 4 Spirebluff Canal, 1 Thundering Falls, 2 Stormcarved Coast, 4 Riverglide Pathway // Lavaglide Pathway, 1 Otawara, Soaring City, 1 Sokenzan, Crucible of Defiance
-  ours (blind):    4 Riverpyre Verge, 4 Spirebluff Canal, 4 Thornspire Verge, 2 Frostboil Snarl, 1 Sokenzan, Crucible of Defiance, 5 Mountain
-  ours (archetype): 4 Riverglide Pathway // Lavaglide Pathway, 4 Spirebluff Canal, 4 Steam Vents, 3 Riverpyre Verge, 3 Stormcarved Coast, 2 Fountainport, 1 Otawara, Soaring City, 1 Sokenzan, Crucible of Defiance, 1 Thundering Falls  [overlap with pro 91%, blind 39%]
+  ours (blind):    4 Riverglide Pathway // Lavaglide Pathway, 4 Riverpyre Verge, 3 Spirebluff Canal, 1 Otawara, Soaring City, 1 Sokenzan, Crucible of Defiance, 7 Mountain, 1 Island
+  ours (archetype): 4 Riverglide Pathway // Lavaglide Pathway, 4 Spirebluff Canal, 4 Steam Vents, 3 Riverpyre Verge, 3 Stormcarved Coast, 2 Fountainport, 1 Otawara, Soaring City, 1 Sokenzan, Crucible of Defiance, 1 Thundering Falls  [overlap with pro 91%, blind 57%]
   consider: Sunken Citadel 33%, Great Hall of the Biblioplex 33%, Mirrex 33%
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
-  1-of exceptions: Spell Pierce (U): 14 U sources; Worldspine Wurm (8GGG): 12 G sources; Raph & Mikey, Troublemakers (5R/GR/G): 12 R/G sources
+  notes: Your lands make no Forest mana and neither do Izzet Creativity lists, so Worldspine Wurm is treated as not cast for its mana cost.
+  1-of exceptions: Spell Pierce (U): 14 U sources
 
 ### Golgari Midrange (pioneer, 1st, 2026-10-02) — archetype match 85%
 lands: pro 25 | ours(arch) 25 [archetype 0.2] | formula 24.3 → recommend 24 | archetype avg 24.9 | avg MV 2.46, cheap draw/ramp none
@@ -111,7 +111,7 @@ tapped: pro 0.5 | ours 2 | limit 3
   1-of exceptions: Prismari Command (1UR): 15 U/R sources; Galvanic Iteration (UR): 12 U sources; Galvanic Iteration (UR): 12 R sources; Galvanic Iteration (UR): 17 U/R sources
 
 ### Boros Land Destruction (Kaheera) (pioneer, 1st, 2026-09-27) — archetype match 71%
-lands: pro 26 | ours(arch) 26 [archetype -0.1] | formula 22.1 → recommend 22 | archetype avg 26.6 | avg MV 2.5, cheap draw/ramp Price of Freedom, Cleansing Wildfire
+lands: pro 26 | ours(arch) 26 [archetype -0.2] | formula 22.1 → recommend 22 | archetype avg 26.6 | avg MV 2.5, cheap draw/ramp Price of Freedom, Cleansing Wildfire
 tapped: pro 5 | ours 5 | limit 4
   need color W: 17 (Day of Judgment (2WW)) | pro 8 | ours 10
   need color R: 19 (Avengers Disassembled (1RR)) | pro 10 | ours 14
@@ -162,7 +162,7 @@ tapped: pro 0 | ours 0 | limit 3
   notes: Your deck counts artifacts, so artifact lands get extra weight. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
 ### Izzet (pioneer, 2nd, 2026-10-02) — archetype match 87%
-lands: pro 19 | ours(arch) 19 [archetype -0.3] | formula 19.9 → recommend 20 | archetype avg 18.9 | avg MV 2.8, cheap draw/ramp Opt, Consider, Prismari Charm, Sleight of Hand, Traumatic Critique
+lands: pro 19 | ours(arch) 19 [archetype -0.2] | formula 20.1 → recommend 20 | archetype avg 18.9 | avg MV 2.9, cheap draw/ramp Opt, Consider, Prismari Charm, Sleight of Hand, Traumatic Critique
 tapped: pro 0 | ours 0 | limit 3
   need color U: 17 (Get Out (UU)) | pro 18 | ours 19
   need color R: 12 (Fiery Impulse (R)) | pro 15 | ours 19
@@ -240,14 +240,14 @@ tapped: pro 0 | ours 0 | limit 3
   notes: Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
 ### Azorius Control (pioneer, 3rd, 2026-09-17) — archetype match 71%
-lands: pro 36 | ours(arch) 35 [archetype 0.4] | formula 32.1 → recommend 32 | archetype avg 34.1 | avg MV 2.82, cheap draw/ramp Omen of the Sea
-tapped: pro 12.3 | ours 10.8 | limit 4
-  need color W: 25 (Temporary Lockdown (1WW)) | pro 25 | ours 27
+lands: pro 36 | ours(arch) 34 [archetype 0.4] | formula 32.6 → recommend 33 | archetype avg 34.1 | avg MV 3, cheap draw/ramp Omen of the Sea
+tapped: pro 12.3 | ours 10.8 | limit 6
+  need color W: 25 (Temporary Lockdown (1WW)) | pro 25 | ours 26
   need color U: 20 (Emeritus of Ideation (3UU)) | pro 27 | ours 24
-  need either W/U: 30 (Supreme Verdict (1WWU)) | pro 31 | ours 30
+  need either W/U: 29 (Dovin's Veto (WU)) | pro 31 | ours 29
   pro lands: 3 Island, 2 Plains, 1 Fountainport, 2 Field of Ruin, 3 Deserted Beach, 1 Castle Ardenvale, 2 Glacial Fortress, 2 Petrified Hamlet, 4 Hallowed Fountain, 4 Hengegate Pathway // Mistgate Pathway, 2 Irrigated Farmland, 3 Meticulous Archive, 3 Restless Anchorage, 2 Hall of Storm Giants, 1 Otawara, Soaring City, 1 Eiganjo, Seat of the Empire
-  ours (blind):    4 Castle Ardenvale, 4 Floodfarm Verge, 4 Hengegate Pathway // Mistgate Pathway, 4 Seachrome Coast, 1 Eiganjo, Seat of the Empire, 1 Otawara, Soaring City, 7 Island, 7 Plains
-  ours (archetype): 4 Deserted Beach, 4 Hallowed Fountain, 4 Hengegate Pathway // Mistgate Pathway, 4 Petrified Hamlet, 3 Glacial Fortress, 3 Meticulous Archive, 3 Restless Anchorage, 2 Hall of Storm Giants, 1 Eiganjo, Seat of the Empire, 1 Fountainport, 1 Otawara, Soaring City, 5 Plains  [overlap with pro 78%, blind 33%]
+  ours (blind):    4 Castle Ardenvale, 4 Floodfarm Verge, 4 Hengegate Pathway // Mistgate Pathway, 2 Seachrome Coast, 1 Eiganjo, Seat of the Empire, 1 Otawara, Soaring City, 9 Plains, 8 Island
+  ours (archetype): 4 Deserted Beach, 4 Hallowed Fountain, 4 Hengegate Pathway // Mistgate Pathway, 4 Petrified Hamlet, 3 Glacial Fortress, 3 Meticulous Archive, 3 Restless Anchorage, 2 Hall of Storm Giants, 1 Eiganjo, Seat of the Empire, 1 Fountainport, 1 Otawara, Soaring City, 4 Plains  [overlap with pro 78%, blind 33%]
   consider: Field of Ruin 47%, Irrigated Farmland 47%, Castle Ardenvale 47%, Seachrome Coast 25%, Floodfarm Verge 22%
   1-of exceptions: Narset, Parter of Veils (1UU): 25 U sources
 
@@ -267,8 +267,8 @@ tapped: pro 4.5 | ours 3 | limit 3
   need color G: 22 (Hexhaven Invigorator (GGGG)) | pro 22 | ours 26
   need untapped G: 13 (Elvish Mystic (G)) | pro 15 | ours 18
   pro lands: 10 Forest, 1 Ba Sing Se, 1 Hostile Hostel // Creeping Inn, 2 Sunken Citadel, 2 Lair of the Hydra, 1 Boseiju, Who Endures, 4 Nykthos, Shrine to Nyx
-  ours (blind):    1 Boseiju, Who Endures, 1 Nykthos, Shrine to Nyx, 22 Forest
-  ours (archetype): 4 Nykthos, Shrine to Nyx, 2 Ba Sing Se, 2 Boseiju, Who Endures, 2 Lair of the Hydra, 12 Forest  [overlap with pro 86%, blind 57%]
+  ours (blind):    1 Boseiju, Who Endures, 23 Forest
+  ours (archetype): 2 Ba Sing Se, 2 Boseiju, Who Endures, 2 Lair of the Hydra, 16 Forest  [overlap with pro 67%, blind 52%]
   consider: Hostile Hostel // Creeping Inn 44%, Sunken Citadel 25%
   notes: Mana creatures (Elvish Mystic, Llanowar Elves) count as half a source for spells costing 2 or more. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
@@ -285,17 +285,17 @@ tapped: pro 1 | ours 2 | limit 3
   notes: Mana creatures (Elvish Mystic, Llanowar Elves) count as half a source for spells costing 2 or more. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
 ### Bant Stompy (pioneer, 4th, 2026-09-21) — archetype match 100%
-lands: pro 20 | ours(arch) 20 [archetype] | formula 20.8 → recommend 21 | archetype avg 20.0 | avg MV 2.58, cheap draw/ramp Elvish Mystic, Llanowar Elves, Kinnan, Bonder Prodigy, Shang-Chi, Master of Kung Fu
+lands: pro 20 | ours(arch) 20 [archetype] | formula 21.2 → recommend 21 | archetype avg 20.0 | avg MV 2.78, cheap draw/ramp Elvish Mystic, Llanowar Elves, Kinnan, Bonder Prodigy, Shang-Chi, Master of Kung Fu
 tapped: pro 0 | ours 0 | limit 3
-  need color U: 12 (Quantum Riddler (3UU)) | pro 15 | ours 15
-  need color G: 18 (Nature's Rhythm (XGG)) | pro 24 | ours 24
+  need color U: 12 (Quantum Riddler (3UU)) | pro 15 | ours 12
+  need color G: 15 (Enduring Vitality (1GG)) | pro 24 | ours 24
   need untapped G: 12 (Elvish Mystic (G)) | pro 20 | ours 20
   need either B/G: 18 (Fiend Artisan (B/GB/G)) | pro 20 | ours 20
   pro lands: 2 Forest, 4 Breeding Pool, 1 Hushwood Verge, 4 Yavimaya Coast, 4 Botanical Sanctum, 2 Boseiju, Who Endures, 3 Nykthos, Shrine to Nyx
-  ours (blind):    4 Gloomlake Verge, 4 Hushwood Verge, 4 Wastewood Verge, 4 Willowrush Verge, 3 Floodfarm Verge, 1 Boseiju, Who Endures, 1 Nykthos, Shrine to Nyx
-  ours (archetype): 4 Botanical Sanctum, 4 Breeding Pool, 4 Yavimaya Coast, 3 Hushwood Verge, 3 Nykthos, Shrine to Nyx, 2 Boseiju, Who Endures  [overlap with pro 90%, blind 15%]
+  ours (blind):    4 Gloomlake Verge, 4 Hushwood Verge, 4 Wastewood Verge, 4 Willowrush Verge, 3 Floodfarm Verge, 1 Boseiju, Who Endures, 1 Botanical Sanctum
+  ours (archetype): 4 Botanical Sanctum, 4 Breeding Pool, 4 Hushwood Verge, 4 Yavimaya Coast, 2 Boseiju, Who Endures, 2 Forest  [overlap with pro 85%, blind 15%]
   notes: Mana creatures (Elvish Mystic, Llanowar Elves) count as half a source for spells costing 2 or more. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
-  1-of exceptions: Atraxa, Grand Unifier (3GWUB): 7 W sources; Atraxa, Grand Unifier (3GWUB): 7 B sources; Atraxa, Grand Unifier (3GWUB): 16 G/W/U/B sources; Kinnan, Bonder Prodigy (GU): 19 G/U sources
+  1-of exceptions: Keen-Eyed Curator (GG): 18 G sources; Atraxa, Grand Unifier (3GWUB): 7 W sources; Atraxa, Grand Unifier (3GWUB): 7 B sources; Atraxa, Grand Unifier (3GWUB): 16 G/W/U/B sources; Kinnan, Bonder Prodigy (GU): 19 G/U sources; The Unbeatable Squirrel Girl (1GGG): 17 G sources
 
 ### Rona Combo (pioneer, 4th, 2026-09-19) — archetype match 65%
 lands: pro 21 | ours(arch) 22 [archetype -1] | formula 16 → recommend 16 | archetype avg 23.0 | avg MV 1.49, cheap draw/ramp Gran-Gran, Mox Amber, Boomerang Basics, Sewer-veillance Cam, Thundertrap Trainer, Rona, Herald of Invasion // Rona, Tolarian Obliterator
@@ -303,8 +303,8 @@ tapped: pro 0 | ours 0 | limit 3
   need color U: 13 (Gran-Gran (U)) | pro 21 | ours 22
   need untapped U: 13 (Gran-Gran (U)) | pro 21 | ours 22
   pro lands: 5 Island, 4 Watery Grave, 4 Gloomlake Verge, 4 Darkslick Shores, 4 Clearwater Pathway // Murkwater Pathway
-  ours (blind):    4 Gloomlake Verge, 12 Island
-  ours (archetype): 4 Clearwater Pathway // Murkwater Pathway, 4 Darkslick Shores, 4 Gloomlake Verge, 4 Watery Grave, 6 Island  [overlap with pro 100%, blind 43%]
+  ours (blind):    16 Island
+  ours (archetype): 22 Island  [overlap with pro 24%, blind 24%]
   consider: Otawara, Soaring City 29%
   notes: Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
   1-of exceptions: Thassa's Oracle (UU): 19 U sources
@@ -339,20 +339,19 @@ tapped: pro 2.5 | ours 0 | limit 3
   ours (blind):    1 Takenuma, Abandoned Mire, 19 Swamp
   ours (archetype): 1 Takenuma, Abandoned Mire, 19 Swamp  [overlap with pro 84%, blind 84%]
   notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
-  1-of exceptions: Agadeem's Awakening (XBBB): 20 B sources
 
 ### W-U-B-R-G Enigmatic Incarnation (pioneer, 5th, 2026-10-02) — archetype match 100%
-lands: pro 25 | ours(arch) 25 [archetype] (+0.4 MDFC) | formula 25 → recommend 25 | archetype avg 25.0 | avg MV 3.41, cheap draw/ramp Up the Beanstalk
+lands: pro 25 | ours(arch) 25 [archetype] (+0.4 MDFC) | formula 25.1 → recommend 25 | archetype avg 25.0 | avg MV 3.47, cheap draw/ramp Up the Beanstalk
 tapped: pro 10 | ours 10 | limit 6
-  need color W: 14 (Erode (W)) | pro 16 | ours 16
-  need color U: 11 (Enigmatic Incarnation (2GU)) | pro 9.8 | ours 11.8
+  need color W: 14 (Erode (W)) | pro 16 | ours 17
+  need color U: 11 (Enigmatic Incarnation (2GU)) | pro 9.8 | ours 10.8
   need color R: 12 (Fable of the Mirror-Breaker (2R)) | pro 11 | ours 12
   need color G: 15 (Overlord of the Hauntwoods (3GG)) | pro 17 | ours 16
-  need either G/U: 17 (Enigmatic Incarnation (2GU)) | pro 21.8 | ours 22.8
+  need either G/U: 17 (Enigmatic Incarnation (2GU)) | pro 21.8 | ours 21.8
   pro lands: 1 Forest, 1 Plains, 4 Ketria Triome, 3 Temple Garden, 1 Zagoth Triome, 1 Hushwood Verge, 1 Raugrin Triome, 3 Sacred Foundry, 4 Sunpetal Grove, 1 Raffine's Tower, 1 Stomping Ground, 2 Hallowed Fountain, 2 Ziatora's Proving Ground
   ours (blind):    4 Floodfarm Verge, 4 Hushwood Verge, 4 Thornspire Verge, 3 Jetmir's Garden, 3 Willowrush Verge, 2 Raugrin Triome, 2 Riverpyre Verge, 2 Sunbillow Verge, 1 Spara's Headquarters
-  ours (archetype): 4 Ketria Triome, 4 Sunpetal Grove, 3 Hallowed Fountain, 3 Sacred Foundry, 3 Temple Garden, 2 Ziatora's Proving Ground, 1 Hushwood Verge, 1 Raffine's Tower, 1 Raugrin Triome, 1 Riverpyre Verge, 1 Stomping Ground, 1 Zagoth Triome  [overlap with pro 92%, blind 8%]
-  notes: Domain: lands with basic land types (triomes, shocks) get extra weight.
+  ours (archetype): 4 Ketria Triome, 4 Sacred Foundry, 4 Sunpetal Grove, 3 Hallowed Fountain, 3 Temple Garden, 2 Ziatora's Proving Ground, 1 Hushwood Verge, 1 Raffine's Tower, 1 Raugrin Triome, 1 Stomping Ground, 1 Zagoth Triome  [overlap with pro 92%, blind 8%]
+  notes: Domain: lands with basic land types (triomes, shocks) get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
   1-of exceptions: Glasspool Mimic (2U): 12 U sources; Angel of Serenity (4WWW): 16 W sources; Pinnacle Starcage (1WW): 18 W sources; Summon: Leviathan (4UU): 13 U sources; Skyclave Apparition (1WW): 18 W sources; Atraxa, Grand Unifier (3GWUB): 9 U sources
 
 ### W-U-B-R Quintorius Combo (pioneer, 6th, 2026-09-27) — archetype match 100%
@@ -389,16 +388,16 @@ tapped: pro 0 | ours 0 | limit 3
 
 ### Temur (pioneer, 7th, 2026-10-02) — archetype match 70%
 lands: pro 21 | ours(arch) 21 [archetype -0.4] (+0.8 MDFC) | formula 24.3 → recommend 24 | archetype avg 21.5 | avg MV 3.08, cheap draw/ramp Sylvan Scrying
-tapped: pro 10.5 | ours 8 | limit 4
-  need color U: 13 (Pore Over the Pages (3UU)) | pro 12 | ours 13
-  need color R: 11 (Wish (2R)) | pro 8 | ours 5
-  need color G: 13 (Arboreal Grazer (G)) | pro 14.6 | ours 18.6
-  need untapped G: 13 (Arboreal Grazer (G)) | pro 5 | ours 9
-  need either R/G: 13 (Vibrance (3R/GR/G)) | pro 15.6 | ours 18.6
-  need either G/U: 13 (Wistfulness (3G/UG/U)) | pro 16.6 | ours 18.6
+tapped: pro 10.5 | ours 7 | limit 4
+  need color U: 13 (Pore Over the Pages (3UU)) | pro 12 | ours 14
+  need color R: 11 (Wish (2R)) | pro 8 | ours 7
+  need color G: 13 (Arboreal Grazer (G)) | pro 14.6 | ours 15.6
+  need untapped G: 13 (Arboreal Grazer (G)) | pro 5 | ours 8
+  need either R/G: 13 (Vibrance (3R/GR/G)) | pro 15.6 | ours 15.6
+  need either G/U: 13 (Wistfulness (3G/UG/U)) | pro 16.6 | ours 17.6
   pro lands: 1 Forest, 1 Mirrex, 4 Lotus Field, 2 Breeding Pool, 1 Echoing Deeps, 1 Ketria Triome, 1 Port of Karfell, 1 Meditation Pools, 1 Mystic Sanctuary, 4 Thespian's Stage, 1 Restless Vinestalk, 1 Surtland Frostpyre, 1 Bristling Backwoods, 1 Boseiju, Who Endures
   ours (blind):    4 Fabled Passage, 4 Mirrex, 4 Riverpyre Verge, 4 Thornspire Verge, 4 Willowrush Verge, 1 Boseiju, Who Endures, 1 Forest, 1 Island, 1 Mountain
-  ours (archetype): 4 Lotus Field, 4 Thespian's Stage, 4 Zagoth Triome, 2 Blooming Marsh, 2 Boseiju, Who Endures, 2 Botanical Sanctum, 2 Breeding Pool, 1 Starting Town  [overlap with pro 52%, blind 14%]
+  ours (archetype): 4 Lotus Field, 4 Thespian's Stage, 2 Boseiju, Who Endures, 2 Botanical Sanctum, 2 Breeding Pool, 1 Echoing Deeps, 1 Ketria Triome, 1 Meditation Pools, 1 Mirrex, 1 Otawara, Soaring City, 1 Port of Karfell, 1 Starting Town  [overlap with pro 76%, blind 14%]
   notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
 ### Boros Convoke (pioneer, 8th, 2026-10-15) — archetype match 100%
