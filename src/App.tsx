@@ -160,7 +160,7 @@ function Footer() {
   return (
     <footer className="foot">
       <div className="wrap foot-inner">
-        <div className="foot-top"><div className="foot-brand"><Wordmark /><Slogan /></div><div className="foot-links"><SupportButton /><ReportIssueButton /></div></div>
+        <div className="foot-top"><div className="foot-brand"><Wordmark /><Slogan /></div><div className="foot-links"><a className="link-btn foot-report" href="https://x.com/the75gg" target="_blank" rel="noopener noreferrer"><Icon name="xlogo" size={14} />Follow on X</a><SupportButton /><ReportIssueButton /></div></div>
         <div className="foot-legal"><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/copyright">Copyright</Link><a href="mailto:legal@the75.gg">Contact</a></div>
         <div className="muted">Card data and images from <a href="https://scryfall.com" target="_blank" rel="noopener noreferrer">Scryfall</a>, prices from TCGplayer via Scryfall, tournament results from MTGO, Melee and TopDeck.gg. Portions of the75 are unofficial Fan Content permitted under the Wizards of the Coast Fan Content Policy. The literal and graphical information presented on this site about Magic: The Gathering, including card images and mana symbols, is copyright Wizards of the Coast, LLC. the75 is not produced by or endorsed by Wizards of the Coast.</div>
       </div>
