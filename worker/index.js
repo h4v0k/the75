@@ -3,6 +3,7 @@
 import { MIGRATIONS } from './schema.js';
 import { confirmEmail, mailOn, passwordChangedEmail, resetEmail, sendMail, validEmail } from './mail.js';
 import { ImportError, fetchDeck, listUserDecks, parseLink } from './importers.js';
+import { locatorApi } from './locator.js';
 import { AT, UP, b64urlDecode, b64urlEncode, cborDecode, checkClientData, coseToJwk, parseAuthData, rpIdHashOk, verifyAssertion } from './webauthn.js';
 
 const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'];
@@ -549,6 +550,12 @@ async function api(req, env, ctx, url) {
   const net = ipBucket(ip); // for sign-in limits: the address's /64 on IPv6
   let r;
 
+  // Toolbox → Event locator (worker/locator.js): RCQs and Store Championships near a place, from Wizards' locator.
+  if ((p === '/api/locator/events' || p === '/api/locator/schema') && m === 'GET') {
+    await limit(env, `locator:${net}`, 60, 600);
+    const r = await locatorApi(url);
+    return json(r.body, r.status, r.status === 200 && p === '/api/locator/events' ? { 'Cache-Control': 'private, max-age=300' } : {});
+  }
   if (p === '/api/auth/config' && m === 'GET') return json({ google: googleOn(env), email: mailOn(env) });
   if (p === '/api/auth/me' && m === 'GET') return json({ user: selfUser(user) });
   if (p === '/api/auth/google' && m === 'GET') return googleStart(req, env, url);

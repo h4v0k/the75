@@ -94,3 +94,13 @@ export const importProfile = async (site: string, user: string) => (await call<{
 export const importSources = async () => (await call<{ sources: Record<string, string> }>('GET', '/import/sources')).sources;
 export const importSave = async (decks: DeckWrite[]) => (await call<{ ids: string[] }>('POST', '/import/save', { decks })).ids;
 export const importConfig = () => call<{ moxfield: boolean }>('GET', '/import/config');
+
+/* toolbox: event locator (RCQs and Store Championships from Wizards' locator) */
+export type LocatorEvent = {
+  id: string; kind: 'rcq' | 'sc'; name: string; start: string | null; tz: string | null; store: string; storeSite: string; phone: string;
+  address: string; lat: number | null; lng: number | null; miles: number | null; format: string;
+  fee: { amount: number; currency: string } | null; capacity: number | null; online: boolean; url: string;
+};
+export const locatorEvents = (q: string, miles: number, types: string[], days: number) =>
+  call<{ place: { name: string; lat: number; lng: number }; miles: number; days: number; events: LocatorEvent[] }>('GET',
+    `/locator/events?q=${encodeURIComponent(q)}&miles=${miles}&types=${types.join(',')}&days=${days}`);

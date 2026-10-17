@@ -1,0 +1,36 @@
+/* Toolbox → Event locator */
+.loc { max-width: 760px; }
+.loc * { min-width: 0; overflow-wrap: anywhere; }
+.loc-lede { margin: -4px 0 16px; }
+.loc-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
+.loc-search .field input { width: 100%; font-size: 16px; min-height: 42px; }
+.loc-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.loc-buttons .btn { white-space: normal; }
+.loc-filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-top: 14px; }
+.loc-filters .segmented button { min-height: 34px; padding: 0 14px; font-size: 13px; }
+.loc-types { display: flex; flex-wrap: wrap; gap: 6px; }
+.loc-types .chip { min-height: 34px; height: auto; padding: 4px 12px; font-size: 13px; }
+.chip.off { border-color: var(--line2); background: var(--panel2); color: var(--muted); }
+.loc-days { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.loc-days select { min-height: 34px; }
+.loc-note { display: flex; gap: 8px; align-items: flex-start; border-radius: var(--radius-sm); padding: 10px 12px; margin: 0 0 14px; line-height: 1.45; }
+.loc-note .icon { flex: none; margin-top: 3px; }
+.loc-note.bad { background: var(--bad-soft); }
+.loc-summary { margin: 4px 0 10px; }
+.loc-summary p { margin: 0 0 8px; }
+.loc-day h2 { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 20px 0 8px; }
+.loc-event { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; }
+.loc-event.k-sc { border-left-color: var(--warn); }
+.loc-event h3 { font-size: 16px; margin: 6px 0 4px; line-height: 1.3; }
+.loc-event p { margin: 2px 0; line-height: 1.4; }
+.loc-event-top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; font-weight: 700; }
+.loc-kind { color: var(--accent); }
+.k-sc .loc-kind { color: var(--warn); }
+.loc-format { background: var(--panel2); border: 1px solid var(--line2); border-radius: 99px; padding: 1px 8px; font-weight: 600; }
+.loc-miles { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.loc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 14px; }
+.loc-store { font-weight: 600; }
+.loc-address { font-size: 13px; }
+.loc-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.loc-actions .btn { min-height: 34px; white-space: normal; }
+.loc-small { font-size: 13px; line-height: 1.45; margin-top: 16px; }
