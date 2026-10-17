@@ -1,9 +1,8 @@
-# Manual: screenshot the Mana panel on a deployed site (push to the mana-e2e branch; results go to mana-data).
+# Manual: end-to-end check of the deck page's Mana panel on a local build (no production services touched).
+# Push to the mana-e2e branch; screenshots and the panel text go to the mana-data branch.
 name: Mana panel check
 on:
   workflow_dispatch:
-    inputs:
-      url: { description: 'Site to test', default: 'https://mana-preview-the75.mpr0317.workers.dev' }
   push:
     branches: [mana-e2e]
 permissions:
@@ -15,8 +14,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm install --no-audit --no-fund --omit=optional playwright@1 && npx playwright install --with-deps chromium
-      - run: node scripts/mana-e2e.mjs "${{ github.event.inputs.url || 'https://mana-preview-the75.mpr0317.workers.dev' }}"
+      - run: npm install --no-audit --no-fund
+      - run: npm install --no-save --no-audit --no-fund playwright@1 && npx playwright install --with-deps chromium
+      - run: node scripts/cards.mjs && node build.mjs
+      - run: node scripts/mana-e2e.mjs
       - name: Commit to mana-data
         if: always()
         run: |
