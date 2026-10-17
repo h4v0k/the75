@@ -84,7 +84,7 @@ bar 76.8% / 82.4%
 	≥99.6% ±0.0
 80.6% if they die
 	45.5% ±0.3
-52.4% on the draw
+52.2% on the draw
 
 4 Tyvar, Jubilant Brawler
 bar 76.8% / 82.4%
@@ -92,27 +92,27 @@ bar 76.8% / 82.4%
 71.4% if they die
 	≥96.4% ±0.1
 79.1% if they die
-	43.2% ±0.3
+	43.1% ±0.3
 49.8% on the draw
 
 4 Leyline of Abundance
 bar 55.6% / 65.5%
-	4	≥96.3% ±0.1
+	4	≥96.4% ±0.1
 47.3% if they die
-	≥98.4% ±0.1
+	≥98.5% ±0.1
 57.8% if they die
 	≥81.2% ±0.2
 88.1% on the draw
 
 4 Nature's Rhythm
 bar 55.6% / 65.5%
-	4	≥96.3% ±0.1
+	4	≥96.4% ±0.1
 47.3% if they die
-	≥98.4% ±0.1
+	≥98.5% ±0.1
 57.8% if they die
 	≥81.2% ±0.2
 88.1% on the draw
-Working it out… 54 of 56
+Working it out… 55 of 56
 Recommended lands
 Copy list
 3
@@ -169,6 +169,6 @@ Turn-one targets come from one-drop creatures and permanents, and only lands tha
 How this is worked out
 
 This is a recommendation only. Your deck isn't changed.
-  phone: something in the panel runs off the screen
-  bigtext: something in the panel runs off the screen
+  phone: runs off the screen (390): div.mana w=419 r=437 | section.mana-head w=419 r=437 | div.mana-big w=387 r=421 | p.mana-sub w=387 r=421 | p.muted.small w=387 r=421 | section.mana-opts w=419 r=437
+  bigtext: runs off the screen (260): div.mana w=320 r=338 | section.mana-head w=320 r=338 | div.mana-big w=288 r=322 | p.mana-sub w=288 r=322 | p.muted.small w=288 r=322 | section.mana-opts w=320 r=338
   tools: FAILED locator.click: Timeout 30000ms exceeded.
