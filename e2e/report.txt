@@ -1,0 +1,2 @@
+GET /api/decks -> 404
+public decks: 0; testing 
