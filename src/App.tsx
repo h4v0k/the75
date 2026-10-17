@@ -12,6 +12,9 @@ import { Browse } from './pages/Browse';
 
 // Pages most visitors never open are split into their own chunks.
 const DeckPage = lazy(() => import('./pages/Deck').then(m => ({ default: m.DeckPage })));
+const PrivacyPage = lazy(() => import('./pages/Legal').then(m => ({ default: m.PrivacyPage })));
+const TermsPage = lazy(() => import('./pages/Legal').then(m => ({ default: m.TermsPage })));
+const CopyrightPage = lazy(() => import('./pages/Legal').then(m => ({ default: m.CopyrightPage })));
 const MyDecks = lazy(() => import('./pages/MyDecks').then(m => ({ default: m.MyDecks })));
 const CardsPage = lazy(() => import('./pages/Cards').then(m => ({ default: m.CardsPage })));
 const CardPage = lazy(() => import('./pages/Cards').then(m => ({ default: m.CardPage })));
@@ -72,6 +75,9 @@ const ROUTES: [string, (p: Record<string, string>) => ReactElement][] = [
   ['/login', () => <LoginPage mode="signin" />],
   ['/signup', () => <LoginPage mode="signup" />],
   ['/settings', () => <SettingsPage />],
+  ['/privacy', () => <PrivacyPage />],
+  ['/terms', () => <TermsPage />],
+  ['/copyright', () => <CopyrightPage />],
   ['/forgot', () => <ForgotPage />],
   ['/reset', () => <ResetPage />],
   ['/verify-email', () => <VerifyEmailPage />],
@@ -155,6 +161,7 @@ function Footer() {
     <footer className="foot">
       <div className="wrap foot-inner">
         <div className="foot-top"><div className="foot-brand"><Wordmark /><Slogan /></div><div className="foot-links"><SupportButton /><ReportIssueButton /></div></div>
+        <div className="foot-legal"><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/copyright">Copyright</Link><a href="mailto:legal@the75.gg">Contact</a></div>
         <div className="muted">Card data and images from <a href="https://scryfall.com" target="_blank" rel="noopener noreferrer">Scryfall</a>, prices from TCGplayer via Scryfall, tournament results from MTGO, Melee and TopDeck.gg. Portions of the75 are unofficial Fan Content permitted under the Wizards of the Coast Fan Content Policy. The literal and graphical information presented on this site about Magic: The Gathering, including card images and mana symbols, is copyright Wizards of the Coast, LLC. the75 is not produced by or endorsed by Wizards of the Coast.</div>
       </div>
     </footer>

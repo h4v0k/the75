@@ -64,3 +64,11 @@
 .px-check { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .px-check span:first-of-type { overflow-wrap: anywhere; }
 .px-qty { display: inline-flex; align-items: center; gap: 6px; }
+
+.legal { max-width: 760px; line-height: 1.6; }
+.legal h2 { margin-top: 28px; font-size: 19px; }
+.legal h3 { margin-top: 18px; font-size: 15px; }
+.legal li { margin: 4px 0; }
+.legal-nav { margin: 4px 0 18px; }
+.foot-legal { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 6px 0; font-size: 13px; }
+.auth-legal { margin-top: 12px; }

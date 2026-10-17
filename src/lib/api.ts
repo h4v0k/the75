@@ -31,6 +31,7 @@ export const me = async () => (await call<{ user: User | null }>('GET', '/auth/m
 export const signup = async (email: string, username: string, password: string) => (await call<{ user: User }>('POST', '/auth/signup', { email, username, password })).user;
 export const login = async (login: string, password: string) => (await call<{ user: User }>('POST', '/auth/login', { login, password })).user;
 export const logout = () => call('POST', '/auth/logout', {});
+export const logoutEverywhere = () => call('DELETE', '/me/sessions', {});
 export const googleUrl = (next = location.pathname) => `/api/auth/google?next=${encodeURIComponent(next)}`;
 export const updateMe = async (patch: Partial<Pick<User, 'username' | 'bio' | 'avatar' | 'hide_spicy'>> & { reg?: Partial<RegInfo> }) => (await call<{ user: User }>('PATCH', '/me', patch)).user;
 export const changePassword = (current: string, password: string) => call<{ ok: true; passkeys?: number }>('POST', '/me/password', { current, password });

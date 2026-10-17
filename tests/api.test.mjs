@@ -116,13 +116,9 @@ await t('views count once per visitor', async () => {
   assert.equal((await anon('GET', `/api/decks/${deck.id}`)).data.view_count, 1);
 });
 let comment;
-await t('comments', async () => {
-  const r = await b('POST', `/api/decks/${deck.id}/comments`, { body: 'Nice list' });
-  assert.equal(r.status, 200); comment = r.data.comment;
-  assert.equal((await anon('GET', `/api/decks/${deck.id}/comments`)).data.comments[0].author.username, 'bobby');
-  assert.equal((await anon('GET', `/api/decks/${deck.id}`)).data.comment_count, 1);
-  // the deck owner may remove comments on their deck
-  assert.equal((await a('DELETE', `/api/comments/${comment.id}`, {})).status, 200);
+await t('comments are turned off: none can be added and none are listed', async () => {
+  assert.equal((await b('POST', `/api/decks/${deck.id}/comments`, { body: 'Nice list' })).status, 410);
+  assert.deepEqual((await anon('GET', `/api/decks/${deck.id}/comments`)).data.comments, []);
   assert.equal((await anon('GET', `/api/decks/${deck.id}`)).data.comment_count, 0);
 });
 await t('login, wrong password, logout', async () => {
@@ -786,5 +782,33 @@ await t('the spicy-card setting saves', async () => {
   await c('POST', '/api/auth/signup', { email: 'sp@x.com', username: 'spicy', password: 'longenough' });
   assert.equal((await c('GET', '/api/auth/me')).data.user.hide_spicy, false);
   assert.equal((await c('PATCH', '/api/me', { hide_spicy: true })).data.user.hide_spicy, true);
+});
+await t('download my data, sign out everywhere, and deletion leaves nothing behind', async () => {
+  const c = client('6.2.1.1'), c2 = client('6.2.1.2'), d = client('6.2.1.3');
+  await c('POST', '/api/auth/signup', { email: 'gdpr@x.com', username: 'gdpr', password: 'longenough' });
+  await c2('POST', '/api/auth/login', { login: 'gdpr', password: 'longenough' });
+  await d('POST', '/api/auth/signup', { email: 'other@x.com', username: 'other', password: 'longenough' });
+  const deck = (await c('POST', '/api/decks', { name: 'Mine', format: 'modern', is_public: false })).data;
+  await c('PATCH', '/api/me', { reg: { first: 'Pat', last: 'Doe' } });
+  await c('POST', `/api/decks/${deck.id}/matches`, { opponent: 'Boros', gw: 2, gl: 0 });
+  await c('POST', '/api/users/other/follow', {});
+  await d('POST', '/api/users/gdpr/follow', {});
+  await c('POST', '/api/reports', { message: 'Something broke on export' });
+  const ex = await c('GET', '/api/me/export');
+  assert.equal(ex.status, 200); assert.match(ex.headers.get('Content-Disposition'), /attachment/);
+  assert.equal(ex.data.account.email, 'gdpr@x.com'); assert.equal(ex.data.account.registration_sheet.first_name, 'Pat');
+  assert.ok(!JSON.stringify(ex.data).includes('pbkdf2') && !('pw_hash' in ex.data.account));
+  assert.equal(ex.data.decks[0].name, 'Mine'); assert.equal(ex.data.match_log.length, 1); assert.deepEqual(ex.data.following.map(f => f.username), ['other']); assert.equal(ex.data.followers, 1);
+  assert.equal(ex.data.reports_sent.length, 1);
+  assert.equal((await d('GET', '/api/me/export')).data.decks.length, 0);
+  // Sign out everywhere ends the other device's session too.
+  assert.equal((await c('DELETE', '/api/me/sessions', {})).status, 200);
+  assert.equal((await c2('GET', '/api/auth/me')).data.user, null);
+  await c('POST', '/api/auth/login', { login: 'gdpr', password: 'longenough' });
+  const uid = env.DB._db.prepare("SELECT id FROM users WHERE username = 'gdpr'").get().id;
+  assert.equal((await c('DELETE', '/api/me', {})).status, 200);
+  const left = sql => env.DB._db.prepare(sql).get(uid).n;
+  for (const tbl of ['decks WHERE owner', 'matches WHERE user_id', 'follows WHERE follower', 'follows WHERE followee', 'sessions WHERE user_id', 'reports WHERE user_id']) assert.equal(left(`SELECT COUNT(*) AS n FROM ${tbl} = ?`), 0, tbl);
+  assert.equal(env.DB._db.prepare("SELECT COUNT(*) AS n FROM reports WHERE message = 'Something broke on export'").get().n, 1);
 });
 console.log(`\n${n} API checks passed`);
