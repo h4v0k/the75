@@ -25,8 +25,9 @@ export function sbGuidePdf(g: SbGuide, info: SbPdfInfo): { pdf: Uint8Array<Array
   const total = (l: ReturnType<typeof layout>) => l.rows.reduce((t, x) => t + x.h, 0);
   while (size > 6 && TOP + headH + total(L) > BOTTOM) { size -= 0.25; L = layout(g, size); }
   // Still too tall at 6pt: keep the rows that fit.
-  let used = TOP + headH, keep = 0;
-  for (const x of L.rows) { if (used + x.h > BOTTOM) break; used += x.h; keep++; }
+  const fit = (reserve: number) => { let used = TOP + headH + reserve, k = 0; for (const x of L.rows) { if (used + x.h > BOTTOM) break; used += x.h; k++; } return k; };
+  let keep = fit(0);
+  if (keep < L.rows.length) keep = fit(0.25); // room for the "didn't fit" line
 
   const pg = new Page();
   pg.fit(MARGIN, TOP + 0.22, 15, 'HB', info.deck || 'Sideboard guide', W - 1.8);
@@ -62,6 +63,7 @@ export function sbGuidePdf(g: SbGuide, info: SbPdfInfo): { pdf: Uint8Array<Array
     y += h;
     pg.line(MARGIN, y, 8.5 - MARGIN, y, 0.4);
   }
+  if (keep < L.rows.length) { pg.gray(0.35); pg.text(MARGIN, y + 0.18, 7, 'H', `${L.rows.length - keep} more matchup${L.rows.length - keep === 1 ? '' : 's'} didn't fit on this page.`); pg.gray(0); }
   // Vertical rules.
   const top = TOP + headH - 0.32 + (g.note ? 0 : 0);
   for (const x of [xPlay, xDraw]) pg.line(x - 0.02, top, x - 0.02, y, 0.6);

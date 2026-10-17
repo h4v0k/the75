@@ -367,7 +367,7 @@ export function DeckPage({ id }: { id: string }) {
         <div className="deck-main">
           {tab === 'deck' && (
             <>
-              {isOwner && illegal.length > 0 && (
+              {illegal.length > 0 && (
                 <div className="notice bad" role="status"><Icon name="warn" size={16} /> {illegal.length === 1 ? `${illegal[0]} isn’t` : `${illegal.slice(0, 4).join(', ')}${illegal.length > 4 ? ` and ${illegal.length - 4} more` : ''} aren’t`} legal in {FORMAT_LABEL[row.format]} anymore (banned or rotated out).</div>
               )}
               {spicyNames.size > 0 && <p className="muted small spicy-legend">🌶 Spicy: {spicyNames.size} card{spicyNames.size === 1 ? '' : 's'} few recent {arch?.name} lists play. <Link to="/settings">Turn off</Link></p>}

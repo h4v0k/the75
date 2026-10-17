@@ -939,10 +939,10 @@ async function api(req, env, ctx, url) {
       return json({ matches: rows.results });
     }
     if (m === 'POST') {
+      const row = matchRow(await readBody(req));
       await limit(env, `match:${u.id}`, 300, 3600);
       const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM matches WHERE deck_id = ?').bind(id).first();
       if (n >= 2000) fail(409, 'This deck’s match log is full');
-      const row = matchRow(await readBody(req));
       const mid = randomId(10);
       await env.DB.prepare('INSERT INTO matches (id, deck_id, user_id, played_on, event, opponent, start, gw, gl, gd, result, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .bind(mid, id, u.id, row.played_on, row.event, row.opponent, row.start, row.gw, row.gl, row.gd, row.result, row.notes).run();
@@ -953,6 +953,7 @@ async function api(req, env, ctx, url) {
     const u = need();
     const row = await env.DB.prepare('SELECT user_id FROM matches WHERE id = ?').bind(r[1]).first();
     if (!row || row.user_id !== u.id) fail(404, 'Match not found');
+    await limit(env, `match-edit:${u.id}`, 600, 3600);
     if (m === 'DELETE') { await env.DB.prepare('DELETE FROM matches WHERE id = ?').bind(r[1]).run(); return json({ ok: true }); }
     const x = matchRow(await readBody(req));
     await env.DB.prepare('UPDATE matches SET played_on = ?, event = ?, opponent = ?, start = ?, gw = ?, gl = ?, gd = ?, result = ?, notes = ? WHERE id = ?')
