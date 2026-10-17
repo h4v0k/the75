@@ -1,0 +1,4 @@
+## pioneer: 80 cards in 8 decks | Karsten verdict agrees with the new odds 88.8% | Karsten pass but new fail 8, Karsten fail but new pass 1 | answered exactly 93, sampled 67 | avg 1.91s per question | mana creatures add 5.5 pts on curve (10 cards), cast a turn early 12.2% (8 cards)
+referee null T4: sampled 48.49±0.35 vs exact 48.46 (z 0.08, 2s)
+referee null T6: sampled 11.97±0.23 vs exact 13.24 (z -5.51, 8s)
+referee null T3: sampled 84.56±0.26 vs exact 84.84 (z -1.10, 1s)
