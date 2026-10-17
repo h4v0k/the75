@@ -9,3 +9,7 @@ export { classifyLand } from '../src/lib/lands';
 export { castChance, sourcesNeeded, analyzeMana, parseCost, effectiveCost, archetypeSimilarity, landPrior } from '../src/lib/mana';
 export { makeModel } from '../src/lib/castsim';
 export { landCard, spellCard, landDropChance, costOf } from '../src/lib/castodds';
+export { seeChance } from '../src/lib/drawodds';
+export { sbGuidePdf } from '../src/lib/sbpdf';
+export { proxyPdf, jpegSize } from '../src/lib/proxypdf';
+export { spicyCards } from '../src/lib/archmatch';

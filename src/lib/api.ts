@@ -1,5 +1,5 @@
 // Calls to the site's own API (worker/index.js).
-import type { Comment, DeckEntry, DeckRow, Format, Passkey, RegInfo, User } from './types';
+import type { Comment, DeckEntry, DeckRow, Format, Match, Passkey, RegInfo, User } from './types';
 import type { AssertionJSON, CreationOptionsJSON, RegistrationJSON, RequestOptionsJSON } from './webauthn';
 
 /** `body` is the parsed JSON of an error response (e.g. {conflict: true, updated_at} on a 409). */
@@ -32,7 +32,7 @@ export const signup = async (email: string, username: string, password: string) 
 export const login = async (login: string, password: string) => (await call<{ user: User }>('POST', '/auth/login', { login, password })).user;
 export const logout = () => call('POST', '/auth/logout', {});
 export const googleUrl = (next = location.pathname) => `/api/auth/google?next=${encodeURIComponent(next)}`;
-export const updateMe = async (patch: Partial<Pick<User, 'username' | 'bio' | 'avatar'>> & { reg?: Partial<RegInfo> }) => (await call<{ user: User }>('PATCH', '/me', patch)).user;
+export const updateMe = async (patch: Partial<Pick<User, 'username' | 'bio' | 'avatar' | 'hide_spicy'>> & { reg?: Partial<RegInfo> }) => (await call<{ user: User }>('PATCH', '/me', patch)).user;
 export const changePassword = (current: string, password: string) => call<{ ok: true; passkeys?: number }>('POST', '/me/password', { current, password });
 export const deleteAccount = () => call('DELETE', '/me', {});
 /* passkeys: options come from the Worker, the browser signs, the Worker checks. Options are fetched separately so
@@ -46,10 +46,11 @@ export const passkeyRegVerify = async (cred: RegistrationJSON, name: string) => 
 export const passkeys = async () => (await call<{ passkeys: Passkey[] }>('GET', '/passkeys')).passkeys;
 export const renamePasskey = (id: string, name: string) => call('PATCH', `/passkeys/${id}`, { name });
 export const deletePasskey = (id: string) => call('DELETE', `/passkeys/${id}`, {});
-export const profile = (name: string) => call<{ user: User; stats: { decks: number; likes: number } }>('GET', `/users/${encodeURIComponent(name)}`);
+export const profile = (name: string) => call<{ user: User; stats: { decks: number; likes: number; followers?: number; following?: number }; is_following?: boolean }>('GET', `/users/${encodeURIComponent(name)}`);
+export const follow = (name: string, on: boolean) => call(on ? 'POST' : 'DELETE', `/users/${encodeURIComponent(name)}/follow`, {});
 
 /* decks */
-export type DeckQuery = { format?: Format | ''; sort?: 'updated' | 'likes' | 'views' | 'new'; q?: string; card?: string; owner?: string; featured?: boolean; mine?: boolean; page?: number; per?: number; complete?: boolean };
+export type DeckQuery = { format?: Format | ''; sort?: 'updated' | 'likes' | 'views' | 'new'; q?: string; card?: string; owner?: string; featured?: boolean; mine?: boolean; following?: boolean; page?: number; per?: number; complete?: boolean };
 export function listDecks(o: DeckQuery = {}) {
   const p = new URLSearchParams();
   if (o.format) p.set('format', o.format);
@@ -59,12 +60,13 @@ export function listDecks(o: DeckQuery = {}) {
   if (o.owner) p.set('owner', o.owner);
   if (o.featured) p.set('featured', '1');
   if (o.mine) p.set('mine', '1');
+  if (o.following) p.set('following', '1');
   if (o.page) p.set('page', String(o.page));
   if (o.per) p.set('per', String(o.per));
   if (o.complete === false) p.set('complete', '0');
   return call<{ decks: DeckRow[]; more: boolean }>('GET', `/decks?${p}`);
 }
-export type DeckWrite = Partial<Pick<DeckRow, 'name' | 'format' | 'description' | 'primer' | 'is_public' | 'cover' | 'colors' | 'price' | 'archetype' | 'source'>> & { cards?: DeckEntry[] };
+export type DeckWrite = Partial<Pick<DeckRow, 'name' | 'format' | 'description' | 'primer' | 'is_public' | 'cover' | 'colors' | 'price' | 'archetype' | 'source' | 'sbguide'>> & { cards?: DeckEntry[] };
 export const getDeck = (id: string) => call<DeckRow>('GET', `/decks/${id}`);
 export const createDeck = (d: DeckWrite) => call<DeckRow>('POST', '/decks', d);
 // keepalive lets the last save finish even if the tab is closing (requests up to 64 KB).
@@ -104,3 +106,10 @@ export type LocatorEvent = {
 export const locatorEvents = (q: string, miles: number, types: string[], days: number) =>
   call<{ place: { name: string; lat: number; lng: number }; miles: number; days: number; events: LocatorEvent[] }>('GET',
     `/locator/events?q=${encodeURIComponent(q)}&miles=${miles}&types=${types.join(',')}&days=${days}`);
+
+/* match log */
+export type MatchWrite = Partial<Omit<Match, 'id' | 'result' | 'created_at'>>;
+export const listMatches = async (deckId: string) => (await call<{ matches: Match[] }>('GET', `/decks/${deckId}/matches`)).matches;
+export const addMatch = async (deckId: string, m: MatchWrite) => (await call<{ match: Match }>('POST', `/decks/${deckId}/matches`, m)).match;
+export const updateMatch = async (id: string, m: MatchWrite) => (await call<{ match: Match }>('PATCH', `/matches/${id}`, m)).match;
+export const deleteMatch = (id: string) => call('DELETE', `/matches/${id}`, {});

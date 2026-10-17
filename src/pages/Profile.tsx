@@ -1,9 +1,9 @@
 // A player's public profile and their public decks.
 import { useEffect, useState } from 'react';
 import { DeckGrid } from '../components/DeckTile';
-import { Avatar, Empty, ErrorBox, Spinner, useAsync } from '../components/ui';
+import { Avatar, Empty, ErrorBox, Icon, Spinner, useAsync } from '../components/ui';
 import { Link } from '../router';
-import { useAuth } from '../state';
+import { toast, useAuth } from '../state';
 import * as api from '../lib/api';
 import { fmtDate } from '../lib/cards';
 import type { DeckRow } from '../lib/types';
@@ -19,6 +19,9 @@ export function ProfilePage({ username }: { username: string }) {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  const [followingNow, setFollowingNow] = useState(false);
+  const [followers, setFollowers] = useState(0);
+  useEffect(() => { if (p.data) { setFollowingNow(!!p.data.is_following); setFollowers(p.data.stats.followers || 0); } }, [p.data]);
 
   const load = async (pg: number) => {
     const res = await api.listDecks({ owner: username, complete: false, page: pg, per: PER });
@@ -45,6 +48,12 @@ export function ProfilePage({ username }: { username: string }) {
     return <div className="wrap page">{missing ? <Empty title="Player not found" icon="user"><p className="muted">There’s nobody called “{username}”.</p></Empty> : <ErrorBox error={p.error} onRetry={p.reload} />}</div>;
   }
   const u = p.data!.user, stats = p.data!.stats;
+  const toggleFollow = async () => {
+    if (!me) { location.assign(`/login?next=/users/${encodeURIComponent(username)}`); return; }
+    const on = !followingNow;
+    setFollowingNow(on); setFollowers(f => f + (on ? 1 : -1));
+    try { await api.follow(username, on); } catch (e: any) { setFollowingNow(!on); setFollowers(f => f + (on ? -1 : 1)); toast(e.message, 'bad'); }
+  };
   const name = u.username || username;
   const isMe = !!me && me.id === u.id;
   return (
@@ -56,11 +65,13 @@ export function ProfilePage({ username }: { username: string }) {
           <div className="profile-stats">
             <span><b>{stats.decks}</b> public deck{stats.decks === 1 ? '' : 's'}</span>
             <span><b>{stats.likes}</b> like{stats.likes === 1 ? '' : 's'}</span>
+            <span><b>{followers}</b> follower{followers === 1 ? '' : 's'}</span>
             <span className="muted">Member since {fmtDate(u.created_at, { month: 'short', year: 'numeric' })}</span>
           </div>
           {u.bio && <p className="profile-bio">{u.bio}</p>}
         </div>
-        {isMe && <div className="profile-actions"><Link to="/settings" className="btn">Edit profile</Link></div>}
+        {isMe ? <div className="profile-actions"><Link to="/settings" className="btn">Edit profile</Link></div>
+          : <div className="profile-actions"><button className={`btn ${followingNow ? '' : 'primary'}`} onClick={toggleFollow} aria-pressed={followingNow}><Icon name={followingNow ? 'check' : 'plus'} />{followingNow ? 'Following' : 'Follow'}</button></div>}
       </header>
 
       {loading ? <Spinner /> : error && !decks.length ? <ErrorBox error={error} onRetry={first} /> : decks.length ? (

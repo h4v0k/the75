@@ -117,7 +117,7 @@ const publicUser = u => u && ({ id: u.id, username: u.username, bio: u.bio, avat
 // selfUser needs passkey_count from the row; select users with this alongside.
 const PK_COUNT = '(SELECT COUNT(*) FROM passkeys pk WHERE pk.user_id = users.id) AS passkey_count';
 const selfUser = u => u && ({ ...publicUser(u), email: u.email, email_verified: !!u.email_verified, is_admin: !!u.is_admin, has_password: !!u.pw_hash, google: !!u.google_sub, passkeys: u.passkey_count || 0,
-  reg: { first: u.reg_first || '', last: u.reg_last || '', wizards: u.reg_wizards || '' } });
+  reg: { first: u.reg_first || '', last: u.reg_last || '', wizards: u.reg_wizards || '' }, hide_spicy: !!u.hide_spicy });
 
 async function currentUser(req, env) {
   const tok = cookies(req)[COOKIE];
@@ -208,8 +208,39 @@ const deckOut = (d, full = false) => d && ({
   like_count: d.like_count, view_count: d.view_count, comment_count: d.comment_count, featured: !!d.featured,
   archetype: d.archetype, created_at: d.created_at, updated_at: d.updated_at,
   owner_profile: d.owner_name ? { username: d.owner_name, avatar: d.owner_avatar || '' } : null,
-  ...(full ? { primer: d.primer, cards: JSON.parse(d.cards || '[]'), source: d.source } : {}),
+  ...(full ? { primer: d.primer, cards: JSON.parse(d.cards || '[]'), source: d.source, sbguide: d.sbguide ? JSON.parse(d.sbguide) : null } : {}),
 });
+
+/** One match for the log. The result follows the games unless it's an intentional draw (0-0-0 with result D). */
+function matchRow(b) {
+  const g = v => Math.max(0, Math.min(5, Math.floor(Number(v) || 0)));
+  const gw = g(b.gw), gl = g(b.gl), gd = g(b.gd);
+  const date = String(b.played_on || '');
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(400, 'Bad date');
+  const result = gw > gl ? 'W' : gl > gw ? 'L' : 'D';
+  return { played_on: date, event: str(b.event, 80, 'Event').trim(), opponent: str(b.opponent, 60, 'Opponent').trim(),
+    start: ['play', 'draw'].includes(b.start) ? b.start : '', gw, gl, gd, result, notes: str(b.notes, 500, 'Notes') };
+}
+
+/** A sideboard guide: rows (one per opposing archetype) with cards in and out on the play and on the draw. */
+function sbGuide(g) {
+  if (g === null || g === '') return '';
+  if (!g || typeof g !== 'object' || !Array.isArray(g.rows)) fail(400, 'Bad sideboard guide');
+  if (g.rows.length > 40) fail(400, 'Too many matchups in the sideboard guide');
+  const cards = list => (Array.isArray(list) ? list : []).slice(0, 30).map(e => {
+    if (!e || typeof e !== 'object') fail(400, 'Bad sideboard guide');
+    return { n: String(e.n || '').slice(0, 160), q: Math.max(1, Math.min(15, Math.floor(Number(e.q) || 1))) };
+  }).filter(e => e.n);
+  const side = x => ({ in: cards(x?.in), out: cards(x?.out) });
+  const rows = g.rows.map(r => {
+    if (!r || typeof r !== 'object') fail(400, 'Bad sideboard guide');
+    return { name: String(r.name || '').slice(0, 60), arch: Number.isFinite(+r.arch) && r.arch !== null && r.arch !== '' ? Math.floor(+r.arch) : null,
+      play: side(r.play), draw: side(r.draw), same: !!r.same, note: String(r.note || '').slice(0, 200) };
+  }).filter(r => r.name);
+  const text = JSON.stringify({ rows, note: String(g.note || '').slice(0, 300) });
+  if (text.length > 40000) fail(400, 'The sideboard guide is too long');
+  return text;
+}
 
 /** Checks and normalizes the fields a deck save may change. */
 function deckPatch(body) {
@@ -218,6 +249,7 @@ function deckPatch(body) {
   if ('format' in body) { if (!FORMATS.includes(body.format)) fail(400, 'Unknown format'); out.format = body.format; }
   if ('description' in body) out.description = str(body.description, 500, 'Description');
   if ('primer' in body) out.primer = str(body.primer, 20000, 'Primer');
+  if ('sbguide' in body) out.sbguide = sbGuide(body.sbguide);
   if ('is_public' in body) out.is_public = body.is_public ? 1 : 0;
   if ('cover' in body) { const c = str(body.cover, 64, 'Cover'); if (c && !/^[0-9a-f-]{36}$/.test(c)) fail(400, 'Bad cover'); out.cover = c; }
   if ('colors' in body) { const c = str(body.colors, 5, 'Colors'); if (!/^[WUBRG]*$/.test(c)) fail(400, 'Bad colors'); out.colors = c; }
@@ -252,6 +284,7 @@ async function listDecks(env, url, user) {
   const mine = q.get('mine') === '1';
   if (mine) { if (!user) fail(401, 'Sign in first'); where.push('d.owner = ?'); args.push(user.id); }
   else if (q.get('owner')) { where.push('u.username = ? AND d.is_public = 1'); args.push(q.get('owner')); }
+  else if (q.get('following') === '1') { if (!user) fail(401, 'Sign in first'); where.push('d.is_public = 1 AND d.owner IN (SELECT followee FROM follows WHERE follower = ?)'); args.push(user.id); }
   else where.push('d.is_public = 1');
   if (q.get('format') && FORMATS.includes(q.get('format'))) { where.push('d.format = ?'); args.push(q.get('format')); }
   if (q.get('q')) { where.push('(d.name LIKE ? OR d.archetype LIKE ?)'); const s = `%${q.get('q').slice(0, 60).replace(/[%_]/g, '')}%`; args.push(s, s); }
@@ -261,14 +294,15 @@ async function listDecks(env, url, user) {
   const order = { likes: 'd.like_count DESC, d.updated_at DESC, d.id DESC', views: 'd.view_count DESC, d.updated_at DESC, d.id DESC', new: 'd.created_at DESC, d.id DESC' }[q.get('sort')] || 'd.updated_at DESC, d.id DESC';
   const per = Math.min(60, Math.max(1, +q.get('per') || 24));
   const page = Math.max(0, +q.get('page') || 0);
-  const rows = await env.DB.prepare(`SELECT ${DECK_LIST_COLS} FROM decks d JOIN users u ON u.id = d.owner WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ? OFFSET ?`)
+  const rows = await env.DB.prepare(`SELECT ${DECK_LIST_COLS}${mine ? ', d.names' : ''} FROM decks d JOIN users u ON u.id = d.owner WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ? OFFSET ?`)
     .bind(...args, per + 1, page * per).all();
-  const list = rows.results.slice(0, per).map(d => deckOut(d));
+  // Your own decks also carry their card names, so My decks can flag cards that stopped being legal.
+  const list = rows.results.slice(0, per).map(d => mine ? { ...deckOut(d), names: d.names } : deckOut(d));
   return { decks: list, more: rows.results.length > per };
 }
 
 async function getDeck(env, id, user) {
-  const d = await env.DB.prepare(`SELECT ${DECK_LIST_COLS}, d.primer, d.cards, d.source FROM decks d JOIN users u ON u.id = d.owner WHERE d.id = ?`).bind(id).first();
+  const d = await env.DB.prepare(`SELECT ${DECK_LIST_COLS}, d.primer, d.cards, d.source, d.sbguide FROM decks d JOIN users u ON u.id = d.owner WHERE d.id = ?`).bind(id).first();
   if (!d || (!d.is_public && d.owner !== user?.id)) fail(404, 'Deck not found');
   const out = deckOut(d, true);
   if (user && user.id !== d.owner) out.liked = !!(await env.DB.prepare('SELECT 1 FROM likes WHERE user_id = ? AND deck_id = ?').bind(user.id, id).first());
@@ -680,6 +714,7 @@ async function api(req, env, ctx, url) {
       sets.push('username = ?'); args.push(name);
     }
     if ('bio' in b) { sets.push('bio = ?'); args.push(str(b.bio, 300, 'Bio')); }
+    if ('hide_spicy' in b) { sets.push('hide_spicy = ?'); args.push(b.hide_spicy ? 1 : 0); }
     if ('reg' in b && b.reg && typeof b.reg === 'object') {
       const r = b.reg;
       if ('first' in r) { sets.push('reg_first = ?'); args.push(str(r.first, 40, 'First name').trim()); }
@@ -736,7 +771,22 @@ async function api(req, env, ctx, url) {
     const u = await env.DB.prepare('SELECT * FROM users WHERE username = ?').bind(r[1]).first();
     if (!u) fail(404, 'No one by that name');
     const stats = await env.DB.prepare('SELECT COUNT(*) AS decks, COALESCE(SUM(like_count),0) AS likes FROM decks WHERE owner = ? AND is_public = 1').bind(u.id).first();
-    return json({ user: publicUser(u), stats });
+    const f = await env.DB.prepare('SELECT (SELECT COUNT(*) FROM follows WHERE followee = ?) AS followers, (SELECT COUNT(*) FROM follows WHERE follower = ?) AS following').bind(u.id, u.id).first();
+    const following = user ? !!(await env.DB.prepare('SELECT 1 FROM follows WHERE follower = ? AND followee = ?').bind(user.id, u.id).first()) : false;
+    return json({ user: publicUser(u), stats: { ...stats, followers: f.followers, following: f.following }, is_following: following });
+  }
+  if ((r = p.match(/^\/api\/users\/([A-Za-z0-9_]{1,20})\/follow$/)) && (m === 'POST' || m === 'DELETE')) {
+    const me2 = need();
+    const u = await env.DB.prepare('SELECT id FROM users WHERE username = ?').bind(r[1]).first();
+    if (!u) fail(404, 'No one by that name');
+    if (u.id === me2.id) fail(400, 'You can’t follow yourself');
+    if (m === 'POST') {
+      await limit(env, `follow:${me2.id}`, 200, 3600);
+      const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM follows WHERE follower = ?').bind(me2.id).first();
+      if (n >= 2000) fail(409, 'You’re following the most people you can');
+      await env.DB.prepare('INSERT OR IGNORE INTO follows (follower, followee) VALUES (?, ?)').bind(me2.id, u.id).run();
+    } else await env.DB.prepare('DELETE FROM follows WHERE follower = ? AND followee = ?').bind(me2.id, u.id).run();
+    return json({ ok: true });
   }
 
   if (p === '/api/decks' && m === 'GET') return json(await listDecks(env, url, user));
@@ -877,6 +927,37 @@ async function api(req, env, ctx, url) {
         return json({ comment: { id: cid, body, created_at: now(), user_id: u.id, author: { username: u.username, avatar: u.avatar } } });
       }
     }
+  }
+  // Match log: the deck owner's own results with this deck (private to them).
+  if ((r = p.match(/^\/api\/decks\/([A-Za-z0-9]{6,16})\/matches$/))) {
+    const id = r[1];
+    const u = need();
+    const deck = await env.DB.prepare('SELECT owner FROM decks WHERE id = ?').bind(id).first();
+    if (!deck || deck.owner !== u.id) fail(404, 'Deck not found');
+    if (m === 'GET') {
+      const rows = await env.DB.prepare('SELECT id, played_on, event, opponent, start, gw, gl, gd, result, notes, created_at FROM matches WHERE deck_id = ? ORDER BY played_on DESC, created_at DESC LIMIT 2000').bind(id).all();
+      return json({ matches: rows.results });
+    }
+    if (m === 'POST') {
+      await limit(env, `match:${u.id}`, 300, 3600);
+      const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM matches WHERE deck_id = ?').bind(id).first();
+      if (n >= 2000) fail(409, 'This deck’s match log is full');
+      const row = matchRow(await readBody(req));
+      const mid = randomId(10);
+      await env.DB.prepare('INSERT INTO matches (id, deck_id, user_id, played_on, event, opponent, start, gw, gl, gd, result, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(mid, id, u.id, row.played_on, row.event, row.opponent, row.start, row.gw, row.gl, row.gd, row.result, row.notes).run();
+      return json({ match: { id: mid, ...row, created_at: now() } });
+    }
+  }
+  if ((r = p.match(/^\/api\/matches\/([A-Za-z0-9_-]{6,20})$/)) && (m === 'DELETE' || m === 'PATCH')) {
+    const u = need();
+    const row = await env.DB.prepare('SELECT user_id FROM matches WHERE id = ?').bind(r[1]).first();
+    if (!row || row.user_id !== u.id) fail(404, 'Match not found');
+    if (m === 'DELETE') { await env.DB.prepare('DELETE FROM matches WHERE id = ?').bind(r[1]).run(); return json({ ok: true }); }
+    const x = matchRow(await readBody(req));
+    await env.DB.prepare('UPDATE matches SET played_on = ?, event = ?, opponent = ?, start = ?, gw = ?, gl = ?, gd = ?, result = ?, notes = ? WHERE id = ?')
+      .bind(x.played_on, x.event, x.opponent, x.start, x.gw, x.gl, x.gd, x.result, x.notes, r[1]).run();
+    return json({ match: { id: r[1], ...x } });
   }
   if ((r = p.match(/^\/api\/comments\/([A-Za-z0-9_-]{6,20})$/)) && m === 'DELETE') {
     const u = need();

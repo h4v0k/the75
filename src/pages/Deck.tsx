@@ -3,12 +3,15 @@ import { Avatar, Empty, ErrorBox, Icon, Menu, MenuItem, Modal, Segmented, Spinne
 import { DeckView, type ViewMode } from '../components/deck/Views';
 import { BuyPanel, LegalityPanel, SampleHand, StatsPanel } from '../components/deck/Sidebar';
 import { CardModal, ExportModal, ImportModal, SettingsModal, type LinePatch } from '../components/deck/DeckModals';
-import { Comments } from '../components/deck/Comments';
+import { SbGuidePanel } from '../components/deck/SbGuide';
+import { MatchLog } from '../components/deck/MatchLog';
+import { ProxyModal } from '../components/deck/Proxies';
+import { closestArchetype, spicyCards, type ArchMatch } from '../lib/archmatch';
 import { CardPicker } from '../components/CardPicker';
 import { ColorPips } from '../components/DeckTile';
 import { Markdown } from '../components/Markdown';
 import { Link, navigate, setQuery, useRoute } from '../router';
-import { pref, setPref, toast, useAuth } from '../state';
+import { pref, setPref, toast, useAuth, useDb } from '../state';
 import { useLines } from '../hooks';
 import * as api from '../lib/api';
 import { imgUrl } from '../lib/data';
@@ -18,7 +21,7 @@ import { RegSheetModal } from '../components/deck/RegSheet';
 import { DeckImageModal } from '../components/deck/DeckImage';
 const ManaModal = lazy(() => import('../components/deck/ManaModal').then(m => ({ default: m.ManaModal })));
 import type { ImportEntry } from '../lib/convert';
-import { isLegal } from '../lib/legality';
+import { cardProblem, isLegal } from '../lib/legality';
 import { massEntry } from '../lib/tcgplayer';
 import { BOARD_LABEL, FORMAT_LABEL, type Board, type Card, type DeckEntry, type DeckRow, type Line } from '../lib/types';
 import { sourceLink } from '../lib/importers';
@@ -39,13 +42,13 @@ export function DeckPage({ id }: { id: string }) {
   const [error, setError] = useState<Error | null>(null);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState('');
-  const [tab, setTab] = useState<'deck' | 'primer' | 'comments'>('deck');
+  const [tab, setTab] = useState<'deck' | 'primer' | 'guide' | 'log'>('deck');
   const [board, setBoard] = useState<Board>('main');
   const [mode, setMode] = useState<ViewMode>(pref('view', 'text'));
   const [group, setGroup] = useState<GroupMode>(pref('group', 'type'));
   const [sort, setSort] = useState<SortKey>(pref('sort', 'mv'));
   const [highlight, setHighlight] = useState<Set<string>>(new Set());
-  const [modal, setModal] = useState<null | { kind: 'card'; key: string } | { kind: 'import' | 'bulk' | 'export' | 'image' | 'reg' | 'settings' | 'delete' | 'mana' }>(null);
+  const [modal, setModal] = useState<null | { kind: 'card'; key: string } | { kind: 'import' | 'bulk' | 'export' | 'image' | 'reg' | 'settings' | 'delete' | 'mana' | 'proxies' }>(null);
   const [editing, setEditing] = useState(query.get('edit') === '1');
   // Follows ?edit=1 when it changes (e.g. after "Copy to my decks" lands on the new deck).
   const editQ = query.get('edit') === '1';
@@ -53,6 +56,19 @@ export function DeckPage({ id }: { id: string }) {
   const isOwner = !!user && !!row && user.id === row.owner;
   const editable = isOwner && editing;
   const { lines, ready, error: linesError, retry: retryLines } = useLines(entries);
+
+  // Spicy picks: compare with the closest archetype's winning lists (only decks that closely match one).
+  const { db } = useDb();
+  const [arch, setArch] = useState<ArchMatch | null>(null);
+  const mainSig = ready ? lines.filter(l => l.b === 'main').map(l => `${l.q} ${l.card?.n || l.n}`).sort().join('|') : '';
+  useEffect(() => {
+    if (!db || !row || !mainSig || user?.hide_spicy) { setArch(null); return; }
+    let live = true;
+    const deck = lines.filter(l => l.b === 'main').map(l => ({ name: l.card?.n || l.n, qty: l.q }));
+    const colors = [...new Set(deck.flatMap(d => ((lines.find(l => (l.card?.n || l.n) === d.name)?.card?.m || '').match(/\{([WUBRG])\}/g) || []).map(x => x[1])))].join('');
+    const t = setTimeout(() => closestArchetype(db, row.format, deck, colors).then(a => live && setArch(a)), 600);
+    return () => { live = false; clearTimeout(t); };
+  }, [db, row?.format, mainSig, user?.hide_spicy]);
 
   /* ---------- load ---------- */
   const loadSeq = useRef(0);
@@ -283,7 +299,9 @@ export function DeckPage({ id }: { id: string }) {
   const legal = ready && isLegal(lines, row.format);
   const me = massEntry(lines.filter(l => l.b !== 'maybe'));
   const cardRefs = new Map(lines.filter(l => l.card).map(l => [l.card!.n.toLowerCase(), { name: l.card!.n, image: l.p }]));
-  const viewProps = { format: row.format, group, sort, editable, highlight, onOpen: (l: Line) => setModal({ kind: 'card', key: keyOf(l) }), onQty: (l: Line, q: number) => changeLine(l, { q }) };
+  const spicyNames = arch && !user?.hide_spicy ? spicyCards(arch, lines.filter(l => l.b !== 'maybe').map(l => ({ name: l.card?.n || l.n, board: l.b === 'side' ? 'side' as const : 'main' as const, basic: /\bBasic\b/.test(l.card?.t || '') }))) : new Map<string, number>();
+  const viewProps = { format: row.format, group, sort, editable, highlight, spicy: spicyNames, spicyArch: arch?.name, onOpen: (l: Line) => setModal({ kind: 'card', key: keyOf(l) }), onQty: (l: Line, q: number) => changeLine(l, { q }) };
+  const illegal = ready ? [...new Set(lines.filter(l => l.b !== 'maybe' && cardProblem(l, row.format)?.level === 'bad').map(l => l.card?.n || l.n))] : [];
 
   return (
     <div className="deck-page">
@@ -306,7 +324,6 @@ export function DeckPage({ id }: { id: string }) {
               <span title={fmtDate(row.updated_at)}>Updated {ago(row.updated_at)}</span>
               <span className="stat"><Icon name="heart" size={13} />{row.like_count}</span>
               <span className="stat"><Icon name="eye" size={13} />{row.view_count}</span>
-              <span className="stat"><Icon name="chat" size={13} />{row.comment_count}</span>
               {row.source?.startsWith('metascout:') && <Link to={`/lists/${encodeURIComponent(row.source.slice(10))}`} className="stat"><Icon name="link" size={13} />Tournament list</Link>}
               {(() => { const src = sourceLink(row.source); return src && <a href={src.url} target="_blank" rel="noopener noreferrer" className="stat"><Icon name="external" size={13} />From {src.site}</a>; })()}
             </div>
@@ -325,6 +342,7 @@ export function DeckPage({ id }: { id: string }) {
               <MenuItem icon="copy" onClick={async () => toast((await copyText(exportList(lines, 'arena'))) ? 'Copied for MTG Arena' : 'Couldn’t copy', 'ok')}>Copy for MTG Arena</MenuItem>
               <MenuItem icon="copy" onClick={async () => toast((await copyText(exportList(lines, 'mtgo'))) ? 'Copied for MTGO' : 'Couldn’t copy', 'ok')}>Copy for MTGO</MenuItem>
               <MenuItem icon="copy" onClick={clone}>Copy to my decks</MenuItem>
+              <MenuItem icon="image" onClick={() => setModal({ kind: 'proxies' })}>Print proxies</MenuItem>
               {isOwner && <MenuItem icon="upload" onClick={() => { setEditing(true); setModal({ kind: 'import' }); }}>Import cards</MenuItem>}
               {isOwner && <MenuItem icon="list" onClick={() => { setEditing(true); setModal({ kind: 'bulk' }); }}>Edit as text</MenuItem>}
               {isOwner && <MenuItem icon="edit" onClick={() => setModal({ kind: 'settings' })}>Deck settings</MenuItem>}
@@ -339,7 +357,8 @@ export function DeckPage({ id }: { id: string }) {
         <nav className="tabs" aria-label="Deck sections">
           <button className={tab === 'deck' ? 'on' : ''} onClick={() => setTab('deck')}>Deck <span className="count">{counts.main}{counts.side ? ` + ${counts.side}` : ''}</span></button>
           <button className={tab === 'primer' ? 'on' : ''} onClick={() => setTab('primer')}>Primer</button>
-          <button className={tab === 'comments' ? 'on' : ''} onClick={() => setTab('comments')}>Comments <span className="count">{row.comment_count}</span></button>
+          <button className={tab === 'guide' ? 'on' : ''} onClick={() => setTab('guide')}>Sideboard guide</button>
+          {isOwner && <button className={tab === 'log' ? 'on' : ''} onClick={() => setTab('log')}>Match log</button>}
         </nav>
         {isOwner && <span className={`save-state ${status === 'Not saved' ? 'bad' : ''}`} aria-live="polite">{status}{status === 'Not saved' && <button className="link-btn" onClick={() => flush()}>Retry</button>}</span>}
       </div>
@@ -348,6 +367,10 @@ export function DeckPage({ id }: { id: string }) {
         <div className="deck-main">
           {tab === 'deck' && (
             <>
+              {isOwner && illegal.length > 0 && (
+                <div className="notice bad" role="status"><Icon name="warn" size={16} /> {illegal.length === 1 ? `${illegal[0]} isn’t` : `${illegal.slice(0, 4).join(', ')}${illegal.length > 4 ? ` and ${illegal.length - 4} more` : ''} aren’t`} legal in {FORMAT_LABEL[row.format]} anymore (banned or rotated out).</div>
+              )}
+              {spicyNames.size > 0 && <p className="muted small spicy-legend">🌶 Spicy: {spicyNames.size} card{spicyNames.size === 1 ? '' : 's'} few recent {arch?.name} lists play. <Link to="/settings">Turn off</Link></p>}
               <div className="deck-toolbar">
                 <Segmented label="Board" value={board} onChange={setBoard} options={[
                   { value: 'main', label: <>Main <b>{counts.main}</b></> },
@@ -399,7 +422,8 @@ export function DeckPage({ id }: { id: string }) {
             </>
           )}
           {tab === 'primer' && <Primer row={row} editable={isOwner} cards={cardRefs} onSave={primer => patchRow({ primer })} />}
-          {tab === 'comments' && <Comments deckId={row.id} deckOwner={row.owner} onCount={n => setRow(r => r && { ...r, comment_count: Math.max(0, n) })} />}
+          {tab === 'guide' && <SbGuidePanel row={row} lines={lines} editable={isOwner} player={user && isOwner ? [user.reg?.first, user.reg?.last].filter(Boolean).join(' ') || user.username || '' : ''} onSave={sbguide => patchRow({ sbguide })} />}
+          {tab === 'log' && isOwner && <MatchLog deckId={row.id} format={row.format} matchups={(row.sbguide?.rows || []).map(r => r.name)} />}
         </div>
         <aside className="deck-side">
           {ready ? (
@@ -433,6 +457,7 @@ export function DeckPage({ id }: { id: string }) {
       {modal?.kind === 'export' && <ExportModal lines={lines} name={row.name} onClose={() => setModal(null)} />}
       {modal?.kind === 'image' && <DeckImageModal lines={lines} deck={imgDeck} onClose={() => setModal(null)} />}
       {modal?.kind === 'reg' && <RegSheetModal lines={lines} deckName={row.name} designer={row.owner_profile?.username || ''} onClose={() => setModal(null)} />}
+      {modal?.kind === 'proxies' && <ProxyModal lines={lines} deckName={row.name} onClose={() => setModal(null)} />}
       {modal?.kind === 'mana' && <Suspense fallback={null}><ManaModal lines={lines} format={row.format} onClose={() => setModal(null)} /></Suspense>}
       {modal?.kind === 'settings' && <SettingsModal deck={row} onClose={() => setModal(null)} onSave={patchRow} />}
       {modal?.kind === 'delete' && (

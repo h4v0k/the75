@@ -50,7 +50,7 @@ export type DeckEntry = { o: string; p: string; q: number; b: Board; n: string; 
 /** A deck line with its card and printing filled in once data has loaded. */
 export type Line = DeckEntry & { card?: Card; print?: Printing };
 
-export type User = { id: string; username: string | null; bio: string; avatar: string; created_at: string; email?: string; email_verified?: boolean; is_admin?: boolean; has_password?: boolean; google?: boolean; passkeys?: number; reg?: RegInfo };
+export type User = { id: string; username: string | null; bio: string; avatar: string; created_at: string; email?: string; email_verified?: boolean; is_admin?: boolean; has_password?: boolean; google?: boolean; passkeys?: number; reg?: RegInfo; hide_spicy?: boolean };
 export type Passkey = { id: string; name: string; created_at: string; last_used_at: string | null };
 /** Private details for tournament registration sheets (only the account owner sees them). */
 export type RegInfo = { first: string; last: string; wizards: string };
@@ -61,7 +61,16 @@ export type DeckRow = {
   like_count: number; view_count: number; comment_count: number; featured: boolean; archetype: string;
   created_at: string; updated_at: string;
   owner_profile: { username: string; avatar: string } | null;
-  primer?: string; cards?: DeckEntry[]; source?: string; liked?: boolean;
+  primer?: string; cards?: DeckEntry[]; source?: string; liked?: boolean; sbguide?: SbGuide | null;
+  /** Own decks in lists: '|name|name|' (lower case), for legality checks. */
+  names?: string;
 };
+
+/** Sideboard guide: per opposing archetype, cards in and out on the play and on the draw. */
+export type SbCard = { n: string; q: number };
+export type SbRow = { name: string; arch: number | null; play: { in: SbCard[]; out: SbCard[] }; draw: { in: SbCard[]; out: SbCard[] }; same: boolean; note: string };
+export type SbGuide = { rows: SbRow[]; note?: string };
+/** One round in a deck's match log (owner only). */
+export type Match = { id: string; played_on: string; event: string; opponent: string; start: '' | 'play' | 'draw'; gw: number; gl: number; gd: number; result: 'W' | 'L' | 'D'; notes: string; created_at: string };
 
 export type Comment = { id: string; body: string; created_at: string; user_id: string; author: { username: string; avatar: string } };

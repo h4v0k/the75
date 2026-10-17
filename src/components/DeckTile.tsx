@@ -6,7 +6,7 @@ import { FORMAT_LABEL, type DeckRow } from '../lib/types';
 
 export const ColorPips = ({ colors }: { colors: string }) => colors ? <Mana cost={colors.split('').map(c => `{${c}}`).join('')} size={14} /> : null;
 
-export function DeckTile({ d, showAuthor = true }: { d: DeckRow; showAuthor?: boolean }) {
+export function DeckTile({ d, showAuthor = true, illegal }: { d: DeckRow; showAuthor?: boolean; illegal?: string[] }) {
   const cover = imgUrl(d.cover, 'art_crop');
   return (
     <Link to={`/decks/${d.id}`} className="deck-tile">
@@ -14,6 +14,7 @@ export function DeckTile({ d, showAuthor = true }: { d: DeckRow; showAuthor?: bo
         <span className={`fmt-badge ${d.format}`}>{FORMAT_LABEL[d.format]}</span>
         {!d.is_public && <span className="fmt-badge private" title="Only you can see this deck">Private</span>}
         {d.featured && <span className="fmt-badge featured"><Icon name="star" size={11} /> Featured</span>}
+        {illegal && illegal.length > 0 && <span className="fmt-badge illegal" title={`Not legal anymore: ${illegal.join(', ')}`}>Not legal</span>}
       </div>
       <div className="deck-tile-body">
         <div className="deck-tile-name"><span>{d.name}</span><ColorPips colors={d.colors} /></div>
@@ -24,7 +25,6 @@ export function DeckTile({ d, showAuthor = true }: { d: DeckRow; showAuthor?: bo
         <div className="deck-tile-stats">
           <span title="Likes"><Icon name="heart" size={13} />{d.like_count}</span>
           <span title="Views"><Icon name="eye" size={13} />{d.view_count}</span>
-          <span title="Comments"><Icon name="chat" size={13} />{d.comment_count}</span>
           <span className="price" title="TCGplayer market price for the 75">{money(d.price)}</span>
         </div>
       </div>
@@ -32,6 +32,6 @@ export function DeckTile({ d, showAuthor = true }: { d: DeckRow; showAuthor?: bo
   );
 }
 
-export function DeckGrid({ decks, showAuthor = true }: { decks: DeckRow[]; showAuthor?: boolean }) {
-  return <div className="deck-grid">{decks.map(d => <DeckTile key={d.id} d={d} showAuthor={showAuthor} />)}</div>;
+export function DeckGrid({ decks, showAuthor = true, illegal }: { decks: DeckRow[]; showAuthor?: boolean; illegal?: (d: DeckRow) => string[] }) {
+  return <div className="deck-grid">{decks.map(d => <DeckTile key={d.id} d={d} showAuthor={showAuthor} illegal={illegal?.(d)} />)}</div>;
 }

@@ -3,6 +3,7 @@ import { DeckGrid } from '../components/DeckTile';
 import { Empty, ErrorBox, Icon, Spinner, useDebounced } from '../components/ui';
 import { setQuery, useRoute } from '../router';
 import * as api from '../lib/api';
+import { useAuth } from '../state';
 import { FORMATS, FORMAT_LABEL, type DeckRow, type Format } from '../lib/types';
 
 const PER = 24;
@@ -12,6 +13,8 @@ export function Browse() {
   const sort = (query.get('sort') || 'likes') as api.DeckQuery['sort'];
   const card = query.get('card') || '';
   const page = Math.max(0, parseInt(query.get('page') || '0', 10) || 0);
+  const { user } = useAuth();
+  const following = !!user && query.get('following') === '1';
   const [q, setQ] = useState(query.get('q') || '');
   const dq = useDebounced(q, 300);
   const [res, setRes] = useState<{ decks: DeckRow[]; more: boolean } | null>(null);
@@ -21,9 +24,9 @@ export function Browse() {
   useEffect(() => {
     let alive = true;
     setRes(null); setError(null);
-    api.listDecks({ format, sort, q: query.get('q') || '', card, page, per: PER }).then(r => alive && setRes(r)).catch(e => alive && setError(e));
+    api.listDecks({ format, sort, q: query.get('q') || '', card, page, per: PER, following }).then(r => alive && setRes(r)).catch(e => alive && setError(e));
     return () => { alive = false; };
-  }, [format, sort, query.get('q'), card, page, n]);
+  }, [format, sort, query.get('q'), card, page, n, following]);
   return (
     <div className="wrap page">
       <div className="page-head"><h1>Decks</h1><span className="muted">Public 60-card decks from the community</span></div>
@@ -35,6 +38,10 @@ export function Browse() {
         <select value={sort} onChange={e => setQuery({ sort: e.target.value, page: null })} aria-label="Sort">
           <option value="likes">Most liked</option><option value="views">Most viewed</option><option value="updated">Recently updated</option><option value="new">Newest</option>
         </select>
+        {user && <div className="segmented" role="group" aria-label="Whose decks">
+          <button className={!following ? 'on' : ''} onClick={() => setQuery({ following: null, page: null })}>Everyone</button>
+          <button className={following ? 'on' : ''} onClick={() => setQuery({ following: '1', page: null })}>Following</button>
+        </div>}
         {card && <button className="chip" onClick={() => setQuery({ card: null, page: null })}>With {card} <Icon name="x" size={12} /></button>}
       </div>
       {error ? <ErrorBox error={error} onRetry={() => setN(x => x + 1)} /> : !res ? <Spinner /> : res.decks.length ? (

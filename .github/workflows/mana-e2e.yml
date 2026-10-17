@@ -17,7 +17,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm install --no-save --no-audit --no-fund playwright@1 && npx playwright install --with-deps chromium
       - run: node scripts/cards.mjs && node build.mjs
-      - run: node scripts/mana-e2e.mjs
+      - run: E2E_QUICK=1 node scripts/mana-e2e.mjs
       - name: Commit to mana-data
         if: always()
         run: |

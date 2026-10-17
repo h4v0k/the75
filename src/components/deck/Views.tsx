@@ -16,10 +16,20 @@ export type ViewProps = {
   onOpen?: (l: Line) => void;
   onQty?: (l: Line, qty: number) => void;
   highlight?: Set<string>;
+  /** Spicy cards (rare in the matched archetype's lists): name → share of lists that play it. */
+  spicy?: Map<string, number>;
+  spicyArch?: string;
 };
 
 const key = (l: Line) => `${l.o}|${l.p}|${l.b}|${l.f || ''}`;
 const isHl = (p: ViewProps, l: Line) => !!p.highlight && (p.highlight.has(l.n) || (!!l.card && p.highlight.has(l.card.n)));
+
+function Spicy({ p, l }: { p: ViewProps; l: Line }) {
+  const n = l.card?.n || l.n;
+  if (!p.spicy?.has(n)) return null;
+  const incl = p.spicy.get(n)!;
+  return <span className="spicy" title={`Spicy: in ${incl ? `${Math.round(incl * 100)}%` : 'none'} of recent ${p.spicyArch || 'archetype'} lists`} aria-label="Spicy pick">🌶</span>;
+}
 
 function Problem({ l, format }: { l: Line; format: Format }) {
   const p = cardProblem(l, format);
@@ -57,7 +67,7 @@ export function TextView(p: ViewProps) {
                 <button className="row-main" onClick={() => p.onOpen?.(l)} disabled={!p.onOpen}>
                   <span className="qty">{l.q}</span>
                   <span className="name">{l.card?.n || l.n}</span>
-                  <span className="row-tags"><FinishTag l={l} /><Problem l={l} format={p.format} /></span>
+                  <span className="row-tags"><Spicy p={p} l={l} /><FinishTag l={l} /><Problem l={l} format={p.format} /></span>
                   <span className="row-cost"><Mana cost={l.card?.m} size={13} /></span>
                   <span className="price">{money(linePrice(l))}</span>
                 </button>
@@ -84,7 +94,7 @@ export function VisualView(p: ViewProps) {
                 <button onClick={() => p.onOpen?.(l)} aria-label={`${l.q} ${l.n}`}>
                   <CardImg pid={l.p || l.card?.d} alt={l.n} />
                   <span className="qty-badge">{l.q}</span>
-                  <span className="visual-tags"><Problem l={l} format={p.format} /></span>
+                  <span className="visual-tags"><Spicy p={p} l={l} /><Problem l={l} format={p.format} /></span>
                 </button>
                 {p.editable && p.onQty && <QtyControls l={l} onQty={p.onQty} />}
               </div>
@@ -130,7 +140,7 @@ export function TableView(p: ViewProps) {
             {g.lines.map(l => (
               <tr key={key(l)} className={isHl(p, l) ? 'hl' : ''} data-preview={l.p || l.card?.d || undefined} onClick={() => p.onOpen?.(l)}>
                 <td className="num">{l.q}</td>
-                <td className="name">{l.card?.n || l.n}</td>
+                <td className="name">{l.card?.n || l.n} <Spicy p={p} l={l} /></td>
                 <td><Mana cost={l.card?.m} size={13} /></td>
                 <td>{mainType(l.card?.t)}</td>
                 <td>{printLabel(l.print) || '—'}{finishOf(l) !== 'n' && <span className="muted"> · {FINISH_LABEL[finishOf(l)]}</span>}</td>

@@ -3,7 +3,9 @@ import { DeckGrid } from '../components/DeckTile';
 import { NewDeckModal } from '../components/NewDeck';
 import { Empty, ErrorBox, Icon, Spinner, useDebounced } from '../components/ui';
 import { Link } from '../router';
-import { useAuth } from '../state';
+import { useAuth, useDb } from '../state';
+import { findCard } from '../lib/data';
+import { legality } from '../lib/cards';
 import * as api from '../lib/api';
 import { FORMATS, FORMAT_LABEL, type DeckRow, type Format } from '../lib/types';
 
@@ -16,6 +18,9 @@ export function MyDecks() {
   const dq = useDebounced(q, 250);
   const [open, setOpen] = useState(false);
   const [n, setN] = useState(0);
+  const { db } = useDb();
+  // Cards that are banned or no longer legal in the deck's format (after a ban or a rotation).
+  const notLegal = (d: DeckRow) => !db || !d.names ? [] : d.names.split('|').filter(Boolean).map(nm => findCard(db, nm)).filter(c => c && ['b', 'n'].includes(legality(c, d.format))).map(c => c!.n);
   useEffect(() => {
     if (!user) return;
     let alive = true; setError(null);
@@ -32,7 +37,7 @@ export function MyDecks() {
           <option value="">All formats</option>{FORMATS.map(f => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}
         </select>
       </div>
-      {error ? <ErrorBox error={error} onRetry={() => setN(x => x + 1)} /> : !decks ? <Spinner /> : decks.length ? <DeckGrid decks={decks} showAuthor={false} /> : (
+      {error ? <ErrorBox error={error} onRetry={() => setN(x => x + 1)} /> : !decks ? <Spinner /> : decks.length ? <DeckGrid decks={decks} showAuthor={false} illegal={notLegal} /> : (
         <Empty title={q || format ? 'No decks match' : 'No decks yet'} icon="folder">
           {!q && !format && <><p>Start one from scratch, bring your decks over from Moxfield, Archidekt or MTGGoldfish, or copy one from a tournament.</p><div className="row-gap"><button className="btn primary" onClick={() => setOpen(true)}><Icon name="plus" />New deck</button><Link to="/import" className="btn"><Icon name="upload" />Import my decks</Link><Link to="/events" className="btn">Tournament lists</Link></div></>}
         </Empty>
