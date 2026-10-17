@@ -404,13 +404,13 @@ tapped: pro 11 | ours 14 | limit 3
 ### Tireless Tribe (pauper, 2nd, 2026-10-10) — archetype match 70%
 lands: pro 19 | ours(arch) 19 [archetype 0.2] | formula 19.2 → recommend 19 | archetype avg 19.2 | avg MV 2.15, cheap draw/ramp Inside Out, Bitter Reunion, Twinned Vision, Pursue the Past, Thrilling Discovery
 tapped: pro 9 | ours 10 | limit 3
-  need color W: 12 (Loran's Escape (W)) | pro 14 | ours 18
+  need color W: 12 (Loran's Escape (W)) | pro 14 | ours 17
   need color R: 12 (Lightning Bolt (R)) | pro 14 | ours 11
-  need untapped W: 12 (Tireless Tribe (W)) | pro 5 | ours 8
+  need untapped W: 12 (Tireless Tribe (W)) | pro 5 | ours 7
   need either R/W: 18 (Pursue the Past (RW)) | pro 19 | ours 19
   pro lands: 5 Plains, 5 Mountain, 4 Dimension X, 3 Escape Tunnel, 2 Boros Garrison
   ours (blind):    4 Ancient Den, 4 Great Furnace, 3 Rustvale Bridge, 6 Plains, 2 Mountain
-  ours (archetype): 4 Escape Tunnel, 4 Wind-Scarred Crag, 2 Boros Garrison, 8 Plains, 1 Mountain  [overlap with pro 58%, blind 37%]
+  ours (archetype): 4 Escape Tunnel, 4 Wind-Scarred Crag, 2 Boros Garrison, 7 Plains, 2 Mountain  [overlap with pro 63%, blind 37%]
   consider: Fields of Strife 23%
   notes: Your lands make no Island or Swamp mana and neither do Tireless Tribe lists, so Sneaky Snacker is treated as not cast for its mana cost. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
   1-of exceptions: Fling (1R): 11 R sources; Lightning Axe (R): 12 R sources

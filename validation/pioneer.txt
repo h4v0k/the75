@@ -1,4 +1,4 @@
-## pioneer: 37 decks | land count: mean(ours-pro) -0.22, mean |diff| 0.49 | land overlap with pro (archetype mode) 84% vs archetype consensus 93% | blind: |diff| 2.49, overlap 51% | pro lists meeting Karsten targets 81% | our plans meeting targets 87%
+## pioneer: 37 decks | land count: mean(ours-pro) -0.22, mean |diff| 0.49 | land overlap with pro (archetype mode) 84% vs archetype consensus 93% | blind: |diff| 2.49, overlap 50% | pro lists meeting Karsten targets 81% | our plans meeting targets 87%
 
 ### Jund Sacrifice (pioneer, 1st, 2026-10-15) — archetype match 92%
 lands: pro 22 | ours(arch) 22 [archetype -0.3] | formula 17.1 → recommend 17 | archetype avg 21.8 | avg MV 1.63, cheap draw/ramp Deadly Dispute, Shambling Ghast, Greedy Freebooter, Biotech Specialist, The Sackville-Bagginses
@@ -29,12 +29,12 @@ tapped: pro 0 | ours 0 | limit 3
 ### ? (pioneer, 1st, 2026-10-10)
 lands: pro 22 | ours(arch) 18 [formula] | formula 17.8 → recommend 18 | archetype avg - | avg MV 1.68, cheap draw/ramp Cool but Rude, Marauding Mako, Voldaren Epicure, Fear of Missing Out, Guardian of New Benalia
 tapped: pro 0 | ours 3 | limit 3
-  need color W: 12 (Hardened Academic (RW)) | pro 18 | ours 16
-  need color R: 12 (Hardened Academic (RW)) | pro 21 | ours 16
-  need untapped R: 11 (Marauding Mako (R)) | pro 21 | ours 13
+  need color W: 12 (Hardened Academic (RW)) | pro 18 | ours 15
+  need color R: 12 (Hardened Academic (RW)) | pro 21 | ours 15
+  need untapped R: 11 (Marauding Mako (R)) | pro 21 | ours 12
   need either R/W: 17 (Hardened Academic (RW)) | pro 22 | ours 18
   pro lands: 3 Mountain, 4 Sacred Foundry, 4 Sunbillow Verge, 1 Battlefield Forge, 4 Inspiring Vantage, 4 Needleverge Pathway // Pillarverge Pathway, 1 Eiganjo, Seat of the Empire, 1 Sokenzan, Crucible of Defiance
-  ours (blind):    4 Sacred Foundry, 4 Sunbillow Verge, 3 Fabled Passage, 3 Inspiring Vantage, 1 Eiganjo, Seat of the Empire, 1 Sokenzan, Crucible of Defiance, 1 Mountain, 1 Plains
+  ours (blind):    4 Sacred Foundry, 4 Sunbillow Verge, 3 Fabled Passage, 1 Eiganjo, Seat of the Empire, 1 Inspiring Vantage, 1 Sokenzan, Crucible of Defiance, 2 Mountain, 2 Plains
   notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
 ### Dimir Ninjas (pioneer, 1st, 2026-10-08) — archetype match 92%
@@ -415,12 +415,12 @@ tapped: pro 0 | ours 0 | limit 3
 ### ? (pioneer, 8th, 2026-10-11)
 lands: pro 22 | ours(arch) 18 [formula] | formula 17.8 → recommend 18 | archetype avg - | avg MV 1.68, cheap draw/ramp Cool but Rude, Marauding Mako, Voldaren Epicure, Fear of Missing Out, Guardian of New Benalia
 tapped: pro 0 | ours 3 | limit 3
-  need color W: 12 (Hardened Academic (RW)) | pro 18 | ours 16
-  need color R: 12 (Hardened Academic (RW)) | pro 21 | ours 16
-  need untapped R: 11 (Marauding Mako (R)) | pro 21 | ours 13
+  need color W: 12 (Hardened Academic (RW)) | pro 18 | ours 15
+  need color R: 12 (Hardened Academic (RW)) | pro 21 | ours 15
+  need untapped R: 11 (Marauding Mako (R)) | pro 21 | ours 12
   need either R/W: 17 (Hardened Academic (RW)) | pro 22 | ours 18
   pro lands: 3 Mountain, 4 Sacred Foundry, 4 Sunbillow Verge, 1 Battlefield Forge, 4 Inspiring Vantage, 4 Needleverge Pathway // Pillarverge Pathway, 1 Eiganjo, Seat of the Empire, 1 Sokenzan, Crucible of Defiance
-  ours (blind):    4 Sacred Foundry, 4 Sunbillow Verge, 3 Fabled Passage, 3 Inspiring Vantage, 1 Eiganjo, Seat of the Empire, 1 Sokenzan, Crucible of Defiance, 1 Mountain, 1 Plains
+  ours (blind):    4 Sacred Foundry, 4 Sunbillow Verge, 3 Fabled Passage, 1 Eiganjo, Seat of the Empire, 1 Inspiring Vantage, 1 Sokenzan, Crucible of Defiance, 2 Mountain, 2 Plains
   notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
 ### Mono-White Humans (pioneer, 8th, 2026-10-04) — archetype match 73%

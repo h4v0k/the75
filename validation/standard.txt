@@ -1,4 +1,4 @@
-## standard: 37 decks | land count: mean(ours-pro) 0.00, mean |diff| 0.70 | land overlap with pro (archetype mode) 70% vs archetype consensus 85% | blind: |diff| 1.86, overlap 44% | pro lists meeting Karsten targets 66% | our plans meeting targets 80%
+## standard: 37 decks | land count: mean(ours-pro) 0.00, mean |diff| 0.70 | land overlap with pro (archetype mode) 69% vs archetype consensus 85% | blind: |diff| 1.86, overlap 43% | pro lists meeting Karsten targets 65% | our plans meeting targets 79%
 
 ### Izzet Spellementals (standard, 1st, 2026-10-16) — archetype match 81%
 lands: pro 20 | ours(arch) 21 [archetype 0.5] | formula 21.4 → recommend 21 | archetype avg 20.1 | avg MV 3.18, cheap draw/ramp Opt, Prismari Charm, Sleight of Hand, Traumatic Critique
@@ -85,12 +85,12 @@ tapped: pro 6 | ours 6 | limit 3
 ### Jund (standard, 1st, 2026-10-13) — archetype match 6%
 lands: pro 21 | ours(arch) 26 [formula] | formula 25.8 → recommend 26 | archetype avg 24.1 | avg MV 3.87, cheap draw/ramp Thrór's Map, Collector's Vault
 tapped: pro 4 | ours 6 | limit 6
-  need color B: 15 (Live or Die (3BB)) | pro 13 | ours 21
-  need color G: 16 (Pelakka Wurm (4GGG)) | pro 12 | ours 21
-  need either B/G: 16 (Badlands Revival (3BG)) | pro 21 | ours 22
+  need color B: 15 (Live or Die (3BB)) | pro 13 | ours 15
+  need color G: 16 (Pelakka Wurm (4GGG)) | pro 12 | ours 19
+  need either B/G: 16 (Badlands Revival (3BG)) | pro 21 | ours 19
   pro lands: 9 Swamp, 8 Forest, 4 Evolving Wilds
-  ours (blind):    4 Blooming Marsh, 4 Fabled Passage, 4 Multiversal Passage, 4 Overgrown Tomb, 4 Wastewood Verge, 2 Evolving Wilds, 2 Starting Town, 1 Forest, 1 Swamp
-  ours (archetype): 4 Blooming Marsh, 4 Fabled Passage, 4 Multiversal Passage, 4 Overgrown Tomb, 4 Wastewood Verge, 2 Evolving Wilds, 2 Starting Town, 1 Forest, 1 Swamp  [overlap with pro 19%, blind 19%]
+  ours (blind):    4 Ba Sing Se, 4 Blooming Marsh, 4 Fabled Passage, 4 Overgrown Tomb, 4 Wastewood Verge, 3 Multiversal Passage, 3 Starting Town
+  ours (archetype): 4 Ba Sing Se, 4 Blooming Marsh, 4 Fabled Passage, 4 Overgrown Tomb, 4 Wastewood Verge, 3 Multiversal Passage, 3 Starting Town  [overlap with pro 0%, blind 0%]
   notes: Your lands make no Mountain mana, so Craftwork Crusher, Rhino, Barreling Brute are treated as not cast for their mana cost. / Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight.
 
 ### Mono-White Aggro (standard, 1st, 2026-10-13) — archetype match 38%
@@ -143,11 +143,11 @@ tapped: pro 0 | ours 0 | limit 3
 ### Orzhov Combo (standard, 1st, 2026-10-13) — archetype match 15%
 lands: pro 20 | ours(arch) 21 [formula] | formula 21.4 → recommend 21 | archetype avg 22.0 | avg MV 2.15, cheap draw/ramp Splitskin Doll, Benevolent River Spirit
 tapped: pro 5 | ours 4 | limit 4
-  need color W: 12 (Helping Hand (W)) | pro 13 | ours 16
-  need color B: 12 (Bitter Triumph (1B)) | pro 12 | ours 16
+  need color W: 12 (Helping Hand (W)) | pro 13 | ours 15
+  need color B: 12 (Bitter Triumph (1B)) | pro 12 | ours 15
   pro lands: 7 Swamp, 8 Plains, 1 Forum of Amity, 4 Scoured Barrens
-  ours (blind):    4 Bleachbone Verge, 4 Fabled Passage, 4 Godless Shrine, 4 Multiversal Passage, 3 Concealed Courtyard, 1 Plains, 1 Swamp
-  ours (archetype): 4 Bleachbone Verge, 4 Fabled Passage, 4 Godless Shrine, 4 Multiversal Passage, 3 Concealed Courtyard, 1 Plains, 1 Swamp  [overlap with pro 10%, blind 10%]
+  ours (blind):    4 Bleachbone Verge, 4 Concealed Courtyard, 4 Fabled Passage, 4 Godless Shrine, 3 Starting Town, 2 Multiversal Passage
+  ours (archetype): 4 Bleachbone Verge, 4 Concealed Courtyard, 4 Fabled Passage, 4 Godless Shrine, 3 Starting Town, 2 Multiversal Passage  [overlap with pro 0%, blind 0%]
   notes: Your lands make no Forest or Island mana, so Fear of Exposure, Benevolent River Spirit are treated as not cast for their mana cost. / Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight.
   1-of exceptions: Phoenix Down (W): 12 untapped W sources
 
@@ -213,8 +213,8 @@ tapped: pro 0 | ours 1 | limit 3
   need untapped R: 13 (Hired Claw (R)) | pro 15 | ours 15
   need either B/R: 23 (Ingris Stingerquill (BRR)) | pro 17 | ours 19
   pro lands: 2 Swamp, 3 Mountain, 4 Blood Crypt, 4 Starting Town, 4 Blazemire Verge, 2 Rockface Village, 4 Multiversal Passage
-  ours (blind):    4 Blazemire Verge, 4 Blood Crypt, 4 Starting Town, 3 Fabled Passage, 6 Mountain, 1 Swamp
-  ours (archetype): 4 Blazemire Verge, 4 Blood Crypt, 3 Starting Town, 2 Cavern of Souls, 2 Haunted Ridge, 2 Rockface Village, 4 Mountain, 2 Swamp  [overlap with pro 78%, blind 70%]
+  ours (blind):    4 Blazemire Verge, 4 Blood Crypt, 4 Starting Town, 3 Fabled Passage, 5 Mountain, 2 Swamp
+  ours (archetype): 4 Blazemire Verge, 4 Blood Crypt, 3 Starting Town, 2 Cavern of Souls, 2 Haunted Ridge, 2 Rockface Village, 4 Mountain, 2 Swamp  [overlap with pro 78%, blind 74%]
   consider: Multiversal Passage 32%
   notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
@@ -288,14 +288,14 @@ tapped: pro 3.5 | ours 4 | limit 3
 ### Simic Landfall (standard, 1st, 2026-10-08) — archetype match 87%
 lands: pro 26 | ours(arch) 26 [archetype 0.1] | formula 21.4 → recommend 21 | archetype avg 26.0 | avg MV 2.56, cheap draw/ramp Shared Roots, Llanowar Elves, Avatar of Burgeoning Echoes
 tapped: pro 8.5 | ours 9 | limit 3
-  need color U: 14 (Avatar of Burgeoning Echoes (GU)) | pro 15 | ours 16
-  need color G: 17 (Icetill Explorer (2GG)) | pro 27 | ours 26
-  need untapped G: 14 (Llanowar Elves (G)) | pro 16 | ours 14
+  need color U: 14 (Avatar of Burgeoning Echoes (GU)) | pro 8.5 | ours 14.5
+  need color G: 17 (Icetill Explorer (2GG)) | pro 27 | ours 25
+  need untapped G: 14 (Llanowar Elves (G)) | pro 16 | ours 13
   need either G/U: 22 (Avatar of Burgeoning Echoes (GU)) | pro 26 | ours 26
   pro lands: 10 Forest, 1 Island, 1 Ba Sing Se, 4 Breeding Pool, 1 Elven Passage, 3 Escape Tunnel, 4 Fabled Passage, 2 Botanical Sanctum
   ours (blind):    4 Starting Town, 4 Willowrush Verge, 3 Escape Tunnel, 2 Multiversal Passage, 1 Breeding Pool, 4 Island, 3 Forest
-  ours (archetype): 4 Breeding Pool, 4 Fabled Passage, 3 Escape Tunnel, 2 Ba Sing Se, 2 Botanical Sanctum, 1 Elven Passage, 8 Forest, 2 Island  [overlap with pro 92%, blind 31%]
-  notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Mana creatures (Llanowar Elves) count as half a source for spells costing 2 or more. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  ours (archetype): 4 Breeding Pool, 4 Fabled Passage, 3 Escape Tunnel, 2 Ba Sing Se, 2 Botanical Sanctum, 1 Elven Passage, 1 Willowrush Verge, 6 Forest, 3 Island  [overlap with pro 85%, blind 31%]
+  notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Mana creatures (Llanowar Elves) count as half a source for spells costing 2 or more. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
   1-of exceptions: Sapling Nursery (2GG): 17 G sources; Repulsive Mutation (XGU): 12 U sources; Repulsive Mutation (XGU): 18 G/U sources
 
 ### Boros Dragons (standard, 1st, 2026-10-06) — archetype match 93%
@@ -394,13 +394,13 @@ tapped: pro 8 | ours 8.5 | limit 4
 ### Selesnya Landfall (standard, 2nd, 2026-09-28) — archetype match 83%
 lands: pro 26 | ours(arch) 26 [archetype] | formula 21.7 → recommend 22 | archetype avg 26.0 | avg MV 2.44, cheap draw/ramp Shared Roots, Esper Origins // Summon: Esper Maduin, Llanowar Elves
 tapped: pro 8.5 | ours 8.5 | limit 3
-  need color W: 14 (Erode (W)) | pro 14 | ours 14
-  need color G: 17 (Icetill Explorer (2GG)) | pro 26 | ours 26
-  need untapped G: 14 (Llanowar Elves (G)) | pro 14 | ours 14
+  need color W: 14 (Erode (W)) | pro 10 | ours 14.5
+  need color G: 17 (Icetill Explorer (2GG)) | pro 26 | ours 25
+  need untapped G: 14 (Llanowar Elves (G)) | pro 14 | ours 13
   pro lands: 9 Forest, 2 Plains, 3 Ba Sing Se, 3 Escape Tunnel, 4 Temple Garden, 4 Fabled Passage, 1 Hushwood Verge
   ours (blind):    4 Hushwood Verge, 4 Multiversal Passage, 4 Starting Town, 3 Escape Tunnel, 5 Forest, 2 Plains
-  ours (archetype): 4 Fabled Passage, 4 Temple Garden, 3 Ba Sing Se, 3 Escape Tunnel, 1 Hushwood Verge, 9 Forest, 2 Plains  [overlap with pro 100%, blind 42%]
-  notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Mana creatures (Llanowar Elves) count as half a source for spells costing 2 or more. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  ours (archetype): 4 Fabled Passage, 4 Temple Garden, 3 Ba Sing Se, 3 Escape Tunnel, 2 Starting Town, 1 Hushwood Verge, 6 Forest, 3 Plains  [overlap with pro 88%, blind 42%]
+  notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Mana creatures (Llanowar Elves) count as half a source for spells costing 2 or more. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
 ### Mono-Green Aggro (standard, 2nd, 2026-09-27) — archetype match 100%
 lands: pro 22 | ours(arch) 22 [archetype] | formula 23.3 → recommend 23 | archetype avg 22.0 | avg MV 1.95, cheap draw/ramp none
