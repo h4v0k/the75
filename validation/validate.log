@@ -1,5 +1,5 @@
-## standard: 37 decks | land count: mean(ours-pro) -0.76, mean |diff| 1.89 | land overlap with pro (archetype mode) 70% | pro lists meeting Karsten targets 61% | our plans meeting targets 69%
-## pioneer: 37 decks | land count: mean(ours-pro) -0.89, mean |diff| 2.62 | land overlap with pro (archetype mode) 81% | pro lists meeting Karsten targets 76% | our plans meeting targets 82%
-## modern: 40 decks | land count: mean(ours-pro) 1.00, mean |diff| 2.50 | land overlap with pro (archetype mode) 76% | pro lists meeting Karsten targets 68% | our plans meeting targets 89%
-## legacy: 40 decks | land count: mean(ours-pro) 0.38, mean |diff| 2.63 | land overlap with pro (archetype mode) 75% | pro lists meeting Karsten targets 51% | our plans meeting targets 75%
-## pauper: 40 decks | land count: mean(ours-pro) 2.63, mean |diff| 3.27 | land overlap with pro (archetype mode) 82% | pro lists meeting Karsten targets 22% | our plans meeting targets 25%
+## standard: 37 decks | land count: mean(ours-pro) -0.05, mean |diff| 0.70 | land overlap with pro (archetype mode) 72% | pro lists meeting Karsten targets 64% | our plans meeting targets 77%
+## pioneer: 37 decks | land count: mean(ours-pro) -0.19, mean |diff| 0.46 | land overlap with pro (archetype mode) 82% | pro lists meeting Karsten targets 80% | our plans meeting targets 86%
+## modern: 40 decks | land count: mean(ours-pro) -0.13, mean |diff| 0.82 | land overlap with pro (archetype mode) 75% | pro lists meeting Karsten targets 79% | our plans meeting targets 87%
+## legacy: 40 decks | land count: mean(ours-pro) 0.02, mean |diff| 0.97 | land overlap with pro (archetype mode) 76% | pro lists meeting Karsten targets 51% | our plans meeting targets 64%
+## pauper: 40 decks | land count: mean(ours-pro) 0.53, mean |diff| 0.97 | land overlap with pro (archetype mode) 77% | pro lists meeting Karsten targets 33% | our plans meeting targets 33%
