@@ -180,9 +180,9 @@ function ManaReportView({ r, format, opts, setOpts, onCopy }: { r: ManaReport; f
 }
 
 declare const __ODDS_WORKER__: string;
-type Odds = { p: number; se: number; exact: boolean; n?: number; error?: boolean };
+type Odds = { p: number; se: number; exact: boolean; approx?: boolean; n?: number; error?: boolean };
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
-const ODDS = { budget: 15000, samples: 20000, timeLimitMs: 8000 };
+const ODDS = { budget: 15000, samples: 30000, timeLimitMs: 9000 };
 
 /** Runs the cast-odds questions in a web worker, one at a time, and returns the answers as they come in. */
 function useCastOdds(sim: SimInput) {
@@ -194,9 +194,9 @@ function useCastOdds(sim: SimInput) {
     try { worker = new Worker(__ODDS_WORKER__); } catch { setState({ sim, res: {}, failed: true }); return; }
     let i = 0;
     const next = () => { if (i < jobs.length) { const j = jobs[i++]; worker.postMessage({ id: i - 1, cards: j.base === 'cur' ? sim.current : sim.plan, query: j.query, ...ODDS }); } };
-    worker.onmessage = (e: MessageEvent<{ id: number; p: number; se: number; exact: boolean; n?: number; error?: string }>) => {
+    worker.onmessage = (e: MessageEvent<{ id: number; p: number; se: number; exact: boolean; approx?: boolean; n?: number; error?: string }>) => {
       const j = jobs[e.data.id];
-      if (j) setState(st => st.sim !== sim ? st : { ...st, res: { ...st.res, [j.key]: e.data.error ? { p: NaN, se: 0, exact: false, error: true } : { p: e.data.p, se: e.data.se, exact: e.data.exact, n: e.data.n } } });
+      if (j) setState(st => st.sim !== sim ? st : { ...st, res: { ...st.res, [j.key]: e.data.error ? { p: NaN, se: 0, exact: false, error: true } : { p: e.data.p, se: e.data.se, exact: e.data.exact, approx: e.data.approx, n: e.data.n } } });
       next();
     };
     worker.onerror = () => { worker.terminate(); setState(st => st.sim !== sim ? st : { ...st, failed: true }); };
@@ -215,7 +215,7 @@ function CastOdds({ sim }: { sim: SimInput }) {
   const dorks = sim.creatureMana.length > 0;
   const get = (s: SimInput['spells'][number], t: number, onDraw: boolean, cr: boolean) => res[`${base}|${queryKey(s.X, t, onDraw, cr)}`];
   const num = (o: Odds | undefined, bar?: number) => !o ? <span className="muted">…</span> : o.error ? <span className="muted">n/a</span>
-    : <span className={bar === undefined ? '' : o.p >= bar - 0.0005 ? 'ok-text' : 'bad-text'} title={o.exact ? 'Exact' : `From ${o.n ?? ODDS.samples} shuffled games, ±${(o.se * 100).toFixed(1)} points`}>{pct(o.p)}{!o.exact && <span className="muted small"> ±{(o.se * 100).toFixed(1)}</span>}</span>;
+    : <span className={bar === undefined ? '' : o.p >= bar - 0.0005 ? 'ok-text' : 'bad-text'} title={o.exact ? 'Exact' : `From ${o.n ?? ODDS.samples} shuffled games, ±${(o.se * 100).toFixed(1)} points${o.approx ? '. Heavy deck: quicker play choices, so this can read up to about 2 points low' : ''}`}>{o.approx ? '≥' : ''}{pct(o.p)}{!o.exact && <span className="muted small"> ±{(o.se * 100).toFixed(1)}</span>}</span>;
   // With mana creatures: their number on top, and below it the number if they all die (lands only).
   const cell = (s: SimInput['spells'][number], onDraw: boolean, bar: number) => (
     <>{num(get(s, s.turn, onDraw, true), bar)}{dorks && <span className="mana-odds-alt muted small">{(() => { const o = get(s, s.turn, onDraw, false); return o && !o.error ? `${pct(o.p)} if they die` : '…'; })()}</span>}</>

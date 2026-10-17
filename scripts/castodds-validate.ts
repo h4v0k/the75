@@ -83,7 +83,7 @@ const ref: string[] = [];
 for (const x of referee) {
   const a = Date.now();
   const e = makeModel(x.cards, x.q.X, x.q.t, x.q.onDraw, x.q.creatures).exact(2_000_000);
-  ref.push(e ? `referee ${x.deck} T${x.q.t}: sampled ${(x.p * 100).toFixed(2)}±${(x.se * 100).toFixed(2)} vs exact ${(e.p * 100).toFixed(2)} (z ${((x.p - e.p) / x.se).toFixed(2)}, ${((Date.now() - a) / 1000).toFixed(0)}s)` : `referee ${x.deck}: exact over 2M states, skipped`);
+  ref.push(e ? `referee ${x.deck ?? 'deck'} ${x.q.X.pips.length}c+${x.q.X.generic} T${x.q.t}: sampled ${(x.p * 100).toFixed(2)}±${(x.se * 100).toFixed(2)} vs exact ${(e.p * 100).toFixed(2)} (z ${((x.p - e.p) / x.se).toFixed(2)}, ${((Date.now() - a) / 1000).toFixed(0)}s)` : `referee ${x.deck}: exact over 2M states, skipped`);
 }
 const head = `## ${format}: ${n} cards in ${pick.length} decks | Karsten verdict agrees with the new odds ${(agree / Math.max(1, n) * 100).toFixed(1)}% | Karsten pass but new fail ${kPassNewFail}, Karsten fail but new pass ${kFailNewPass} | answered exactly ${exactN}, sampled ${sampledN} | avg ${(totalMs / Math.max(1, exactN + sampledN) / 1000).toFixed(2)}s per question | mana creatures add ${(dorkGain / Math.max(1, dorkCards) * 100).toFixed(1)} pts on curve (${dorkCards} cards), cast a turn early ${(earlySum / Math.max(1, earlyN) * 100).toFixed(1)}% (${earlyN} cards)`;
 writeFileSync(`validation/sim-${format}.txt`, [head, ...ref, ...out].join('\n') + '\n');

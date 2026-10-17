@@ -104,13 +104,24 @@ export function landDropChance(N: number, L: number, T: number, onDraw: boolean)
   return total;
 }
 
-/** Exact if it fits the budget (states), otherwise sampled games with one-draw lookahead. */
-export function runOdds(cards: GCard[], q: OddsQuery, budget: number, samples: number, timeLimitMs = Infinity): OddsResult & { exact: boolean; n?: number } {
+/**
+ * Three tiers. 1) Exact, if it finishes within the budget (states) and a few seconds. 2) Sampled games choosing each
+ * move with a one-draw-ahead search (matches exact within the ±). Used when mana creatures are in play. 3) If that
+ * can't play enough games in time, or there are no mana creatures, sampled games with quick move choices (a sure win
+ * with what's in hand, else the most mana and colors next turn): within about half a point of exact on land-only
+ * questions, and up to about 2 points low for creature ramp. Its choices can only be worse than the best, so it
+ * reads low, never high (`approx`).
+ */
+export function runOdds(cards: GCard[], q: OddsQuery, budget: number, samples: number, timeLimitMs = Infinity): OddsResult & { exact: boolean; approx?: boolean; n?: number } {
   const m = makeModel(cards, q.X, q.t, q.onDraw, q.creatures);
-  const e = m.exact(budget);
+  const e = m.exact(budget, Math.min(3000, timeLimitMs / 3));
   if (e) return { p: e.p, se: 0, exact: true };
-  const s = m.sample(samples, 12345, 1, timeLimitMs);
-  return { p: s.p, se: s.se, exact: false, n: s.n };
+  if (q.creatures && m.hasCreatureMana) {
+    const s = m.sample(samples, 12345, 1, timeLimitMs / 3);
+    if (s.n >= 3000) return { p: s.p, se: s.se, exact: false, n: s.n };
+  }
+  const f = makeModel(cards, q.X, q.t, q.onDraw, q.creatures).sample(samples, 12345, 0, timeLimitMs / 2);
+  return { p: f.p, se: f.se, exact: false, approx: !!(q.creatures && m.hasCreatureMana), n: f.n };
 }
 
 export type OddsSpell = { X: Cost; turn: number };

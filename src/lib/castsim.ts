@@ -363,23 +363,30 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
   const shuffleIn = (w: Int16Array) => { for (let c = 0; c < K; c++) { w[Lb + c] += w[Bt + c]; w[Bt + c] = 0; } };
   // Crack one fetch of class f: find a target (from the library or the bottomed cards) or nothing; the search
   // shuffles the library, bottomed cards included.
-  const crackOne = (w: Int16Array, f: number, after: (w: Int16Array) => boolean): boolean => {
+  // Where the land comes from (library or bottomed cards) doesn't matter: both are shuffled together right after.
+  // Finding nothing only matters for a fast land in hand (one land fewer on the battlefield). Several fetches of one
+  // class crack with targets in a fixed order (any order gives the same result).
+  const fastIn = (w: Int16Array) => { for (let c = 0; c < K; c++) if (w[H + c] && cls[c].kind === 'land' && (cls[c] as any).enters === 'fast') return true; return false; };
+  const crackOne = (w: Int16Array, f: number, minT: number, after: (w: Int16Array, ti: number) => boolean): boolean => {
     const fd = (cls[f] as Extract<Cls, { kind: 'fetch' }>).find;
-    for (const c of targets[f]) for (const zone of [Lb, Bt]) {
-      if (!w[zone + c]) continue;
+    const tl = targets[f];
+    for (let ti = minT; ti < tl.length; ti++) {
+      const c = tl[ti];
+      if (!w[Lb + c] && !w[Bt + c]) continue;
       const nm = (cls[c] as Extract<Cls, { kind: 'land' }>).masks.length;
       for (let opt = 0; opt < nm; opt++) {
         const w2 = w.slice();
-        w2[zone + c]--; w2[F + fetchSlot[f]]--; shuffleIn(w2);
+        if (w2[Bt + c]) w2[Bt + c]--; else w2[Lb + c]--;
+        w2[F + fetchSlot[f]]--; shuffleIn(w2);
         enterLand(w2, c, opt, !!fd.tapped || !!fd.untapIf4, !!fd.untapIf4);
-        if (after(w2)) return true;
+        if (after(w2, ti)) return true;
       }
     }
-    const w2 = w.slice(); w2[F + fetchSlot[f]]--; shuffleIn(w2); // find nothing
-    return after(w2);
+    if (minT === 0 && fastIn(w)) { const w2 = w.slice(); w2[F + fetchSlot[f]]--; shuffleIn(w2); if (after(w2, 0)) return true; } // find nothing
+    return false;
   };
-  const crackN = (w: Int16Array, f: number, n: number, after: (w: Int16Array) => boolean): boolean =>
-    n === 0 ? after(w) : crackOne(w, f, w2 => crackN(w2, f, n - 1, after));
+  const crackN = (w: Int16Array, f: number, n: number, after: (w: Int16Array) => boolean, minT = 0): boolean =>
+    n === 0 ? after(w) : crackOne(w, f, minT, (w2, ti) => crackN(w2, f, n - 1, after, ti));
   const fetchCls = cls.filter(c => c.kind === 'fetch').map(c => c.id);
   const early = fetchCls.filter(f => !(cls[f] as any).find.untapIf4), late = fetchCls.filter(f => (cls[f] as any).find.untapIf4);
   const crackSome = (w: Int16Array, list: number[], i: number, after: (w: Int16Array) => boolean): boolean => {
@@ -501,13 +508,18 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
     return { keep: stage === 7 ? lands >= 2 && lands <= 5 : stage === 4 ? true : after >= 2 && after <= 4, bl, bs };
   };
   /** Best bottoming of a 7-card hand (class counts), judged by V(1, ·, d). */
-  const bestStart = (h7: ArrayLike<number>, bl: number, bs: number, d: number): { v: number; s: Int16Array } => {
+  const bestStart = (h7: ArrayLike<number>, bl: number, bs: number, d: number, needValue = true): { v: number; s: Int16Array } => {
     let best = { v: -1, s: new Int16Array(SZ) };
+    const opts: Int16Array[] = [];
     for (const xl of comp(bl, landIdx.map(i => h7[i]))) for (const xs of comp(bs, spellIdx.map(i => h7[i]))) {
       const s = new Int16Array(SZ);
       for (let c = 0; c < K; c++) { s[H + c] = h7[c]; s[Lb + c] = deck[c] - h7[c]; }
       landIdx.forEach((c, i) => { s[H + c] -= xl[i]; s[Bt + c] += xl[i]; });
       spellIdx.forEach((c, i) => { s[H + c] -= xs[i]; s[Bt + c] += xs[i]; });
+      opts.push(s);
+    }
+    if (!needValue && opts.length === 1) return { v: NaN, s: opts[0] }; // nothing to choose (no mulligan): skip the search
+    for (const s of opts) {
       const v = V(1, s, d);
       if (v > best.v) best = { v, s };
     }
@@ -516,8 +528,10 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
   const impossible = () => { const s = new Int16Array(SZ); for (let c = 0; c < K; c++) s[Lb + c] = deck[c]; return !possible(1, s, t, 7); };
 
   /** The exact answer: every shuffle, best play. `budget` caps the work (states); exceeding it returns null. */
-  const exact = (budget = Infinity): GoldfishResult | null => {
+  const exact = (budget = Infinity, timeLimitMs = Infinity): GoldfishResult | null => {
     if (impossible()) return { p: 0, states: 0 };
+    const started = Date.now();
+    let hands = 0;
     const lnf = [0]; for (let i = 1; i <= N; i++) lnf[i] = lnf[i - 1] + Math.log(i);
     const bin = (n: number, k: number) => (k < 0 || k > n ? 0 : Math.exp(lnf[n] - lnf[k] - lnf[n - k]));
     const tot7 = bin(N, 7);
@@ -531,7 +545,8 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
         if (!m.keep) continue;
         kept += ph;
         total += pReach * ph * bestStart(h, m.bl, m.bs, Infinity).v;
-        if (states > budget) return null;
+        hands++;
+        if (states + hands > budget || ((hands & 63) === 0 && Date.now() - started > timeLimitMs)) return null;
       }
       pReach *= 1 - kept;
     }
@@ -554,6 +569,16 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
       for (const c of all) { const ck = keyOf(0, 0, c); if (!seen.has(ck)) { seen.add(ck); cands.push(c); } }
       if (cands.length === 1) return cands[0];
       let pool = cands.map((_, i) => i);
+      if (depth === 0) {
+        // Fast mode: a guaranteed win with what's in hand (safe even if draws take fetch targets), then a win if the
+        // library stays as it is, then the most mana and color coverage next turn.
+        const draws = t - k;
+        const score = (c: Int16Array) => [sureWin(k + 1, c, draws) ? 1 : 0, V(k + 1, c, 0), quick(c)];
+        const sc = pool.map(i => score(cands[i]));
+        let best = 0;
+        for (let j = 1; j < sc.length; j++) for (let q = 0; q < 3; q++) { if (sc[j][q] > sc[best][q] + 1e-12) { best = j; break; } if (sc[j][q] < sc[best][q] - 1e-12) break; }
+        return cands[pool[best]];
+      }
       for (let dd = depth; dd <= depth + 2 && pool.length > 1; dd++) {
         const vals = pool.map(i => V(k + 1, cands[i], dd));
         const m = Math.max(...vals);
@@ -561,12 +586,28 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
       }
       return cands[pool[0]];
     };
+    // Next turn's mana: lands and ready creatures (held fetches count if they can still find a land), with the scarcest
+    // of X's colors weighted most, then cards still in hand that can become mana.
+    const pipColors = [...new Set(X.pips)];
+    const quick = (c: Int16Array): number => {
+      let mana = 0; const per = pipColors.map(() => 0);
+      for (let i = 0; i < SL; i++) {
+        const n = c[F + i]; if (!n) continue;
+        const sl = slots[i];
+        let m = sl.mask;
+        if (sl.kind === 'fetch') { m = 0; for (const tc of targets[sl.c]) if (c[Lb + tc] + c[Bt + tc]) for (const mm of (cls[tc] as any).masks) m |= mm; }
+        if (sl.kind === 'amp' || !m) continue;
+        mana += n; pipColors.forEach((p, j) => { if (m & p) per[j] += n; });
+      }
+      let inHand = 0; for (let cc = 0; cc < K; cc++) if (isLand[cc] || cls[cc].kind === 'dork' || cls[cc].kind === 'amp') inHand += c[H + cc];
+      return (pipColors.length ? Math.min(...per) : 0) * 100 + mana * 10 + Math.min(inHand, 9);
+    };
     const decisions = new Map<string, { won: boolean; next: Int16Array | null }>();
     const startCache = new Map<string, Int16Array>();
     let wins = 0, played = 0;
     for (let g = 0; g < n; g++) {
       // Stop early on a time limit (checked every 200 games); the standard error then reflects the games played.
-      if (g % 200 === 0 && g >= 1000 && Date.now() - started > timeLimitMs) break;
+      if (g >= 300 && Date.now() - started > timeLimitMs) break;
       played++;
       let order: number[] = [], s: Int16Array | null = null;
       for (const stage of [7, 6, 5, 4]) {
@@ -576,7 +617,7 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
         if (!m.keep) continue;
         const hk = stage + ':' + h7.join(',');
         s = startCache.get(hk) || null;
-        if (!s) { s = bestStart(h7, m.bl, m.bs, depth).s; startCache.set(hk, s); }
+        if (!s) { s = bestStart(h7, m.bl, m.bs, depth, false).s; startCache.set(hk, s); }
         break;
       }
       s = s!.slice();

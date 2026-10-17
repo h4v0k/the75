@@ -26,4 +26,4 @@ jobs:
           git config user.name "the75 bot"; git config user.email "bot@the75.gg"
           cp -r validation /tmp/validation 2>/dev/null || mkdir -p /tmp/validation; cp /tmp/validate.log /tmp/validation/ 2>/dev/null || true
           git fetch -q origin mana-data && git checkout -q -f -B mana-data origin/mana-data
-          rm -rf validation && cp -r /tmp/validation validation && git add validation && git commit -qm "validation $(date -u +%FT%H%M)" && git push -q origin mana-data
+          mkdir -p validation && find validation -maxdepth 1 -type f ! -name "sim-*" -delete && cp -r /tmp/validation/. validation/ && git add validation && git commit -qm "validation $(date -u +%FT%H%M)" && git push -q origin mana-data
