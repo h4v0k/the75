@@ -374,5 +374,57 @@ t('mana: MDFC credit and archetype-anchored land count', () => {
   const ra = analyzeMana(deck, 'modern', MODERN, { fetches: true, shocks: true }, arch);
   assert.equal(ra.lands.basis, 'archetype'); assert.equal(ra.lands.recommended, Math.round(18 - 0.8)); // same spells, more MDFCs than the archetype
 });
+
+t('mana: the full Karsten 2022 table (114 cells; two differ by one where his simulation has noise)', () => {
+  // cost: [60/25, 80/35, 99/41, 40/17, 60/20, 60/30] from the article
+  const pub = { '5C': [9,12,14,6,7,10], '4C': [9,14,15,6,8,11], '3C': [10,15,16,7,9,12], '2C': [12,16,18,8,10,13], '5CC': [12,17,20,8,10,15], '1C': [13,18,19,9,11,14], '4CC': [13,19,22,9,11,16], 'C': [14,19,19,9,12,15], '3CC': [15,20,23,10,12,17], '4CCC': [16,22,26,10,12,19], '2CC': [16,23,26,11,13,19], '3CCC': [17,24,28,11,14,20], '1CC': [18,25,28,12,15,21], '2CCC': [19,26,30,13,15,22], 'CC': [21,28,30,14,18,23], '1CCC': [21,29,33,14,17,24], '1CCCC': [22,31,36,15,18,26], 'CCC': [23,32,36,16,19,27], 'CCCC': [24,34,39,17,20,29] };
+  const cols = [[60, 25], [80, 35], [99, 41], [40, 17], [60, 20], [60, 30]];
+  const known = new Set(['4C|80', '4CCC|60/20']); // his 5M-game simulation sits on the threshold here (verified by re-running his code)
+  let exact = 0, total = 0;
+  for (const [cost, row] of Object.entries(pub)) {
+    const k = (cost.match(/C/g) || []).length, T = (+cost.replace(/C/g, '') || 0) + k;
+    row.forEach((want, i) => {
+      const [N, Ln] = cols[i]; const got = sourcesNeeded(T, k, N, Ln); total++;
+      if (got === want) exact++;
+      else assert.ok(known.has(`${cost}|${i === 4 ? '60/20' : N}`) && Math.abs(got - want) === 1, `${cost} ${N}/${Ln}: ${got} vs ${want}`);
+    });
+  }
+  assert.equal(total, 114); assert.equal(exact, 112);
+});
+t('mana: gated lands are partial sources (Cabal Coffers, Spire of Industry, filter lands, Exotic Orchard)', () => {
+  const c = n => classifyLand(L(n));
+  assert.deepEqual([c('Cabal Coffers').colors, c('Cabal Coffers').gated], ['', { colors: 'B', value: 0.25 }]);
+  assert.equal(c('Spire of Industry').colors, ''); assert.equal(c('Spire of Industry').anyColor, false);
+  assert.deepEqual(c('Flooded Grove').gated, { colors: 'UG', value: 0.5 });
+  assert.equal(c('Exotic Orchard').colors, ''); assert.equal(c('Vivid Creek').colors, 'U');
+  const deck = [card('Bx', '{1}{B}{B}', 3), card('B1', '{B}', 1), card('B2', '{2}{B}', 3), card('B3', '{3}{B}{B}', 5), land('Cabal Coffers', 4), land('Swamp', 16)];
+  const r = analyzeMana(deck, 'modern', poolFor(2), { fetches: true, shocks: true });
+  assert.equal(r.requirements.find(q => q.kind === 'color' && q.colors[0] === 'B').current, 17); // 16 Swamps + 4 × 0.25
+});
+t('mana: Force of Will is planned at its printed cost (Karsten: alternative costs don\'t lower the target)', () => {
+  const r = analyzeMana([card('Force of Will', '{3}{U}{U}', 5, 'Instant', 'You may pay 1 life and exile a blue card from your hand rather than pay this spell\'s mana cost.'), card('Two', '{1}{U}', 2), card('Three', '{2}{U}', 3), card('Four', '{3}{U}', 4), card('Five', '{4}{U}', 5), card('Six', '{1}{U}', 2), card('Seven', '{2}{U}', 3), card('Eight', '{U}', 1, 'Instant', 'Draw a card.'), card('Nine', '{1}{U}', 2), land('Island', 20)], 'legacy', poolFor(3), { fetches: true, shocks: true });
+  const u = r.requirements.find(q => q.kind === 'color' && q.colors[0] === 'U');
+  assert.equal(u.needed, sourcesNeeded(5, 2, r.deckSize, Math.max(14, r.lands.recommended))); assert.ok(u.drivenBy.startsWith('Force of Will (3UU)'), u.drivenBy);
+});
+t('mana: hybrid cards are an either-color target when the lands make both', () => {
+  const r = analyzeMana([card('Boros Reckoner', '{R/W}{R/W}{R/W}', 3), card('Hy2', '{1}{R/W}', 2), card('Hy3', '{R/W}', 1), card('Hy4', '{2}{R/W}{R/W}', 4), card('Hy5', '{3}{R/W}', 4), card('Hy6', '{1}{R/W}{R/W}', 3), card('Hy7', '{1}{R/W}', 2), card('Hy8', '{2}{R/W}', 3), card('Hy9', '{R/W}', 1), land('Plains', 10), land('Mountain', 10)], 'modern', MODERN, { fetches: true, shocks: true });
+  assert.ok(!r.requirements.some(q => q.kind === 'color' && q.colors[0] === 'R' && q.needed > 15), JSON.stringify(r.requirements));
+  assert.ok(r.requirements.some(q => q.kind === 'either'));
+  assert.ok(r.picks.some(p => p.name === 'Plains') && r.picks.some(p => p.name === 'Mountain'), r.picks.map(p => p.name).join());
+});
+t('mana: Noble Hierarch counts for all three of its colors', () => {
+  const hierarch = { ...card('Noble Hierarch', '{G}', 1, 'Creature — Human Druid', 'Exalted\n{T}: Add {G}, {W}, or {U}.') };
+  const r = analyzeMana([hierarch, card('W2', '{1}{W}', 2), card('U2', '{1}{U}', 2), card('G3', '{2}{G}', 3), card('W3', '{2}{W}', 3), card('U3', '{2}{U}', 3), card('G2', '{1}{G}', 2), card('Wx', '{3}{W}', 4), card('Ux', '{3}{U}', 4), land('Forest', 13), land('Plains', 5), land('Island', 5)], 'modern', MODERN, { fetches: true, shocks: true });
+  const w = r.requirements.find(q => q.kind === 'color' && q.colors[0] === 'W');
+  assert.equal(w.current, 5 + 2); // 5 Plains + 4 Hierarchs × 0.5 (castable: 13 untapped green sources)
+});
+t('mana: a one-of splash doesn\'t weaken Pathways; tapped fetch targets don\'t count for turn one', () => {
+  const rb = [card('R1', '{R}', 1), card('B1', '{B}', 1), card('R2', '{1}{R}', 2), card('B2', '{1}{B}', 2), card('RB', '{R}{B}', 2), card('R3', '{2}{R}', 3), card('B3', '{2}{B}', 3), card('X4', '{3}{R}', 4), { ...card('Splash', '{1}{W}', 2), qty: 1 }, land('Blightstep Pathway // Searstep Pathway', 4), land('Mountain', 8), land('Swamp', 8)];
+  const r = analyzeMana(rb, 'modern', MODERN, { fetches: true, shocks: true });
+  assert.equal(r.requirements.find(q => q.kind === 'color' && q.colors[0] === 'R').current, 12); // 8 + 4 full Pathways
+  const ub = [card('B1', '{B}', 1), card('U1', '{U}', 1), card('U2', '{1}{U}', 2), card('B2', '{1}{B}', 2), card('U3', '{2}{U}', 3), card('B3', '{2}{B}', 3), card('U4', '{3}{U}', 4), card('B4', '{3}{B}', 4), land('Polluted Delta', 4), land('Undercity Sewers', 4), land('Island', 12)];
+  const r2 = analyzeMana(ub, 'modern', MODERN, { fetches: true, shocks: true });
+  assert.equal(r2.requirements.find(q => q.kind === 'untapped' && q.colors[0] === 'B').current, 0);
+});
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');

@@ -45,6 +45,9 @@ export type LandInfo = {
   /** Abilities besides making mana (creature lands, channel, cycling, Cabal Coffers…). */
   utility: string[];
   category: string;
+  /** Colors it can make only by paying mana, removing counters, sacrificing or meeting a condition, and how much of a
+   *  source that is worth (Cabal Coffers, filter lands, Vivid lands' other colors, Spire of Industry). */
+  gated?: { colors: string; value: number };
   /** Verge: always makes `primary`; makes `secondary` only if you control a land of one of `needs` types. */
   verge?: { primary: string; secondary: string; needs: string[] };
   /** An artifact land (Seat of the Synod, Darksteel Citadel). */
@@ -172,9 +175,29 @@ export function classifyLand(c: LandSource): LandInfo | null {
   else if (/\{1\}, \{T\}: Add \{[WUBRG]\}\{[WUBRG]\}|\{[WUBRG]\/[WUBRG]\}, \{T\}: Add/i.test(text)) category = 'Filter land';
   else if (!utility.length && nColors === 1) category = 'Mono-color land';
   else if (!utility.length && !nColors && colorless) category = 'Colorless land';
+  // Which colors come from just tapping (or tapping and paying life); the rest are gated.
+  let free = types.map(t => TYPE_COLOR[t]).join('');
+  let gatedValue = 0;
+  for (const l of lines) {
+    const m = l.match(/^\{T\}(?:, Pay \d+ life)?: Add (.+?)\.(?: (?:This land|It) deals 1 damage to you\.)?$/);
+    if (m && !/Activate only|Spend this mana only|opponent controls/i.test(l)) {
+      if (/any color|any type/i.test(m[1])) free += 'WUBRG';
+      else if (/chosen color/.test(m[1]) && choose) free += colors;
+      else free += [...m[1].matchAll(/\{([WUBRG])\}/g)].map(x => x[1]).join('');
+    } else if (/: Add /.test(l)) {
+      // A filter or {1}-cost ability is half a source; anything harder (counters, sacrifice, conditions) a quarter.
+      const v = /^(?:\{1\}|\{[WUBRG]\/[WUBRG]\}), \{T\}: Add/.test(l) ? 0.5 : 0.25;
+      gatedValue = Math.max(gatedValue, v);
+    }
+  }
   const vm = text.match(/^\{T\}: Add \{([WUBRG])\}\.\n\{T\}: Add \{([WUBRG])\}\. Activate only if you control an? (\w+) or an? (\w+)\./m);
   const verge = vm ? { primary: vm[1], secondary: vm[2], needs: typeList(`${vm[3]} ${vm[4]}`) } : undefined;
-  return { verge, name: face.name, colors, colorless, anyColor, types, basic, enters, needs, painPerUse, pathway: face.pathway || chooseType, choose: choose || undefined, restricted: restricted || undefined, artifact: /\bArtifact\b/.test(face.type) || undefined, fetch, utility, category, mdfc: face.mdfc };
+  let gated: LandInfo['gated'];
+  if (!face.pathway && !chooseType && !verge && !choose && !restricted) {
+    const g = colors.split('').filter(c => !free.includes(c)).join('');
+    if (g) { gated = { colors: g, value: gatedValue || 0.25 }; colors = colors.split('').filter(c => free.includes(c)).join(''); }
+  }
+  return { verge, gated, name: face.name, colors, colorless, anyColor: anyColor && colors.length >= 5, types, basic, enters, needs, painPerUse, pathway: face.pathway || chooseType, choose: choose || undefined, restricted: restricted || undefined, artifact: /\bArtifact\b/.test(face.type) || undefined, fetch, utility, category, mdfc: face.mdfc };
 }
 
 /** Odds-ish weight that this land is untapped on turns 1–3, used to rank lands for fast decks. */

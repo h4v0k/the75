@@ -64,7 +64,7 @@ const needCache = new Map<string, number>();
 /** Sources needed to cast a spell needing k pips of one color on turn T (mana value), in an N-card deck with L lands. */
 export function sourcesNeeded(T: number, k: number, N = 60, L = 25): number {
   if (k <= 0) return 0;
-  T = Math.max(1, Math.min(Math.round(T), 12), k);
+  T = Math.max(1, Math.min(Math.round(T), 7), k); // his tables stop at mana value 7; beyond that the conditioning gets extreme
   L = Math.max(k, Math.round(L));
   const key = `${N}/${L}/${T}/${k}`;
   const hit = needCache.get(key); if (hit != null) return hit;
@@ -105,7 +105,6 @@ export function effectiveCost(cost: string, mv: number, text: string): { cost: s
   if (/\bAffinity for\b/i.test(text)) return { ...strip(4), why: 'affinity' };
   if (/This spell costs \{1\} less to cast for each/i.test(text)) return { ...strip(3), why: 'cost reduction' };
   if (/\b(Improvise|Convoke)\b/.test(text)) return { ...strip(2), why: 'convoke/improvise' };
-  if (/rather than pay this spell's mana cost/i.test(text)) return { ...strip(2), why: 'alternative cost' };
   return { cost, mv };
 }
 
@@ -178,10 +177,19 @@ const isMdfcLand = (c: Card) => c.k === 'modal_dfc' && !isLandCard(c) && /\/\/.*
 const legalIn = (c: Card, f: Format) => { const v = c.l[FORMATS.indexOf(f)]; return v === 'l' || v === 'r'; };
 const textOf = (t?: CardText) => (t?.faces ? t.faces[0].x : t?.x) || '';
 
-/** Karsten's "cheap card draw or mana ramp": nonland, mana value ≤ 2, draws cards or makes/finds mana. */
+/** Karsten's "cheap card draw or mana ramp": nonland, mana value 2 or less, and the card itself draws, looks at cards,
+ *  or makes/finds mana when cast or played. Triggered and conditional draws (Orcish Bowmasters, Psychic Frog,
+ *  Ragavan, Clue tokens) don't count. */
 export function isCheapDrawOrRamp(c: Card, text?: CardText): boolean {
   if (isLandCard(c) || isMdfcLand(c) || c.v > 2) return false;
-  return /\bdraws? (?:a|two|three|X) cards?\b|\bdraw a card\b|\bAdd \{|\bAdd (?:one|two) mana\b|search your library for an? (?:basic )?land|Create an? (?:tapped )?Treasure|\bscry 2\b|\bsurveil 2\b|look at the top (?:two|three|four) cards/i.test(textOf(text));
+  const x = textOf(text).replace(/\([^)]*\)/g, '');
+  const spell = /\b(Instant|Sorcery)\b/.test(c.t.split('//')[0]);
+  const effect = /\bdraws? (?:a|two|three) cards?\b|\bdraw a card\b|look at the top (?:two|three|four) cards|\bscry 2\b|\bsurveil 2\b|search your library for an? (?:basic )?land|Add \{|Add (?:one|two) mana/i;
+  if (spell) return effect.test(x) && !/^\s*Whenever/im.test(x);
+  // Permanents: an enters-the-battlefield draw/ramp, a mana ability, or a cheap sacrifice-to-draw (Mishra's Bauble).
+  return /^When (?:this|[^,]+?) enters[^.]*?(?:draw|search your library for an? (?:basic )?land|Treasure)/im.test(x)
+    || /^\{T\}: Add /m.test(x) || /^\{T\}, Sacrifice [^:]+: Add /m.test(x)
+    || /^(?:\{\d\}, )?\{T\}, Sacrifice (?:this|it)[^:]*: [^.]*draw a card/im.test(x);
 }
 
 /** A one-mana creature that taps for mana (Karsten: half a source for spells of mana value 2+). */
@@ -189,7 +197,7 @@ function dorkColors(c: Card, text?: CardText): string {
   if (c.v !== 1 || !/\bCreature\b/.test(c.t)) return '';
   const x = textOf(text);
   if (/\{T\}: Add one mana of any color/i.test(x)) return 'WUBRG';
-  const m = x.match(/\{T\}: Add ((?:\{[WUBRG]\}(?: or )?)+)/);
+  const m = x.match(/\{T\}: Add ((?:\{[WUBRG]\}(?:,? (?:or )?)?)+)/);
   return m ? [...m[1].matchAll(/\{([WUBRG])\}/g)].map(x => x[1]).join('') : '';
 }
 
@@ -212,30 +220,42 @@ export function buildPool(cards: Card[], texts: Record<string, CardText>, format
 
 type Base = Map<string, { info: LandInfo; qty: number; src?: number }>;
 
+/** Context for counting sources: deck size, colors, and how many colors have heavy requirements. */
+type Ctx = { N: number; nColors: number; nHeavy: number };
+
 /** Sources of `color` from one copy of a land, given the rest of the mana base. `untapped` = for turn one. */
-function landSource(l: LandInfo, color: Color | 'C', base: Base, nColors: number, untapped: boolean): number {
-  if (color === 'C') return l.colorless && (!untapped || l.enters === 'untapped' || l.enters === 'shock' || l.enters === 'fast') ? 1 : 0;
+function landSource(l: LandInfo, color: Color | 'C', base: Base, ctx: Ctx, untapped: boolean): number {
+  const live = (e: LandInfo) => ['untapped', 'shock', 'fast'].includes(e.enters);
+  if (color === 'C') return l.colorless && (!untapped || live(l)) ? 1 : 0;
   if (l.restricted) return 0;
-  if (untapped && !['untapped', 'shock', 'fast'].includes(l.enters)) return 0;
-  const partial = nColors >= 3 ? 2 / 3 : 1;
+  if (untapped && !live(l)) return 0;
+  // Karsten: Pathways and basic-only fetches are full sources in two colors, about 2/3 when three or more colors
+  // all have heavy requirements.
+  const partial = ctx.nHeavy >= 3 ? 2 / 3 : 1;
   if (l.fetch) {
     if (untapped && l.fetch.tapped) return 0;
     for (const { info, qty } of base.values()) {
       if (!qty || info.fetch || !info.colors.includes(color)) continue;
       if (l.fetch.basicOnly && !info.basic) continue;
+      if (untapped && !live(info)) continue; // fetching a tapped land doesn't cast a one-drop
       if (info.types.some(t => l.fetch!.types.includes(t))) return l.fetch.basicOnly ? partial : 1;
     }
     return 0;
   }
-  if (!l.colors.includes(color)) return l.choose ? (nColors === 2 ? 1 : 1 / Math.max(1, nColors - 1)) : 0;
+  if (!l.colors.includes(color)) {
+    // Mana that costs something or depends on a condition (Cabal Coffers, filter lands, counter lands, Spire of
+    // Industry): partial credit, none on turn one.
+    if (l.gated?.colors.includes(color)) return untapped ? 0 : l.gated.value;
+    return l.choose ? (ctx.nColors === 2 ? 1 : 1 / Math.max(1, ctx.nColors - 1)) : 0;
+  }
   if (l.pathway) return partial;
-  // Verge: the second color needs a land of the right type. Exact chance of having one by turn three, given you drew
-  // the Verge (Karsten's VergeLands.py asks the same question): 1 − C(N−1−t, 8) / C(N−1, 8), t = matching typed lands.
+  // Verge: the second color needs a land of the right type. Exact chance of having one, given you drew the Verge
+  // (the question Karsten's VergeLands.py asks): by turn three, or in the opening hand for turn-one targets.
   if (l.verge && l.verge.secondary === color) {
     let t = 0;
     for (const { info, qty } of base.values()) if (info !== l && info.types.some(x => l.verge!.needs.includes(x))) t += qty;
-    const N = 60;
-    return Math.round((1 - binom(N - 1 - t, 8) / binom(N - 1, 8)) * 100) / 100;
+    const others = untapped ? 6 : 8;
+    return Math.round((1 - binom(ctx.N - 1 - t, others) / binom(ctx.N - 1, others)) * 100) / 100;
   }
   return 1;
 }
@@ -269,10 +289,14 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
   let faces = spells.flatMap(d => castableFaces(d.card, d.text).map(f => ({ ...f, qty: d.qty, pips: parseCost(f.cost), permanent: !/\b(Instant|Sorcery)\b/.test(d.card.t.split('//')[0]) })));
   const colorSet = new Set<Color>();
   for (const f of faces) for (const c of Object.keys(f.pips.color)) if (c !== 'C') colorSet.add(c as Color);
-  for (const f of faces) for (const [a, b] of f.pips.hybrid) if (!colorSet.has(a) && !colorSet.has(b)) colorSet.add(a);
   // A color with no sources in the deck (and none in the archetype's lands, when one matched) isn't being cast for:
   // Karsten says to ignore costs you never pay (Sneaky Snacker in Red Madness comes back from the graveyard).
   const landProduces = (c: Color) => lands.some(d => (d.card.pm || '').includes(c) || /\bLand\b/.test(d.card.t) && new RegExp(`\\b${BASIC_TYPE[c]}\\b`).test(d.card.t)) || mdfcs.some(d => (d.card.pm || '').includes(c));
+  // Hybrid-only colors: whichever of the two the lands make (both if they make both).
+  for (const f of faces) for (const [a, b] of f.pips.hybrid) if (!colorSet.has(a) && !colorSet.has(b)) {
+    const made = [a, b].filter(c => landProduces(c));
+    (made.length ? made : [a]).forEach(c => colorSet.add(c));
+  }
   const archProduces = (c: Color) => !!arch && arch.similarity >= 0.35 && arch.lands.reduce((s, l) => s + (pool.find(p => p.card.n === l.name)?.info.colors.includes(c) ? l.incl * l.avg : 0), 0) >= 3;
   const ignored: Color[] = [];
   if (lands.length) for (const c of [...colorSet]) if (!landProduces(c) && !archProduces(c)) { colorSet.delete(c); ignored.push(c); }
@@ -313,21 +337,21 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
   const Lmodel = Math.max(14, Math.round(recommended + mdfcCredit));
 
   // Requirements (Karsten): the most demanding spell with 2+ copies sets each one; 1-ofs are listed, not built around.
-  type Req = { kind: Requirement['kind']; colors: (Color | 'C')[]; needed: number; by: string };
+  type Req = { kind: Requirement['kind']; colors: (Color | 'C')[]; needed: number; by: string; t?: number };
   const reqs = new Map<string, Req>();
-  const exceptions: string[] = [];
+  const exceptions: { label: string; needed: number; kind: Req['kind']; cs: string }[] = [];
   const soft = new Map<string, Req>();
-  const bump = (kind: Req['kind'], cs: (Color | 'C')[], needed: number, by: string, qty: number) => {
+  const bump = (kind: Req['kind'], cs: (Color | 'C')[], needed: number, by: string, qty: number, t = 9) => {
     const key = kind + ':' + [...cs].sort().join('');
     const cur = reqs.get(key);
     if (qty < 2) {
-      if (!cur || needed > cur.needed) exceptions.push(`${by}: ${needed} ${kind === 'untapped' ? 'untapped ' : ''}${cs.join('/')} sources`);
+      if (!cur || needed > cur.needed) exceptions.push({ label: `${by}: ${needed} ${kind === 'untapped' ? 'untapped ' : ''}${cs.join('/')} sources`, needed, kind, cs: [...cs].sort().join('') });
       // One-ofs don't set the target (Karsten), but a color you still cast keeps a few sources: a soft target worth a
       // fraction of a real one, so splash lands stay when they're cheap.
       if (kind === 'color') { const sk = 'soft:' + cs.join(''); const sc = soft.get(sk); const n = Math.min(needed, Math.ceil(needed * 0.6)); if (!sc || n > sc.needed) soft.set(sk, { kind, colors: cs, needed: n, by }); }
       return;
     }
-    if (!cur || needed > cur.needed) reqs.set(key, { kind, colors: cs, needed, by });
+    if (!cur || needed > cur.needed) reqs.set(key, { kind, colors: cs, needed, by, t });
   };
   for (const f of faces) {
     const label = `${f.name} (${f.cost.replace(/[{}]/g, '')})`;
@@ -336,15 +360,17 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     // Hybrid: payable by either color; if the deck plays only one of them, it's that color.
     const hybridEither: [Color, Color][] = [];
     for (const [a, b] of f.pips.hybrid) {
-      if (colors.includes(a) && !colors.includes(b)) single.push([a, 1]);
-      else if (colors.includes(b) && !colors.includes(a)) single.push([b, 1]);
+      // Payable with either color: an "either" target when the deck makes both, else the one it makes.
+      const pa = colors.includes(a) || landProduces(a), pb = colors.includes(b) || landProduces(b);
+      if (pa && !pb) single.push([a, 1]);
+      else if (pb && !pa) single.push([b, 1]);
       else hybridEither.push([a, b]);
     }
     const merged = new Map<Color | 'C', number>(); for (const [c, k] of single) merged.set(c, (merged.get(c) || 0) + k);
     const realColors = [...merged.keys()].filter(c => c !== 'C') as Color[];
     const gold = realColors.length >= 2 ? 1 : 0;
     for (const [c, k] of merged) {
-      bump('color', [c], Math.min(Lmodel, sourcesNeeded(T, k, N, Lmodel) + (c === 'C' ? 0 : gold)), label, f.qty);
+      bump('color', [c], Math.min(Lmodel, sourcesNeeded(T, k, N, Lmodel) + (c === 'C' ? 0 : gold)), label, f.qty, T);
       if (T === 1 && f.permanent) bump('untapped', [c], sourcesNeeded(1, 1, N, Lmodel), label, f.qty);
     }
     if (gold) { const total = realColors.reduce((s, c) => s + (merged.get(c) || 0), 0); bump('either', realColors, Math.min(Lmodel, sourcesNeeded(T, total, N, Lmodel) + 1), label, f.qty); }
@@ -357,10 +383,22 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
 
   // Nonland sources: fragile mana dorks count half a source for spells of mana value 2+ (only for "color" needs at T>=2).
   const dorks = pureSpells.map(d => ({ d, cs: dorkColors(d.card, d.text) })).filter(x => x.cs);
-  const dorkBonus = (c: Color | 'C') => c === 'C' ? 0 : dorks.reduce((s, x) => s + (x.cs.includes(c) ? 0.5 * x.d.qty : 0), 0);
+  // Karsten: only for spells of mana value 2+, and only if the dork itself is castable on turn one (enough untapped
+  // sources of its color; we ask for 80% of the one-drop target).
+  const dorkBonus = (c: Color | 'C', base: Base) => {
+    if (c === 'C' || !dorks.length) return 0;
+    const need1 = 0.8 * sourcesNeeded(1, 1, N, Lmodel);
+    return dorks.reduce((s, x) => {
+      if (!x.cs.includes(c)) return s;
+      const untapped = Math.max(...x.cs.split('').map(dc => [...base.values()].reduce((t, v) => t + v.qty * landSource(v.info, dc as Color, base, ctx, true), 0)));
+      return untapped >= need1 ? s + 0.5 * x.d.qty : s;
+    }, 0);
+  };
 
   // Base helpers.
   const nColors = colors.length;
+  const heavy = new Set([...reqs.values()].filter(r => r.kind === 'color' && r.colors[0] !== 'C' && r.needed >= 10).map(r => r.colors[0]));
+  const ctx: Ctx = { N, nColors, nHeavy: heavy.size };
   const toBase = (entries: [string, LandInfo, number][]): Base => new Map(entries.map(([n, info, qty]) => [n, { info, qty }]));
   const mdfcBase: [string, LandInfo, number, number][] = [];
   for (const { d, v } of mdfcInfo) {
@@ -378,20 +416,20 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     const targets = new Set<string>();
     for (const [name, { info, qty }] of base) {
       if (info.fetch) {
-        const v = Math.max(...colorsFor.map(c => landSource(info, c, base, nColors, untapped)));
+        const v = Math.max(...colorsFor.map(c => landSource(info, c, base, ctx, untapped)));
         if (v > 0) {
           fetchSum += qty * v;
           for (const [tn, t] of base) if (!t.info.fetch && (!info.fetch.basicOnly || t.info.basic) && t.info.types.some(x => info.fetch!.types.includes(x)) && colorsFor.some(c => t.info.colors.includes(c))) targets.add(tn);
         }
         continue;
       }
-      s += qty * Math.max(...colorsFor.map(c => landSource(info, c, base, nColors, untapped)));
+      s += qty * Math.max(...colorsFor.map(c => landSource(info, c, base, ctx, untapped)));
       void name;
     }
     const targetCopies = [...targets].reduce((t, n) => t + (base.get(n)?.qty || 0), 0);
     s += Math.min(fetchSum, FETCH_PER_TARGET * targetCopies);
-    for (const [, info, qty, w] of mdfcBase) if (!untapped || ['untapped', 'shock'].includes(info.enters)) s += qty * w * Math.max(...colorsFor.map(c => landSource(info, c, base, nColors, untapped)));
-    if (r.kind === 'color') s += dorkBonus(r.colors[0]);
+    for (const [, info, qty, w] of mdfcBase) if (!untapped || ['untapped', 'shock'].includes(info.enters)) s += qty * w * Math.max(...colorsFor.map(c => landSource(info, c, base, ctx, untapped)));
+    if (r.kind === 'color' && ((r as Req).t ?? 9) >= 2) s += dorkBonus(r.colors[0], base);
     return Math.round(s * 10) / 10;
   };
 
@@ -473,10 +511,10 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     if (i.enters === 'shock') c += 0.06;
     if (i.painPerUse) c += 0.1;
     if (i.fetch) c += 0.03 * i.fetch.life;
-    if (i.colorless && !i.colors) c += 0.3;
+    if (i.colorless && !i.colors && !i.basic) c += 0.3;
     if (i.enters === 'fast') c += 0.06 * (1 - lowCurve);
     c += tapWeight(i, deckTypes, 10) * 0.15;
-    if (i.utility.length && !i.basic) c -= 0.04;
+    if (i.utility.length && !i.basic && i.colors.split('').some(x => colors.includes(x as Color))) c -= 0.04;
     c -= share(n) * 0.25;
     if (archCore.has(n)) c -= 0.6;
     // Format-wide popularity: matters most when no archetype matched.
@@ -574,7 +612,7 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     deckSize: N, colors, spells: nSpells, avgMv: Math.round(avgMv * 100) / 100, cheapDraw: cheap.map(d => d.name), dorks: dorks.map(x => x.d.name),
     mdfcs: mdfcInfo.map(({ d, v }) => ({ name: d.name, qty: d.qty, land: v.land, source: v.source })),
     lands: { current: currentLands, mdfcCredit: Math.round(mdfcCredit * 100) / 100, formula: Math.round(formula * 10) / 10, recommended, archetype: archCount, basis: landBasis, archAdjust: Math.round(archAdjust * 10) / 10 },
-    requirements, exceptions: [...new Set(exceptions)].slice(0, 6),
+    requirements, exceptions: [...new Set(exceptions.filter(e => !reqList.some(r => r.kind === e.kind && [...r.colors].sort().join('') === e.cs && r.needed >= e.needed)).map(e => e.label))].slice(0, 6),
     tapped: { current: tappedIn(curBase), recommended: tappedIn(plan), limit: tapLimit },
     picks, changes: { add: addL, remove: remL }, archetype: archOk, consider, notes,
   };
