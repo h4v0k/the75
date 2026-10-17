@@ -1,198 +1,34 @@
 signup 200
-decks created: modern Izzet Prowess, modern Abzan Devoted Druid Combo, modern Rakdos Aggro, pioneer null, pioneer null, standard null, standard null, legacy Sultai Doomsday, pauper Golgari Spy Combo
-
-### modern — Izzet Prowess
-Mana base
-18
-lands
-
-You have 18: that's right.
-
-Winning Izzet Prowess lists run 17.9 lands, moved -0.2 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 18.1.
-
-Fetch lands
-Shock lands
-Compared with Izzet Prowess (80% match, 584 lists)
-Color sources
-TARGET	NEED	YOU	PLAN
-
-Blue
-for Expressive Iteration (UR)
-	12	14	14
-
-Red
-for Expressive Iteration (UR)
-	12	18	18
-
-untapped on turn 1
-for Monastery Swiftspear (R)
-	11	17	17
-
-Blue or Red combined
-for Expressive Iteration (UR)
-	17	18	18
-
-Tapped lands: you 1, plan 1, comfortable limit about 3 for this curve.
-
-Recommended lands
-Copy list
-3
-Bloodstained Mire
-in 94% of Izzet Prowess lists · finds Mountain
-3
-Scalding Tarn
-in 94% of Izzet Prowess lists · finds Island or Mountain
-3
-Steam Vents
-in 100% of Izzet Prowess lists · untapped for 2 life
-2
-Arid Mesa
-1 → 2
-in 86% of Izzet Prowess lists · finds Mountain
-2
-Fiery Islet
-in 96% of Izzet Prowess lists · untapped, 1 damage for colored mana · {1}, {T}, Sacrifice this land: Draw a card.
-2
-Wooded Foothills
-in 76% of Izzet Prowess lists · finds Mountain
-1
-Thundering Falls
-in 98% of Izzet Prowess lists · enters tapped · When this land enters, surveil 1.
-2
-Mountain
-3 → 2
-in 99% of Izzet Prowess lists · basic
-
-Cut: 1 Mountain
-
-Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight.
-
-Phyrexian mana can be paid with life, so those pips don't set a color target.
-
-Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
-
-How this is worked out
-
-This is a recommendation only. Your deck isn't changed.
-
-### modern — Abzan Devoted Druid Combo
-Mana base
-21
-lands
-
-You have 21: that's right.
-
-Winning Devoted Combo lists run 20.6 lands, moved +0.2 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 21.2.
-
-Fetch lands
-Shock lands
-Compared with Devoted Combo (81% match, 292 lists)
-Color sources
-TARGET	NEED	YOU	PLAN
-
-Black
-for Tyvar, Jubilant Brawler (1BG)
-	11	13	13
-
-Green
-for Nature's Rhythm (XGG)
-	14	23	24
-
-untapped on turn 1
-for Birds of Paradise (G)
-	12	19	19
-
-Black or Green combined
-for Tyvar, Jubilant Brawler (1BG)
-	17	20	21
-
-One-ofs that would ask for more, not built around: Thoughtseize (B): 12 B sources; Fiend Artisan (B/GB/G): 18 B/G sources; Vizier of Remedies (1W): 12 W sources; Tyvar, the Pummeler (1GG): 16 G sources.
-
-Tapped lands: you 1, plan 1.3, comfortable limit about 4 for this curve.
-
-Recommended lands
-Copy list
-3
-Verdant Catacombs
-in 96% of Devoted Combo lists · finds Swamp or Forest
-3
-Windswept Heath
-2 → 3
-in 98% of Devoted Combo lists · finds Plains or Forest
-2
-Boseiju, Who Endures
-in 99% of Devoted Combo lists · Channel — {1}{G}, Discard this card: Destroy target artifact, encha…
-2
-Dryad Arbor
-in 100% of Devoted Combo lists
-2
-Misty Rainforest
-1 → 2
-in 82% of Devoted Combo lists · finds Forest
-2
-Overgrown Tomb
-in 99% of Devoted Combo lists · untapped for 2 life
-2
-Wooded Foothills
-in 87% of Devoted Combo lists · finds Forest
-1
-Horizon Canopy
-in 53% of Devoted Combo lists · untapped, 1 damage for colored mana · {1}, {T}, Sacrifice this land: Draw a card.
-1
-Nurturing Peatland
-in 86% of Devoted Combo lists · untapped, 1 damage for colored mana · {1}, {T}, Sacrifice this land: Draw a card.
-1
-Sunpetal Grove
-new
-untapped with Plains or Forest
-1
-Temple Garden
-in 100% of Devoted Combo lists · untapped for 2 life
-1
-Underground Mortuary
-in 97% of Devoted Combo lists · enters tapped · When this land enters, surveil 1.
-
-Cut: 2 Forest, 1 Gemstone Caverns
-
-Also seen in Devoted Combo lists
-Gemstone Caverns in 49% of lists · If this card is in your opening hand and you're not the starting player, you …
-
-Mana creatures (Birds of Paradise, Delighted Halfling) count as half a source for spells costing 2 or more.
-
-Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
-
-How this is worked out
-
-This is a recommendation only. Your deck isn't changed.
+decks created: modern Rakdos Aggro, modern Jeskai Midrange, modern Mono-Green Broodscale, pioneer null, pioneer null, standard null, standard null, legacy Sultai Doomsday, pauper Golgari Spy Combo
 
 ### modern — Rakdos Aggro
 Mana base
 17
 lands
 
-You have 18: cut 1.
+You have 17: that's right.
 
-Winning Rakdos Moonshadow lists run 17.0 lands, moved +0.3 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 21.
+Winning Rakdos Moonshadow lists run 17.0 lands, moved +0.4 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 22.2.
 
 Fetch lands
 Shock lands
-Compared with Rakdos Moonshadow (73% match, 115 lists)
+Compared with Rakdos Moonshadow (71% match, 115 lists)
 Color sources
 TARGET	NEED	YOU	PLAN
 
 Black
-for Flare of Malice (BB)
-	16	17	17
+for Flare of Malice (2BB)
+	12	17	15
 
 Red
 for Lightning Bolt (R)
-	11	16	15
+	11	13	15
 
 untapped on turn 1
 for Moonshadow (B)
-	11	15	15
+	11	16	13
 
-Tapped lands: you 2, plan 2, comfortable limit about 3 for this curve.
+Tapped lands: you 1, plan 2, comfortable limit about 3 for this curve.
 
 Recommended lands
 Copy list
@@ -208,24 +44,25 @@ Marsh Flats
 in 86% of Rakdos Moonshadow lists · finds Swamp
 2
 Polluted Delta
-new
 in 38% of Rakdos Moonshadow lists · finds Swamp
 2
 Raucous Theater
+1 → 2
 in 100% of Rakdos Moonshadow lists · enters tapped · When this land enters, surveil 1.
 2
 Verdant Catacombs
-1 → 2
+new
 in 72% of Rakdos Moonshadow lists · finds Swamp
 1
 Arid Mesa
+new
 in 67% of Rakdos Moonshadow lists · finds Mountain
 1
-Swamp
-2 → 1
-in 99% of Rakdos Moonshadow lists · basic
+Wooded Foothills
+new
+in 23% of Rakdos Moonshadow lists · finds Mountain
 
-Cut: 1 Swamp, 1 Mountain, 2 Marsh Flats
+Cut: 2 Swamp, 2 Marsh Flats, 1 Blackcleave Cliffs
 
 Also seen in Rakdos Moonshadow lists
 Polluted Delta in 38% of lists · Fetch land
@@ -239,6 +76,164 @@ How this is worked out
 
 This is a recommendation only. Your deck isn't changed.
 
+### modern — Jeskai Midrange
+Mana base
+23
+lands + 1 spell/land card
+
+You have 23: that's right.
+
+Winning Jeskai Blink lists run 23.6 lands, moved -0.3 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 24.6.
+
+Fetch lands
+Shock lands
+Compared with Jeskai Blink (84% match, 72 lists)
+Color sources
+TARGET	NEED	YOU	PLAN
+
+White
+for Wrath of the Skies (XWW)
+	15	17.8	18.8
+
+Blue
+for Quantum Riddler (3UU)
+	14	17	18
+
+Red
+for Galvanic Discharge (R)
+	13	18	16
+
+untapped on turn 1
+for Ragavan, Nimble Pilferer (R)
+	13	15	13
+
+White or Blue combined
+for Teferi, Time Raveler (1WU)
+	18	21.8	22.8
+
+One-ofs that would ask for more, not built around: Force of Negation (1UU): 17 U sources.
+
+Tapped lands: you 3.3, plan 3.3, comfortable limit about 3 for this curve.
+
+Recommended lands
+Copy list
+4
+Arid Mesa
+3 → 4
+in 99% of Jeskai Blink lists · finds Plains or Mountain
+4
+Flooded Strand
+in 100% of Jeskai Blink lists · finds Plains or Island
+4
+Scalding Tarn
+in 97% of Jeskai Blink lists · finds Island or Mountain
+2
+Sacred Foundry
+in 100% of Jeskai Blink lists · untapped for 2 life
+1
+Arena of Glory
+in 96% of Jeskai Blink lists · untapped with Mountain · {R}, {T}, Exert this land: Add {R}{R}. If any of that mana is spent…
+1
+Elegant Parlor
+in 97% of Jeskai Blink lists · enters tapped · When this land enters, surveil 1.
+1
+Hallowed Fountain
+in 100% of Jeskai Blink lists · untapped for 2 life
+1
+Meticulous Archive
+in 100% of Jeskai Blink lists · enters tapped · When this land enters, surveil 1.
+1
+Steam Vents
+in 100% of Jeskai Blink lists · untapped for 2 life
+1
+Thundering Falls
+in 100% of Jeskai Blink lists · enters tapped · When this land enters, surveil 1.
+2
+Island
+1 → 2
+in 96% of Jeskai Blink lists · basic
+1
+Plains
+in 97% of Jeskai Blink lists · basic
+
+Cut: 1 Mountain, 1 Theorist's Sanctum
+
+Keeps your spell/land cards: 1 Witch Enchanter // Witch-Blessed Meadow (each counts as 0.4 of a land).
+
+Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+
+How this is worked out
+
+This is a recommendation only. Your deck isn't changed.
+
+### modern — Mono-Green Broodscale
+Mana base
+23
+lands
+
+You have 22: add 1.
+
+Winning Broodscale lists run 22.5 lands, moved +0.4 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 23.4.
+
+Fetch lands
+Shock lands
+Compared with Broodscale (84% match, 938 lists)
+Color sources
+TARGET	NEED	YOU	PLAN
+
+Colorless
+for Kozilek's Command (XCC)
+	15	13	14
+
+Green
+for Ancient Stirrings (G)
+	13	9	8.3
+
+Tapped lands: you 0.3, plan 0.3, comfortable limit about 4 for this curve.
+
+Recommended lands
+Copy list
+4
+Eldrazi Temple
+in 100% of Broodscale lists · {T}: Add {C}{C}. Spend this mana only to cast colorless Eldrazi spe…
+4
+Ugin's Labyrinth
+in 92% of Broodscale lists · Imprint — When this land enters, you may exile a colorless card wit…
+4
+Urza's Saga
+in 100% of Broodscale lists · I — This Saga gains "{T}: Add {C}."
+2
+Boseiju, Who Endures
+in 100% of Broodscale lists · Channel — {1}{G}, Discard this card: Destroy target artifact, encha…
+1
+Cavern of Souls
+new
+in 78% of Broodscale lists · {T}: Add one mana of any color. Spend this mana only to cast a crea…
+1
+Gemstone Caverns
+in 77% of Broodscale lists · If this card is in your opening hand and you're not the starting pl…
+1
+Shifting Woodland
+in 82% of Broodscale lists · untapped with Forest · Delirium — {2}{G}{G}: This land becomes a copy of target permanent …
+1
+Yavimaya, Cradle of Growth
+new
+in 58% of Broodscale lists · Each land is a Forest in addition to its other land types.
+5
+Forest
+6 → 5
+in 99% of Broodscale lists · basic
+
+Cut: 1 Forest
+
+Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+
+Phyrexian mana can be paid with life, so those pips don't set a color target.
+
+How this is worked out
+
+This is a recommendation only. Your deck isn't changed.
+
 ### pioneer — null
 Mana base
 22
@@ -246,7 +241,7 @@ lands
 
 You have 22: that's right.
 
-Winning Jund Sacrifice lists run 21.8 lands, moved -0.3 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 17.1.
+Winning Jund Sacrifice lists run 21.8 lands, moved -0.3 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 21.6.
 
 Fetch lands
 Shock lands
@@ -326,7 +321,7 @@ lands
 
 You have 22: that's right.
 
-Winning Jund Sacrifice lists run 21.8 lands, moved +0.1 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 18.
+Winning Jund Sacrifice lists run 21.8 lands, moved +0.1 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 22.7.
 
 Fetch lands
 Shock lands
@@ -340,7 +335,7 @@ for Shambling Ghast (B)
 
 Red
 for Biotech Specialist (RG)
-	13	11.2	13
+	13	11.1	13
 
 Green
 for Biotech Specialist (RG)
@@ -360,9 +355,7 @@ for Ygra, Eater of All (3BG)
 
 Red or Green combined
 for Biotech Specialist (RG)
-	20	19.2	21
-
-One-ofs that would ask for more, not built around: Thoughtseize (B): 13 B sources.
+	20	19.1	21
 
 Tapped lands: you 0, plan 0, comfortable limit about 3 for this curve.
 
@@ -410,7 +403,7 @@ lands
 
 You have 26: cut 1.
 
-Winning Jeskai Control lists run 25.4 lands, moved -0.2 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 25.2.
+Winning Jeskai Control lists run 25.4 lands, moved -0.3 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 25.2.
 
 Fetch lands
 Shock lands
@@ -590,7 +583,7 @@ lands
 
 You have 16: add 1.
 
-Winning Doomsday lists run 16.8 lands, moved +0.2 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 16.9.
+Winning Doomsday lists run 16.8 lands, moved +0.1 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 17.9.
 
 Fetch lands
 Shock lands
@@ -599,8 +592,8 @@ Color sources
 TARGET	NEED	YOU	PLAN
 
 Blue
-for Force of Will (1UU)
-	13	14	14
+for Ponder (U)
+	11	14	14
 
 Black
 for Doomsday (BBB)
@@ -675,7 +668,7 @@ lands
 
 You have 4: that's right.
 
-Winning Spy Combo lists run 4.0 lands, moved +0.1 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 20.1.
+Winning Spy Combo lists run 4.0 lands, moved +0.4 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 22.7.
 
 Fetch lands
 Shock lands
@@ -685,10 +678,10 @@ TARGET	NEED	YOU	PLAN
 
 Black
 for Dread Return (2BB)
-	10	1.5	2.5
+	10	1	2
 
 Green
-for Land Grant (G)
+for Land Grant (1G)
 	9	3	4
 
 untapped on turn 1
