@@ -350,9 +350,9 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     const info = classifyLand({ n: d.card.n, t: d.card.t, pm: d.card.pm, k: d.card.k, f: d.text?.faces?.map(f => ({ n: f.n, t: f.t, m: f.m, x: f.x })) });
     if (info) mdfcBase.push([d.card.n, info, d.qty, v.source]);
   }
-  // A fetch is only as good as what's left to fetch: for each color, fetches count for at most 1.5× the fetchable
-  // lands that make that color (winning lists pair about 8 fetches with 5–6 targets).
-  const FETCH_PER_TARGET = 1.5;
+  // A fetch is only as good as what's left to fetch: for each color, fetches count for at most 2× the fetchable
+  // lands that make that color (winning lists pair about 8 fetches with 4–6 targets).
+  const FETCH_PER_TARGET = 2;
   const sources = (base: Base, r: Req | Requirement): number => {
     let s = 0;
     const colorsFor = r.kind === 'either' ? r.colors : [r.colors[0]];
@@ -398,6 +398,7 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
   const archOk = arch && arch.similarity >= 0.35 ? arch : undefined;
   const archCore = new Map<string, number>();
   const share = (n: string) => archOk?.lands.find(l => l.name === n)?.incl || 0;
+  const strongArch = !!archOk && archOk.similarity >= 0.5;
   const consider: ManaReport['consider'] = [];
   // An archetype can span color variants (Living End in three or four colors), so only lands that fit this deck count.
   // A fetch fits if it can find any land type the deck uses (Bloodstained Mire finds Steam Vents in Izzet).
@@ -433,7 +434,7 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     const i = p.info, n = p.card.n;
     if (archCore.has(n)) return true;
     if (share(n) >= 0.2 && fits(i) && !i.mdfc) return true;
-    if ((opts.prior?.get(n) || 0) >= 0.08 && fits(i) && !i.mdfc && !i.restricted && (!i.utility.length || UTILITY_OK.has(i.category) || (opts.prior?.get(n) || 0) >= 0.15)) return opts.fetches || i.category !== 'Fetch land' ? (opts.shocks || i.category !== 'Shock land') : false;
+    if (!strongArch && (opts.prior?.get(n) || 0) >= 0.08 && fits(i) && !i.mdfc && !i.restricted && (!i.utility.length || UTILITY_OK.has(i.category) || (opts.prior?.get(n) || 0) >= 0.15)) return opts.fetches || i.category !== 'Fetch land' ? (opts.shocks || i.category !== 'Shock land') : false;
     if (inDeck.has(n) && (fits(i) || (i.utility.length && !i.colors))) return true;
     if (needsColorless && i.colorless && !i.colors && !i.mdfc && (i.basic || !i.utility.length || /Eldrazi|colorless/i.test(i.utility.join(' ')))) return true;
     if (i.mdfc || i.restricted) return false;
@@ -462,7 +463,7 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     c -= share(n) * 0.25;
     if (archCore.has(n)) c -= 0.6;
     // Format-wide popularity: matters most when no archetype matched.
-    c -= (opts.prior?.get(n) || 0) * (archOk && archOk.similarity >= 0.5 ? 0.1 : 0.5);
+    if (!strongArch) c -= (opts.prior?.get(n) || 0) * 0.5;
     // With a strong archetype match, lands its winning lists don't play lose ties to ones they do.
     if (archOk && archOk.similarity >= 0.5 && !share(n)) c += 0.12;
     if (syn.fetch && i.fetch) c -= 0.3;
