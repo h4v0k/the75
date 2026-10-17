@@ -1,0 +1,122 @@
+## pauper: 96 cards in 8 decks | Karsten verdict agrees with the new odds 70.8% | Karsten pass but new fail 15, Karsten fail but new pass 13 | answered exactly 190, sampled 2 | avg 0.02s per question | mana creatures add 1.1 pts on curve (17 cards), cast a turn early 0.1% (14 cards)
+referee null T5: sampled 22.27±0.29 vs exact 21.84 (z 1.46, 0s)
+
+### null (1st, 2026-10-17)
+  2 Dispel {U} T1: play 87.8% (bar 89.8) draw 90.1% (bar 89.9) | Karsten pass, new FAIL  <-- differs
+  2 Cast Down {1}{B} T2: play 69.1% (bar 90.3) draw 73.7% (bar 90.5) | Karsten FAIL, new FAIL
+  4 Snuff Out {3}{B} T4: play 38.3% (bar 43.4) draw 48.8% (bar 53.5) | Karsten FAIL, new FAIL
+  3 Brainstorm {U} T1: play 87.8% (bar 89.8) draw 90.1% (bar 89.9) | Karsten pass, new FAIL  <-- differs
+  3 Faerie Seer {U} T1: play 87.8% (bar 89.8) draw 90.1% (bar 89.9) | Karsten FAIL, new FAIL
+  4 Counterspell {U}{U} T2: play 80.5% (bar 90.3) draw 84.8% (bar 90.5) | Karsten FAIL, new FAIL
+  4 Baleful Strix {U}{B} T2: play 66.4% (bar 90.3) draw 71.4% (bar 90.5) | Karsten FAIL, new FAIL
+  2 Augur of Bolas {1}{U} T2: play 94.0% (bar 90.3) draw 95.4% (bar 90.5) | Karsten pass, new pass
+  4 Lórien Revealed {3}{U}{U} T5: play 22.3%±0.3 (bar 23.2) draw 31.2%±0.3 (bar 32.0) | Karsten pass, new FAIL  <-- differs
+  4 Spellstutter Sprite {1}{U} T2: play 94.0% (bar 90.3) draw 95.4% (bar 90.5) | Karsten pass, new pass
+  2 Plunder the Trollshaws {1}{U} T2: play 94.0% (bar 90.3) draw 95.4% (bar 90.5) | Karsten pass, new pass
+  2 Ninja of the Deep Hours {3}{U} T4: play 42.5% (bar 43.4) draw 53.8% (bar 53.5) | Karsten pass, new FAIL  <-- differs
+  2 Thorn of the Black Rose {3}{B} T4: play 38.3% (bar 43.4) draw 48.8% (bar 53.5) | Karsten FAIL, new FAIL
+  (2.1s for this deck)
+
+### Mono-Blue Faeries (1st, 2026-10-17)
+  2 Snap {1}{U} T2: play 99.5% (bar 90.6) draw 99.7% (bar 90.7) | Karsten pass, new pass
+  4 Cryoshatter {U} T1: play 99.9% (bar 89.9) draw 99.9% (bar 89.9) | Karsten pass, new pass
+  4 Faerie Seer {U} T1: play 99.9% (bar 89.9) draw 99.9% (bar 89.9) | Karsten pass, new pass
+  4 Of One Mind {2}{U} T3: play 78.4% (bar 72.2) draw 85.5% (bar 78.7) | Karsten pass, new pass
+  4 Counterspell {U}{U} T2: play 99.5% (bar 90.6) draw 99.7% (bar 90.7) | Karsten pass, new pass
+  4 Faerie Miscreant {U} T1: play 99.9% (bar 89.9) draw 99.9% (bar 89.9) | Karsten pass, new pass
+  4 Moon-Circuit Hacker {1}{U} T2: play 99.5% (bar 90.6) draw 99.7% (bar 90.7) | Karsten pass, new pass
+  2 Sewer-veillance Cam {U} T1: play 99.9% (bar 89.9) draw 99.9% (bar 89.9) | Karsten pass, new pass
+  4 Spellstutter Sprite {1}{U} T2: play 99.5% (bar 90.6) draw 99.7% (bar 90.7) | Karsten pass, new pass
+  4 Brinebarrow Intruder {U} T1: play 99.9% (bar 89.9) draw 99.9% (bar 89.9) | Karsten pass, new pass
+  4 Ninja of the Deep Hours {3}{U} T4: play 51.1% (bar 47.6) draw 62.1% (bar 57.8) | Karsten pass, new pass
+  (0.0s for this deck)
+
+### W-U-R-G (1st, 2026-10-16)
+  4 Skred {R} T1: play 27.3% (bar 89.9) draw 30.0% (bar 89.9) | Karsten FAIL, new FAIL
+  2 Dispel {U} T1: play 71.7% (bar 89.9) draw 75.5% (bar 89.9) | Karsten FAIL, new FAIL
+  3 Preordain {U} T1: play 71.7% (bar 89.9) draw 75.5% (bar 89.9) | Karsten FAIL, new FAIL
+  4 Ephemerate {W} T1: play 27.3% (bar 89.9) draw 30.0% (bar 89.9) | Karsten FAIL, new FAIL
+  3 Mulldrifter {4}{U} T5: play 26.4% (bar 27.2) draw 36.3% (bar 36.7) | Karsten pass, new FAIL  <-- differs
+  4 Counterspell {U}{U} T2: play 57.0% (bar 90.6) draw 63.3% (bar 90.7) | Karsten FAIL, new FAIL
+  3 Archaeomancer {2}{U}{U} T4: play 43.6% (bar 47.6) draw 54.4% (bar 57.8) | Karsten FAIL, new FAIL
+  4 Augur of Bolas {1}{U} T2: play 91.1% (bar 90.6) draw 93.2% (bar 90.7) | Karsten FAIL, new pass  <-- differs
+  4 Lórien Revealed {3}{U}{U} T5: play 25.6% (bar 27.2) draw 35.3% (bar 36.7) | Karsten FAIL, new FAIL
+  2 Murmuring Mystic {3}{U} T4: play 47.5% (bar 47.6) draw 58.8% (bar 57.8) | Karsten pass, new pass
+  (1.0s for this deck)
+
+### Dimir (1st, 2026-10-16)
+  4 Thoughtcast {U} T1: play 83.8% (bar 89.8) draw 86.6% (bar 89.9) | Karsten pass, new FAIL  <-- differs
+  4 Counterspell {U}{U} T2: play 69.8% (bar 90.3) draw 75.4% (bar 90.5) | Karsten FAIL, new FAIL
+  4 Baleful Strix {U}{B} T2: play 80.5% (bar 90.3) draw 84.2% (bar 90.5) | Karsten FAIL, new FAIL
+  4 Cryogen Relic {1}{U} T2: play 94.6% (bar 90.3) draw 96.0% (bar 90.5) | Karsten pass, new pass
+  2 Blood Fountain {B} T1: play 58.8% (bar 89.8) draw 62.7% (bar 89.9) | Karsten FAIL, new FAIL
+  2 Banishing Knack {U} T1: play 83.8% (bar 89.8) draw 86.6% (bar 89.9) | Karsten pass, new FAIL  <-- differs
+  2 Black Mage's Rod {1}{B} T2: play 83.5% (bar 90.3) draw 86.5% (bar 90.5) | Karsten FAIL, new FAIL
+  2 Retraction Helix {U} T1: play 83.8% (bar 89.8) draw 86.6% (bar 89.9) | Karsten pass, new FAIL  <-- differs
+  4 Vedalken Engineer {1}{U} T2: play 94.6% (bar 90.3) draw 96.0% (bar 90.5) | Karsten pass, new pass
+  2 Reckoner's Bargain {1}{B} T2: play 83.5% (bar 90.3) draw 86.5% (bar 90.5) | Karsten FAIL, new FAIL
+  4 Sewer-veillance Cam {U} T1: play 83.8% (bar 89.8) draw 86.6% (bar 89.9) | Karsten FAIL, new FAIL
+  4 Refurbished Familiar {B} T1: play 58.8% (bar 89.8) draw 62.7% (bar 89.9) | Karsten FAIL, new FAIL
+  2 Eviscerator's Insight {1}{B} T2: play 83.5% (bar 90.3) draw 86.5% (bar 90.5) | Karsten FAIL, new FAIL
+  (0.1s for this deck)
+
+### Sultai Rogue (1st, 2026-10-16)
+  4 Manamorphose {1}{R/G} T2: play 13.3% (bar 89.9) draw 16.0% (bar 90.2) | Karsten FAIL, new FAIL
+  2 Focus the Mind {4}{U} T5: play 0.0% (bar 19.5) draw 0.0% (bar 27.4) | Karsten FAIL, new FAIL
+  2 Moment's Peace {1}{G} T2: play 7.8% (bar 89.9) draw 9.4% (bar 90.2) | Karsten FAIL, new FAIL
+  2 Steady Progress {2}{U} T3: play 2.8% (bar 66.5) draw 3.8% (bar 73.7) | Karsten FAIL, new FAIL
+  3 Thirsting Roots {G} T1: play 15.4% (bar 89.7) draw 17.0% (bar 89.8) | Karsten FAIL, new FAIL
+  4 Contentious Plan {1}{U} T2: play 13.3% (bar 89.9) draw 16.0% (bar 90.2) | Karsten FAIL, new FAIL
+  2 Teach by Example {U/R}{U/R} T2: play 6.4% (bar 89.9) draw 7.9% (bar 90.2) | Karsten FAIL, new FAIL
+  4 Weather the Storm {1}{G} T2: play 7.8% (bar 89.9) draw 9.4% (bar 90.2) | Karsten FAIL, new FAIL
+  4 Infectious Inquiry {2}{B} T3: play 1.9% (bar 66.5) draw 2.6% (bar 73.7) | Karsten FAIL, new FAIL
+  4 Experimental Augury {1}{U} T2: play 13.3% (bar 89.9) draw 16.0% (bar 90.2) | Karsten FAIL, new FAIL
+  2 Prologue to Phyresis {1}{U} T2: play 13.3% (bar 89.9) draw 16.0% (bar 90.2) | Karsten FAIL, new FAIL
+  4 Vivisurgeon's Insight {3}{U}{U} T5: play 0.0% (bar 19.5) draw 0.0% (bar 27.4) | Karsten FAIL, new FAIL
+  (0.9s for this deck)
+
+### Boros Aggro (1st, 2026-10-16)
+  3 Dispatch {W} T1: play 63.7% (bar 89.9) draw 67.8% (bar 90.0) | Karsten pass, new FAIL  <-- differs
+  4 Glint Hawk {W} T1: play 63.7% (bar 89.9) draw 67.8% (bar 90.0) | Karsten FAIL, new FAIL
+  4 Kor Skyfisher {1}{W} T2: play 89.9% (bar 90.8) draw 92.4% (bar 90.8) | Karsten pass, new FAIL  <-- differs
+  2 Thraben Charm {1}{W} T2: play 89.9% (bar 90.8) draw 92.4% (bar 90.8) | Karsten pass, new FAIL  <-- differs
+  4 Galvanic Blast {R} T1: play 63.7% (bar 89.9) draw 67.8% (bar 90.0) | Karsten pass, new FAIL  <-- differs
+  3 Lightning Bolt {R} T1: play 63.7% (bar 89.9) draw 67.8% (bar 90.0) | Karsten pass, new FAIL  <-- differs
+  2 Novice Inspector {W} T1: play 63.7% (bar 89.9) draw 67.8% (bar 90.0) | Karsten FAIL, new FAIL
+  2 Seeker of the Way {1}{W} T2: play 89.9% (bar 90.8) draw 92.4% (bar 90.8) | Karsten pass, new FAIL  <-- differs
+  4 Thraben Inspector {W} T1: play 63.7% (bar 89.9) draw 67.8% (bar 90.0) | Karsten FAIL, new FAIL
+  3 Ragged Short Spear {1}{R} T2: play 89.9% (bar 90.8) draw 92.4% (bar 90.8) | Karsten pass, new FAIL  <-- differs
+  4 Experimental Synthesizer {R} T1: play 63.7% (bar 89.9) draw 67.8% (bar 90.0) | Karsten FAIL, new FAIL
+  (0.1s for this deck)
+
+### null (1st, 2026-10-16)
+  4 Fireblast {4}{R}{R} T6: play 14.4% (bar 13.7) draw 21.6% (bar 20.5) | Karsten pass, new pass
+  4 Lava Dart {R} T1: play 99.9% (bar 89.9) draw 99.9% (bar 89.9) | Karsten pass, new pass
+  4 Guttersnipe {2}{R} T3: play 78.4% (bar 72.2) draw 85.5% (bar 78.7) | Karsten pass, new pass
+  4 Fiery Temper {R} T1: play 99.9% (bar 89.9) draw 99.9% (bar 89.9) | Karsten pass, new pass
+  4 Grab the Prize {1}{R} T2: play 99.5% (bar 90.6) draw 99.7% (bar 90.7) | Karsten pass, new pass
+  4 Lightning Bolt {R} T1: play 99.9% (bar 89.9) draw 99.9% (bar 89.9) | Karsten pass, new pass
+  4 Highway Robbery {1}{R} T2: play 99.5% (bar 90.6) draw 99.7% (bar 90.7) | Karsten pass, new pass
+  3 Faithless Looting {R} T1: play 99.9% (bar 89.9) draw 99.9% (bar 89.9) | Karsten pass, new pass
+  4 Kessig Flamebreather {1}{R} T2: play 99.5% (bar 90.6) draw 99.7% (bar 90.7) | Karsten pass, new pass
+  (0.0s for this deck)
+
+### Golgari Gardens (1st, 2026-10-15) — mana creatures: Overgrown Battlement
+  4 Land Grant {1}{G} T2: play 24.6% (bar 22.3) draw 26.3% (bar 23.9) | Karsten FAIL, new pass  <-- differs | lands only 24.6% | turn 1: 0.0%
+  4 Winding Way {1}{G} T2: play 24.6% (bar 22.3) draw 26.3% (bar 23.9) | Karsten FAIL, new pass  <-- differs | lands only 24.6% | turn 1: 0.0%
+  2 Dread Return {2}{B}{B} T4: play 0.0% (bar 0.1) draw 0.0% (bar 0.2) | Karsten FAIL, new FAIL | lands only 0.0% | turn 3: 0.0%
+  4 Generous Ent {5}{G} T6: play 0.1% (bar 0.0) draw 0.1% (bar 0.0) | Karsten FAIL, new pass  <-- differs | lands only 0.0% | turn 5: 0.0%
+  2 Lotleth Giant {6}{B} T7: play 0.0% (bar 0.0) draw 0.0% (bar 0.0) | Karsten FAIL, new pass  <-- differs | lands only 0.0% | turn 6: 0.0%
+  4 Masked Vandal {1}{G} T2: play 24.6% (bar 22.3) draw 26.3% (bar 23.9) | Karsten FAIL, new pass  <-- differs | lands only 24.6% | turn 1: 0.0%
+  2 Nyxborn Hydra {X}{G} T3: play 11.1% (bar 2.8) draw 13.4% (bar 3.7) | Karsten FAIL, new pass  <-- differs | lands only 3.1% | turn 2: 0.0%
+  4 Sagu Wildling {4}{G} T5: play 0.6% (bar 0.0) draw 0.9% (bar 0.0) | Karsten FAIL, new pass  <-- differs | lands only 0.0% | turn 4: 0.3%
+  4 Roost Seek {G} T1: play 43.7% (bar 45.6) draw 46.9% (bar 48.9) | Karsten FAIL, new FAIL | lands only 43.7%
+  3 Wall of Roots {1}{G} T2: play 24.6% (bar 22.3) draw 26.3% (bar 23.9) | Karsten FAIL, new pass  <-- differs | lands only 24.6% | turn 1: 0.0%
+  4 Balustrade Spy {3}{B} T4: play 2.0% (bar 0.1) draw 2.8% (bar 0.2) | Karsten FAIL, new pass  <-- differs | lands only 0.1% | turn 3: 0.8%
+  3 Mesmeric Fiend {1}{B} T2: play 12.8% (bar 22.3) draw 13.9% (bar 23.9) | Karsten FAIL, new FAIL | lands only 12.8% | turn 1: 0.0%
+  2 Quirion Ranger {G} T1: play 43.7% (bar 45.6) draw 46.9% (bar 48.9) | Karsten FAIL, new FAIL | lands only 43.7%
+  3 Gatecreeper Vine {1}{G} T2: play 24.6% (bar 22.3) draw 26.3% (bar 23.9) | Karsten FAIL, new pass  <-- differs | lands only 24.6% | turn 1: 0.0%
+  4 Saruli Caretaker {G} T1: play 43.7% (bar 45.6) draw 46.9% (bar 48.9) | Karsten FAIL, new FAIL | lands only 43.7%
+  4 Lead the Stampede {2}{G} T3: play 11.1% (bar 2.8) draw 13.4% (bar 3.7) | Karsten FAIL, new pass  <-- differs | lands only 3.1% | turn 2: 0.0%
+  4 Overgrown Battlement {1}{G} T2: play 24.6% (bar 22.3) draw 26.3% (bar 23.9) | Karsten FAIL, new pass  <-- differs | lands only 24.6% | turn 1: 0.0%
+  (0.5s for this deck)
