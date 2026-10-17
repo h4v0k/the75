@@ -7,7 +7,14 @@ import type { Card, CardText, Format, Printing } from '../src/lib/types';
 
 const BASE = 'https://lahrijpkftuyfbkartqs.supabase.co/rest/v1/';
 const KEY = readFileSync('src/lib/metascout.ts', 'utf8').match(/const KEY = '([^']+)'/)![1];
-const rest = async (p: string) => { const r = await fetch(BASE + p, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } }); if (!r.ok) throw new Error(`${r.status} ${p}`); return r.json(); };
+const rest = async (p: string) => {
+  for (let i = 0; ; i++) {
+    const r = await fetch(BASE + p, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } }).catch(() => null);
+    if (r?.ok) return r.json();
+    if (i >= 3) throw new Error(`${r?.status} ${p}`);
+    await new Promise(res => setTimeout(res, 3000 * (i + 1))); // the database sometimes times out under load
+  }
+};
 
 const cards: Card[] = JSON.parse(readFileSync('data-build/core.json', 'utf8'));
 const texts: Record<string, CardText> = JSON.parse(readFileSync('data-build/text.json', 'utf8'));
