@@ -229,6 +229,14 @@ function landSource(l: LandInfo, color: Color | 'C', base: Base, nColors: number
   }
   if (!l.colors.includes(color)) return l.choose ? (nColors === 2 ? 1 : 1 / Math.max(1, nColors - 1)) : 0;
   if (l.pathway) return partial;
+  // Verge: the second color needs a land of the right type. Exact chance of having one by turn three, given you drew
+  // the Verge (Karsten's VergeLands.py asks the same question): 1 − C(N−1−t, 8) / C(N−1, 8), t = matching typed lands.
+  if (l.verge && l.verge.secondary === color) {
+    let t = 0;
+    for (const { info, qty } of base.values()) if (info !== l && info.types.some(x => l.verge!.needs.includes(x))) t += qty;
+    const N = 60;
+    return Math.round((1 - binom(N - 1 - t, 8) / binom(N - 1, 8)) * 100) / 100;
+  }
   return 1;
 }
 
@@ -308,10 +316,17 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
   type Req = { kind: Requirement['kind']; colors: (Color | 'C')[]; needed: number; by: string };
   const reqs = new Map<string, Req>();
   const exceptions: string[] = [];
+  const soft = new Map<string, Req>();
   const bump = (kind: Req['kind'], cs: (Color | 'C')[], needed: number, by: string, qty: number) => {
     const key = kind + ':' + [...cs].sort().join('');
     const cur = reqs.get(key);
-    if (qty < 2) { if (!cur || needed > cur.needed) exceptions.push(`${by}: ${needed} ${kind === 'untapped' ? 'untapped ' : ''}${cs.join('/')} sources`); return; }
+    if (qty < 2) {
+      if (!cur || needed > cur.needed) exceptions.push(`${by}: ${needed} ${kind === 'untapped' ? 'untapped ' : ''}${cs.join('/')} sources`);
+      // One-ofs don't set the target (Karsten), but a color you still cast keeps a few sources: a soft target worth a
+      // fraction of a real one, so splash lands stay when they're cheap.
+      if (kind === 'color') { const sk = 'soft:' + cs.join(''); const sc = soft.get(sk); const n = Math.min(needed, Math.ceil(needed * 0.6)); if (!sc || n > sc.needed) soft.set(sk, { kind, colors: cs, needed: n, by }); }
+      return;
+    }
     if (!cur || needed > cur.needed) reqs.set(key, { kind, colors: cs, needed, by });
   };
   for (const f of faces) {
@@ -336,6 +351,8 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     for (const [a, b] of hybridEither) bump('either', [a, b], sourcesNeeded(T, f.pips.hybrid.length, N, Lmodel), label, f.qty);
   }
   // A gold "either" requirement is satisfied if it's no more than the larger single-color one.
+  // Soft targets only for colors no real target covers.
+  const softList = [...soft.values()].filter(r => ![...reqs.values()].some(q => q.kind === 'color' && q.colors[0] === r.colors[0]));
   const reqList = [...reqs.values()].sort((a, b) => ({ color: 0, untapped: 1, either: 2 }[a.kind] - { color: 0, untapped: 1, either: 2 }[b.kind]) || (COLORS.indexOf(a.colors[0] as Color) - COLORS.indexOf(b.colors[0] as Color)));
 
   // Nonland sources: fragile mana dorks count half a source for spells of mana value 2+ (only for "color" needs at T>=2).
@@ -477,6 +494,7 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
   const evaluate = (b: Base) => {
     let score = 0;
     for (const r of reqList) { const short = Math.max(0, r.needed - sources(b, r)); score += 4 * short + short * short; }
+    for (const r of softList) { const short = Math.max(0, r.needed - sources(b, r)); score += 0.6 * short; }
     for (const r of reqList.filter(r => r.kind === 'color')) score -= Math.min(3, Math.max(0, sources(b, r) - r.needed)) * 0.03;
     const over = Math.max(0, tappedIn(b) - tapLimit); score += 3 * over + over * over;
     for (const [n, v] of b) score += v.qty * perLand(n, v.info);
