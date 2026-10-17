@@ -104,7 +104,7 @@ if (created.length) {
     await page.getByRole('button', { name: 'More Won' }).click(); await page.getByRole('button', { name: 'More Won' }).click(); await page.getByRole('button', { name: 'More Lost' }).click();
     await page.getByRole('button', { name: 'Log match' }).click();
     await shot('matchlog');
-    await page.getByRole('button', { name: 'Deck', exact: false }).first().click();
+    await page.locator('.deck-tabs-bar .tabs button').first().click();
     await page.locator('.deck-actions button[title="More"]').click();
     await page.getByRole('menuitem', { name: 'Print proxies' }).click();
     await shot('proxies');
