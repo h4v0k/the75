@@ -1,0 +1,109 @@
+## modern: 81 cards in 8 decks | Karsten verdict agrees with the new odds 90.1% | Karsten pass but new fail 2, Karsten fail but new pass 6 | answered exactly 47, sampled 115 | avg 2.26s per question | mana creatures add 0.0 pts on curve (0 cards), cast a turn early 0.0% (0 cards)
+referee Dimir Midrange: exact over 2M states, skipped
+referee Dimir Midrange: exact over 2M states, skipped
+referee Dimir Midrange 2c+1 T3: sampled 84.86±0.25 vs exact 84.86 (z 0.01, 4s)
+
+### Dimir Midrange (1st, 2026-10-17)
+  2 Subtlety {2}{U}{U} T4: play 61.4%±0.3 (bar 59.3) draw 72.0%±0.3 (bar 69.0) | Karsten pass, new pass
+  4 Fatal Push {B} T1: play 95.6% (bar 90.0) draw 96.6%±0.1 (bar 90.0) | Karsten pass, new pass
+  2 Spell Snare {U} T1: play 99.5% (bar 90.0) draw 99.6%±0.0 (bar 90.0) | Karsten pass, new pass
+  2 Counterspell {U}{U} T2: play 97.5% (bar 90.9) draw 98.2%±0.1 (bar 90.9) | Karsten pass, new pass
+  4 Psychic Frog {U}{B} T2: play 98.5% (bar 90.9) draw 99.0%±0.1 (bar 90.9) | Karsten pass, new pass
+  4 Thoughtseize {B} T1: play 95.6% (bar 90.0) draw 96.6%±0.1 (bar 90.0) | Karsten pass, new pass
+  4 Quantum Riddler {3}{U}{U} T5: play 39.9%±0.3 (bar 39.9) draw 51.5%±0.4 (bar 50.8) | Karsten pass, new pass
+  2 Sink into Stupor {1}{U}{U} T3: play 84.9%±0.3 (bar 78.7) draw 90.7%±0.2 (bar 83.9) | Karsten pass, new pass
+  2 Consign to Memory {U} T1: play 99.5% (bar 90.0) draw 99.6%±0.0 (bar 90.0) | Karsten pass, new pass
+  3 Force of Negation {1}{U}{U} T3: play 84.9%±0.3 (bar 78.7) draw 90.7%±0.2 (bar 83.9) | Karsten pass, new pass
+  3 Orcish Bowmasters {1}{B} T2: play 98.5% (bar 90.9) draw 98.9%±0.1 (bar 90.9) | Karsten pass, new pass
+  2 Tamiyo, Inquisitive Student {U} T1: play 99.5% (bar 90.0) draw 99.6%±0.0 (bar 90.0) | Karsten pass, new pass
+  (36.3s for this deck)
+
+### null (1st, 2026-10-17)
+  2 Preordain {U} T1: play 96.9% (bar 89.7) draw 97.6% (bar 89.8) | Karsten pass, new pass
+  4 Kappa Cannoneer {3}{U} T4: play 40.0% (bar 39.1) draw 50.7% (bar 49.0) | Karsten pass, new pass
+  3 Metallic Rebuke {U} T1: play 96.9% (bar 89.7) draw 97.6% (bar 89.8) | Karsten pass, new pass
+  4 Pinnacle Emissary {1}{U}{R} T3: play 66.0% (bar 66.5) draw 74.1% (bar 73.7) | Karsten FAIL, new FAIL
+  4 Weapons Manufacturing {1}{R} T2: play 90.8% (bar 89.9) draw 92.6% (bar 90.2) | Karsten FAIL, new pass  <-- differs
+  2 Emry, Lurker of the Loch {U} T1: play 96.9% (bar 89.7) draw 97.6% (bar 89.8) | Karsten pass, new pass
+  (0.3s for this deck)
+
+### null (1st, 2026-10-17)
+  2 Wish {2}{R} T3: play 79.3%±0.3 (bar 74.6) draw 86.7%±0.2 (bar 80.7) | Karsten pass, new pass
+  4 Hex Magic {2}{R} T3: play 79.3%±0.3 (bar 74.6) draw 86.7%±0.2 (bar 80.7) | Karsten pass, new pass
+  4 Manamorphose {1}{R/G} T2: play 99.3%±0.1 (bar 90.8) draw 99.5%±0.1 (bar 90.8) | Karsten pass, new pass
+  3 Past in Flames {3}{R} T4: play 53.5%±0.4 (bar 51.6) draw 64.4%±0.3 (bar 61.8) | Karsten pass, new pass
+  4 Pyretic Ritual {1}{R} T2: play 99.1%±0.1 (bar 90.8) draw 99.4%±0.1 (bar 90.8) | Karsten pass, new pass
+  3 Twinned Vision {1}{U/R} T2: play 99.1%±0.1 (bar 90.8) draw 99.4%±0.1 (bar 90.8) | Karsten pass, new pass
+  2 Artist's Talent {1}{R} T2: play 99.1%±0.1 (bar 90.8) draw 99.4%±0.1 (bar 90.8) | Karsten pass, new pass
+  3 Wrenn's Resolve {1}{R} T2: play 99.1%±0.1 (bar 90.8) draw 99.4%±0.1 (bar 90.8) | Karsten pass, new pass
+  4 Desperate Ritual {1}{R} T2: play 99.1%±0.1 (bar 90.8) draw 99.4%±0.1 (bar 90.8) | Karsten pass, new pass
+  3 Reckless Impulse {1}{R} T2: play 99.1%±0.1 (bar 90.8) draw 99.4%±0.1 (bar 90.8) | Karsten pass, new pass
+  4 Ral, Monsoon Mage {1}{R} T2: play 99.1%±0.1 (bar 90.8) draw 99.4%±0.1 (bar 90.8) | Karsten pass, new pass
+  (42.4s for this deck)
+
+### Rakdos Aggro (1st, 2026-10-17)
+  4 Moonshadow {B} T1: play 99.6% (bar 89.7) draw 99.7%±0.0 (bar 89.8) | Karsten pass, new pass
+  4 Nethergoyf {B} T1: play 99.6% (bar 89.7) draw 99.7%±0.0 (bar 89.8) | Karsten pass, new pass
+  4 Thoughtseize {B} T1: play 99.6% (bar 89.7) draw 99.7%±0.0 (bar 89.8) | Karsten pass, new pass
+  4 Street Wraith {3}{B}{B} T5: play 19.5%±0.3 (bar 19.5) draw 28.5%±0.3 (bar 27.4) | Karsten pass, new pass
+  3 Lightning Bolt {R} T1: play 98.2% (bar 89.7) draw 98.7%±0.1 (bar 89.8) | Karsten pass, new pass
+  4 Flare of Malice {2}{B}{B} T4: play 40.8%±0.3 (bar 39.1) draw 51.3%±0.4 (bar 49.0) | Karsten pass, new pass
+  4 Detective's Phoenix {2}{R} T3: play 71.2%±0.3 (bar 66.5) draw 80.1%±0.3 (bar 73.7) | Karsten pass, new pass
+  4 Fear of Missing Out {1}{R} T2: play 98.5% (bar 89.9) draw 98.9% (bar 90.2) | Karsten pass, new pass
+  3 Stitcher's Supplier {B} T1: play 99.6% (bar 89.7) draw 99.7%±0.0 (bar 89.8) | Karsten pass, new pass
+  4 Dark Matter Manipulator {B} T1: play 99.6% (bar 89.7) draw 99.7%±0.0 (bar 89.8) | Karsten pass, new pass
+  (15.5s for this deck)
+
+### Grixis Reanimator (1st, 2026-10-17)
+  4 Persist {1}{B} T2: play 98.3%±0.1 (bar 90.6) draw 98.8%±0.1 (bar 90.7) | Karsten pass, new pass
+  4 Unearth {B} T1: play 96.7% (bar 89.9) draw 97.5%±0.1 (bar 89.9) | Karsten pass, new pass
+  4 Fatal Push {B} T1: play 96.7% (bar 89.9) draw 97.5%±0.1 (bar 89.9) | Karsten pass, new pass
+  4 Psychic Frog {U}{B} T2: play 97.1%±0.1 (bar 90.6) draw 97.9%±0.1 (bar 90.7) | Karsten pass, new pass
+  2 Spell Pierce {U} T1: play 94.9% (bar 89.9) draw 96.1%±0.1 (bar 89.9) | Karsten pass, new pass
+  4 Thoughtseize {B} T1: play 96.7% (bar 89.9) draw 97.5%±0.1 (bar 89.9) | Karsten pass, new pass
+  4 Thought Scour {U} T1: play 94.9% (bar 89.9) draw 96.1%±0.1 (bar 89.9) | Karsten pass, new pass
+  4 Abhorrent Oculus {2}{U} T3: play 76.5%±0.3 (bar 72.2) draw 83.9%±0.3 (bar 78.7) | Karsten pass, new pass
+  3 Emperor of Bones {1}{B} T2: play 98.3%±0.1 (bar 90.6) draw 98.8%±0.1 (bar 90.7) | Karsten pass, new pass
+  4 Archon of Cruelty {6}{B}{B} T7: play 0.0% (bar 6.2) draw 0.0% (bar 10.2) | Karsten pass, new FAIL  <-- differs
+  4 Faithless Looting {R} T1: play 89.8% (bar 89.9) draw 91.9%±0.2 (bar 89.9) | Karsten pass, new FAIL  <-- differs
+  (19.6s for this deck)
+
+### null (1st, 2026-10-16)
+  4 Eyetwitch {B} T1: play 92.8% (bar 90.0) draw 94.6%±0.2 (bar 90.0) | Karsten pass, new pass
+  3 Bloodghast {B}{B} T2: play 86.3% (bar 90.9) draw 90.3%±0.2 (bar 90.9) | Karsten FAIL, new FAIL
+  4 Buried Alive {2}{B} T3: play 83.0%±0.3 (bar 76.8) draw 89.3%±0.2 (bar 82.4) | Karsten pass, new pass
+  4 Thoughtseize {B} T1: play 92.8% (bar 90.0) draw 94.6%±0.2 (bar 90.0) | Karsten pass, new pass
+  4 Flare of Malice {2}{B}{B} T4: play 59.5%±0.3 (bar 55.6) draw 69.6%±0.3 (bar 65.5) | Karsten pass, new pass
+  2 Shambling Ghast {B} T1: play 92.8% (bar 90.0) draw 94.6%±0.2 (bar 90.0) | Karsten pass, new pass
+  4 Darklight Phoenix {3}{B} T4: play 59.1%±0.3 (bar 55.6) draw 69.9%±0.3 (bar 65.5) | Karsten pass, new pass
+  4 Greedy Freebooter {B} T1: play 92.8% (bar 90.0) draw 94.6%±0.2 (bar 90.0) | Karsten pass, new pass
+  4 Malevolent Rumble {1}{G} T2: play 92.2% (bar 90.9) draw 93.9%±0.2 (bar 90.9) | Karsten pass, new pass
+  4 Stitcher's Supplier {B} T1: play 92.8% (bar 90.0) draw 94.6%±0.2 (bar 90.0) | Karsten pass, new pass
+  (11.5s for this deck)
+
+### null (1st, 2026-10-15)
+  4 Wild Nacatl {G} T1: play 91.7% (bar 90.0) draw 94.1%±0.2 (bar 90.0) | Karsten FAIL, new pass  <-- differs
+  4 Tribal Flames {1}{R} T2: play 98.8%±0.1 (bar 90.9) draw 99.2%±0.1 (bar 90.9) | Karsten pass, new pass
+  4 Lightning Bolt {R} T1: play 97.0% (bar 90.0) draw 98.0%±0.1 (bar 90.0) | Karsten pass, new pass
+  4 Leyline Binding {2}{W} T3: play 83.6%±0.3 (bar 78.7) draw 89.8%±0.2 (bar 83.9) | Karsten pass, new pass
+  3 Nishoba Brawler {1}{G} T2: play 96.1%±0.1 (bar 90.9) draw 97.2%±0.1 (bar 90.9) | Karsten FAIL, new pass  <-- differs
+  3 Stubborn Denial {U} T1: play 93.9% (bar 90.0) draw 95.7%±0.1 (bar 90.0) | Karsten FAIL, new pass  <-- differs
+  4 Territorial Kavu {R}{G} T2: play 93.7%±0.2 (bar 90.9) draw 95.4%±0.1 (bar 90.9) | Karsten FAIL, new pass  <-- differs
+  4 Leyline of the Guildpact {G/W}{G/U}{B/G}{R/G} T4: play 61.0%±0.3 (bar 59.3) draw 71.8%±0.3 (bar 69.0) | Karsten pass, new pass
+  4 Ragavan, Nimble Pilferer {R} T1: play 97.0% (bar 90.0) draw 98.0%±0.1 (bar 90.0) | Karsten pass, new pass
+  (38.3s for this deck)
+
+### null (1st, 2026-10-14)
+  4 Solitude {3}{W}{W} T5: play 50.0%±0.4 (bar 48.6) draw 61.7%±0.3 (bar 59.7) | Karsten pass, new pass
+  3 Ephemerate {W} T1: play 97.8%±0.1 (bar 90.0) draw 98.5%±0.1 (bar 90.0) | Karsten pass, new pass
+  4 Fatal Push {B} T1: play 91.8%±0.2 (bar 90.0) draw 94.0%±0.2 (bar 90.0) | Karsten pass, new pass
+  3 Flickerwisp {1}{W}{W} T3: play 86.1%±0.2 (bar 82.1) draw 91.5%±0.2 (bar 86.3) | Karsten pass, new pass
+  4 Thoughtseize {B} T1: play 91.8%±0.2 (bar 90.0) draw 94.0%±0.2 (bar 90.0) | Karsten pass, new pass
+  3 Quantum Riddler {3}{U}{U} T5: play 47.9%±0.4 (bar 48.6) draw 59.7%±0.3 (bar 59.7) | Karsten FAIL, new FAIL
+  4 Witch Enchanter {3}{W} T4: play 70.4%±0.3 (bar 66.3) draw 79.1%±0.3 (bar 75.1) | Karsten pass, new pass
+  3 Emperor of Bones {1}{B} T2: play 96.3%±0.1 (bar 91.0) draw 97.7%±0.1 (bar 91.0) | Karsten pass, new pass
+  2 Consign to Memory {U} T1: play 86.7%±0.2 (bar 90.0) draw 89.9%±0.2 (bar 90.0) | Karsten FAIL, new FAIL
+  2 Teferi, Time Raveler {1}{W}{U} T3: play 85.3%±0.3 (bar 82.1) draw 91.0%±0.2 (bar 86.3) | Karsten FAIL, new pass  <-- differs
+  4 Overlord of the Balemurk {3}{B}{B} T5: play 49.0%±0.4 (bar 48.6) draw 60.4%±0.3 (bar 59.7) | Karsten pass, new pass
+  4 Phelia, Exuberant Shepherd {1}{W} T2: play 99.3%±0.1 (bar 91.0) draw 99.5%±0.1 (bar 91.0) | Karsten pass, new pass
+  (202.7s for this deck)

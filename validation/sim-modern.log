@@ -1,20 +1,4 @@
-
-<--- Last few GCs --->
-
-[2233:0x20dba000]  1243461 ms: Mark-Compact 2038.7 (2078.5) -> 2034.7 (2078.5) MB, pooled: 2 MB, 1783.03 / 0.00 ms  (average mu = 0.135, current mu = 0.016) allocation failure; scavenge might not succeed
-[2233:0x20dba000]  1245316 ms: Mark-Compact 2038.7 (2078.5) -> 2034.7 (2078.5) MB, pooled: 2 MB, 1846.58 / 0.00 ms  (average mu = 0.069, current mu = 0.004) allocation failure; scavenge might not succeed
-
-
-<--- JS stacktrace --->
-
-FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory
------ Native stack trace -----
-
- 1: 0xe46bbe node::OOMErrorHandler(char const*, v8::OOMDetails const&) [node]
- 2: 0x1245390 v8::Utils::ReportOOMFailure(v8::internal::Isolate*, char const*, v8::OOMDetails const&) [node]
- 3: 0x1245667 v8::internal::V8::FatalProcessOutOfMemory(v8::internal::Isolate*, char const*, v8::OOMDetails const&) [node]
- 4: 0x1474575  [node]
- 5: 0x14745a3  [node]
- 6: 0x148d67a  [node]
- 7: 0x1490848  [node]
- 8: 0x1cf93d1  [node]
+## modern: 81 cards in 8 decks | Karsten verdict agrees with the new odds 90.1% | Karsten pass but new fail 2, Karsten fail but new pass 6 | answered exactly 47, sampled 115 | avg 2.26s per question | mana creatures add 0.0 pts on curve (0 cards), cast a turn early 0.0% (0 cards)
+referee Dimir Midrange: exact over 2M states, skipped
+referee Dimir Midrange: exact over 2M states, skipped
+referee Dimir Midrange 2c+1 T3: sampled 84.86±0.25 vs exact 84.86 (z 0.01, 4s)
