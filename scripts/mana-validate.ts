@@ -33,7 +33,7 @@ for (const format of formats) {
   const seen = new Set<number>(); const pick: any[] = [];
   for (const d of decks.sort((a, b) => (a.finish || 99) - (b.finish || 99))) { const k = d.archetype_id ?? -Math.random(); if (seen.has(k)) continue; seen.add(k); pick.push(d); if (pick.length >= 40) break; }
   const lines: string[] = [];
-  let n = 0, landDiff = 0, absDiff = 0, overlapSum = 0, proMeets = 0, reqTotal = 0, planMeets = 0;
+  let n = 0, landDiff = 0, absDiff = 0, overlapSum = 0, proMeets = 0, reqTotal = 0, planMeets = 0, consSum = 0, consN = 0, blindAbs = 0, blindOverlap = 0;
   for (const d of pick) {
     const deck: DeckCard[] = [];
     let miss = 0;
@@ -55,6 +55,9 @@ for (const format of formats) {
     const ourLands = withArch.lands.recommended + withArch.lands.mdfcCredit;
     const proLandMap = new Map(deck.filter(x => /\bLand\b/.test(x.card.t.split('//')[0])).map(x => [x.name, x.qty]));
     const overlap = (r: typeof blind) => { let o = 0; for (const p of r.picks) o += Math.min(p.qty, proLandMap.get(p.name) || 0); return o / Math.max(1, blind.lands.current); };
+    // Baseline: the archetype's consensus land suite (rounded average copies) against this pro list.
+    if (arch) { let o = 0; for (const l of arch.lands) o += Math.min(Math.round(l.incl * l.avg), proLandMap.get(l.name) || 0); consSum += o / Math.max(1, blind.lands.current); consN++; }
+    blindAbs += Math.abs(blind.lands.recommended + blind.lands.mdfcCredit - proLands); blindOverlap += overlap(blind);
     n++; landDiff += ourLands - proLands; absDiff += Math.abs(ourLands - proLands); overlapSum += overlap(withArch);
     for (const r of withArch.requirements) { reqTotal++; if (r.current >= r.needed - 0.01) proMeets++; if (r.recommended >= r.needed - 0.01) planMeets++; }
     lines.push(`\n### ${d.deck_name || arch?.name || '?'} (${format}, ${d.finish}${['st', 'nd', 'rd'][d.finish - 1] || 'th'}, ${d.date})${arch ? ` — archetype match ${(arch.similarity * 100).toFixed(0)}%` : ''}`);
@@ -68,7 +71,7 @@ for (const format of formats) {
     if (withArch.notes.length) lines.push(`  notes: ${withArch.notes.join(' / ')}`);
     if (withArch.exceptions.length) lines.push(`  1-of exceptions: ${withArch.exceptions.join('; ')}`);
   }
-  const head = `## ${format}: ${n} decks | land count: mean(ours-pro) ${(landDiff / n).toFixed(2)}, mean |diff| ${(absDiff / n).toFixed(2)} | land overlap with pro (archetype mode) ${(overlapSum / n * 100).toFixed(0)}% | pro lists meeting Karsten targets ${(proMeets / reqTotal * 100).toFixed(0)}% | our plans meeting targets ${(planMeets / reqTotal * 100).toFixed(0)}%`;
+  const head = `## ${format}: ${n} decks | land count: mean(ours-pro) ${(landDiff / n).toFixed(2)}, mean |diff| ${(absDiff / n).toFixed(2)} | land overlap with pro (archetype mode) ${(overlapSum / n * 100).toFixed(0)}% vs archetype consensus ${(consSum / Math.max(1, consN) * 100).toFixed(0)}% | blind: |diff| ${(blindAbs / n).toFixed(2)}, overlap ${(blindOverlap / n * 100).toFixed(0)}% | pro lists meeting Karsten targets ${(proMeets / reqTotal * 100).toFixed(0)}% | our plans meeting targets ${(planMeets / reqTotal * 100).toFixed(0)}%`;
   summary.push(head);
   writeFileSync(`validation/${format}.txt`, head + '\n' + lines.join('\n') + '\n');
   console.log(head);
