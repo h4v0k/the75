@@ -1,0 +1,26 @@
+# Manual: screenshot the Mana panel on a deployed site (push to the mana-e2e branch; results go to mana-data).
+name: Mana panel check
+on:
+  workflow_dispatch:
+    inputs:
+      url: { description: 'Site to test', default: 'https://mana-preview-the75.mpr0317.workers.dev' }
+  push:
+    branches: [mana-e2e]
+permissions:
+  contents: write
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund --omit=optional playwright@1 && npx playwright install --with-deps chromium
+      - run: node scripts/mana-e2e.mjs "${{ github.event.inputs.url || 'https://mana-preview-the75.mpr0317.workers.dev' }}"
+      - name: Commit to mana-data
+        if: always()
+        run: |
+          git config user.name "the75 bot"; git config user.email "bot@the75.gg"
+          mkdir -p /tmp/e2e && cp -r e2e/. /tmp/e2e/ 2>/dev/null || true
+          git fetch -q origin mana-data && git checkout -q -f -B mana-data origin/mana-data
+          rm -rf e2e && cp -r /tmp/e2e e2e && git add e2e && git commit -qm "e2e $(date -u +%FT%H%M)" && git push -q origin mana-data
