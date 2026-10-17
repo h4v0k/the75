@@ -4,12 +4,12 @@
    exact vs Karsten: 389 cards | Karsten agrees with exact 97.7% | false pass 4 (avg 16.9 pts short) | false fail 5 (avg 1.4 pts over) | disagreement: gold/hybrid 10.4% of 48, mono 1.2% of 341 | meeting target: pro lands 86%, our plan 91% | on the draw +0.7 pts | illegal picks 0
 ## modern: 40 decks | land count: mean(ours-pro) -0.33, mean |diff| 0.57 | land overlap with pro (archetype mode) 79% vs archetype consensus 82% | blind: |diff| 2.63, overlap 35% | pro lists meeting Karsten targets 72% | our plans meeting targets 84%
    exact vs Karsten: 378 cards | Karsten agrees with exact 93.1% | false pass 8 (avg 1.0 pts short) | false fail 18 (avg 3.3 pts over) | disagreement: gold/hybrid 11.9% of 42, mono 6.3% of 336 | meeting target: pro lands 88%, our plan 93% | on the draw +0.7 pts | illegal picks 0
-## legacy: 40 decks | land count: mean(ours-pro) 0.17, mean |diff| 0.93 | land overlap with pro (archetype mode) 79% vs archetype consensus 83% | blind: |diff| 2.90, overlap 39% | pro lists meeting Karsten targets 53% | our plans meeting targets 64%
-   exact vs Karsten: 359 cards | Karsten agrees with exact 95.8% | false pass 5 (avg 1.2 pts short) | false fail 10 (avg 3.8 pts over) | disagreement: gold/hybrid 0.0% of 20, mono 4.4% of 339 | meeting target: pro lands 74%, our plan 78% | on the draw +1.1 pts | illegal picks 0
+## legacy: 40 decks | land count: mean(ours-pro) 0.30, mean |diff| 1.05 | land overlap with pro (archetype mode) 74% vs archetype consensus 83% | blind: |diff| 2.77, overlap 39% | pro lists meeting Karsten targets 52% | our plans meeting targets 67%
+   exact vs Karsten: 355 cards | Karsten agrees with exact 94.4% | false pass 5 (avg 1.2 pts short) | false fail 15 (avg 2.9 pts over) | disagreement: gold/hybrid 0.0% of 16, mono 5.9% of 339 | meeting target: pro lands 78%, our plan 81% | on the draw +1.0 pts | illegal picks 0
 ## pauper: 40 decks | land count: mean(ours-pro) 0.68, mean |diff| 1.13 | land overlap with pro (archetype mode) 76% vs archetype consensus 86% | blind: |diff| 3.60, overlap 51% | pro lists meeting Karsten targets 27% | our plans meeting targets 30%
    exact vs Karsten: 429 cards | Karsten agrees with exact 94.6% | false pass 8 (avg 2.7 pts short) | false fail 15 (avg 7.8 pts over) | disagreement: gold/hybrid 8.6% of 35, mono 5.1% of 394 | meeting target: pro lands 55%, our plan 55% | on the draw +1.4 pts | illegal picks 0
 
-ALL FORMATS: 1942 cards | Karsten agrees with exact 95.1% | false pass 30 (avg 4.1 pts short) | false fail 66 (avg 4.0 pts over) | disagreement: gold/hybrid 8.7% of 196, mono 4.5% of 1746 | meeting target: pro lands 76%, our plan 80% | on the draw +1.0 pts | illegal picks 0
+ALL FORMATS: 1938 cards | Karsten agrees with exact 94.8% | false pass 30 (avg 4.1 pts short) | false fail 71 (avg 3.7 pts over) | disagreement: gold/hybrid 8.9% of 192, mono 4.8% of 1746 | meeting target: pro lands 77%, our plan 81% | on the draw +1.0 pts | illegal picks 0
 
 FALSE PASS standard Dimir Midrange: Cryogen Relic {1}{U} exact 87.3% < 91%
 FALSE PASS standard Dimir Midrange: Boomerang Basics {U} exact 84.0% < 90%
