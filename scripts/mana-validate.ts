@@ -2,7 +2,7 @@
 // its land count and land choices with what those players actually registered. Run in GitHub Actions
 // (.github/workflows/mana-validate.yml) after `node scripts/cards.mjs`; writes validation/*.txt.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
-import { analyzeMana, buildPool, archetypeSimilarity, type DeckCard, type ArchRef } from '../src/lib/mana';
+import { analyzeMana, buildPool, archetypeSimilarity, landPrior, type DeckCard, type ArchRef } from '../src/lib/mana';
 import type { Card, CardText, Format, Printing } from '../src/lib/types';
 
 const BASE = 'https://lahrijpkftuyfbkartqs.supabase.co/rest/v1/';
@@ -32,6 +32,13 @@ for (const format of formats) {
   // One list per archetype (its best recent finish) so popular decks don't dominate.
   const seen = new Set<number>(); const pick: any[] = [];
   for (const d of decks.sort((a, b) => (a.finish || 99) - (b.finish || 99))) { const k = d.archetype_id ?? -Math.random(); if (seen.has(k)) continue; seen.add(k); pick.push(d); if (pick.length >= 40) break; }
+  // Per-deck land lists for the format-wide prior (each deck's own archetype is left out when it's used).
+  const poolInfo = new Map(pool.map(p => [p.card.n, p.info]));
+  const deckLists = decks.map((d: any) => {
+    const lands = Object.entries(d.main as Record<string, number>).map(([n, q]) => ({ c: byName.get(n.toLowerCase()), q })).filter(x => x.c && /\bLand\b/.test(x.c.t.split('//')[0]));
+    const colors = [...new Set(lands.flatMap(x => (poolInfo.get(x.c!.n)?.colors || '').split('')))].join('');
+    return { arch: d.archetype_id, colors, weight: 1, lands: lands.map(x => ({ name: x.c!.n, incl: 1 })) };
+  });
   const lines: string[] = [];
   let n = 0, landDiff = 0, absDiff = 0, overlapSum = 0, proMeets = 0, reqTotal = 0, planMeets = 0, consSum = 0, consN = 0, blindAbs = 0, blindOverlap = 0;
   for (const d of pick) {
@@ -49,8 +56,9 @@ for (const format of formats) {
           spells: a.main.filter((s: any) => !isLand(s.card)).map((s: any) => { const c = byName.get(s.card.toLowerCase()); return c && { card: c, text: texts[c.i], weight: s.incl * s.avg, rarity: rarity(c) }; }).filter(Boolean) };
       }
     }
-    const blind = analyzeMana(deck, format, pool, { fetches: true, shocks: true });
-    const withArch = arch ? analyzeMana(deck, format, pool, { fetches: true, shocks: true }, arch) : blind;
+    const prior = landPrior(deckLists.filter((l: any) => l.arch !== d.archetype_id), pool);
+    const blind = analyzeMana(deck, format, pool, { fetches: true, shocks: true, prior });
+    const withArch = arch ? analyzeMana(deck, format, pool, { fetches: true, shocks: true, prior }, arch) : blind;
     const proLands = blind.lands.current + blind.lands.mdfcCredit;
     const ourLands = withArch.lands.recommended + withArch.lands.mdfcCredit;
     const proLandMap = new Map(deck.filter(x => /\bLand\b/.test(x.card.t.split('//')[0])).map(x => [x.name, x.qty]));

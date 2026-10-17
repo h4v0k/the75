@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, Empty, ErrorBox, Icon, Menu, MenuItem, Modal, Segmented, Spinner, copyText } from '../components/ui';
 import { DeckView, type ViewMode } from '../components/deck/Views';
 import { BuyPanel, LegalityPanel, SampleHand, StatsPanel } from '../components/deck/Sidebar';
@@ -16,6 +16,7 @@ import { ago, autoCover, deckColors, fmtDate, linePrice, sum, type GroupMode, ty
 import { exportList } from '../lib/decklist';
 import { RegSheetModal } from '../components/deck/RegSheet';
 import { DeckImageModal } from '../components/deck/DeckImage';
+const ManaModal = lazy(() => import('../components/deck/ManaModal').then(m => ({ default: m.ManaModal })));
 import type { ImportEntry } from '../lib/convert';
 import { isLegal } from '../lib/legality';
 import { massEntry } from '../lib/tcgplayer';
@@ -44,7 +45,7 @@ export function DeckPage({ id }: { id: string }) {
   const [group, setGroup] = useState<GroupMode>(pref('group', 'type'));
   const [sort, setSort] = useState<SortKey>(pref('sort', 'mv'));
   const [highlight, setHighlight] = useState<Set<string>>(new Set());
-  const [modal, setModal] = useState<null | { kind: 'card'; key: string } | { kind: 'import' | 'bulk' | 'export' | 'image' | 'reg' | 'settings' | 'delete' }>(null);
+  const [modal, setModal] = useState<null | { kind: 'card'; key: string } | { kind: 'import' | 'bulk' | 'export' | 'image' | 'reg' | 'settings' | 'delete' | 'mana' }>(null);
   const [editing, setEditing] = useState(query.get('edit') === '1');
   // Follows ?edit=1 when it changes (e.g. after "Copy to my decks" lands on the new deck).
   const editQ = query.get('edit') === '1';
@@ -316,6 +317,7 @@ export function DeckPage({ id }: { id: string }) {
             {!isOwner && <button className={`btn ${row.liked ? 'liked' : ''}`} onClick={toggleLike} aria-pressed={!!row.liked}><Icon name="heart" />{row.liked ? 'Liked' : 'Like'}</button>}
             <a className="btn" href={me.url} target="_blank" rel="noopener noreferrer"><Icon name="cart" />Buy</a>
             <button className="btn" onClick={() => setModal({ kind: 'export' })}><Icon name="download" />Export</button>
+            <button className="btn" onClick={() => setModal({ kind: 'mana' })} title="How many lands, and which ones"><Icon name="bolt" />Mana</button>
             <button className="btn" onClick={() => setModal({ kind: 'image' })} title="A picture of the deck to post or share"><Icon name="image" />Image</button>
             <button className="btn" onClick={() => setModal({ kind: 'reg' })} title="Wizards deck registration sheet, filled in"><Icon name="list" />Registration sheet</button>
             <Menu label={<Icon name="dots" />} className="btn" title="More">
@@ -431,6 +433,7 @@ export function DeckPage({ id }: { id: string }) {
       {modal?.kind === 'export' && <ExportModal lines={lines} name={row.name} onClose={() => setModal(null)} />}
       {modal?.kind === 'image' && <DeckImageModal lines={lines} deck={imgDeck} onClose={() => setModal(null)} />}
       {modal?.kind === 'reg' && <RegSheetModal lines={lines} deckName={row.name} designer={row.owner_profile?.username || ''} onClose={() => setModal(null)} />}
+      {modal?.kind === 'mana' && <Suspense fallback={null}><ManaModal lines={lines} format={row.format} onClose={() => setModal(null)} /></Suspense>}
       {modal?.kind === 'settings' && <SettingsModal deck={row} onClose={() => setModal(null)} onSave={patchRow} />}
       {modal?.kind === 'delete' && (
         <Modal title="Delete this deck?" onClose={() => setModal(null)} footer={<><button className="btn ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn danger" onClick={remove}>Delete deck</button></>}>

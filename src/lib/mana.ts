@@ -139,7 +139,11 @@ export type ArchRef = {
   /** The archetype's nonland cards with their weight (incl × avg copies), for comparing curves. */
   spells?: { card: Card; text?: CardText; weight: number; rarity?: string }[];
 };
-export type Options = { fetches: boolean; shocks: boolean };
+export type Options = {
+  fetches: boolean; shocks: boolean;
+  /** How often each land shows up in winning lists across the format (0–1), for decks no archetype matches. */
+  prior?: Map<string, number>;
+};
 
 export type Requirement = {
   kind: 'color' | 'untapped' | 'either';
@@ -414,6 +418,7 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     const i = p.info, n = p.card.n;
     if (archCore.has(n)) return true;
     if (share(n) >= 0.2 && fits(i) && !i.mdfc) return true;
+    if ((opts.prior?.get(n) || 0) >= 0.08 && fits(i) && !i.mdfc && !i.restricted && (!i.utility.length || UTILITY_OK.has(i.category) || (opts.prior?.get(n) || 0) >= 0.15)) return opts.fetches || i.category !== 'Fetch land' ? (opts.shocks || i.category !== 'Shock land') : false;
     if (inDeck.has(n) && (fits(i) || (i.utility.length && !i.colors))) return true;
     if (needsColorless && i.colorless && !i.colors && !i.mdfc && (i.basic || !i.utility.length || /Eldrazi|colorless/i.test(i.utility.join(' ')))) return true;
     if (i.mdfc || i.restricted) return false;
@@ -441,6 +446,8 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     if (i.utility.length && !i.basic) c -= 0.04;
     c -= share(n) * 0.25;
     if (archCore.has(n)) c -= 0.6;
+    // Format-wide popularity: matters most when no archetype matched.
+    c -= (opts.prior?.get(n) || 0) * (archOk && archOk.similarity >= 0.5 ? 0.1 : 0.5);
     // With a strong archetype match, lands its winning lists don't play lose ties to ones they do.
     if (archOk && archOk.similarity >= 0.5 && !share(n)) c += 0.12;
     if (syn.fetch && i.fetch) c -= 0.3;
@@ -551,3 +558,25 @@ export function archetypeSimilarity(deck: { name: string; qty: number }[], stats
 }
 
 export { TYPE_COLOR };
+
+/** Format-wide land popularity: for each land, the share of winning lists that play it among lists whose colors it
+ *  fits. `lists` are archetypes (or single decks) with their colors, a weight (meta share or 1) and land inclusion. */
+export function landPrior(lists: { colors: string; weight: number; lands: { name: string; incl: number }[] }[], pool: PoolLand[]): Map<string, number> {
+  const info = new Map(pool.map(p => [p.card.n, p.info]));
+  const colorsOfLand = (i: LandInfo) => i.fetch ? i.fetch.types.map(t => TYPE_COLOR[t]).join('') : i.anyColor ? '' : i.colors;
+  const num = new Map<string, number>(), den = new Map<string, number>();
+  const names = new Set(lists.flatMap(l => l.lands.map(x => x.name)));
+  for (const name of names) {
+    const i = info.get(name); if (!i || i.basic) continue;
+    const cs = colorsOfLand(i);
+    for (const l of lists) {
+      const eligible = !cs ? true : i.fetch ? cs.split('').some(c => l.colors.includes(c)) : cs.split('').every(c => l.colors.includes(c));
+      if (!eligible) continue;
+      den.set(name, (den.get(name) || 0) + l.weight);
+      num.set(name, (num.get(name) || 0) + l.weight * (l.lands.find(x => x.name === name)?.incl || 0));
+    }
+  }
+  const out = new Map<string, number>();
+  for (const [n, d] of den) if (d > 0) out.set(n, (num.get(n) || 0) / d);
+  return out;
+}
