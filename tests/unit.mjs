@@ -509,7 +509,7 @@ t('sideboard guide PDF fits one page and says what it left off', () => {
 t('proxy PDF: true-size cards, nine to a page, images reused', () => {
   // A minimal JPEG header: SOI, SOF0 with 488x680.
   const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x02, 0xa8, 0x01, 0xe8, 0x03, 1, 0x11, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xd9]);
-  assert.deepEqual(mod.jpegSize(jpeg), { w: 488, h: 680 });
+  assert.deepEqual(mod.jpegSize(jpeg), { w: 488, h: 680, c: 3 });
   const pdf = new TextDecoder('latin1').decode(mod.proxyPdf([...Array(10).fill({ jpeg, name: 'Bolt' }), { jpeg: null, name: 'Missing' }], 'x'));
   assert.ok(pdf.includes('/Count 2'));
   assert.equal((pdf.match(/\/Subtype \/Image/g) || []).length, 1);

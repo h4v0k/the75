@@ -2,13 +2,13 @@
 // The JPEGs from Scryfall go in as they are (DCTDecode), so nothing is re-compressed.
 
 /** Width and height from a JPEG's frame header, or null if it isn't a JPEG we can read. */
-export function jpegSize(b: Uint8Array): { w: number; h: number } | null {
+export function jpegSize(b: Uint8Array): { w: number; h: number; c: number } | null {
   if (b[0] !== 0xff || b[1] !== 0xd8) return null;
   let i = 2;
   while (i + 9 < b.length) {
     if (b[i] !== 0xff) { i++; continue; }
     const m = b[i + 1];
-    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { h: (b[i + 5] << 8) | b[i + 6], w: (b[i + 7] << 8) | b[i + 8] };
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { h: (b[i + 5] << 8) | b[i + 6], w: (b[i + 7] << 8) | b[i + 8], c: b[i + 9] };
     if (m === 0xd8 || m === 0x01 || (m >= 0xd0 && m <= 0xd7)) { i += 2; continue; }
     i += 2 + ((b[i + 2] << 8) | b[i + 3]);
   }
@@ -43,8 +43,9 @@ export function proxyPdf(cards: { jpeg: Uint8Array | null; name: string }[], tit
   const safe = title.replace(/[^\x20-\x7e]/g, '').replace(/[()\\]/g, '');
   obj(4, [`<< /Title (${safe}) /Producer (the75) >>`]);
   for (const [jpeg, id] of images) {
-    const { w, h } = jpegSize(jpeg)!;
-    obj(id, [`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`, jpeg, '\nendstream']);
+    const { w, h, c } = jpegSize(jpeg)!;
+    const cs = c === 1 ? '/DeviceGray' : c === 4 ? '/DeviceCMYK /Decode [1 0 1 0 1 0 1 0]' : '/DeviceRGB';
+    obj(id, [`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace ${cs} /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`, jpeg, '\nendstream']);
   }
   for (let p = 0; p < pages; p++) {
     const ops: string[] = [];

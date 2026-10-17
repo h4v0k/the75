@@ -5,6 +5,7 @@ import { Icon } from '../ui';
 import { toast } from '../../state';
 import * as ms from '../../lib/metascout';
 import { sbGuidePdf } from '../../lib/sbpdf';
+import { openPdf } from '../../lib/openpdf';
 import { FORMAT_LABEL, type DeckRow, type Line, type SbCard, type SbGuide as Guide, type SbRow } from '../../lib/types';
 
 const emptyRow = (name: string, arch: number | null = null): SbRow => ({ name, arch, play: { in: [], out: [] }, draw: { in: [], out: [] }, same: true, note: '' });
@@ -80,9 +81,7 @@ export function SbGuidePanel({ row, lines, editable, player, onSave }: { row: De
     const { pdf, size, dropped } = sbGuidePdf(guide, { deck: row.name, format: FORMAT_LABEL[row.format], player });
     if (dropped) toast(`${dropped} matchup${dropped === 1 ? '' : 's'} didn't fit on one page and were left off. Cut a few to print them all.`, 'bad');
     else if (size < 7) toast('Lots of matchups: the printout uses small text to fit one page.', 'ok');
-    const url = URL.createObjectURL(new File([pdf], `${row.name} - Sideboard guide.pdf`, { type: 'application/pdf' }));
-    if (!window.open(url, '_blank')) location.assign(url);
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    openPdf(pdf, `${row.name} - Sideboard guide.pdf`);
   };
 
   if (edit) return (

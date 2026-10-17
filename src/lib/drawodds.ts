@@ -12,7 +12,7 @@ const C = (n: number, k: number) => (k < 0 || k > n || n < 0 ? 0 : Math.exp(ln(n
  * the opening hand; each later turn (and turn 1 on the draw) adds one card.
  */
 export function seeChance(N: number, copies: number, L: number, cardIsLand: boolean, T: number, onDraw: boolean, need = 1): number {
-  if (N < 7 || copies < need) return 0;
+  if (N < 7 || copies < need || copies > N || L > N) return 0;
   const otherLands = Math.max(0, L - (cardIsLand ? copies : 0));
   const otherSpells = Math.max(0, N - copies - otherLands);
   const draws = Math.max(0, (onDraw ? T : T - 1));
@@ -38,9 +38,9 @@ export function seeChance(N: number, copies: number, L: number, cardIsLand: bool
       if (cardIsLand) keepA -= Math.max(0, bl - l); else keepA -= Math.max(0, bs - s);
       keepA = Math.max(0, keepA);
       // Draws come from the cards not in the 7 you looked at (bottomed cards stay at the bottom).
-      const left = copies - a, rest = N - 7;
+      const left = copies - a, rest = N - 7, d = Math.min(draws, rest);
       let q = 0;
-      for (let x = Math.max(0, need - keepA); x <= Math.min(draws, left); x++) q += C(left, x) * C(rest - left, draws - x) / C(rest, draws);
+      for (let x = Math.max(0, need - keepA); x <= Math.min(d, left); x++) q += C(left, x) * C(rest - left, d - x) / C(rest, d);
       p += pReach * ph * (keepA >= need ? 1 : q);
     }
     pReach *= 1 - kept;

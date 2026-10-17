@@ -2,7 +2,8 @@
 import { useMemo, useState } from 'react';
 import { Icon, Modal } from '../ui';
 import { toast } from '../../state';
-import { proxyPdf } from '../../lib/proxypdf';
+import { jpegSize, proxyPdf } from '../../lib/proxypdf';
+import { openPdf } from '../../lib/openpdf';
 import type { Line } from '../../lib/types';
 
 type Pick = { key: string; name: string; pid: string; have: number; n: number; on: boolean; board: string };
@@ -34,14 +35,13 @@ export function ProxyModal({ lines, deckName, onClose }: { lines: Line[]; deckNa
       await Promise.all(chosen.map(async p => {
         if (!/^[0-9a-f-]{36}$/.test(p.pid)) { got.set(p.pid, null); return; }
         const r = await fetch(`/api/img/large/${p.pid}`).catch(() => null);
-        got.set(p.pid, r?.ok ? new Uint8Array(await r.arrayBuffer()) : null);
+        const b = r?.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+        got.set(p.pid, b && jpegSize(b) ? b : null);
       }));
       const cards = chosen.flatMap(p => Array.from({ length: p.n }, () => ({ jpeg: got.get(p.pid) || null, name: p.name })));
       const missing = chosen.filter(p => !got.get(p.pid)).length;
       const pdf = proxyPdf(cards, `${deckName} - Proxies`);
-      const url = URL.createObjectURL(new File([pdf], `${deckName} - Proxies.pdf`, { type: 'application/pdf' }));
-      if (!window.open(url, '_blank')) location.assign(url);
-      setTimeout(() => URL.revokeObjectURL(url), 120_000);
+      openPdf(pdf, `${deckName} - Proxies.pdf`);
       if (missing) toast(`${missing} card image${missing === 1 ? '' : 's'} couldn’t load and print as a name box.`, 'bad');
     } catch (e: any) { toast(e.message || 'Couldn’t make the PDF', 'bad'); }
     finally { setBusy(false); }
