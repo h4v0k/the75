@@ -244,7 +244,7 @@ tapped: pro 12.3 | ours 10.8 | limit 6
   pro lands: 3 Island, 2 Plains, 1 Fountainport, 2 Field of Ruin, 3 Deserted Beach, 1 Castle Ardenvale, 2 Glacial Fortress, 2 Petrified Hamlet, 4 Hallowed Fountain, 4 Hengegate Pathway // Mistgate Pathway, 2 Irrigated Farmland, 3 Meticulous Archive, 3 Restless Anchorage, 2 Hall of Storm Giants, 1 Otawara, Soaring City, 1 Eiganjo, Seat of the Empire
   ours (blind):    4 Floodfarm Verge, 4 Hallowed Fountain, 4 Hengegate Pathway // Mistgate Pathway, 4 Seachrome Coast, 1 Eiganjo, Seat of the Empire, 1 Otawara, Soaring City, 1 Urborg, Tomb of Yawgmoth, 9 Plains, 5 Island
   ours (archetype): 4 Deserted Beach, 4 Hallowed Fountain, 4 Hengegate Pathway // Mistgate Pathway, 3 Glacial Fortress, 3 Meticulous Archive, 3 Restless Anchorage, 2 Hall of Storm Giants, 2 Petrified Hamlet, 1 Eiganjo, Seat of the Empire, 1 Fountainport, 1 Otawara, Soaring City, 6 Plains  [overlap with pro 78%, blind 42%]
-  consider: Field of Ruin 47%, Irrigated Farmland 47%, Castle Ardenvale 47%, Seachrome Coast 25%, Floodfarm Verge 22%
+  consider: Irrigated Farmland 47%, Field of Ruin 47%, Castle Ardenvale 47%, Seachrome Coast 25%, Floodfarm Verge 22%
   1-of exceptions: Narset, Parter of Veils (1UU): 25 U sources
 
 ### Orzhov Greasefang (pioneer, 3rd, 2026-09-13) — archetype match 88%
