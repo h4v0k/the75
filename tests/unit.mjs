@@ -272,5 +272,40 @@ t('deck image layout: every card placed, inside the canvas, exact sizes kept', (
     for (const c of cards) assert.ok(c.x >= 0 && c.x + c.w <= L.W + 0.5 && c.y >= L.header.h && c.y + c.h <= L.footer.y + 0.5, `${layout}/${size} card in bounds`);
   }
 });
+
+const { parseStandings, analyze, recommendedRounds } = mod;
+const standings = parseStandings(await readFile('tests/fixtures/companion-standings-ocr.txt', 'utf8'));
+t('top8: reads Companion standings OCR, including the highlighted row and a lost dash', () => {
+  assert.equal(standings.round, 4);
+  assert.equal(standings.players.length, 15);
+  const [first, , , nick] = standings.players;
+  assert.deepEqual([first.name, first.points, first.w, first.l, first.d], ['Milliel Daniard', 12, 4, 0, 0]);
+  assert.deepEqual([nick.rank, nick.points, nick.w, nick.l], [4, 9, 3, 1]);
+  assert.ok(Math.abs(nick.omw - 0.583) < 1e-9 && Math.abs(nick.gw - 0.66) < 1e-9);
+  assert.equal(parseStandings('10 Rachel Cook 6 2-2-0 645% 44').players[0].omw, 0.645);
+});
+t('top8: 9 points into the last round of 5 is a locked ID (only 6 others can reach 10)', () => {
+  const me = standings.players.findIndex(p => p.rank === 4);
+  const r = analyze({ players: standings.players, me, totalPlayers: 15, roundsPlayed: 4, totalRounds: 5, cut: 8, sims: 300 });
+  assert.equal(r.verdict, 'locked'); assert.ok(r.lockedByPoints); assert.equal(r.threats.length, 6); assert.equal(r.myIdPoints, 10);
+});
+t('top8: 6 points ID is not safe; missing players are flagged', () => {
+  const me = standings.players.findIndex(p => p.rank === 8);
+  const r = analyze({ players: standings.players, me, totalPlayers: 15, roundsPlayed: 4, totalRounds: 5, cut: 8, sims: 300 });
+  assert.ok(!r.lockedByPoints && r.verdict !== 'locked' && r.id < 0.5);
+  const r2 = analyze({ players: standings.players, me, totalPlayers: 30, roundsPlayed: 4, totalRounds: 5, cut: 8, sims: 100 });
+  assert.ok(r2.missing > 0 && r2.notes[0].includes('Add the next screenshot'));
+});
+t('top8: pairings lock what points alone cannot', () => {
+  // You on 10 ID with B to 11. Nine others could reach 11 on paper, but Swiss pairs them off: at most 7 get there.
+  const P = (rank, points) => ({ rank, name: 'P' + rank, points, w: 0, l: 0, d: 0, omw: .5, gw: .5 });
+  const players = [P(1, 12), P(2, 10), P(3, 10), P(4, 10), P(5, 10), P(6, 10), P(7, 9), P(8, 9), P(9, 9), P(10, 9), P(11, 6), P(12, 6), P(13, 6), P(14, 6)];
+  const r = analyze({ players, me: 1, totalPlayers: 14, roundsPlayed: 4, totalRounds: 5, cut: 8, opponent: 2, sims: 200 });
+  assert.equal(r.threats.length, 9); assert.ok(!r.lockedByPoints); assert.ok(r.lockedByPairings); assert.equal(r.verdict, 'locked');
+  // Same spot with a top 4: not locked either way.
+  const r4 = analyze({ players, me: 1, totalPlayers: 14, roundsPlayed: 4, totalRounds: 5, cut: 4, opponent: 2, sims: 200 });
+  assert.ok(!r4.lockedByPairings && r4.verdict !== 'locked');
+  assert.equal(recommendedRounds(15), 4); assert.equal(recommendedRounds(24), 5); assert.equal(recommendedRounds(300), 9);
+});
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');

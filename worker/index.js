@@ -11,7 +11,7 @@ const COOKIE = 't75s';
 const now = () => new Date().toISOString();
 // Keep in sync with the Content-Security-Policy line in public/_headers (identical except %CSP_SCRIPT_HASH%, filled in at runtime).
 // _headers rules don't apply to responses the Worker builds itself, so the deck preview page sets these explicitly.
-const CSP = "default-src 'self'; script-src 'self' %CSP_SCRIPT_HASH%; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cards.scryfall.io https://svgs.scryfall.io; connect-src 'self' https://lahrijpkftuyfbkartqs.supabase.co; frame-ancestors 'none'; base-uri 'none'; object-src 'self' blob:; form-action 'self'";
+const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' %CSP_SCRIPT_HASH%; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cards.scryfall.io https://svgs.scryfall.io; connect-src 'self' https://lahrijpkftuyfbkartqs.supabase.co; frame-ancestors 'none'; base-uri 'none'; object-src 'self' blob:; form-action 'self'";
 
 /* ---------------- helpers ---------------- */
 // `extra` adds fields to the error's JSON body (e.g. {reauth: true}).

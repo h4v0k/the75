@@ -276,7 +276,7 @@ await t('deck pages get per-deck previews; sitemap lists public decks', async ()
   const e3 = { ...env, ASSETS: { fetch: () => new Response('<title>the75</title><script>window.x=1</script>', { headers: { 'Content-Type': 'text/html' } }) } };
   const pr = await worker.fetch(new Request(ORIGIN + '/decks/' + d.id), e3, ctx);
   const csp = pr.headers.get('Content-Security-Policy');
-  assert.match(csp, /script-src 'self' 'sha256-[A-Za-z0-9+/]+=*'/); assert.match(csp, /object-src 'self' blob:/); assert.doesNotMatch(csp, /CSP_SCRIPT_HASH/);
+  assert.match(csp, /script-src 'self' 'wasm-unsafe-eval' 'sha256-[A-Za-z0-9+/]+=*'/); assert.match(csp, /object-src 'self' blob:/); assert.doesNotMatch(csp, /CSP_SCRIPT_HASH/);
   assert.equal(pr.headers.get('X-Content-Type-Options'), 'nosniff'); assert.equal(pr.headers.get('X-Frame-Options'), 'DENY');
   assert.equal(pr.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin');
   assert.equal(pr.headers.get('Strict-Transport-Security'), 'max-age=31536000; includeSubDomains');

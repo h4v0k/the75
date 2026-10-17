@@ -20,5 +20,9 @@
     "@types/react-dom": "^19.2.0",
     "esbuild": "0.28.2",
     "typescript": "6.0.3"
+  },
+  "optionalDependencies": {
+    "tesseract.js": "^5.1.0",
+    "@tesseract.js-data/eng": "^1.0.0"
   }
 }

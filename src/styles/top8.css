@@ -1,0 +1,53 @@
+/* Toolbox → Top 8 draw calculator */
+.t8 { max-width: 760px; min-width: 0; }
+.t8 * { min-width: 0; overflow-wrap: anywhere; }
+.t8-lede { margin: -4px 0 16px; max-width: 60ch; }
+.t8-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }
+.t8-card h2 { font-size: 16px; margin: 0 0 12px; }
+.t8-add { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.t8-add .btn { white-space: normal; text-align: center; }
+.t8-small { font-size: 13px; line-height: 1.45; margin: 8px 0 0; }
+.t8-note { display: flex; gap: 8px; align-items: flex-start; background: var(--info-soft); border-radius: var(--radius-sm); padding: 10px 12px; margin: 10px 0 0; font-size: 14px; line-height: 1.45; }
+.t8-note .icon { flex: none; margin-top: 2px; }
+.t8-note.ok { background: var(--ok-soft); }
+.t8-note.warn { background: var(--warn-soft); }
+.t8-paste { margin-top: 10px; }
+.t8-paste textarea { width: 100%; font-family: var(--mono); font-size: 13px; }
+
+.t8-table-wrap { margin-top: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.t8-table { border-collapse: collapse; width: 100%; min-width: 440px; margin-bottom: 10px; }
+.t8-table th { font-size: 12px; color: var(--muted); text-align: left; font-weight: 600; padding: 4px; }
+.t8-table td { padding: 3px 4px; border-top: 1px solid var(--line); vertical-align: middle; }
+.t8-table td.num { color: var(--muted); font-variant-numeric: tabular-nums; }
+.t8-table tr.me td { background: var(--accent-soft); }
+.t8-table input[type="radio"] { width: 20px; height: 20px; accent-color: var(--accent); margin: 0; }
+.t8-table input.t8-name { width: 100%; min-width: 120px; }
+.t8-table input.t8-n { width: 4.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.t8-table input { min-height: 34px; padding: 2px 6px; }
+
+.t8-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 12px; }
+.t8-fields .field input, .t8-fields .field select { width: 100%; }
+.t8-slider input[type="range"] { width: 100%; accent-color: var(--accent); min-height: 34px; }
+
+.t8-verdict { border-width: 2px; }
+.t8-verdict.v-locked, .t8-verdict.v-safe { border-color: var(--ok); }
+.t8-verdict.v-likely { border-color: var(--warn); }
+.t8-verdict.v-risky, .t8-verdict.v-out { border-color: var(--bad); }
+.t8-verdict-head { display: flex; gap: 12px; align-items: flex-start; }
+.t8-verdict-head .icon { flex: none; margin-top: 2px; }
+.v-locked .t8-verdict-head .icon, .v-safe .t8-verdict-head .icon { color: var(--ok); }
+.v-likely .t8-verdict-head .icon { color: var(--warn); }
+.v-risky .t8-verdict-head .icon, .v-out .t8-verdict-head .icon { color: var(--bad); }
+.t8-verdict-head h2 { font-size: 22px; margin: 0 0 4px; line-height: 1.2; }
+.t8-verdict-head p { margin: 0; line-height: 1.45; }
+.t8-odds { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 14px; }
+.t8-odds > div { background: var(--panel2); border-radius: var(--radius-sm); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.t8-odds span { font-size: 12px; color: var(--muted); font-weight: 600; }
+.t8-odds b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.t8-threats h3 { font-size: 13px; color: var(--muted); margin: 16px 0 6px; }
+.t8-threats ul { list-style: none; margin: 0; padding: 0; columns: 2 220px; column-gap: 16px; }
+.t8-threats li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); break-inside: avoid; font-size: 14px; }
+.t8-how summary { cursor: pointer; font-weight: 600; }
+.t8-how ul { margin: 10px 0 0; padding-left: 18px; line-height: 1.5; font-size: 14px; }
+.t8-how li { margin-bottom: 6px; }
+.toolbox-btn { color: var(--muted); }

@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import http from 'node:http';
 import path from 'node:path';
+import { vendorOcr } from './scripts/ocr.mjs';
 
 const serve = process.argv.includes('--serve');
 const out = 'dist';
@@ -61,6 +62,7 @@ async function build() {
   const page = html.replace('%DATA%', dataVer);
   await writeFile(`${out}/index.html`, page);
   await cp('public', out, { recursive: true });
+  if (!serve) await vendorOcr(out);
   // The CSP allows only the one inline script (theme + data version) by hash, and its text changes with each build.
   const inline = page.match(/<script>([\s\S]*?)<\/script>/);
   if (!inline) throw new Error('index.html has no inline <script> to hash for the CSP');

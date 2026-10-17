@@ -27,6 +27,7 @@ const ImportPage = lazy(() => import('./pages/Import').then(m => ({ default: m.I
 const AdminPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminPage })));
 const ForgotPage = lazy(() => import('./pages/Account').then(m => ({ default: m.ForgotPage })));
 const ResetPage = lazy(() => import('./pages/Account').then(m => ({ default: m.ResetPage })));
+const Top8Page = lazy(() => import('./pages/Top8').then(m => ({ default: m.Top8Page })));
 const VerifyEmailPage = lazy(() => import('./pages/Account').then(m => ({ default: m.VerifyEmailPage })));
 
 // A stale tab after a deploy can't fetch old chunk files; show a reload prompt instead of a blank page.
@@ -73,6 +74,7 @@ const ROUTES: [string, (p: Record<string, string>) => ReactElement][] = [
   ['/reset', () => <ResetPage />],
   ['/verify-email', () => <VerifyEmailPage />],
   ['/admin', () => <AdminPage />],
+  ['/tools/top8', () => <Top8Page />],
 ];
 
 function Shell() {
@@ -122,6 +124,9 @@ function TopBar() {
         <div className="topbar-actions">
           <NewDeckButton />
           <button className="icon-btn theme-btn" aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'} title="Theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
+          <Menu className="icon-btn toolbox-btn" title="Toolbox" label={<Icon name="toolbox" size={18} />}>
+            <MenuItem icon="trophy" onClick={() => navigate('/tools/top8')}>Top 8 draw calculator</MenuItem>
+          </Menu>
           {user ? (
             <Menu className="account-btn" label={<><Avatar pid={user.avatar} name={user.username || user.email || '?'} /><span className="hide-sm">{user.username || 'Account'}</span><Icon name="chevron" size={14} /></>}>
               {user.username && <MenuItem icon="user" onClick={() => navigate(`/users/${user.username}`)}>Profile</MenuItem>}

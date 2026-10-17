@@ -4,3 +4,4 @@ export { validateDeck } from '../src/lib/legality';
 export { norm } from '../src/lib/data';
 export { dciPdf } from '../src/lib/dcipdf';
 export { layoutDeck } from '../src/lib/deckimage';
+export { parseStandings, analyze, recommendedRounds } from '../src/lib/top8';
