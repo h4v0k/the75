@@ -49,6 +49,7 @@ for (const [format, n] of want) {
 log.push(`decks created: ${created.map(d => `${d.format} ${d.name}`).join(', ')}`);
 
 const browser = await chromium.launch();
+const innerWidthOf = vp => vp.width;
 for (const [i, d] of created.entries()) {
   for (const [label, vp, scale] of [['phone', { width: 390, height: 844 }, 2], ['bigtext', { width: 260, height: 563 }, 3]]) {
     const page = await browser.newPage({ viewport: vp, deviceScaleFactor: scale });
@@ -69,8 +70,9 @@ for (const [i, d] of created.entries()) {
       const modal = page.locator('.modal');
       await modal.screenshot({ path: `e2e/${i}-${d.format}-${label}.png` }).catch(async () => page.screenshot({ path: `e2e/${i}-${d.format}-${label}.png`, fullPage: true }));
       if (label === 'phone') log.push(`\n### ${d.format} — ${d.name}\n${(await modal.innerText()).slice(0, 7000)}`);
-      const sideways = await page.evaluate(() => [...document.querySelectorAll('.modal *')].some(e => e.getBoundingClientRect().right > innerWidth + 2 && !e.closest('.mana-table-wrap')));
-      if (sideways) log.push(`  ${label}: something in the panel runs off the screen`);
+      const sideways = await page.evaluate(() => [...document.querySelectorAll('.modal *')].filter(e => e.getBoundingClientRect().right > innerWidth + 2 && !e.closest('.mana-table-wrap'))
+        .slice(0, 6).map(e => `${e.tagName.toLowerCase()}.${[...e.classList].join('.')} w=${Math.round(e.getBoundingClientRect().width)} r=${Math.round(e.getBoundingClientRect().right)}`));
+      if (sideways.length) log.push(`  ${label}: runs off the screen (${innerWidthOf(vp)}): ${sideways.join(' | ')}`);
     } catch (e) { log.push(`  ${label} ${d.name}: FAILED ${e.message.split('\n')[0]}`); await page.screenshot({ path: `e2e/${i}-${label}-fail.png`, fullPage: true }).catch(() => {}); }
     if (errs.length) log.push(`  ${label} console errors: ${errs.slice(0, 5).join(' | ')}`);
     await page.close();
@@ -78,7 +80,11 @@ for (const [i, d] of created.entries()) {
 }
 // New deck tools on the first deck, phone size: sideboard guide editor, match log, proxies, draw odds.
 if (created.length) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  // Signed in as the deck's owner (the API session cookie), so the owner-only tools show.
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const [cn, cv] = cookie.split('=');
+  await ctx2.addCookies([{ name: cn, value: cookie.slice(cn.length + 1), url: BASE }]);
+  const page = await ctx2.newPage();
   const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => m.type() === 'error' && errs.push(m.text()));
   const shot = async (name) => { await page.waitForTimeout(800); await page.screenshot({ path: `e2e/tools-${name}.png`, fullPage: true }); };
   try {
