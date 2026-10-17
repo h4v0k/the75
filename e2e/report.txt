@@ -100,7 +100,7 @@ for Nature's Rhythm (XGG)
 
 untapped on turn 1
 for Birds of Paradise (G)
-	12	19	20
+	12	19	19
 
 Black or Green combined
 for Tyvar, Jubilant Brawler (1BG)
@@ -108,7 +108,7 @@ for Tyvar, Jubilant Brawler (1BG)
 
 One-ofs that would ask for more, not built around: Thoughtseize (B): 12 B sources; Fiend Artisan (B/GB/G): 18 B/G sources; Vizier of Remedies (1W): 12 W sources; Tyvar, the Pummeler (1GG): 16 G sources.
 
-Tapped lands: you 1, plan 1, comfortable limit about 4 for this curve.
+Tapped lands: you 1, plan 1.3, comfortable limit about 4 for this curve.
 
 Recommended lands
 Copy list
@@ -142,17 +142,17 @@ in 53% of Devoted Combo lists · untapped, 1 damage for colored mana · {1}, {T}
 Nurturing Peatland
 in 86% of Devoted Combo lists · untapped, 1 damage for colored mana · {1}, {T}, Sacrifice this land: Draw a card.
 1
+Sunpetal Grove
+new
+untapped with Plains or Forest
+1
 Temple Garden
 in 100% of Devoted Combo lists · untapped for 2 life
 1
 Underground Mortuary
 in 97% of Devoted Combo lists · enters tapped · When this land enters, surveil 1.
-1
-Forest
-2 → 1
-in 100% of Devoted Combo lists · basic
 
-Cut: 1 Forest, 1 Gemstone Caverns
+Cut: 2 Forest, 1 Gemstone Caverns
 
 Also seen in Devoted Combo lists
 Gemstone Caverns in 49% of lists · If this card is in your opening hand and you're not the starting player, you …
@@ -256,11 +256,11 @@ TARGET	NEED	YOU	PLAN
 
 Black
 for Thoughtseize (B)
-	13	20	18
+	13	20	17
 
 Red
 for Biotech Specialist (RG)
-	13	12	13
+	13	11.4	13
 
 Green
 for Biotech Specialist (RG)
@@ -268,7 +268,7 @@ for Biotech Specialist (RG)
 
 untapped on turn 1
 for Shambling Ghast (B)
-	13	20	18
+	13	20	17
 
 Black or Red combined
 for Mayhem Devil (1BR)
@@ -276,7 +276,7 @@ for Mayhem Devil (1BR)
 
 Red or Green combined
 for Biotech Specialist (RG)
-	20	20	21
+	20	19.4	21
 
 Tapped lands: you 0, plan 0, comfortable limit about 3 for this curve.
 
@@ -304,11 +304,11 @@ Starting Town
 4 → 1
 in 25% of Jund Sacrifice lists · untapped on turns 1–3 · {T}, Pay 1 life: Add one mana of any color.
 1
-Swamp
-2 → 1
-in 100% of Jund Sacrifice lists · basic
+Mountain
+new
+basic
 
-Cut: 1 Swamp, 3 Starting Town
+Cut: 2 Swamp, 3 Starting Town
 
 Also seen in Jund Sacrifice lists
 Starting Town in 25% of lists · {T}, Pay 1 life: Add one mana of any color.
@@ -336,11 +336,11 @@ TARGET	NEED	YOU	PLAN
 
 Black
 for Shambling Ghast (B)
-	13	18	18
+	13	18	17
 
 Red
 for Biotech Specialist (RG)
-	13	12	13
+	13	11.2	13
 
 Green
 for Biotech Specialist (RG)
@@ -348,7 +348,7 @@ for Biotech Specialist (RG)
 
 untapped on turn 1
 for Shambling Ghast (B)
-	13	18	18
+	13	18	17
 
 Black or Red combined
 for Mayhem Devil (1BR)
@@ -356,11 +356,11 @@ for Mayhem Devil (1BR)
 
 Black or Green combined
 for Ygra, Eater of All (3BG)
-	14	22	22
+	14	22	21
 
 Red or Green combined
 for Biotech Specialist (RG)
-	20	20	21
+	20	19.2	21
 
 One-ofs that would ask for more, not built around: Thoughtseize (B): 13 B sources.
 
@@ -388,11 +388,11 @@ Starting Town
 new
 in 25% of Jund Sacrifice lists · untapped on turns 1–3 · {T}, Pay 1 life: Add one mana of any color.
 1
-Swamp
-2 → 1
-in 100% of Jund Sacrifice lists · basic
+Mountain
+new
+basic
 
-Cut: 1 Swamp
+Cut: 2 Swamp
 
 Also seen in Jund Sacrifice lists
 Starting Town in 25% of lists · {T}, Pay 1 life: Add one mana of any color.
@@ -424,49 +424,48 @@ for Day of Judgment (2WW)
 
 Blue
 for No More Lies (WU)
-	14	11	11
+	14	11	10.5
 
 Black
 for Inevitable Defeat (1RWB)
-	11	7	8
+	11	6.5	8
 
 Red
 for Flashback (R)
-	14	11	13
+	14	10.5	13
 
 White or Blue combined
 for No More Lies (WU)
-	22	19	18
+	22	19	17.5
 
 Blue or Red or White combined
 for Jeskai Revelation (4URW)
-	17	22	21
+	17	21.7	21
 
 Red or White combined
 for Lightning Helix (RW)
-	22	18	20
+	22	17.7	20
 
 Red or White or Black combined
 for Inevitable Defeat (1RWB)
-	22	20	20
+	22	19.5	20
 
 One-ofs that would ask for more, not built around: North Wind Avatar (2UUR): 16 U sources; North Wind Avatar (2UUR): 20 U/R sources.
 
-Tapped lands: you 2.5, plan 2, comfortable limit about 4 for this curve.
+Tapped lands: you 2.5, plan 3, comfortable limit about 4 for this curve.
 
 Recommended lands
 Copy list
 4
 Great Hall of the Biblioplex
 in 89% of Jeskai Control lists · {T}, Pay 1 life: Add one mana of any color. Spend this mana only to…
-3
-Bleachbone Verge
-new
-in 37% of Jeskai Control lists · untapped dual · {T}: Add {W}. Activate only if you control a Plains or a Swamp.
 2
 Blood Crypt
 1 → 2
 in 60% of Jeskai Control lists · untapped for 2 life
+2
+Godless Shrine
+in 45% of Jeskai Control lists · untapped for 2 life
 2
 Hallowed Fountain
 in 59% of Jeskai Control lists · untapped for 2 life
@@ -486,12 +485,16 @@ Steam Vents
 3 → 2
 in 96% of Jeskai Control lists · untapped for 2 life
 1
+Concealed Courtyard
+new
+untapped on turns 1–3
+1
 Cori Mountain Monastery
 in 54% of Jeskai Control lists · untapped with Plains or Island · {3}{R}, {T}: Exile the top card of your library. Until the end of y…
 1
-Floodfarm Verge
+Meticulous Archive
 new
-untapped dual · {T}: Add {U}. Activate only if you control a Plains or an Island.
+in 22% of Jeskai Control lists · enters tapped · When this land enters, surveil 1.
 1
 Mistrise Village
 in 74% of Jeskai Control lists · untapped with Mountain or Forest · {U}, {T}: The next spell you cast this turn can't be countered.
@@ -505,7 +508,7 @@ in 55% of Jeskai Control lists · untapped from turn 3
 Sundown Pass
 in 71% of Jeskai Control lists · untapped from turn 3
 
-Cut: 1 Island, 1 Plains, 1 Steam Vents, 1 Deserted Beach, 2 Godless Shrine, 1 Blazemire Verge, 2 Gloomlake Verge, 1 Sunbillow Verge
+Cut: 1 Island, 1 Plains, 1 Steam Vents, 1 Deserted Beach, 1 Blazemire Verge, 2 Gloomlake Verge, 1 Sunbillow Verge
 
 Also seen in Jeskai Control lists
 Godless Shrine in 45% of lists · Shock land
@@ -523,7 +526,7 @@ Not every target can be met with this many lands. Cheaper colored cards, fewer c
 
 How this is worked out
 
-This is a recommend
+This is a recommendation only. Your d
 
 ### standard — null
 Mana base
@@ -542,7 +545,7 @@ TARGET	NEED	YOU	PLAN
 
 Blue
 for Get Out (UU)
-	18	20	21
+	18	19.3	20.4
 
 Red
 for Prismari Charm (UR)
