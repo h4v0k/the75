@@ -313,11 +313,11 @@ tapped: pro 0 | ours 0 | limit 3
 lands: pro 18 | ours(arch) 18 [archetype] | formula 19.8 → recommend 20 | archetype avg 18.0 | avg MV 1.57, cheap draw/ramp Ancestral Anger, Turn Inside Out, Might of the Meek
 tapped: pro 1 | ours 1 | limit 3
   need color B: 11 (Callous Sell-Sword (1B)) | pro 4 | ours 11
-  need color R: 12 (Leyline of Resonance (2RR)) | pro 18 | ours 16
-  need untapped R: 11 (Cacophony Scamp (R)) | pro 17 | ours 15
+  need color R: 12 (Leyline of Resonance (2RR)) | pro 18 | ours 15
+  need untapped R: 11 (Cacophony Scamp (R)) | pro 17 | ours 14
   pro lands: 12 Mountain, 4 Blood Crypt, 1 Den of the Bugbear, 1 Sokenzan, Crucible of Defiance
   ours (blind):    4 Blackcleave Cliffs, 4 Blazemire Verge, 4 Blood Crypt, 3 Blightstep Pathway // Searstep Pathway, 2 Castle Locthwain, 1 Sokenzan, Crucible of Defiance, 1 Takenuma, Abandoned Mire, 1 Urborg, Tomb of Yawgmoth
-  ours (archetype): 4 Blazemire Verge, 4 Blood Crypt, 1 Blackcleave Cliffs, 1 Den of the Bugbear, 1 Sokenzan, Crucible of Defiance, 1 Takenuma, Abandoned Mire, 1 Urborg, Tomb of Yawgmoth, 5 Mountain  [overlap with pro 61%, blind 28%]
+  ours (archetype): 4 Blazemire Verge, 4 Blood Crypt, 1 Den of the Bugbear, 1 Sokenzan, Crucible of Defiance, 5 Mountain, 3 Swamp  [overlap with pro 61%, blind 28%]
   notes: Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
 ### Mono-Green Big Mana (pioneer, 5th, 2026-10-11) — archetype match 100%
@@ -345,12 +345,12 @@ lands: pro 25 | ours(arch) 25 [archetype] (+0.4 MDFC) | formula 25.1 → recomme
 tapped: pro 10 | ours 10 | limit 6
   need color W: 14 (Erode (W)) | pro 16 | ours 16
   need color U: 11 (Enigmatic Incarnation (2GU)) | pro 9.8 | ours 11.8
-  need color R: 12 (Fable of the Mirror-Breaker (2R)) | pro 11 | ours 13
-  need color G: 15 (Overlord of the Hauntwoods (3GG)) | pro 17 | ours 17
+  need color R: 12 (Fable of the Mirror-Breaker (2R)) | pro 11 | ours 12
+  need color G: 15 (Overlord of the Hauntwoods (3GG)) | pro 17 | ours 16
   need either G/U: 17 (Enigmatic Incarnation (2GU)) | pro 21.8 | ours 22.8
   pro lands: 1 Forest, 1 Plains, 4 Ketria Triome, 3 Temple Garden, 1 Zagoth Triome, 1 Hushwood Verge, 1 Raugrin Triome, 3 Sacred Foundry, 4 Sunpetal Grove, 1 Raffine's Tower, 1 Stomping Ground, 2 Hallowed Fountain, 2 Ziatora's Proving Ground
   ours (blind):    4 Overgrown Tomb, 4 Sacred Foundry, 3 Blooming Marsh, 3 Hallowed Fountain, 3 Riverpyre Verge, 3 Starting Town, 1 Boseiju, Who Endures, 1 Jetmir's Garden, 1 Nykthos, Shrine to Nyx, 1 Spara's Headquarters, 1 Temple Garden
-  ours (archetype): 4 Ketria Triome, 4 Sunpetal Grove, 3 Sacred Foundry, 3 Temple Garden, 2 Hallowed Fountain, 2 Ziatora's Proving Ground, 1 Hushwood Verge, 1 Nykthos, Shrine to Nyx, 1 Raffine's Tower, 1 Raugrin Triome, 1 Riverpyre Verge, 1 Stomping Ground, 1 Zagoth Triome  [overlap with pro 92%, blind 24%]
+  ours (archetype): 4 Ketria Triome, 4 Sunpetal Grove, 3 Sacred Foundry, 3 Temple Garden, 2 Hallowed Fountain, 2 Ziatora's Proving Ground, 1 Floodfarm Verge, 1 Hushwood Verge, 1 Raffine's Tower, 1 Raugrin Triome, 1 Riverpyre Verge, 1 Stomping Ground, 1 Zagoth Triome  [overlap with pro 92%, blind 24%]
   notes: Domain: lands with basic land types (triomes, shocks) get extra weight.
   1-of exceptions: Glasspool Mimic (2U): 12 U sources; Angel of Serenity (4WWW): 16 W sources; Pinnacle Starcage (1WW): 18 W sources; Summon: Leviathan (4UU): 13 U sources; Skyclave Apparition (1WW): 18 W sources; Atraxa, Grand Unifier (3GWUB): 9 U sources
 
@@ -371,19 +371,19 @@ tapped: pro 10 | ours 10 | limit 9
 
 ### Sultai Midrange (pioneer, 7th, 2026-10-05) — archetype match 95%
 lands: pro 17 | ours(arch) 17 [archetype] | formula 22.8 → recommend 23 | archetype avg 17.0 | avg MV 2.28, cheap draw/ramp Otherworldly Gaze
-tapped: pro 0 | ours 0 | limit 3
+tapped: pro 0 | ours 1 | limit 3
   need color W: 9 (Practiced Offense (2W)) | pro 7 | ours 8
-  need color U: 11 (Breaking (UB)) | pro 14 | ours 14
+  need color U: 11 (Breaking (UB)) | pro 14 | ours 13
   need color B: 16 (Bloodghast (BB)) | pro 10 | ours 11
-  need color R: 7 (Entering (4BR)) | pro 7 | ours 8
+  need color R: 7 (Entering (4BR)) | pro 7 | ours 7
   need color G: 11 (Witherbloom Command (BG)) | pro 10 | ours 11
-  need untapped U: 11 (Exhibition Tidecaller (U)) | pro 14 | ours 14
+  need untapped U: 11 (Exhibition Tidecaller (U)) | pro 14 | ours 13
   need either U/B: 17 (Breaking (UB)) | pro 14 | ours 14
   need either B/R: 10 (Entering (4BR)) | pro 10 | ours 11
   need either B/G: 17 (Witherbloom Command (BG)) | pro 13 | ours 14
   pro lands: 1 Island, 3 Watery Grave, 3 Breeding Pool, 3 Starting Town, 4 Mana Confluence, 3 Great Hall of the Biblioplex
   ours (blind):    4 Blooming Marsh, 4 Gloomlake Verge, 4 Mana Confluence, 4 Starting Town, 2 Concealed Courtyard, 2 Riverpyre Verge, 1 Boseiju, Who Endures, 1 Nykthos, Shrine to Nyx, 1 Takenuma, Abandoned Mire
-  ours (archetype): 4 Mana Confluence, 3 Breeding Pool, 3 Great Hall of the Biblioplex, 3 Starting Town, 3 Watery Grave, 1 Nykthos, Shrine to Nyx  [overlap with pro 94%, blind 41%]
+  ours (archetype): 4 Mana Confluence, 3 Breeding Pool, 3 Great Hall of the Biblioplex, 3 Starting Town, 3 Watery Grave, 1 Indatha Triome  [overlap with pro 94%, blind 41%]
   notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
 ### Temur (pioneer, 7th, 2026-10-02) — archetype match 70%
@@ -453,12 +453,12 @@ tapped: pro 2.8 | ours 2.8 | limit 3
 lands: pro 22 | ours(arch) 22 [archetype] | formula 20.7 → recommend 21 | archetype avg 22.0 | avg MV 2.18, cheap draw/ramp Gran-Gran, Accumulate Wisdom, Abandon Attachments
 tapped: pro 0 | ours 0 | limit 3
   need color U: 13 (Gran-Gran (U)) | pro 19.7 | ours 17.7
-  need color R: 13 (Firebending Lesson (R)) | pro 14.7 | ours 15.7
+  need color R: 13 (Firebending Lesson (R)) | pro 14.7 | ours 16.7
   need color G: 12 (Questing Druid (1G)) | pro 4 | ours 7
   need untapped U: 13 (Gran-Gran (U)) | pro 19.7 | ours 17.7
-  need either U/R: 12 (Abandon Attachments (1U/R)) | pro 20.7 | ours 19.7
+  need either U/R: 12 (Abandon Attachments (1U/R)) | pro 20.7 | ours 20.7
   pro lands: 2 Island, 1 Mountain, 4 Steam Vents, 4 Riverpyre Verge, 3 Spirebluff Canal, 4 Willowrush Verge, 4 Riverglide Pathway // Lavaglide Pathway
   ours (blind):    4 Breeding Pool, 4 Riverpyre Verge, 4 Spirebluff Canal, 4 Stomping Ground, 3 Copperline Gorge, 1 Boseiju, Who Endures, 1 Riverglide Pathway // Lavaglide Pathway
-  ours (archetype): 4 Riverglide Pathway // Lavaglide Pathway, 4 Riverpyre Verge, 4 Steam Vents, 4 Willowrush Verge, 3 Spirebluff Canal, 2 Thornspire Verge, 1 Boseiju, Who Endures  [overlap with pro 86%, blind 36%]
+  ours (archetype): 4 Riverglide Pathway // Lavaglide Pathway, 4 Riverpyre Verge, 4 Steam Vents, 4 Willowrush Verge, 3 Spirebluff Canal, 3 Thornspire Verge  [overlap with pro 86%, blind 36%]
   notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
   1-of exceptions: Pop Quiz (2U): 11 U sources

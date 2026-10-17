@@ -1,4 +1,4 @@
-## standard: 37 decks | land count: mean(ours-pro) 0.00, mean |diff| 0.70 | land overlap with pro (archetype mode) 69% vs archetype consensus 85% | blind: |diff| 1.86, overlap 43% | pro lists meeting Karsten targets 65% | our plans meeting targets 79%
+## standard: 37 decks | land count: mean(ours-pro) 0.00, mean |diff| 0.70 | land overlap with pro (archetype mode) 70% vs archetype consensus 85% | blind: |diff| 1.86, overlap 43% | pro lists meeting Karsten targets 65% | our plans meeting targets 78%
 
 ### Izzet Spellementals (standard, 1st, 2026-10-16) — archetype match 81%
 lands: pro 20 | ours(arch) 21 [archetype 0.5] | formula 21.4 → recommend 21 | archetype avg 20.1 | avg MV 3.18, cheap draw/ramp Opt, Prismari Charm, Sleight of Hand, Traumatic Critique
@@ -78,7 +78,7 @@ tapped: pro 6 | ours 6 | limit 3
   need either U/B: 15 (Haunt the Network (3UB)) | pro 24 | ours 24
   pro lands: 5 Swamp, 7 Island, 4 Murky Sewer, 4 Conduit Pylons, 4 Scene of the Crime
   ours (blind):    4 Gloomlake Verge, 4 Hidden Lair, 4 Multiversal Passage, 4 Watery Grave, 3 Scene of the Crime
-  ours (archetype): 4 Conduit Pylons, 4 Gloomlake Verge, 4 Hidden Lair, 4 Murky Sewer, 4 Scene of the Crime, 2 Island, 2 Swamp  [overlap with pro 67%, blind 13%]
+  ours (archetype): 4 Conduit Pylons, 4 Gloomlake Verge, 4 Murky Sewer, 4 Scene of the Crime, 4 Watery Grave, 2 Island, 2 Swamp  [overlap with pro 67%, blind 13%]
   notes: Your deck counts artifacts, so artifact lands get extra weight. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
   1-of exceptions: Malicious Eclipse (1BB): 18 B sources
 
@@ -111,11 +111,11 @@ tapped: pro 7 | ours 7 | limit 4
   need color R: 12 (Charring Bite (1R)) | pro 7 | ours 12
   need color G: 12 (Llanowar Elves (G)) | pro 16 | ours 17
   need untapped G: 12 (Llanowar Elves (G)) | pro 11 | ours 12
-  need either R/G: 17 (Craftwork Crusher (3RRGG)) | pro 17 | ours 19
-  need either G/U: 13 (Make Your Own Luck (3GU)) | pro 17 | ours 17
+  need either R/G: 17 (Craftwork Crusher (3RRGG)) | pro 17 | ours 18
+  need either G/U: 13 (Make Your Own Luck (3GU)) | pro 17 | ours 18
   pro lands: 9 Forest, 1 Island, 1 Plains, 1 Mountain, 1 Arid Archway, 1 Eroded Canyon, 1 Lonely Arroyo, 1 Abraded Bluffs, 2 Conduit Pylons, 1 Creosote Heath, 2 Bristling Backwoods
   ours (blind):    4 Conduit Pylons, 4 Hushwood Verge, 4 Riverpyre Verge, 4 Stomping Ground, 4 Sunbillow Verge, 3 Floodfarm Verge, 2 Willowrush Verge
-  ours (archetype): 4 Starting Town, 2 Bristling Backwoods, 2 Conduit Pylons, 2 Sunbillow Verge, 1 Abraded Bluffs, 1 Arid Archway, 1 Creosote Heath, 1 Eroded Canyon, 1 Hushwood Verge, 1 Lonely Arroyo, 1 Willowrush Verge, 4 Forest  [overlap with pro 62%, blind 10%]
+  ours (archetype): 4 Starting Town, 2 Bristling Backwoods, 2 Conduit Pylons, 2 Hushwood Verge, 1 Abraded Bluffs, 1 Arid Archway, 1 Creosote Heath, 1 Eroded Canyon, 1 Floodfarm Verge, 1 Lonely Arroyo, 1 Thornspire Verge, 3 Forest, 1 Mountain  [overlap with pro 62%, blind 10%]
   notes: Mana creatures (Llanowar Elves) count as half a source for spells costing 2 or more. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
 ### Golgari Midrange (standard, 1st, 2026-10-13) — archetype match 28%
@@ -164,13 +164,13 @@ tapped: pro 2 | ours 0 | limit 3
 
 ### Dimir Excruciator (standard, 1st, 2026-10-12) — archetype match 54%
 lands: pro 26 | ours(arch) 26 [archetype -0.4] | formula 25.6 → recommend 26 | archetype avg 25.9 | avg MV 3.44, cheap draw/ramp Theorix Charm
-tapped: pro 7 | ours 6 | limit 4
+tapped: pro 7 | ours 7.5 | limit 4
   need color U: 19 (Seasoned Cryomancer (1UU)) | pro 17 | ours 19
   need color B: 26 (Doomsday Excruciator (BBBBBB)) | pro 24 | ours 24
   need either U/B: 22 (Theorix Charm (UB)) | pro 24 | ours 24
   pro lands: 7 Swamp, 4 Watery Grave, 4 Restless Reef, 2 Cavern of Souls, 4 Gloomlake Verge, 4 Shipwreck Marsh, 1 Undercity Sewers
   ours (blind):    4 Gloomlake Verge, 4 Hidden Lair, 4 Restless Reef, 4 Starting Town, 4 Watery Grave, 6 Swamp
-  ours (archetype): 4 Gloomlake Verge, 4 Restless Reef, 4 Watery Grave, 3 Starting Town, 2 Cavern of Souls, 2 Hidden Lair, 2 Undercity Sewers, 5 Swamp  [overlap with pro 77%, blind 69%]
+  ours (archetype): 4 Gloomlake Verge, 4 Restless Reef, 4 Watery Grave, 3 Shipwreck Marsh, 2 Cavern of Souls, 2 Hidden Lair, 2 Undercity Sewers, 5 Swamp  [overlap with pro 88%, blind 69%]
   consider: Hidden Lair 37%, Shipwreck Marsh 33%
   notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
   1-of exceptions: Deadly Cover-Up (3BB): 15 B sources; Uldaros Theorix (3UBB): 15 B sources
@@ -213,8 +213,8 @@ tapped: pro 0 | ours 1 | limit 3
   need untapped R: 13 (Hired Claw (R)) | pro 15 | ours 15
   need either B/R: 23 (Ingris Stingerquill (BRR)) | pro 17 | ours 19
   pro lands: 2 Swamp, 3 Mountain, 4 Blood Crypt, 4 Starting Town, 4 Blazemire Verge, 2 Rockface Village, 4 Multiversal Passage
-  ours (blind):    4 Blazemire Verge, 4 Blood Crypt, 4 Starting Town, 3 Fabled Passage, 5 Mountain, 2 Swamp
-  ours (archetype): 4 Blazemire Verge, 4 Blood Crypt, 3 Starting Town, 2 Cavern of Souls, 2 Haunted Ridge, 2 Rockface Village, 4 Mountain, 2 Swamp  [overlap with pro 78%, blind 74%]
+  ours (blind):    4 Blazemire Verge, 4 Blood Crypt, 4 Starting Town, 3 Fabled Passage, 6 Mountain, 1 Swamp
+  ours (archetype): 4 Blazemire Verge, 4 Blood Crypt, 3 Starting Town, 2 Cavern of Souls, 2 Haunted Ridge, 2 Rockface Village, 4 Mountain, 2 Swamp  [overlap with pro 78%, blind 70%]
   consider: Multiversal Passage 32%
   notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
@@ -250,12 +250,12 @@ tapped: pro 0 | ours 0 | limit 3
 lands: pro 27 | ours(arch) 25 [archetype -0.5] | formula 22.1 → recommend 22 | archetype avg 25.9 | avg MV 2.48, cheap draw/ramp Countersculpt, Fatehold Charm, Three Steps Ahead
 tapped: pro 5 | ours 7 | limit 4
   need color W: 16 (Day of Judgment (2WW)) | pro 18 | ours 20
-  need color U: 21 (Countersculpt (UU)) | pro 20 | ours 21
+  need color U: 21 (Countersculpt (UU)) | pro 20 | ours 19
   need untapped W: 14 (Seam Rip (W)) | pro 11 | ours 11
   need either W/U: 22 (No More Lies (WU)) | pro 23 | ours 22
   pro lands: 3 Island, 3 Plains, 1 Fountainport, 4 Deserted Beach, 4 Floodfarm Verge, 1 Demolition Field, 2 Petrified Hamlet, 4 Hallowed Fountain, 2 Meticulous Archive, 1 Restless Anchorage, 2 Theorist's Sanctum
   ours (blind):    4 Floodfarm Verge, 4 Hallowed Fountain, 4 Starting Town, 4 Theorist's Sanctum, 3 Island, 3 Plains
-  ours (archetype): 4 Deserted Beach, 4 Floodfarm Verge, 4 Hallowed Fountain, 3 Meticulous Archive, 2 Petrified Hamlet, 2 Restless Anchorage, 2 Starting Town, 2 Theorist's Sanctum, 1 Fountainport, 1 Plains  [overlap with pro 78%, blind 59%]
+  ours (archetype): 4 Deserted Beach, 4 Floodfarm Verge, 4 Hallowed Fountain, 3 Meticulous Archive, 2 Petrified Hamlet, 2 Restless Anchorage, 2 Theorist's Sanctum, 1 Fountainport, 3 Plains  [overlap with pro 85%, blind 59%]
   consider: Demolition Field 41%
   notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
   1-of exceptions: Stock Up (2U): 12 U sources; Spell Snare (U): 14 U sources
@@ -288,25 +288,25 @@ tapped: pro 3.5 | ours 4 | limit 3
 ### Simic Landfall (standard, 1st, 2026-10-08) — archetype match 87%
 lands: pro 26 | ours(arch) 26 [archetype 0.1] | formula 21.4 → recommend 21 | archetype avg 26.0 | avg MV 2.56, cheap draw/ramp Shared Roots, Llanowar Elves, Avatar of Burgeoning Echoes
 tapped: pro 8.5 | ours 9 | limit 3
-  need color U: 14 (Avatar of Burgeoning Echoes (GU)) | pro 8.5 | ours 14.5
+  need color U: 14 (Avatar of Burgeoning Echoes (GU)) | pro 9 | ours 15
   need color G: 17 (Icetill Explorer (2GG)) | pro 27 | ours 25
   need untapped G: 14 (Llanowar Elves (G)) | pro 16 | ours 13
   need either G/U: 22 (Avatar of Burgeoning Echoes (GU)) | pro 26 | ours 26
   pro lands: 10 Forest, 1 Island, 1 Ba Sing Se, 4 Breeding Pool, 1 Elven Passage, 3 Escape Tunnel, 4 Fabled Passage, 2 Botanical Sanctum
   ours (blind):    4 Starting Town, 4 Willowrush Verge, 3 Escape Tunnel, 2 Multiversal Passage, 1 Breeding Pool, 4 Island, 3 Forest
-  ours (archetype): 4 Breeding Pool, 4 Fabled Passage, 3 Escape Tunnel, 2 Ba Sing Se, 2 Botanical Sanctum, 1 Elven Passage, 1 Willowrush Verge, 6 Forest, 3 Island  [overlap with pro 85%, blind 31%]
+  ours (archetype): 4 Breeding Pool, 4 Fabled Passage, 3 Escape Tunnel, 2 Ba Sing Se, 2 Botanical Sanctum, 1 Elven Passage, 7 Forest, 3 Island  [overlap with pro 88%, blind 31%]
   notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Mana creatures (Llanowar Elves) count as half a source for spells costing 2 or more. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
   1-of exceptions: Sapling Nursery (2GG): 17 G sources; Repulsive Mutation (XGU): 12 U sources; Repulsive Mutation (XGU): 18 G/U sources
 
 ### Boros Dragons (standard, 1st, 2026-10-06) — archetype match 93%
 lands: pro 24 | ours(arch) 24 [archetype 0.1] | formula 23.9 → recommend 24 | archetype avg 24.1 | avg MV 2.83, cheap draw/ramp Sarkhan, Dragon Ascendant
-tapped: pro 0 | ours 0 | limit 3
+tapped: pro 0 | ours 1 | limit 3
   need color W: 14 (Erode (W)) | pro 13 | ours 14
   need color R: 16 (Magmatic Hellkite (2RR)) | pro 13 | ours 14
-  need untapped W: 14 (Momo, Friendly Flier (W)) | pro 13 | ours 14
+  need untapped W: 14 (Momo, Friendly Flier (W)) | pro 13 | ours 12
   pro lands: 1 Plains, 1 Mountain, 4 Sacred Foundry, 3 Cavern of Souls, 4 Sunbillow Verge, 4 Inspiring Vantage, 4 Multiversal Passage, 3 Maelstrom of the Spirit Dragon
   ours (blind):    4 Cori Mountain Monastery, 4 Inspiring Vantage, 4 Multiversal Passage, 4 Sacred Foundry, 4 Starting Town, 4 Sunbillow Verge
-  ours (archetype): 4 Inspiring Vantage, 4 Maelstrom of the Spirit Dragon, 4 Multiversal Passage, 4 Sacred Foundry, 4 Sunbillow Verge, 2 Cavern of Souls, 2 Starting Town  [overlap with pro 88%, blind 67%]
+  ours (archetype): 4 Inspiring Vantage, 4 Maelstrom of the Spirit Dragon, 4 Multiversal Passage, 4 Sacred Foundry, 4 Sunbillow Verge, 2 Cavern of Souls, 2 Sundown Pass  [overlap with pro 88%, blind 67%]
   notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
 ### Jeskai Lessons (standard, 1st, 2026-10-04) — archetype match 72%
@@ -347,21 +347,21 @@ tapped: pro 4 | ours 4 | limit 3
   need color G: 10 (The Sensational She-Hulk (3GWW)) | pro 4 | ours 10
   need untapped W: 14 (Seam Rip (W)) | pro 16 | ours 16
   need either W/U: 19 (Aang, Swift Savior (1WU)) | pro 24 | ours 25
-  need either G/W: 18 (The Sensational She-Hulk (3GWW)) | pro 21 | ours 25
+  need either G/W: 18 (The Sensational She-Hulk (3GWW)) | pro 21 | ours 23
   pro lands: 3 Island, 4 Plains, 4 Starting Town, 4 Floodfarm Verge, 4 Hallowed Fountain, 1 Meticulous Archive, 2 Restless Anchorage, 2 Abandoned Air Temple
   ours (blind):    4 Ba Sing Se, 4 Floodfarm Verge, 4 Hallowed Fountain, 4 Hushwood Verge, 4 Starting Town, 2 Deserted Beach, 2 Willowrush Verge
-  ours (archetype): 4 Floodfarm Verge, 4 Hallowed Fountain, 4 Starting Town, 4 Willowrush Verge, 2 Abandoned Air Temple, 2 Hushwood Verge, 2 Restless Anchorage, 1 Meticulous Archive, 2 Plains  [overlap with pro 79%, blind 50%]
+  ours (archetype): 4 Floodfarm Verge, 4 Hallowed Fountain, 4 Hushwood Verge, 4 Starting Town, 2 Abandoned Air Temple, 2 Restless Anchorage, 2 Willowrush Verge, 1 Meticulous Archive, 2 Island  [overlap with pro 79%, blind 50%]
   notes: Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
 ### Azorius Artifacts (standard, 1st, 2026-09-19) — archetype match 85%
 lands: pro 23 | ours(arch) 23 [archetype -0.2] | formula 21.6 → recommend 22 | archetype avg 23.1 | avg MV 2.54, cheap draw/ramp Candy Trail, The Irencrag, Cryogen Relic, The Mind Stone, Boomerang Basics
-tapped: pro 1 | ours 1 | limit 4
+tapped: pro 1 | ours 2 | limit 4
   need color W: 17 (Pinnacle Starcage (1WW)) | pro 14 | ours 17
   need color U: 13 (Cryogen Relic (1U)) | pro 13 | ours 13
-  need untapped W: 13 (Authority of the Consuls (W)) | pro 13 | ours 16
+  need untapped W: 13 (Authority of the Consuls (W)) | pro 13 | ours 14
   pro lands: 4 Island, 5 Plains, 4 Castle Doom, 1 Fomori Vault, 4 Floodfarm Verge, 1 Gleaming Bastion, 3 Hallowed Fountain, 1 Meticulous Archive
   ours (blind):    4 Floodfarm Verge, 4 Hallowed Fountain, 4 Riverpyre Verge, 4 Sacred Foundry, 4 Sunbillow Verge, 1 Gleaming Bastion, 1 Steam Vents
-  ours (archetype): 4 Castle Doom, 4 Floodfarm Verge, 4 Hallowed Fountain, 2 Starting Town, 1 Fomori Vault, 1 Gleaming Bastion, 1 Meticulous Archive, 5 Plains, 1 Island  [overlap with pro 87%, blind 35%]
+  ours (archetype): 4 Castle Doom, 4 Floodfarm Verge, 4 Hallowed Fountain, 2 Deserted Beach, 1 Fomori Vault, 1 Gleaming Bastion, 1 Meticulous Archive, 5 Plains, 1 Island  [overlap with pro 87%, blind 35%]
   consider: Petrified Hamlet 32%
   notes: Your deck counts artifacts, so artifact lands get extra weight. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
   1-of exceptions: Erode (W): 13 W sources; Braided Net (2U): 11 U sources; White Auracite (2WW): 15 W sources; Day of Judgment (2WW): 15 W sources; The Fire Crystal (2RR): 15 R sources
@@ -394,12 +394,12 @@ tapped: pro 8 | ours 8.5 | limit 4
 ### Selesnya Landfall (standard, 2nd, 2026-09-28) — archetype match 83%
 lands: pro 26 | ours(arch) 26 [archetype] | formula 21.7 → recommend 22 | archetype avg 26.0 | avg MV 2.44, cheap draw/ramp Shared Roots, Esper Origins // Summon: Esper Maduin, Llanowar Elves
 tapped: pro 8.5 | ours 8.5 | limit 3
-  need color W: 14 (Erode (W)) | pro 10 | ours 14.5
+  need color W: 14 (Erode (W)) | pro 11 | ours 14
   need color G: 17 (Icetill Explorer (2GG)) | pro 26 | ours 25
   need untapped G: 14 (Llanowar Elves (G)) | pro 14 | ours 13
   pro lands: 9 Forest, 2 Plains, 3 Ba Sing Se, 3 Escape Tunnel, 4 Temple Garden, 4 Fabled Passage, 1 Hushwood Verge
   ours (blind):    4 Hushwood Verge, 4 Multiversal Passage, 4 Starting Town, 3 Escape Tunnel, 5 Forest, 2 Plains
-  ours (archetype): 4 Fabled Passage, 4 Temple Garden, 3 Ba Sing Se, 3 Escape Tunnel, 2 Starting Town, 1 Hushwood Verge, 6 Forest, 3 Plains  [overlap with pro 88%, blind 42%]
+  ours (archetype): 4 Fabled Passage, 4 Temple Garden, 3 Ba Sing Se, 3 Escape Tunnel, 1 Hushwood Verge, 8 Forest, 3 Plains  [overlap with pro 96%, blind 42%]
   notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Mana creatures (Llanowar Elves) count as half a source for spells costing 2 or more. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
 ### Mono-Green Aggro (standard, 2nd, 2026-09-27) — archetype match 100%
