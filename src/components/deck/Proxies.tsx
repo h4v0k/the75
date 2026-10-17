@@ -4,9 +4,12 @@ import { Icon, Modal } from '../ui';
 import { toast } from '../../state';
 import { jpegSize, proxyPdf } from '../../lib/proxypdf';
 import { openPdf } from '../../lib/openpdf';
+import { proxyFaces, textProxyPdf } from '../../lib/textproxy';
+import { loadText } from '../../lib/data';
+import { pref, setPref } from '../../state';
 import type { Line } from '../../lib/types';
 
-type Pick = { key: string; name: string; pid: string; have: number; n: number; on: boolean; board: string };
+type Pick = { key: string; name: string; pid: string; have: number; n: number; on: boolean; board: string; line: Line };
 
 export function ProxyModal({ lines, deckName, onClose }: { lines: Line[]; deckName: string; onClose: () => void }) {
   const [picks, setPicks] = useState<Pick[]>(() => {
@@ -17,11 +20,12 @@ export function ProxyModal({ lines, deckName, onClose }: { lines: Line[]; deckNa
       const key = `${name}|${pid}`;
       const basic = /\bBasic\b/.test(l.card?.t || '');
       const cur = m.get(key);
-      if (cur) { cur.have += l.q; cur.n += l.q; } else m.set(key, { key, name, pid, have: l.q, n: l.q, on: !basic, board: l.b === 'side' ? 'Sideboard' : 'Main' });
+      if (cur) { cur.have += l.q; cur.n += l.q; } else m.set(key, { key, name, pid, have: l.q, n: l.q, on: !basic, board: l.b === 'side' ? 'Sideboard' : 'Main', line: l });
     }
     return [...m.values()].sort((a, b) => a.board.localeCompare(b.board) || a.name.localeCompare(b.name));
   });
   const [busy, setBusy] = useState(false);
+  const [style, setStyle] = useState<'text' | 'image'>(pref('proxy:style', 'text') === 'image' ? 'image' : 'text');
   const chosen = useMemo(() => picks.filter(p => p.on && p.n > 0), [picks]);
   const count = chosen.reduce((t, p) => t + p.n, 0);
   const set = (key: string, patch: Partial<Pick>) => setPicks(ps => ps.map(p => p.key === key ? { ...p, ...patch } : p));
@@ -30,6 +34,16 @@ export function ProxyModal({ lines, deckName, onClose }: { lines: Line[]; deckNa
   const make = async () => {
     if (!count) return;
     setBusy(true);
+    setPref('proxy:style', style);
+    if (style === 'text') {
+      try {
+        const texts = await loadText();
+        const cards = chosen.flatMap(p => { const c = p.line.card; const faces = c ? proxyFaces(c, texts[c.i]) : [{ name: p.name, cost: '', type: '', text: '' }]; return Array.from({ length: p.n }, () => faces); });
+        openPdf(textProxyPdf(cards, `${deckName} - Proxies`), `${deckName} - Proxies.pdf`);
+      } catch (e: any) { toast(e.message || 'Couldn’t make the PDF', 'bad'); }
+      finally { setBusy(false); }
+      return;
+    }
     try {
       const got = new Map<string, Uint8Array | null>();
       await Promise.all(chosen.map(async p => {
@@ -53,7 +67,13 @@ export function ProxyModal({ lines, deckName, onClose }: { lines: Line[]; deckNa
       <button className="btn ghost" onClick={onClose}>Close</button>
       <button className="btn primary" onClick={make} disabled={!count || busy}><Icon name="download" />{busy ? 'Making PDF…' : 'Open PDF to print'}</button>
     </>}>
-      <p className="muted small">Real card size, nine to a Letter page, with cut lines. Print at 100% (“Actual size”), not “Fit to page”. For playtesting only.</p>
+      <div className="segmented" role="group" aria-label="Proxy style">
+        <button className={style === 'text' ? 'on' : ''} onClick={() => setStyle('text')}>Text only</button>
+        <button className={style === 'image' ? 'on' : ''} onClick={() => setStyle('image')}>Card images</button>
+      </div>
+      <p className="muted small">{style === 'text'
+        ? 'Black and white, 85% of card size: name, mana cost, type, rules text and power/toughness, nine to a Letter page with cut marks. Sleeve it in front of any card.'
+        : 'Card images at real card size, nine to a Letter page, with cut lines.'} Print at 100% (“Actual size”), not “Fit to page”. For playtesting only.</p>
       <div className="row-gap px-tools">
         <button className="btn small" onClick={() => all(true)}>All</button>
         <button className="btn small" onClick={() => all(false)}>None</button>

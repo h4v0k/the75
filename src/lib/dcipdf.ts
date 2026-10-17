@@ -151,6 +151,34 @@ export function dciPdf(info: DciInfo, main: DciRow[], side: DciRow[], title = 'D
   return writePdf(pg.ops.join('\n'), title);
 }
 
+/** Several pages, same fonts. */
+export function writePdfPages(contents: string[], title: string): Uint8Array<ArrayBuffer> {
+  const fontKeys = Object.keys(FONTS) as Font[];
+  const n = contents.length;
+  // 1 catalog, 2 pages, 3 info, 4.. fonts, then page/content pairs.
+  const fontId = (i: number) => 4 + i;
+  const first = 4 + fontKeys.length;
+  const objs: string[] = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Pages /Kids [${contents.map((_, i) => `${first + 2 * i} 0 R`).join(' ')}] /Count ${n} >>`,
+    `<< /Title (${winAnsi(title)}) /Producer (the75) >>`,
+    ...fontKeys.map(k => `<< /Type /Font /Subtype /Type1 /BaseFont /${FONTS[k]} /Encoding /WinAnsiEncoding >>`),
+  ];
+  contents.forEach((c, i) => {
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${first + 2 * i + 1} 0 R /Resources << /Font << ${fontKeys.map((k, j) => `/${k} ${fontId(j)} 0 R`).join(' ')} >> >> >>`);
+    objs.push(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`);
+  });
+  let out = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';
+  const offsets: number[] = [];
+  objs.forEach((o, i) => { offsets.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}`;
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  const bytes = new Uint8Array(out.length);
+  for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xff;
+  return bytes;
+}
+
 export function writePdf(content: string, title: string): Uint8Array<ArrayBuffer> {
   const fontKeys = Object.keys(FONTS) as Font[];
   const objs: string[] = [
