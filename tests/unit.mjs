@@ -465,5 +465,63 @@ t('cast odds: land-drop odds agree with the solver (one-drop with all-untapped F
     assert.ok(Math.abs(p3 - mod.landDropChance(60, 24, 3, onDraw)) < 1e-12);
   }
 });
+t('draw odds with mulligans match a simulation', () => {
+  // 60 cards, 4 copies of a spell, 24 lands; simulate Karsten's keep rules keeping the card when bottoming.
+  const sim = (T, onDraw, need, games = 200000) => {
+    let hits = 0, seed = 7; const rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; };
+    const deck = [...Array(4).fill('X'), ...Array(24).fill('L'), ...Array(32).fill('S')];
+    for (let g = 0; g < games; g++) {
+      let kept = null;
+      for (const stage of [7, 6, 5, 4]) {
+        const d = deck.slice(); for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
+        const h = d.slice(0, 7), lands = h.filter(c => c === 'L').length, spells = 7 - lands;
+        let bl = 0, bs = 0;
+        if (stage === 6) { if (spells > 3) bs = 1; else bl = 1; }
+        if (stage === 5) { if (spells > 3) bs = 2; else if (spells === 3) { bl = 1; bs = 1; } else bl = 2; }
+        if (stage === 4) { if (spells > 3) bs = 3; else if (spells === 3) { bl = 1; bs = 2; } else if (spells === 2) { bl = 2; bs = 1; } else bl = 3; }
+        const keep = stage === 7 ? lands >= 2 && lands <= 5 : stage === 4 || (lands - bl >= 2 && lands - bl <= 4);
+        if (!keep) continue;
+        let x = h.filter(c => c === 'X').length; const s = h.filter(c => c === 'S').length;
+        x -= Math.max(0, bs - s);
+        kept = { x, rest: d.slice(7) }; break;
+      }
+      const draws = onDraw ? T : T - 1;
+      const seen = kept.x + kept.rest.slice(0, draws).filter(c => c === 'X').length;
+      if (seen >= need) hits++;
+    }
+    return hits / games;
+  };
+  for (const [T, onDraw, need] of [[1, false, 1], [3, true, 1], [4, false, 2]]) {
+    const e = mod.seeChance(60, 4, 24, false, T, onDraw, need), m = sim(T, onDraw, need);
+    assert.ok(Math.abs(e - m) < 0.006, `T${T} ${onDraw} ${need}: exact ${e} vs sim ${m}`);
+  }
+});
+t('sideboard guide PDF fits one page and says what it left off', () => {
+  const row = i => ({ name: `Deck ${i}`, arch: null, play: { in: [{ n: 'Blood Moon', q: 2 }, { n: 'Mystical Dispute', q: 1 }], out: [{ n: 'Thoughtseize', q: 3 }] }, draw: { in: [], out: [] }, same: i % 2 === 0, note: 'note' });
+  const small = mod.sbGuidePdf({ rows: Array.from({ length: 8 }, (_, i) => row(i)) }, { deck: 'Test', format: 'Modern' });
+  assert.equal(small.dropped, 0); assert.equal(small.size, 9);
+  assert.ok(new TextDecoder('latin1').decode(small.pdf).includes('/Count 1'));
+  const big = mod.sbGuidePdf({ rows: Array.from({ length: 40 }, (_, i) => row(i)) }, { deck: 'Test', format: 'Modern' });
+  assert.ok(big.size >= 6 && big.size < 9);
+  const text = new TextDecoder('latin1').decode(big.pdf);
+  assert.equal((text.match(/\(Deck \d+\)/g) || []).length, 40 - big.dropped);
+});
+t('proxy PDF: true-size cards, nine to a page, images reused', () => {
+  // A minimal JPEG header: SOI, SOF0 with 488x680.
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x02, 0xa8, 0x01, 0xe8, 0x03, 1, 0x11, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xd9]);
+  assert.deepEqual(mod.jpegSize(jpeg), { w: 488, h: 680, c: 3 });
+  const pdf = new TextDecoder('latin1').decode(mod.proxyPdf([...Array(10).fill({ jpeg, name: 'Bolt' }), { jpeg: null, name: 'Missing' }], 'x'));
+  assert.ok(pdf.includes('/Count 2'));
+  assert.equal((pdf.match(/\/Subtype \/Image/g) || []).length, 1);
+  assert.equal((pdf.match(/180 0 0 252 /g) || []).length, 10); // 2.5 x 3.5 inches in points
+  assert.ok(pdf.includes('(Missing) Tj'));
+});
+t('spicy picks only for close archetype matches, never basics', () => {
+  const arch = { id: 1, name: 'Boros Energy', similarity: 0.8, decks: 50, main: [{ card: 'Guide of Souls', incl: 1, avg: 4 }, { card: 'Static Prison', incl: 0.1, avg: 1 }], side: [{ card: 'Wear // Tear', incl: 0.7, avg: 1 }] };
+  const lines = [{ name: 'Guide of Souls', board: 'main', basic: false }, { name: 'Static Prison', board: 'main', basic: false }, { name: 'Goblin Bombardment', board: 'main', basic: false }, { name: 'Mountain', board: 'main', basic: true }, { name: 'Wear // Tear', board: 'side', basic: false }];
+  assert.deepEqual([...mod.spicyCards(arch, lines).keys()], ['Static Prison', 'Goblin Bombardment']);
+  assert.equal(mod.spicyCards({ ...arch, similarity: 0.4 }, lines).size, 0); // a brew
+  assert.equal(mod.spicyCards(null, lines).size, 0);
+});
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');

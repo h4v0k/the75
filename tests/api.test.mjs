@@ -735,4 +735,56 @@ await t('emails with commas, quotes or brackets are refused', async () => {
   assert.equal((await c('POST', '/api/reports', { message: 'Something broke here', email: 'x@y.com, z@w.com' })).status, 200);
   assert.equal(env.DB._db.prepare("SELECT email FROM reports WHERE message = 'Something broke here'").get().email, '');
 });
+await t('sideboard guide saves with the deck and is checked', async () => {
+  const c = client('6.1.1.1');
+  await c('POST', '/api/auth/signup', { email: 'sb@x.com', username: 'sbguy', password: 'longenough' });
+  const deck = (await c('POST', '/api/decks', { name: 'Guide', format: 'modern' })).data;
+  const g = { rows: [{ name: 'Boros Energy', arch: 117, play: { in: [{ n: 'Blood Moon', q: 2 }], out: [{ n: 'Thoughtseize', q: 2 }] }, draw: { in: [], out: [] }, same: false, note: 'Be the control deck' }, { name: '', play: {} }] };
+  assert.equal((await c('PATCH', `/api/decks/${deck.id}`, { sbguide: g })).status, 200);
+  const got = (await c('GET', `/api/decks/${deck.id}`)).data.sbguide;
+  assert.equal(got.rows.length, 1); assert.equal(got.rows[0].play.in[0].q, 2); assert.equal(got.rows[0].arch, 117);
+  assert.equal((await c('PATCH', `/api/decks/${deck.id}`, { sbguide: { rows: 'x' } })).status, 400);
+  assert.equal((await c('PATCH', `/api/decks/${deck.id}`, { sbguide: null })).status, 200);
+  assert.equal((await c('GET', `/api/decks/${deck.id}`)).data.sbguide, null);
+});
+await t('match log is private to the deck owner', async () => {
+  const c = client('6.1.1.2'), d = client('6.1.1.3');
+  await c('POST', '/api/auth/signup', { email: 'ml@x.com', username: 'logger', password: 'longenough' });
+  await d('POST', '/api/auth/signup', { email: 'ml2@x.com', username: 'snoop', password: 'longenough' });
+  const deck = (await c('POST', '/api/decks', { name: 'Log', format: 'modern' })).data;
+  const m1 = (await c('POST', `/api/decks/${deck.id}/matches`, { played_on: '2026-10-17', event: 'RCQ', opponent: 'Boros Energy', start: 'play', gw: 2, gl: 1 })).data.match;
+  assert.equal(m1.result, 'W');
+  assert.equal((await c('POST', `/api/decks/${deck.id}/matches`, { opponent: 'Dimir', gw: 0, gl: 0, gd: 0 })).data.match.result, 'D');
+  assert.equal((await c('POST', `/api/decks/${deck.id}/matches`, { played_on: 'yesterday' })).status, 400);
+  assert.equal((await c('GET', `/api/decks/${deck.id}/matches`)).data.matches.length, 2);
+  assert.equal((await d('GET', `/api/decks/${deck.id}/matches`)).status, 404);
+  assert.equal((await d('DELETE', `/api/matches/${m1.id}`, {})).status, 404);
+  assert.equal((await c('PATCH', `/api/matches/${m1.id}`, { opponent: 'Boros Energy', gw: 0, gl: 2 })).data.match.result, 'L');
+  assert.equal((await c('DELETE', `/api/matches/${m1.id}`, {})).status, 200);
+  assert.equal((await c('GET', `/api/decks/${deck.id}/matches`)).data.matches.length, 1);
+});
+await t('follows and the following feed', async () => {
+  const c = client('6.1.1.4'), d = client('6.1.1.5'), anon = client('6.1.1.6');
+  await c('POST', '/api/auth/signup', { email: 'f1@x.com', username: 'fan', password: 'longenough' });
+  await d('POST', '/api/auth/signup', { email: 'f2@x.com', username: 'star', password: 'longenough' });
+  const cards = [{ o: '11111111-1111-1111-1111-111111111111', p: '', q: 60, b: 'main', n: 'Island' }];
+  await d('POST', '/api/decks', { name: 'Public one', format: 'modern', is_public: true, cards });
+  await d('POST', '/api/decks', { name: 'Hidden one', format: 'modern', is_public: false, cards });
+  assert.equal((await c('POST', '/api/users/fan/follow', {})).status, 400);
+  assert.equal((await c('POST', '/api/users/star/follow', {})).status, 200);
+  assert.equal((await c('POST', '/api/users/star/follow', {})).status, 200);
+  const prof = (await c('GET', '/api/users/star')).data;
+  assert.equal(prof.stats.followers, 1); assert.equal(prof.is_following, true);
+  const feed = (await c('GET', '/api/decks?following=1')).data.decks;
+  assert.deepEqual(feed.map(x => x.name), ['Public one']);
+  assert.equal((await anon('GET', '/api/decks?following=1')).status, 401);
+  assert.equal((await c('DELETE', '/api/users/star/follow', {})).status, 200);
+  assert.equal((await c('GET', '/api/decks?following=1')).data.decks.length, 0);
+});
+await t('the spicy-card setting saves', async () => {
+  const c = client('6.1.1.7');
+  await c('POST', '/api/auth/signup', { email: 'sp@x.com', username: 'spicy', password: 'longenough' });
+  assert.equal((await c('GET', '/api/auth/me')).data.user.hide_spicy, false);
+  assert.equal((await c('PATCH', '/api/me', { hide_spicy: true })).data.user.hide_spicy, true);
+});
 console.log(`\n${n} API checks passed`);

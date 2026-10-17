@@ -89,6 +89,13 @@ export function SettingsPage() {
       </section>
 
       <section className="panel">
+        <h2>Deck pages</h2>
+        <label className="mana-check"><input type="checkbox" checked={!user.hide_spicy} onChange={async e => {
+          try { setUser(await api.updateMe({ hide_spicy: !e.target.checked })); } catch (err: any) { toast(err.message, 'bad'); }
+        }} /> Mark spicy picks 🌶 (cards few winning lists of the deck’s archetype play; never on brews)</label>
+      </section>
+
+      <section className="panel">
         <h2>Password</h2>
         <p className="muted">{user.has_password ? 'Change the password you use to sign in.' : 'You sign in with Google. You can also set a password if you’d like to sign in with your email.'}</p>
         <form onSubmit={e => { e.preventDefault(); savePassword(); }}>

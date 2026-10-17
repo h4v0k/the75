@@ -509,7 +509,7 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
   };
   /** Best bottoming of a 7-card hand (class counts), judged by V(1, ·, d). */
   const bestStart = (h7: ArrayLike<number>, bl: number, bs: number, d: number, needValue = true): { v: number; s: Int16Array } => {
-    let best = { v: -1, s: new Int16Array(SZ) };
+    let best: { v: number; s: Int16Array } = { v: -1, s: new Int16Array(SZ) };
     const opts: Int16Array[] = [];
     for (const xl of comp(bl, landIdx.map(i => h7[i]))) for (const xs of comp(bs, spellIdx.map(i => h7[i]))) {
       const s = new Int16Array(SZ);

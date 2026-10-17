@@ -16,7 +16,7 @@ const FONTS: Record<Font, string> = { TB: 'Times-Bold', TR: 'Times-Roman', TI: '
 
 // Windows-1252 bytes for the characters outside Latin-1 that card names use.
 const CP1252: Record<string, number> = { '€': 0x80, '‚': 0x82, 'ƒ': 0x83, '„': 0x84, '…': 0x85, '†': 0x86, '‡': 0x87, 'ˆ': 0x88, '‰': 0x89, 'Š': 0x8a, '‹': 0x8b, 'Œ': 0x8c, 'Ž': 0x8e, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '˜': 0x98, '™': 0x99, 'š': 0x9a, '›': 0x9b, 'œ': 0x9c, 'ž': 0x9e, 'Ÿ': 0x9f };
-function winAnsi(s: string): string {
+export function winAnsi(s: string): string {
   let out = '';
   for (const ch of s.normalize('NFC')) {
     const c = ch.codePointAt(0)!;
@@ -28,7 +28,7 @@ function winAnsi(s: string): string {
 }
 
 /** Rough Helvetica/Times advance widths (em) for fitting text; digits are exact. */
-function em(s: string): number {
+export function em(s: string): number {
   let w = 0;
   for (const ch of s) w += /[0-9]/.test(ch) ? 0.556 : ch === ' ' ? 0.278 : /[iljtfI.,:;'’!|]/.test(ch) ? 0.28 : /[mwMW]/.test(ch) ? 0.83 : /[A-Z]/.test(ch) ? 0.67 : 0.52;
   return w;
@@ -37,8 +37,10 @@ function em(s: string): number {
 const P = (inch: number) => +(inch * 72).toFixed(2);
 const Y = (inch: number) => +((11 - inch) * 72).toFixed(2);
 
-class Page {
+export class Page {
   ops: string[] = [];
+  /** Gray level for following text and lines (0 = black). */
+  gray(g: number) { this.ops.push(`${g} g ${g} G`); }
   text(x: number, y: number, size: number, f: Font, s: string) {
     if (s) this.ops.push(`BT /${f} ${size} Tf ${P(x)} ${Y(y)} Td (${winAnsi(s)}) Tj ET`);
   }
@@ -149,7 +151,7 @@ export function dciPdf(info: DciInfo, main: DciRow[], side: DciRow[], title = 'D
   return writePdf(pg.ops.join('\n'), title);
 }
 
-function writePdf(content: string, title: string): Uint8Array<ArrayBuffer> {
+export function writePdf(content: string, title: string): Uint8Array<ArrayBuffer> {
   const fontKeys = Object.keys(FONTS) as Font[];
   const objs: string[] = [
     '<< /Type /Catalog /Pages 2 0 R >>',

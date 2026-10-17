@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { seeChance } from '../../lib/drawodds';
 import { Link } from '../../router';
 import { CardImg, Icon, Mana, Tag } from '../ui';
 import { atLeast, linePrice, mainType, money, sum, TYPE_ORDER } from '../../lib/cards';
@@ -84,6 +85,8 @@ export function StatsPanel({ lines }: { lines: Line[] }) {
   const pipTotal = sum([...pips.values()], x => x);
   const names = [...new Map(main.map(l => [l.card?.n || l.n, sum(main.filter(x => (x.card?.n || x.n) === (l.card?.n || l.n)), x => x.q)])).entries()].sort((a, b) => a[0].localeCompare(b[0]));
   const [pick, setPick] = useState('');
+  const [onDraw, setOnDraw] = useState(false);
+  const [need, setNeed] = useState(1);
   const pickN = names.find(([n]) => n === pick)?.[1] || 0;
   return (
     <section className="panel">
@@ -114,13 +117,28 @@ export function StatsPanel({ lines }: { lines: Line[] }) {
           {names.map(([n, q]) => <option key={n} value={n}>{q}× {n}</option>)}
         </select>
       </label>
-      {pick && N >= 7 && (
-        <div className="odds">
-          <div><span>In opening 7</span><b>{(atLeast(N, pickN, 7) * 100).toFixed(1)}%</b></div>
-          <div><span>By turn 2 on the draw (9 cards)</span><b>{(atLeast(N, pickN, 9) * 100).toFixed(1)}%</b></div>
-          <div><span>By turn 4 on the play (10 cards)</span><b>{(atLeast(N, pickN, 10) * 100).toFixed(1)}%</b></div>
-        </div>
-      )}
+      {pick && N >= 7 && (() => {
+        const isLand = main.some(l => (l.card?.n || l.n) === pick && mainType(l.card?.t) === 'Land');
+        const turns = [1, 2, 3, 4, 6];
+        return (
+          <>
+            <div className="odds-opts">
+              <div className="segmented" role="group" aria-label="Play or draw">
+                <button className={!onDraw ? 'on' : ''} onClick={() => setOnDraw(false)}>On the play</button>
+                <button className={onDraw ? 'on' : ''} onClick={() => setOnDraw(true)}>On the draw</button>
+              </div>
+              {pickN >= 2 && <div className="segmented" role="group" aria-label="Copies">
+                <button className={need === 1 ? 'on' : ''} onClick={() => setNeed(1)}>1+ copy</button>
+                <button className={need === 2 ? 'on' : ''} onClick={() => setNeed(2)}>2+ copies</button>
+              </div>}
+            </div>
+            <div className="odds">
+              {turns.map(t => <div key={t}><span>{t === 1 && !onDraw ? 'Opening hand' : `By turn ${t}`}</span><b>{(seeChance(N, pickN, lands, isLand, t, onDraw, Math.min(need, pickN)) * 100).toFixed(1)}%</b></div>)}
+            </div>
+            <p className="muted small">Counts mulligans (London, keeping 2–5 lands) and keeps copies of this card when you bottom cards.</p>
+          </>
+        );
+      })()}
       {N >= 7 && lands > 0 && (
         <div className="odds">
           <div><span>2–4 lands in opening 7</span><b>{((atLeast(N, lands, 7, 2) - atLeast(N, lands, 7, 5)) * 100).toFixed(1)}%</b></div>

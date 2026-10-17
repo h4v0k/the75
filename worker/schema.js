@@ -132,4 +132,30 @@ export const MIGRATIONS = [
      used_at TEXT
    );
    CREATE INDEX email_tokens_user ON email_tokens(user_id)`,
+  // Sideboard guide (JSON, public with the deck), the owner's match log, and follows.
+  `ALTER TABLE decks ADD COLUMN sbguide TEXT NOT NULL DEFAULT '';
+   CREATE TABLE matches (
+     id TEXT PRIMARY KEY,
+     deck_id TEXT NOT NULL REFERENCES decks(id) ON DELETE CASCADE,
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     played_on TEXT NOT NULL DEFAULT '',
+     event TEXT NOT NULL DEFAULT '',
+     opponent TEXT NOT NULL DEFAULT '',
+     start TEXT NOT NULL DEFAULT '',
+     gw INTEGER NOT NULL DEFAULT 0,
+     gl INTEGER NOT NULL DEFAULT 0,
+     gd INTEGER NOT NULL DEFAULT 0,
+     result TEXT NOT NULL DEFAULT 'W',
+     notes TEXT NOT NULL DEFAULT '',
+     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+   );
+   CREATE INDEX matches_deck ON matches(deck_id, created_at);
+   CREATE TABLE follows (
+     follower TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     followee TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+     PRIMARY KEY (follower, followee)
+   );
+   CREATE INDEX follows_followee ON follows(followee);
+   ALTER TABLE users ADD COLUMN hide_spicy INTEGER NOT NULL DEFAULT 0`,
 ];
