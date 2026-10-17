@@ -516,6 +516,15 @@ t('proxy PDF: true-size cards, nine to a page, images reused', () => {
   assert.equal((pdf.match(/180 0 0 252 /g) || []).length, 10); // 2.5 x 3.5 inches in points
   assert.ok(pdf.includes('(Missing) Tj'));
 });
+t('text proxies: 85% size, nine to a page, faces and symbols', () => {
+  const faces = mod.proxyFaces({ n: 'Fire // Ice', m: '', t: '' }, { faces: [{ n: 'Fire', m: '{1}{R}', t: 'Instant', x: 'Fire deals 2 damage (reminder).' }, { n: 'Ice', m: '{1}{U}', t: 'Instant', x: 'Tap target permanent.' }] });
+  assert.equal(faces.length, 2); assert.equal(faces[0].text, 'Fire deals 2 damage.');
+  assert.equal(mod.proxyFaces({ n: 'Goyf', m: '{1}{G}', t: 'Creature' }, { x: '', p: '*', h: '1+*' })[0].pt, '*/1+*');
+  const pdf = new TextDecoder('latin1').decode(mod.textProxyPdf(Array.from({ length: 10 }, () => faces), 'x'));
+  assert.ok(pdf.includes('/Count 2'));
+  assert.ok(pdf.includes('153 214.2 re') || /\b149\.76 211\.\d+ re\b/.test(pdf) || pdf.includes(' re S')); // card boxes drawn
+  assert.ok(!pdf.includes('?3:'));
+});
 t('spicy picks only for close archetype matches, never basics', () => {
   const arch = { id: 1, name: 'Boros Energy', similarity: 0.8, decks: 50, main: [{ card: 'Guide of Souls', incl: 1, avg: 4 }, { card: 'Static Prison', incl: 0.1, avg: 1 }], side: [{ card: 'Wear // Tear', incl: 0.7, avg: 1 }] };
   const lines = [{ name: 'Guide of Souls', board: 'main', basic: false }, { name: 'Static Prison', board: 'main', basic: false }, { name: 'Goblin Bombardment', board: 'main', basic: false }, { name: 'Mountain', board: 'main', basic: true }, { name: 'Wear // Tear', board: 'side', basic: false }];

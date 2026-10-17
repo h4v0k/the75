@@ -13,3 +13,4 @@ export { seeChance } from '../src/lib/drawodds';
 export { sbGuidePdf } from '../src/lib/sbpdf';
 export { proxyPdf, jpegSize } from '../src/lib/proxypdf';
 export { spicyCards } from '../src/lib/archmatch';
+export { textProxyPdf, proxyFaces } from '../src/lib/textproxy';
