@@ -1,5 +1,18 @@
 ## modern: 40 decks | land count: mean(ours-pro) -0.33, mean |diff| 0.57 | land overlap with pro (archetype mode) 79% vs archetype consensus 82% | blind: |diff| 2.63, overlap 35% | pro lists meeting Karsten targets 72% | our plans meeting targets 84%
 
+### Dimir Midrange (modern, 1st, 2026-10-17) — archetype match 83%
+lands: pro 20 | ours(arch) 19 [archetype -0.2] (+0.8 MDFC) | formula 22.7 → recommend 22 | archetype avg 19.7 | avg MV 2.21, cheap draw/ramp Cling to Dust, Orcish Bowmasters
+tapped: pro 2 | ours 2 | limit 3
+  need color U: 18 (Counterspell (UU)) | pro 20.6 | ours 19.6
+  need color B: 12 (Fatal Push (B)) | pro 17 | ours 16.5
+  need untapped U: 12 (Tamiyo, Inquisitive Student (U)) | pro 18.6 | ours 17.6
+  need either U/B: 19 (Psychic Frog (UB)) | pro 21.6 | ours 19.6
+  pro lands: 1 Swamp, 2 Island, 2 Marsh Flats, 3 Watery Grave, 3 Flooded Strand, 4 Polluted Delta, 2 Darkslick Shores, 2 Undercity Sewers, 1 Otawara, Soaring City
+  ours (blind):    4 Flooded Strand, 4 Gloomlake Verge, 4 Marsh Flats, 4 Watery Grave, 2 Polluted Delta, 1 Otawara, Soaring City, 2 Island, 1 Swamp
+  ours (archetype): 4 Polluted Delta, 3 Watery Grave, 2 Bloodstained Mire, 2 Flooded Strand, 2 Marsh Flats, 2 Undercity Sewers, 1 Darkslick Shores, 1 Gloomlake Verge, 1 Otawara, Soaring City, 1 Scalding Tarn  [overlap with pro 75%, blind 70%]
+  notes: Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  1-of exceptions: Force of Despair (1BB): 15 B sources
+
 ### Abzan Devoted Druid Combo (modern, 1st, 2026-10-17) — archetype match 89%
 lands: pro 21 | ours(arch) 21 [archetype 0.2] | formula 21.6 → recommend 22 | archetype avg 20.6 | avg MV 2.67, cheap draw/ramp Devoted Druid, Birds of Paradise, Delighted Halfling, Shang-Chi, Master of Kung Fu
 tapped: pro 1 | ours 1.3 | limit 4
@@ -23,19 +36,6 @@ tapped: pro 2 | ours 0 | limit 6
   pro lands: 4 Mountain, 2 Arid Mesa, 2 Blood Crypt, 2 Scalding Tarn, 1 Raucous Theater, 1 Stomping Ground, 1 Gemstone Caverns, 2 Wooded Foothills, 2 Bloodstained Mire, 1 Commercial District, 1 Boseiju, Who Endures
   ours (blind):    4 Arena of Glory, 4 Arid Mesa, 4 Bloodstained Mire, 4 Scalding Tarn, 3 Mountain
   ours (archetype): 3 Arid Mesa, 3 Bloodstained Mire, 3 Scalding Tarn, 2 Wooded Foothills, 1 Gemstone Caverns, 6 Mountain  [overlap with pro 68%, blind 47%]
-
-### Dimir Midrange (modern, 1st, 2026-10-17) — archetype match 83%
-lands: pro 20 | ours(arch) 19 [archetype -0.2] (+0.8 MDFC) | formula 22.7 → recommend 22 | archetype avg 19.7 | avg MV 2.21, cheap draw/ramp Cling to Dust, Orcish Bowmasters
-tapped: pro 2 | ours 2 | limit 3
-  need color U: 18 (Counterspell (UU)) | pro 20.6 | ours 19.6
-  need color B: 12 (Fatal Push (B)) | pro 17 | ours 16.5
-  need untapped U: 12 (Tamiyo, Inquisitive Student (U)) | pro 18.6 | ours 17.6
-  need either U/B: 19 (Psychic Frog (UB)) | pro 21.6 | ours 19.6
-  pro lands: 1 Swamp, 2 Island, 2 Marsh Flats, 3 Watery Grave, 3 Flooded Strand, 4 Polluted Delta, 2 Darkslick Shores, 2 Undercity Sewers, 1 Otawara, Soaring City
-  ours (blind):    4 Flooded Strand, 4 Gloomlake Verge, 4 Marsh Flats, 4 Watery Grave, 2 Polluted Delta, 1 Otawara, Soaring City, 2 Island, 1 Swamp
-  ours (archetype): 4 Polluted Delta, 3 Watery Grave, 2 Bloodstained Mire, 2 Flooded Strand, 2 Marsh Flats, 2 Undercity Sewers, 1 Darkslick Shores, 1 Gloomlake Verge, 1 Otawara, Soaring City, 1 Scalding Tarn  [overlap with pro 75%, blind 70%]
-  notes: Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
-  1-of exceptions: Force of Despair (1BB): 15 B sources
 
 ### Affinity (modern, 1st, 2026-10-17) — archetype match 72%
 lands: pro 16 | ours(arch) 16 [archetype -0.3] (+0.4 MDFC) | formula 21.7 → recommend 21 | archetype avg 16.5 | avg MV 1.4, cheap draw/ramp Preordain
