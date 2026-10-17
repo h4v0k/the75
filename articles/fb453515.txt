@@ -1,0 +1,11 @@
+https://infinite-api.tcgplayer.com/content/articles/search/?contentMode=article&game=magic&q=updated%20analysis%20lands&rows=10
+HTTP/2 200 
+date: Sat, 17 Oct 2026 06:01:58 GMT
+content-type: application/json
+content-length: 899
+cache-control: max-age=60, public
+vary: Accept-Encoding
+x-cache-hit: false
+strict-transport-security: max-age=31536000;includeSubdomains;preload;
+
+{"count":0,"offset":0,"total":168835,"totalByCategory":{"author":{},"color":{},"contentType":{"article":11083,"card":100634,"deck":53119,"event":1878,"podcast":393,"totalCount":168835,"video":1728},"contentTypeGameOnly":{"article":11083,"card":100634,"deck":53119,"event":1878,"podcast":393,"totalCount":168835,"video":1728},"created":{},"exactCard":0,"format":{},"hasEvent":0,"series":{},"setName":{},"tag":{},"vertical":{"announcements":7,"battle spirits saga":5,"cardfight!! vanguard":42,"digimon card game":55,"dragon ball super: fusion world":19,"flesh and blood":11946,"general":77,"grand archive tcg":24,"gundam card game":39,"lorcana":5359,"magic":168835,"one piece":7675,"pokemon":28813,"riftbound":1727,"shadowverse: evolve":61,"sorcery: contested realm":19,"star wars: unlimited":102,"totalCount":347846,"union arena":12,"universus":20,"weiss schwarz":40,"yugioh":122969}},"result":null}
