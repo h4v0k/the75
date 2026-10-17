@@ -18,6 +18,7 @@
 
 import { classifyLand, COLORS, BASIC_TYPE, TYPE_COLOR, type Color, type LandInfo } from './lands';
 import { FORMATS, type Card, type CardText, type Format } from './types';
+import { exactCast, pipsOf, target, BIT, type LandGroup } from './exact';
 
 /* ---------------- Karsten's model, computed exactly ---------------- */
 
@@ -170,6 +171,15 @@ export type ManaReport = {
   archetype?: ArchRef;
   consider: { name: string; incl: number; avg: number; note: string }[];
   notes: string[];
+  /** Every card with 2+ copies: Karsten's rule-of-thumb verdict and its exact odds to cast on curve. */
+  cards: CardOdds[];
+};
+export type CardOdds = {
+  name: string; cost: string; turn: number; qty: number; target: number;
+  karsten: boolean;          // passes Karsten's source counts with your current lands
+  play: number; draw: number; // exact odds with your current lands
+  planPlay: number; planDraw: number; // exact odds with the recommended lands
+  planKarsten: boolean;
 };
 
 const isLandCard = (c: Card) => /\bLand\b/.test((c.t.split('//')[0] || '').trim());
@@ -578,6 +588,68 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     remove(move.out); add(move.inn); best = move.s;
   }
 
+  // Exact odds (lib/exact.ts): each land as the set of colors it can make, one mana per land. Fetches make what they
+  // can find (no more fetches than 2× their targets), Pathways either color, Verges both (assumes a matching land),
+  // conditional lands only their unconditional colors, spell/land cards count as lands. Mana creatures aren't counted.
+  const groupsOf = (base: Base): LandGroup[] => {
+    const out: LandGroup[] = [];
+    const maskOf = (cs: string) => cs.split('').reduce((m, c) => m | (BIT[c] || 0), 0);
+    const live = (e: LandInfo) => ['untapped', 'shock', 'fast'].includes(e.enters);
+    const fetchTargets = new Map<string, number>();
+    for (const [name, { info, qty }] of base) {
+      let mask = 0, untapped = live(info);
+      if (info.restricted) mask = info.colorless ? BIT.C : 0;
+      else if (info.fetch) {
+        let tgt = 0, count = 0;
+        for (const [tn, t] of base) if (!t.info.fetch && (!info.fetch.basicOnly || t.info.basic) && t.info.types.some(x => info.fetch!.types.includes(x))) { tgt |= maskOf(t.info.colors); count += t.qty; }
+        const allowed = Math.max(0, 2 * count - (fetchTargets.get('used') || 0));
+        const ok = Math.min(qty, allowed); fetchTargets.set('used', (fetchTargets.get('used') || 0) + ok);
+        if (ok) out.push({ mask: tgt, untapped: !info.fetch.tapped, qty: ok });
+        if (qty - ok) out.push({ mask: 0, untapped: true, qty: qty - ok });
+        continue;
+      } else if (info.choose) mask = maskOf(info.colors) | (nColors === 2 ? maskOf(colors.filter(c => !info.colors.includes(c)).join('')) : 0);
+      else mask = maskOf(info.colors) | (info.colorless ? BIT.C : 0);
+      void name;
+      out.push({ mask, untapped, qty });
+    }
+    for (const [, info, qty] of mdfcBase) out.push({ mask: info.colors.split('').reduce((m, c) => m | (BIT[c] || 0), 0), untapped: ['untapped', 'shock'].includes(info.enters), qty });
+    return out;
+  };
+  const curGroups = groupsOf(curBase), planGroups = groupsOf(plan);
+  const landTotal = (g: LandGroup[]) => g.reduce((t, x) => t + x.qty, 0);
+  // Karsten's per-card check, the same counting the targets above use.
+  const karstenPasses = (base: Base, f: (typeof faces)[number]) => {
+    const T = Math.max(1, f.mv);
+    const merged = new Map<Color | 'C', number>();
+    for (const [c, k] of Object.entries(f.pips.color) as [Color | 'C', number][]) merged.set(c, (merged.get(c) || 0) + k);
+    for (const [a, b] of f.pips.hybrid) { const pa = colors.includes(a) || landProduces(a), pb = colors.includes(b) || landProduces(b); if (pa && !pb) merged.set(a, (merged.get(a) || 0) + 1); else if (pb && !pa) merged.set(b, (merged.get(b) || 0) + 1); }
+    const real = [...merged.keys()].filter(c => c !== 'C') as Color[];
+    const gold = real.length >= 2 ? 1 : 0;
+    for (const [c, k] of merged) {
+      const need = Math.min(Lmodel, sourcesNeeded(T, k, N, Lmodel) + (c === 'C' ? 0 : gold));
+      if (sources(base, { kind: 'color', colors: [c], needed: need, by: '', t: T } as Req) < need - 0.01) return false;
+      if (T === 1 && f.permanent && sources(base, { kind: 'untapped', colors: [c], needed: 0, by: '' } as Req) < sourcesNeeded(1, 1, N, Lmodel) - 0.01) return false;
+    }
+    if (gold) { const tot = real.reduce((t, c) => t + (merged.get(c) || 0), 0); const need = Math.min(Lmodel, sourcesNeeded(T, tot, N, Lmodel) + 1); if (sources(base, { kind: 'either', colors: real, needed: need, by: '' } as Req) < need - 0.01) return false; }
+    return true;
+  };
+  const cardOdds: CardOdds[] = [];
+  for (const f of faces) {
+    if (f.qty < 2 || !f.cost) continue;
+    const pips = pipsOf(f.cost);
+    if (!pips.length) continue;
+    const T = Math.max(1, Math.min(7, f.mv));
+    const sp = (g: LandGroup[]) => Math.max(0, N - landTotal(g));
+    // Turn-one rule: only untapped lands count for permanents; one-mana instants/sorceries use every land, like the targets.
+    const g1 = (g: LandGroup[]) => T === 1 && !f.permanent ? g.map(x => ({ ...x, untapped: true })) : g;
+    cardOdds.push({
+      name: f.name, cost: f.cost, turn: T, qty: f.qty, target: target(T),
+      karsten: karstenPasses(curBase, f), planKarsten: karstenPasses(plan, f),
+      play: exactCast(sp(curGroups), g1(curGroups), T, pips, false), draw: exactCast(sp(curGroups), g1(curGroups), T, pips, true),
+      planPlay: exactCast(sp(planGroups), g1(planGroups), T, pips, false), planDraw: exactCast(sp(planGroups), g1(planGroups), T, pips, true),
+    });
+  }
+
   // Report.
   const requirements: Requirement[] = reqList.map(r => ({ kind: r.kind, colors: r.colors, needed: r.needed, drivenBy: r.by, current: sources(curBase, r), recommended: sources(plan, r) }));
   const reason = (n: string, i: LandInfo) => {
@@ -614,7 +686,7 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     lands: { current: currentLands, mdfcCredit: Math.round(mdfcCredit * 100) / 100, formula: Math.round(formula * 10) / 10, recommended, archetype: archCount, basis: landBasis, archAdjust: Math.round(archAdjust * 10) / 10 },
     requirements, exceptions: [...new Set(exceptions.filter(e => !reqList.some(r => r.kind === e.kind && [...r.colors].sort().join('') === e.cs && r.needed >= e.needed)).map(e => e.label))].slice(0, 6),
     tapped: { current: tappedIn(curBase), recommended: tappedIn(plan), limit: tapLimit },
-    picks, changes: { add: addL, remove: remL }, archetype: archOk, consider, notes,
+    picks, changes: { add: addL, remove: remL }, archetype: archOk, consider, notes, cards: cardOdds,
   };
 }
 

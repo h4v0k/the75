@@ -19,7 +19,7 @@ jobs:
         run: |
           npx esbuild scripts/mana-validate.ts --bundle --platform=node --format=esm --outfile=/tmp/validate.mjs --log-level=warning
           node /tmp/validate.mjs 2>&1 | tee /tmp/validate.log
-          while read -r l; do echo "::warning::$l"; done < validation/summary.txt
+          head -n 12 validation/summary.txt | while read -r l; do [ -n "$l" ] && echo "::warning::$l"; done
       - name: Commit to mana-data
         if: always()
         run: |

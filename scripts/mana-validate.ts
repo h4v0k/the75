@@ -25,6 +25,24 @@ const formats: Format[] = ['standard', 'pioneer', 'modern', 'legacy', 'pauper'];
 const since = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10);
 mkdirSync('validation', { recursive: true });
 const summary: string[] = [];
+// Karsten's rules vs exact odds, over every card with 2+ copies in every pro list.
+type Tally = { n: number; agree: number; falsePass: number; falseFail: number; fpGap: number; ffGap: number; gold: number; goldFalse: number; mono: number; monoFalse: number; planMeets: number; curMeets: number; drawGain: number; illegal: number };
+const tallyAll: Tally = { n: 0, agree: 0, falsePass: 0, falseFail: 0, fpGap: 0, ffGap: 0, gold: 0, goldFalse: 0, mono: 0, monoFalse: 0, planMeets: 0, curMeets: 0, drawGain: 0, illegal: 0 };
+const examples: string[] = [];
+const tally = (t: Tally, r: any, deckName: string, format: string, legalOk: (n: string) => boolean) => {
+  for (const c of r.cards) {
+    const ok = c.play >= c.target - 1e-9;
+    t.n++; if (ok === c.karsten) t.agree++;
+    if (c.karsten && !ok) { t.falsePass++; t.fpGap += c.target - c.play; if (examples.length < 40) examples.push(`FALSE PASS ${format} ${deckName}: ${c.name} ${c.cost} exact ${(c.play * 100).toFixed(1)}% < ${(c.target * 100).toFixed(0)}%`); }
+    if (!c.karsten && ok) { t.falseFail++; t.ffGap += c.play - c.target; }
+    const gold = new Set((c.cost.match(/\{([WUBRG])\}/g) || [])).size >= 2 || /\{[WUBRG]\/[WUBRG]\}/.test(c.cost);
+    if (gold) { t.gold++; if (ok !== c.karsten) t.goldFalse++; } else { t.mono++; if (ok !== c.karsten) t.monoFalse++; }
+    if (c.planPlay >= c.target - 1e-9) t.planMeets++; if (ok) t.curMeets++;
+    t.drawGain += c.draw - c.play;
+  }
+  for (const p of r.picks) if (!legalOk(p.name)) t.illegal++;
+};
+const fmtTally = (label: string, t: Tally) => `${label}: ${t.n} cards | Karsten agrees with exact ${(t.agree / t.n * 100).toFixed(1)}% | false pass ${t.falsePass} (avg ${(t.fpGap / Math.max(1, t.falsePass) * 100).toFixed(1)} pts short) | false fail ${t.falseFail} (avg ${(t.ffGap / Math.max(1, t.falseFail) * 100).toFixed(1)} pts over) | disagreement: gold/hybrid ${(t.goldFalse / Math.max(1, t.gold) * 100).toFixed(1)}% of ${t.gold}, mono ${(t.monoFalse / Math.max(1, t.mono) * 100).toFixed(1)}% of ${t.mono} | meeting target: pro lands ${(t.curMeets / t.n * 100).toFixed(0)}%, our plan ${(t.planMeets / t.n * 100).toFixed(0)}% | on the draw +${(t.drawGain / t.n * 100).toFixed(1)} pts | illegal picks ${t.illegal}`;
 
 for (const format of formats) {
   const pool = buildPool(cards, texts, format);
@@ -39,6 +57,8 @@ for (const format of formats) {
     const colors = [...new Set(lands.flatMap(x => (poolInfo.get(x.c!.n)?.colors || '').split('')))].join('');
     return { arch: d.archetype_id, colors, weight: 1, lands: lands.map(x => ({ name: x.c!.n, incl: 1 })) };
   });
+  const fT: Tally = { n: 0, agree: 0, falsePass: 0, falseFail: 0, fpGap: 0, ffGap: 0, gold: 0, goldFalse: 0, mono: 0, monoFalse: 0, planMeets: 0, curMeets: 0, drawGain: 0, illegal: 0 };
+  const legalOk = (n: string) => { const c = byName.get(n.toLowerCase()); const v = c?.l[['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'].indexOf(format)]; return v === 'l' || v === 'r'; };
   const lines: string[] = [];
   let n = 0, landDiff = 0, absDiff = 0, overlapSum = 0, proMeets = 0, reqTotal = 0, planMeets = 0, consSum = 0, consN = 0, blindAbs = 0, blindOverlap = 0;
   for (const d of pick) {
@@ -59,6 +79,7 @@ for (const format of formats) {
     const prior = landPrior(deckLists.filter((l: any) => l.arch !== d.archetype_id), pool);
     const blind = analyzeMana(deck, format, pool, { fetches: true, shocks: true, prior });
     const withArch = arch ? analyzeMana(deck, format, pool, { fetches: true, shocks: true, prior }, arch) : blind;
+    tally(fT, withArch, d.deck_name || arch?.name || '?', format, legalOk); tally(tallyAll, withArch, d.deck_name || arch?.name || '?', format, legalOk);
     const proLands = blind.lands.current + blind.lands.mdfcCredit;
     const ourLands = withArch.lands.recommended + withArch.lands.mdfcCredit;
     const proLandMap = new Map(deck.filter(x => /\bLand\b/.test(x.card.t.split('//')[0])).map(x => [x.name, x.qty]));
@@ -81,7 +102,10 @@ for (const format of formats) {
   }
   const head = `## ${format}: ${n} decks | land count: mean(ours-pro) ${(landDiff / n).toFixed(2)}, mean |diff| ${(absDiff / n).toFixed(2)} | land overlap with pro (archetype mode) ${(overlapSum / n * 100).toFixed(0)}% vs archetype consensus ${(consSum / Math.max(1, consN) * 100).toFixed(0)}% | blind: |diff| ${(blindAbs / n).toFixed(2)}, overlap ${(blindOverlap / n * 100).toFixed(0)}% | pro lists meeting Karsten targets ${(proMeets / reqTotal * 100).toFixed(0)}% | our plans meeting targets ${(planMeets / reqTotal * 100).toFixed(0)}%`;
   summary.push(head);
+  summary.push('   ' + fmtTally('exact vs Karsten', fT));
   writeFileSync(`validation/${format}.txt`, head + '\n' + lines.join('\n') + '\n');
   console.log(head);
 }
+summary.push('', fmtTally('ALL FORMATS', tallyAll), '', ...examples);
 writeFileSync('validation/summary.txt', summary.join('\n') + '\n');
+console.log(fmtTally('ALL FORMATS', tallyAll));
