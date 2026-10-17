@@ -168,6 +168,18 @@ tapped: pro 0 | ours 0 | limit 3
   ours (blind):    4 Riverglide Pathway // Lavaglide Pathway, 4 Riverpyre Verge, 4 Spirebluff Canal, 4 Steam Vents, 1 Otawara, Soaring City, 3 Island
   ours (archetype): 4 Spirebluff Canal, 4 Steam Vents, 3 Riverpyre Verge, 2 Riverglide Pathway // Lavaglide Pathway, 2 Shivan Reef, 4 Island  [overlap with pro 84%, blind 95%]
 
+### Boros Hammer Time (pioneer, 2nd, 2026-09-27) — archetype match 71%
+lands: pro 22 | ours(arch) 22 [archetype 0.1] | formula 23 → recommend 23 | archetype avg 22.0 | avg MV 1.82, cheap draw/ramp none
+tapped: pro 1 | ours 1 | limit 3
+  need color W: 19 (Cloud, Midgar Mercenary (WW)) | pro 20 | ours 17
+  need color R: 13 (Fervent Champion (R)) | pro 16.8 | ours 17.4
+  need untapped W: 13 (Sigarda's Aid (W)) | pro 20 | ours 17
+  need untapped R: 13 (Fervent Champion (R)) | pro 14.4 | ours 15
+  pro lands: 2 Plains, 4 Sacred Foundry, 4 Sunbillow Verge, 4 Battlefield Forge, 4 Inspiring Vantage, 2 The Lonely Mountain, 2 Eiganjo, Seat of the Empire
+  ours (blind):    4 Castle Ardenvale, 4 Inspiring Vantage, 4 Needleverge Pathway // Pillarverge Pathway, 4 Sacred Foundry, 4 Sunbillow Verge, 1 Cori Mountain Monastery, 1 Eiganjo, Seat of the Empire, 1 Sokenzan, Crucible of Defiance
+  ours (archetype): 4 Inspiring Vantage, 4 Sacred Foundry, 4 Sunbillow Verge, 3 Battlefield Forge, 2 Eiganjo, Seat of the Empire, 2 Sokenzan, Crucible of Defiance, 2 The Lonely Mountain, 1 Cavern of Souls  [overlap with pro 86%, blind 59%]
+  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+
 ### Abzan Greasefang (pioneer, 2nd, 2026-09-27) — archetype match 92%
 lands: pro 22 | ours(arch) 23 [archetype] | formula 26 → recommend 26 | archetype avg 22.6 | avg MV 3.39, cheap draw/ramp none
 tapped: pro 2 | ours 1 | limit 4
@@ -181,18 +193,6 @@ tapped: pro 2 | ours 1 | limit 4
   ours (archetype): 4 Blooming Marsh, 4 Concealed Courtyard, 4 Temple Garden, 2 Darkbore Pathway // Slitherbore Pathway, 2 Godless Shrine, 2 Overgrown Tomb, 1 Boseiju, Who Endures, 1 Lush Portico, 1 Takenuma, Abandoned Mire, 2 Plains  [overlap with pro 82%, blind 36%]
   consider: Brushland 32%
   1-of exceptions: The Sensational She-Hulk (3GWW): 17 G/W sources; Yathan Roadwatcher (1WBG): 20 W/B/G sources; Overlord of the Balemurk (3BB): 14 B sources
-
-### Boros Hammer Time (pioneer, 2nd, 2026-09-27) — archetype match 71%
-lands: pro 22 | ours(arch) 22 [archetype 0.1] | formula 23 → recommend 23 | archetype avg 22.0 | avg MV 1.82, cheap draw/ramp none
-tapped: pro 1 | ours 1 | limit 3
-  need color W: 19 (Cloud, Midgar Mercenary (WW)) | pro 20 | ours 17
-  need color R: 13 (Fervent Champion (R)) | pro 16.8 | ours 17.4
-  need untapped W: 13 (Sigarda's Aid (W)) | pro 20 | ours 17
-  need untapped R: 13 (Fervent Champion (R)) | pro 14.4 | ours 15
-  pro lands: 2 Plains, 4 Sacred Foundry, 4 Sunbillow Verge, 4 Battlefield Forge, 4 Inspiring Vantage, 2 The Lonely Mountain, 2 Eiganjo, Seat of the Empire
-  ours (blind):    4 Castle Ardenvale, 4 Inspiring Vantage, 4 Needleverge Pathway // Pillarverge Pathway, 4 Sacred Foundry, 4 Sunbillow Verge, 1 Cori Mountain Monastery, 1 Eiganjo, Seat of the Empire, 1 Sokenzan, Crucible of Defiance
-  ours (archetype): 4 Inspiring Vantage, 4 Sacred Foundry, 4 Sunbillow Verge, 3 Battlefield Forge, 2 Eiganjo, Seat of the Empire, 2 Sokenzan, Crucible of Defiance, 2 The Lonely Mountain, 1 Cavern of Souls  [overlap with pro 86%, blind 59%]
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
 ### Jeskai Lessons (pioneer, 2nd, 2026-09-03) — archetype match 89%
 lands: pro 24 | ours(arch) 23 [archetype -0.2] | formula 22.7 → recommend 23 | archetype avg 23.3 | avg MV 2.69, cheap draw/ramp Accumulate Wisdom, Three Steps Ahead, Abandon Attachments

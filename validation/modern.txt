@@ -1,5 +1,15 @@
 ## modern: 40 decks | land count: mean(ours-pro) -0.35, mean |diff| 0.60 | land overlap with pro (archetype mode) 79% vs archetype consensus 82% | blind: |diff| 2.60, overlap 35% | pro lists meeting Karsten targets 72% | our plans meeting targets 84%
 
+### Ruby Storm (modern, 1st, 2026-10-17) — archetype match 85%
+lands: pro 19 | ours(arch) 18 [archetype -0.2] (+0.4 MDFC) | formula 19.8 → recommend 19 | archetype avg 18.1 | avg MV 2.3, cheap draw/ramp Manamorphose, Pyretic Ritual, Twinned Vision, Desperate Ritual
+tapped: pro 2 | ours 0 | limit 6
+  need color R: 11 (Pyretic Ritual (1R)) | pro 17.8 | ours 17.8
+  need either U/R: 11 (Twinned Vision (1U/R)) | pro 17.8 | ours 17.8
+  need either R/G: 11 (Manamorphose (1R/G)) | pro 18.8 | ours 17.8
+  pro lands: 4 Mountain, 2 Arid Mesa, 2 Blood Crypt, 2 Scalding Tarn, 1 Raucous Theater, 1 Stomping Ground, 1 Gemstone Caverns, 2 Wooded Foothills, 2 Bloodstained Mire, 1 Commercial District, 1 Boseiju, Who Endures
+  ours (blind):    4 Arena of Glory, 4 Arid Mesa, 4 Bloodstained Mire, 4 Scalding Tarn, 3 Mountain
+  ours (archetype): 3 Arid Mesa, 3 Bloodstained Mire, 3 Scalding Tarn, 2 Wooded Foothills, 1 Gemstone Caverns, 6 Mountain  [overlap with pro 68%, blind 47%]
+
 ### Dimir Midrange (modern, 1st, 2026-10-17) — archetype match 83%
 lands: pro 20 | ours(arch) 19 [archetype -0.2] (+0.8 MDFC) | formula 22.7 → recommend 22 | archetype avg 19.7 | avg MV 2.21, cheap draw/ramp Cling to Dust, Orcish Bowmasters
 tapped: pro 2 | ours 2 | limit 3
@@ -25,16 +35,6 @@ tapped: pro 0 | ours 0 | limit 4
   ours (archetype): 4 Fiery Islet, 4 Spirebluff Canal, 4 Urza's Saga, 2 Shivan Reef, 1 Steam Vents, 1 Island  [overlap with pro 94%, blind 6%]
   notes: Your lands make no Swamp mana and neither do Affinity lists, so Salvage Titan is treated as not cast for its mana cost. / Your deck counts artifacts, so artifact lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
   1-of exceptions: Sink into Stupor (1UU): 13 U sources
-
-### Ruby Storm (modern, 1st, 2026-10-17) — archetype match 85%
-lands: pro 19 | ours(arch) 18 [archetype -0.2] (+0.4 MDFC) | formula 19.8 → recommend 19 | archetype avg 18.1 | avg MV 2.3, cheap draw/ramp Manamorphose, Pyretic Ritual, Twinned Vision, Desperate Ritual
-tapped: pro 2 | ours 0 | limit 6
-  need color R: 11 (Pyretic Ritual (1R)) | pro 17.8 | ours 17.8
-  need either U/R: 11 (Twinned Vision (1U/R)) | pro 17.8 | ours 17.8
-  need either R/G: 11 (Manamorphose (1R/G)) | pro 18.8 | ours 17.8
-  pro lands: 4 Mountain, 2 Arid Mesa, 2 Blood Crypt, 2 Scalding Tarn, 1 Raucous Theater, 1 Stomping Ground, 1 Gemstone Caverns, 2 Wooded Foothills, 2 Bloodstained Mire, 1 Commercial District, 1 Boseiju, Who Endures
-  ours (blind):    4 Arena of Glory, 4 Arid Mesa, 4 Bloodstained Mire, 4 Scalding Tarn, 3 Mountain
-  ours (archetype): 3 Arid Mesa, 3 Bloodstained Mire, 3 Scalding Tarn, 2 Wooded Foothills, 1 Gemstone Caverns, 6 Mountain  [overlap with pro 68%, blind 47%]
 
 ### Rakdos Aggro (modern, 1st, 2026-10-17) — archetype match 71%
 lands: pro 17 | ours(arch) 17 [archetype 0.4] | formula 22.2 → recommend 22 | archetype avg 17.0 | avg MV 1.95, cheap draw/ramp Fear of Missing Out
@@ -135,6 +135,16 @@ tapped: pro 2 | ours 3 | limit 4
   consider: Windswept Heath 33%, Wooded Foothills 31%
   notes: Your lands make no Swamp or Plain or Mountain mana and neither do Neobrand lists, so Griselbrand, Atraxa, Grand Unifier, Xenagos, God of Revels, Ureni, the Song Unending are treated as not cast for their mana cost.
 
+### Colorless (modern, 1st, 2026-10-11) — archetype match 54%
+lands: pro 22 | ours(arch) 22 [archetype -0.2] | formula 24.7 → recommend 25 | archetype avg 22.4 | avg MV 4, cheap draw/ramp Mind Stone, Vexing Bauble, Kozilek's Command
+tapped: pro 0 | ours 0 | limit 9
+  need color C: 15 (Kozilek's Command (XCC)) | pro 21 | ours 22
+  pro lands: 1 Swamp, 4 Urza's Mine, 4 Urza's Tower, 4 Eldrazi Temple, 4 Ugin's Labyrinth, 4 Urza's Power Plant, 1 Abstergo Entertainment
+  ours (blind):    25 Snow-Covered Wastes
+  ours (archetype): 4 Eldrazi Temple, 4 Ugin's Labyrinth, 4 Urza's Mine, 4 Urza's Power Plant, 4 Urza's Tower, 2 Wastes  [overlap with pro 91%, blind 0%]
+  consider: Abstergo Entertainment 49%
+  notes: Phyrexian mana can be paid with life, so those pips don't set a color target.
+
 ### Abzan Devoted Druid Combo (modern, 1st, 2026-10-11) — archetype match 88%
 lands: pro 21 | ours(arch) 20 [archetype -0.1] | formula 21.2 → recommend 21 | archetype avg 20.6 | avg MV 2.64, cheap draw/ramp Devoted Druid, Birds of Paradise, Delighted Halfling, Shang-Chi, Master of Kung Fu
 tapped: pro 1 | ours 1 | limit 4
@@ -148,16 +158,6 @@ tapped: pro 1 | ours 1 | limit 4
   consider: Gemstone Caverns 49%
   notes: Mana creatures (Birds of Paradise, Delighted Halfling) count as half a source for spells costing 2 or more. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
   1-of exceptions: Thoughtseize (B): 12 B sources; Fiend Artisan (B/GB/G): 18 B/G sources; Vizier of Remedies (1W): 11 W sources; Tyvar, the Pummeler (1GG): 15 G sources
-
-### Colorless (modern, 1st, 2026-10-11) — archetype match 54%
-lands: pro 22 | ours(arch) 22 [archetype -0.2] | formula 24.7 → recommend 25 | archetype avg 22.4 | avg MV 4, cheap draw/ramp Mind Stone, Vexing Bauble, Kozilek's Command
-tapped: pro 0 | ours 0 | limit 9
-  need color C: 15 (Kozilek's Command (XCC)) | pro 21 | ours 22
-  pro lands: 1 Swamp, 4 Urza's Mine, 4 Urza's Tower, 4 Eldrazi Temple, 4 Ugin's Labyrinth, 4 Urza's Power Plant, 1 Abstergo Entertainment
-  ours (blind):    25 Snow-Covered Wastes
-  ours (archetype): 4 Eldrazi Temple, 4 Ugin's Labyrinth, 4 Urza's Mine, 4 Urza's Power Plant, 4 Urza's Tower, 2 Wastes  [overlap with pro 91%, blind 0%]
-  consider: Abstergo Entertainment 49%
-  notes: Phyrexian mana can be paid with life, so those pips don't set a color target.
 
 ### Izzet (modern, 1st, 2026-10-11) — archetype match 94%
 lands: pro 18 | ours(arch) 18 [archetype] | formula 20.1 → recommend 20 | archetype avg 17.8 | avg MV 1.43, cheap draw/ramp Preordain, Expressive Iteration

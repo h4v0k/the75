@@ -152,18 +152,6 @@ tapped: pro 1 | ours 4 | limit 4
   ours (archetype): 4 Urza's Mine, 4 Urza's Power Plant, 4 Urza's Tower, 3 Thriving Grove, 2 Bleeding Woods, 2 Conduit Pylons, 1 Haunted Fengraf  [overlap with pro 83%, blind 22%]
   notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
 
-### Dimir Control (pauper, 1st, 2026-10-14) — archetype match 79%
-lands: pro 18 | ours(arch) 18 [archetype] | formula 21.2 → recommend 21 | archetype avg 18.3 | avg MV 2.45, cheap draw/ramp Preordain, Baleful Strix, Plunder the Trollshaws
-tapped: pro 8 | ours 8 | limit 3
-  need color U: 16 (Counterspell (UU)) | pro 15 | ours 15
-  need color B: 12 (Baleful Strix (UB)) | pro 8 | ours 10
-  need either U/B: 17 (Baleful Strix (UB)) | pro 17 | ours 16
-  pro lands: 1 Swamp, 8 Island, 1 Bojuka Bog, 1 Ice Tunnel, 1 Dimir Aqueduct, 1 Volatile Fjord, 1 Seething Landscape, 4 Contaminated Aquifer
-  ours (blind):    4 Murky Sewer, 4 Seat of the Synod, 4 Theorix Annex, 4 Vault of Whispers, 5 Island
-  ours (archetype): 4 Contaminated Aquifer, 4 Murky Sewer, 2 Seething Landscape, 1 Bojuka Bog, 1 Dimir Aqueduct, 6 Island  [overlap with pro 72%, blind 28%]
-  consider: Ice Tunnel 29%
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
-
 ### Esper Affinity (pauper, 1st, 2026-10-14) — archetype match 59%
 lands: pro 19 | ours(arch) 17 [archetype -1.4] | formula 19.3 → recommend 19 | archetype avg 18.2 | avg MV 1.46, cheap draw/ramp Baleful Strix, Cryogen Relic, Reckoner's Bargain
 tapped: pro 8 | ours 7 | limit 3
@@ -178,6 +166,18 @@ tapped: pro 8 | ours 7 | limit 3
   ours (blind):    4 Seat of the Synod, 4 Vault of Whispers, 3 Ancient Den, 2 Goldmire Bridge, 1 Razortide Bridge, 3 Island, 2 Swamp
   ours (archetype): 4 Seat of the Synod, 3 Ancient Den, 3 Mistvault Bridge, 3 Razortide Bridge, 3 Vault of Whispers, 1 Goldmire Bridge  [overlap with pro 84%, blind 63%]
   notes: Your deck counts artifacts, so artifact lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+
+### Dimir Control (pauper, 1st, 2026-10-14) — archetype match 79%
+lands: pro 18 | ours(arch) 18 [archetype] | formula 21.2 → recommend 21 | archetype avg 18.3 | avg MV 2.45, cheap draw/ramp Preordain, Baleful Strix, Plunder the Trollshaws
+tapped: pro 8 | ours 8 | limit 3
+  need color U: 16 (Counterspell (UU)) | pro 15 | ours 15
+  need color B: 12 (Baleful Strix (UB)) | pro 8 | ours 10
+  need either U/B: 17 (Baleful Strix (UB)) | pro 17 | ours 16
+  pro lands: 1 Swamp, 8 Island, 1 Bojuka Bog, 1 Ice Tunnel, 1 Dimir Aqueduct, 1 Volatile Fjord, 1 Seething Landscape, 4 Contaminated Aquifer
+  ours (blind):    4 Murky Sewer, 4 Seat of the Synod, 4 Theorix Annex, 4 Vault of Whispers, 5 Island
+  ours (archetype): 4 Contaminated Aquifer, 4 Murky Sewer, 2 Seething Landscape, 1 Bojuka Bog, 1 Dimir Aqueduct, 6 Island  [overlap with pro 72%, blind 28%]
+  consider: Ice Tunnel 29%
+  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
 
 ### Azorius Familiars (pauper, 1st, 2026-10-13) — archetype match 66%
 lands: pro 18 | ours(arch) 19 [archetype 0.3] | formula 23.4 → recommend 23 | archetype avg 18.9 | avg MV 2.6, cheap draw/ramp Preordain
@@ -299,17 +299,6 @@ tapped: pro 9 | ours 8.5 | limit 3
   ours (archetype): 2 Bountiful Landscape, 2 Innovative Commons, 2 Simic Growth Chamber, 1 Halimar Depths, 1 Izzet Boilerworks, 1 Peculiar Lighthouse, 1 Tangled Islet, 1 Volatile Fjord, 1 Wooded Ridgeline, 8 Forest  [overlap with pro 70%, blind 25%]
   notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
-### Jeskai Ephemerate (pauper, 2nd, 2026-10-15) — archetype match 76%
-lands: pro 19 | ours(arch) 20 [archetype 0.4] | formula 23.5 → recommend 24 | archetype avg 19.5 | avg MV 2.66, cheap draw/ramp Preordain, Brainstorm
-tapped: pro 4 | ours 10 | limit 3
-  need color W: 12 (Ephemerate (W)) | pro 4 | ours 9
-  need color U: 18 (Counterspell (UU)) | pro 11 | ours 14
-  need color R: 12 (Skred (R)) | pro 4 | ours 9
-  pro lands: 2 Volatile Fjord, 2 Glacial Floodplain, 4 Perilous Landscape, 7 Snow-Covered Island, 2 Snow-Covered Plains, 2 Snow-Covered Mountain
-  ours (blind):    4 Abandoned Campground, 4 Fatehold Annex, 4 Innovative Commons, 4 Seat of the Synod, 3 Dedicated Commons, 2 Great Furnace, 2 Peculiar Lighthouse, 1 Raucous Carnival
-  ours (archetype): 4 Perilous Landscape, 3 Abandoned Campground, 3 Innovative Commons, 2 Dedicated Commons, 2 Fatehold Annex, 2 Glacial Floodplain, 2 Peculiar Lighthouse, 2 Volatile Fjord  [overlap with pro 42%, blind 0%]
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
-
 ### Jund Wildfire (pauper, 2nd, 2026-10-15) — archetype match 80%
 lands: pro 20 | ours(arch) 20 [archetype -0.1] | formula 18.8 → recommend 19 | archetype avg 20.4 | avg MV 1.93, cheap draw/ramp Lembas, Ichor Wellspring, Cleansing Wildfire, Fanatical Offering, Eviscerator's Insight
 tapped: pro 8 | ours 8 | limit 3
@@ -324,6 +313,17 @@ tapped: pro 8 | ours 8 | limit 3
   ours (archetype): 4 Drossforge Bridge, 4 Slagwoods Bridge, 4 Twisted Landscape, 2 Vault of Whispers, 4 Mountain, 2 Swamp  [overlap with pro 85%, blind 25%]
   notes: Your deck counts artifacts, so artifact lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
   1-of exceptions: Terminate (BR): 19 B/R sources
+
+### Jeskai Ephemerate (pauper, 2nd, 2026-10-15) — archetype match 76%
+lands: pro 19 | ours(arch) 20 [archetype 0.4] | formula 23.5 → recommend 24 | archetype avg 19.5 | avg MV 2.66, cheap draw/ramp Preordain, Brainstorm
+tapped: pro 4 | ours 10 | limit 3
+  need color W: 12 (Ephemerate (W)) | pro 4 | ours 9
+  need color U: 18 (Counterspell (UU)) | pro 11 | ours 14
+  need color R: 12 (Skred (R)) | pro 4 | ours 9
+  pro lands: 2 Volatile Fjord, 2 Glacial Floodplain, 4 Perilous Landscape, 7 Snow-Covered Island, 2 Snow-Covered Plains, 2 Snow-Covered Mountain
+  ours (blind):    4 Abandoned Campground, 4 Fatehold Annex, 4 Innovative Commons, 4 Seat of the Synod, 3 Dedicated Commons, 2 Great Furnace, 2 Peculiar Lighthouse, 1 Raucous Carnival
+  ours (archetype): 4 Perilous Landscape, 3 Abandoned Campground, 3 Innovative Commons, 2 Dedicated Commons, 2 Fatehold Annex, 2 Glacial Floodplain, 2 Peculiar Lighthouse, 2 Volatile Fjord  [overlap with pro 42%, blind 0%]
+  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
 
 ### Selesnya Bogles (pauper, 2nd, 2026-10-14) — archetype match 87%
 lands: pro 17 | ours(arch) 17 [archetype] | formula 20.3 → recommend 20 | archetype avg 17.0 | avg MV 1.56, cheap draw/ramp Abundant Growth, Malevolent Rumble
