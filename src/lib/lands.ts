@@ -92,7 +92,10 @@ export function classifyLand(c: LandSource): LandInfo | null {
   if (restricted || /commander/i.test(text)) colors = colors.length >= 5 ? '' : colors;
   // Gemstone Caverns only makes colored mana if it started in your opening hand.
   if (/luck counter/i.test(text)) colors = '';
-  const anyColor = !choose && !restricted && /mana of any (one )?color|any color|mana of any type/i.test(text) && colors.length >= 5;
+  // "Choose a basic land type… This land is the chosen type" (Multiversal Passage): one color of your choice, like a Pathway.
+  const chooseType = /choose a basic land type/i.test(text) && /is the chosen type/i.test(text);
+  if (chooseType) colors = 'WUBRG';
+  const anyColor = !chooseType && !choose && !restricted && /mana of any (one )?color|any color|mana of any type/i.test(text) && colors.length >= 5;
 
   let enters: Enters = 'untapped';
   let needs: string[] | undefined;
@@ -167,7 +170,7 @@ export function classifyLand(c: LandSource): LandInfo | null {
   else if (/\{1\}, \{T\}: Add \{[WUBRG]\}\{[WUBRG]\}|\{[WUBRG]\/[WUBRG]\}, \{T\}: Add/i.test(text)) category = 'Filter land';
   else if (!utility.length && nColors === 1) category = 'Mono-color land';
   else if (!utility.length && !nColors && colorless) category = 'Colorless land';
-  return { name: face.name, colors, colorless, anyColor, types, basic, enters, needs, painPerUse, pathway: face.pathway, choose: choose || undefined, restricted: restricted || undefined, artifact: /\bArtifact\b/.test(face.type) || undefined, fetch, utility, category, mdfc: face.mdfc };
+  return { name: face.name, colors, colorless, anyColor, types, basic, enters, needs, painPerUse, pathway: face.pathway || chooseType, choose: choose || undefined, restricted: restricted || undefined, artifact: /\bArtifact\b/.test(face.type) || undefined, fetch, utility, category, mdfc: face.mdfc };
 }
 
 /** Odds-ish weight that this land is untapped on turns 1–3, used to rank lands for fast decks. */

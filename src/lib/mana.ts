@@ -463,7 +463,8 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     c -= share(n) * 0.25;
     if (archCore.has(n)) c -= 0.6;
     // Format-wide popularity: matters most when no archetype matched.
-    if (!strongArch) c -= (opts.prior?.get(n) || 0) * 0.5;
+    // Format popularity only breaks ties between nonbasic lands; it never outweighs basics.
+    if (!strongArch && !i.basic) c -= (opts.prior?.get(n) || 0) * 0.15;
     // With a strong archetype match, lands its winning lists don't play lose ties to ones they do.
     if (archOk && archOk.similarity >= 0.5 && !share(n)) c += 0.12;
     if (syn.fetch && i.fetch) c -= 0.3;
