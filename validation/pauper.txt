@@ -1,4 +1,12 @@
-## pauper: 40 decks | land count: mean(ours-pro) 0.68, mean |diff| 1.13 | land overlap with pro (archetype mode) 76% vs archetype consensus 86% | blind: |diff| 3.73, overlap 52% | pro lists meeting Karsten targets 28% | our plans meeting targets 31%
+## pauper: 40 decks | land count: mean(ours-pro) 0.68, mean |diff| 1.13 | land overlap with pro (archetype mode) 75% vs archetype consensus 86% | blind: |diff| 3.60, overlap 51% | pro lists meeting Karsten targets 27% | our plans meeting targets 31%
+
+### Mono-Blue (pauper, 1st, 2026-10-17) — archetype match 79%
+lands: pro 15 | ours(arch) 16 [archetype -0.1] | formula 19.2 → recommend 19 | archetype avg 15.6 | avg MV 2.18, cheap draw/ramp Ponder, Brainstorm, Mental Note, Thought Scour
+tapped: pro 0 | ours 0 | limit 3
+  need color U: 15 (Counterspell (UU)) | pro 15 | ours 16
+  pro lands: 15 Island
+  ours (blind):    4 Seat of the Synod, 15 Island
+  ours (archetype): 16 Island  [overlap with pro 100%, blind 100%]
 
 ### Dimir Faeries (pauper, 1st, 2026-10-17) — archetype match 73%
 lands: pro 18 | ours(arch) 18 [archetype -0.4] | formula 22 → recommend 22 | archetype avg 18.1 | avg MV 2.57, cheap draw/ramp Brainstorm, Baleful Strix, Plunder the Trollshaws
@@ -94,16 +102,6 @@ tapped: pro 0 | ours 1 | limit 3
   ours (blind):    4 Vault of Whispers, 2 Formidable Commons, 11 Forest, 6 Swamp
   ours (archetype): 2 Formidable Commons, 2 Forest  [overlap with pro 50%, blind 100%]
   notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
-
-### Mono-Blue Terror (pauper, 1st, 2026-10-15) — archetype match 80%
-lands: pro 16 | ours(arch) 16 [archetype 0.2] | formula 19.6 → recommend 20 | archetype avg 15.6 | avg MV 2.2, cheap draw/ramp Ponder, Brainstorm, Mental Note, Thought Scour
-tapped: pro 0 | ours 0 | limit 3
-  need color U: 15 (Counterspell (UU)) | pro 16 | ours 16
-  need untapped U: 10 (Delver of Secrets (U)) | pro 16 | ours 16
-  pro lands: 16 Island
-  ours (blind):    4 Seat of the Synod, 16 Island
-  ours (archetype): 16 Island  [overlap with pro 100%, blind 100%]
-  notes: Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
 ### Grixis Affinity (pauper, 1st, 2026-10-15) — archetype match 70%
 lands: pro 19 | ours(arch) 19 [archetype 0.1] | formula 20 → recommend 20 | archetype avg 18.9 | avg MV 1.41, cheap draw/ramp Cryogen Relic, Reckoner's Bargain
@@ -447,16 +445,6 @@ tapped: pro 2 | ours 4.5 | limit 3
   ours (blind):    4 Ancient Den, 4 Meticulous Commons, 2 Formidable Commons, 2 Neglected Manor, 1 Strangled Cemetery, 9 Forest, 1 Plains
   notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
-### Mono-Black Sacrifice (pauper, 2nd, 2026-10-04) — archetype match 65%
-lands: pro 17 | ours(arch) 18 [archetype 1.1] | formula 22 → recommend 22 | archetype avg 16.7 | avg MV 1.28, cheap draw/ramp none
-tapped: pro 2 | ours 0 | limit 3
-  need color B: 11 (Unearth (B)) | pro 17 | ours 18
-  need untapped B: 11 (Carrion Feeder (B)) | pro 15 | ours 18
-  pro lands: 15 Swamp, 2 Barren Moor
-  ours (blind):    4 Vault of Whispers, 18 Swamp
-  ours (archetype): 18 Swamp  [overlap with pro 88%, blind 88%]
-  notes: Phyrexian mana can be paid with life, so those pips don't set a color target. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
-
 ### Mono-Green Aggro (pauper, 3rd, 2026-10-16)
 lands: pro 16 | ours(arch) 21 [formula] | formula 21.4 → recommend 21 | archetype avg - | avg MV 1.55, cheap draw/ramp Thirsting Roots
 tapped: pro 0 | ours 0 | limit 3
@@ -489,3 +477,16 @@ tapped: pro 10 | ours 10 | limit 3
   ours (archetype): 4 Rustvale Bridge, 3 Great Furnace, 2 Ancient Den, 2 Kabira Crossroads, 2 Wind-Scarred Crag, 1 Bojuka Bog, 1 Boros Garrison, 5 Plains  [overlap with pro 76%, blind 62%]
   consider: Shattered Landscape 46%
   notes: Your lands make no Island mana and neither do Mardu Midrange lists, so Sneaky Snacker is treated as not cast for its mana cost. / Your deck counts artifacts, so artifact lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+
+### Rakdos Madness (pauper, 4th, 2026-10-17) — archetype match 76%
+lands: pro 19 | ours(arch) 19 [archetype] | formula 19.2 → recommend 19 | archetype avg 19.1 | avg MV 1.41, cheap draw/ramp Grab the Prize, Sazacap's Brew, Faithless Looting
+tapped: pro 6.5 | ours 6 | limit 3
+  need color B: 12 (Kitchen Imp (B)) | pro 11 | ours 13
+  need color R: 12 (Fiery Temper (R)) | pro 15 | ours 13
+  need untapped B: 12 (Kitchen Imp (B)) | pro 4 | ours 6
+  need untapped R: 12 (Voldaren Epicure (R)) | pro 8 | ours 6
+  pro lands: 4 Swamp, 8 Mountain, 4 Jagged Barrens, 1 Razortrap Gorge, 2 Rakdos Carnarium
+  ours (blind):    4 Great Furnace, 4 Vault of Whispers, 6 Mountain, 5 Swamp
+  ours (archetype): 4 Jagged Barrens, 2 Razortrap Gorge, 1 Rakdos Carnarium, 6 Mountain, 6 Swamp  [overlap with pro 84%, blind 53%]
+  consider: Bojuka Bog 49%
+  notes: Your lands make no Island mana and neither do Rakdos Madness lists, so Sneaky Snacker is treated as not cast for its mana cost. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.

@@ -1,4 +1,18 @@
-## modern: 40 decks | land count: mean(ours-pro) -0.35, mean |diff| 0.60 | land overlap with pro (archetype mode) 79% vs archetype consensus 82% | blind: |diff| 2.60, overlap 35% | pro lists meeting Karsten targets 72% | our plans meeting targets 84%
+## modern: 40 decks | land count: mean(ours-pro) -0.33, mean |diff| 0.57 | land overlap with pro (archetype mode) 79% vs archetype consensus 82% | blind: |diff| 2.63, overlap 35% | pro lists meeting Karsten targets 72% | our plans meeting targets 84%
+
+### Abzan Devoted Druid Combo (modern, 1st, 2026-10-17) — archetype match 89%
+lands: pro 21 | ours(arch) 21 [archetype 0.2] | formula 21.6 → recommend 22 | archetype avg 20.6 | avg MV 2.67, cheap draw/ramp Devoted Druid, Birds of Paradise, Delighted Halfling, Shang-Chi, Master of Kung Fu
+tapped: pro 1 | ours 1.3 | limit 4
+  need color B: 11 (Tyvar, Jubilant Brawler (1BG)) | pro 13 | ours 13
+  need color G: 14 (Nature's Rhythm (XGG)) | pro 23 | ours 24
+  need untapped G: 12 (Birds of Paradise (G)) | pro 19 | ours 19
+  need either B/G: 17 (Tyvar, Jubilant Brawler (1BG)) | pro 20 | ours 21
+  pro lands: 2 Forest, 2 Dryad Arbor, 1 Temple Garden, 1 Horizon Canopy, 2 Overgrown Tomb, 4 Windswept Heath, 1 Gemstone Caverns, 4 Verdant Catacombs, 1 Nurturing Peatland, 2 Boseiju, Who Endures, 1 Underground Mortuary
+  ours (blind):    4 Bleachbone Verge, 4 Flooded Strand, 4 Wastewood Verge, 3 Shifting Woodland, 2 Godless Shrine, 2 Hushwood Verge, 2 Temple Garden, 1 Boseiju, Who Endures
+  ours (archetype): 3 Verdant Catacombs, 3 Windswept Heath, 2 Boseiju, Who Endures, 2 Dryad Arbor, 2 Misty Rainforest, 2 Overgrown Tomb, 2 Wooded Foothills, 1 Horizon Canopy, 1 Nurturing Peatland, 1 Sunpetal Grove, 1 Temple Garden, 1 Underground Mortuary  [overlap with pro 76%, blind 10%]
+  consider: Gemstone Caverns 49%
+  notes: Mana creatures (Birds of Paradise, Delighted Halfling) count as half a source for spells costing 2 or more. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  1-of exceptions: Fiend Artisan (B/GB/G): 18 B/G sources; Vizier of Remedies (1W): 12 W sources; Tyvar, the Pummeler (1GG): 16 G sources
 
 ### Ruby Storm (modern, 1st, 2026-10-17) — archetype match 85%
 lands: pro 19 | ours(arch) 18 [archetype -0.2] (+0.4 MDFC) | formula 19.8 → recommend 19 | archetype avg 18.1 | avg MV 2.3, cheap draw/ramp Manamorphose, Pyretic Ritual, Twinned Vision, Desperate Ritual
@@ -145,20 +159,6 @@ tapped: pro 0 | ours 0 | limit 9
   consider: Abstergo Entertainment 49%
   notes: Phyrexian mana can be paid with life, so those pips don't set a color target.
 
-### Abzan Devoted Druid Combo (modern, 1st, 2026-10-11) — archetype match 88%
-lands: pro 21 | ours(arch) 20 [archetype -0.1] | formula 21.2 → recommend 21 | archetype avg 20.6 | avg MV 2.64, cheap draw/ramp Devoted Druid, Birds of Paradise, Delighted Halfling, Shang-Chi, Master of Kung Fu
-tapped: pro 1 | ours 1 | limit 4
-  need color B: 11 (Tyvar, Jubilant Brawler (1BG)) | pro 13 | ours 13
-  need color G: 13 (Nature's Rhythm (XGG)) | pro 24 | ours 23
-  need untapped G: 12 (Birds of Paradise (G)) | pro 20 | ours 19
-  need either B/G: 16 (Tyvar, Jubilant Brawler (1BG)) | pro 21 | ours 20
-  pro lands: 3 Forest, 2 Dryad Arbor, 1 Temple Garden, 1 Horizon Canopy, 2 Overgrown Tomb, 3 Windswept Heath, 1 Wooded Foothills, 4 Verdant Catacombs, 1 Nurturing Peatland, 2 Boseiju, Who Endures, 1 Underground Mortuary
-  ours (blind):    4 Bleachbone Verge, 4 Hushwood Verge, 4 Wastewood Verge, 3 Flooded Strand, 2 Godless Shrine, 2 Shifting Woodland, 1 Boseiju, Who Endures, 1 Temple Garden
-  ours (archetype): 3 Verdant Catacombs, 3 Windswept Heath, 2 Boseiju, Who Endures, 2 Dryad Arbor, 2 Misty Rainforest, 2 Overgrown Tomb, 2 Wooded Foothills, 1 Horizon Canopy, 1 Nurturing Peatland, 1 Temple Garden, 1 Underground Mortuary  [overlap with pro 81%, blind 10%]
-  consider: Gemstone Caverns 49%
-  notes: Mana creatures (Birds of Paradise, Delighted Halfling) count as half a source for spells costing 2 or more. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
-  1-of exceptions: Thoughtseize (B): 12 B sources; Fiend Artisan (B/GB/G): 18 B/G sources; Vizier of Remedies (1W): 11 W sources; Tyvar, the Pummeler (1GG): 15 G sources
-
 ### Izzet (modern, 1st, 2026-10-11) — archetype match 94%
 lands: pro 18 | ours(arch) 18 [archetype] | formula 20.1 → recommend 20 | archetype avg 17.8 | avg MV 1.43, cheap draw/ramp Preordain, Expressive Iteration
 tapped: pro 1 | ours 1 | limit 3
@@ -205,7 +205,7 @@ tapped: pro 2.3 | ours 2.8 | limit 3
   need untapped W: 13 (Ocelot Pride (W)) | pro 18 | ours 13
   need untapped R: 13 (Ragavan, Nimble Pilferer (R)) | pro 16 | ours 17
   pro lands: 3 Plains, 1 Mountain, 4 Arid Mesa, 1 Arena of Glory, 2 Elegant Parlor, 4 Flooded Strand, 3 Sacred Foundry, 4 Windswept Heath
-  ours (blind):    4 Arena of Glory, 4 Arid Mesa, 4 Flooded Strand, 4 Sacred Foundry, 4 Sunbillow Verge, 1 Marsh Flats, 1 Mountain
+  ours (blind):    4 Arena of Glory, 4 Arid Mesa, 4 Flooded Strand, 4 Sacred Foundry, 4 Sunbillow Verge, 1 Scalding Tarn, 1 Mountain
   ours (archetype): 4 Arid Mesa, 3 Flooded Strand, 3 Marsh Flats, 3 Sacred Foundry, 2 Dalkovan Encampment, 2 Elegant Parlor, 1 Arena of Glory, 4 Mountain  [overlap with pro 64%, blind 59%]
   consider: Windswept Heath 44%
   notes: Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
