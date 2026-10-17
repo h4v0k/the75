@@ -74,9 +74,9 @@ async function gql(query, variables) {
 }
 
 // Fields we'd like on each event; any the API rejects are dropped (and remembered for this isolate).
-const WANT = ['id', 'name', 'title', 'description', 'startDatetime', 'scheduledStartTime', 'startDate', 'startTime', 'timeZone', 'timezone',
-  'address', 'latitude', 'longitude', 'distance', 'tags', 'capacity', 'isOnline', 'format', 'eventFormat', 'gameType', 'phoneNumber', 'emailAddress',
-  'entryFee { amount currency }', 'organization { id name website phoneNumber postalAddress }', 'store { id name }'];
+// Confirmed against the live API (Oct 2026). Kept self-healing in case Wizards renames something.
+const WANT = ['id', 'title', 'description', 'scheduledStartTime', 'timeZone', 'address', 'latitude', 'longitude', 'distance', 'tags', 'capacity',
+  'isOnline', 'format', 'phoneNumber', 'emailAddress', 'entryFee { amount currency }', 'organization { id name website phoneNumber postalAddress }'];
 let fields = null;   // what survived
 let inputs = null;   // optional search inputs that survived
 const OPTIONAL_INPUTS = ['startDate', 'endDate', 'sort', 'sortDirection', 'page', 'pageSize'];
@@ -126,6 +126,13 @@ async function searchEvents(vars) {
 
 const pick = (o, ...ks) => { for (const k of ks) if (o?.[k] != null && o[k] !== '') return o[k]; return null; };
 const FORMAT_RE = /\b(standard|pioneer|modern|legacy|vintage|pauper|premodern|sealed|draft|limited|commander|explorer|timeless|alchemy)\b/i;
+const FORMAT_NAMES = { sealed_deck: 'Sealed', sealed: 'Sealed', booster_draft: 'Draft', draft: 'Draft', limited: 'Limited' };
+function prettyFormat(f) {
+  const k = f.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (!k) return '';
+  if (FORMAT_NAMES[k]) return FORMAT_NAMES[k];
+  return k.split('_').map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+}
 const haversine = (a, b, c, d) => {
   const R = 3958.8, r = x => x * Math.PI / 180;
   const h = Math.sin(r(c - a) / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(r(d - b) / 2) ** 2;
@@ -137,19 +144,24 @@ function normalize(e, kind, place) {
   const name = String(pick(e, 'name', 'title') || KINDS[kind].label);
   const desc = String(pick(e, 'description') || '');
   const org = e.organization || e.store || {};
-  const fmt = (String(pick(e, 'format', 'eventFormat') || '') || (name.match(FORMAT_RE) || desc.match(FORMAT_RE) || [])[0] || '').toString();
-  const fee = e.entryFee && e.entryFee.amount != null ? { amount: +e.entryFee.amount, currency: e.entryFee.currency || 'USD' } : null;
+  const fmt = prettyFormat(String(pick(e, 'format') || '') || (name.match(FORMAT_RE) || desc.match(FORMAT_RE) || [])[0] || '');
+  // The API gives fees in cents.
+  const fee = e.entryFee && e.entryFee.amount != null ? { amount: +e.entryFee.amount / 100, currency: e.entryFee.currency || 'USD' } : null;
+  const startRaw = pick(e, 'scheduledStartTime', 'startDatetime', 'startDate', 'startTime');
+  // "2026-10-17T15:00:00.0000000Z": trim to milliseconds so every browser parses it.
+  const start = startRaw ? (() => { const d = new Date(String(startRaw).replace(/(\.\d{3})\d+/, '$1')); return isNaN(d) ? String(startRaw) : d.toISOString(); })() : null;
+  const addr = String(pick(e, 'address') || pick(org, 'postalAddress') || '').split(/\s*\n\s*/).filter(x => x && !/^united states$/i.test(x)).join(', ').replace(/,\s*United States$/i, '');
   return {
     id: String(e.id), kind, name,
-    start: pick(e, 'startDatetime', 'scheduledStartTime', 'startDate', 'startTime'),
+    start,
     tz: pick(e, 'timeZone', 'timezone'),
     store: pick(org, 'name') || '',
     storeSite: pick(org, 'website') || '',
     phone: pick(e, 'phoneNumber') || pick(org, 'phoneNumber') || '',
-    address: pick(e, 'address') || pick(org, 'postalAddress') || '',
+    address: addr,
     lat: Number.isFinite(lat) ? lat : null, lng: Number.isFinite(lng) ? lng : null,
     miles: Number.isFinite(lat) && Number.isFinite(lng) ? Math.round(haversine(place.lat, place.lng, lat, lng) * 10) / 10 : (e.distance != null ? Math.round(e.distance / MILE * 10) / 10 : null),
-    format: fmt ? fmt[0].toUpperCase() + fmt.slice(1).toLowerCase() : '',
+    format: fmt,
     fee, capacity: pick(e, 'capacity'),
     online: !!e.isOnline,
     url: `https://locator.wizards.com/event/${encodeURIComponent(e.id)}`,
@@ -186,18 +198,11 @@ export async function nearbyEvents(place, miles, kinds, days) {
   });
 }
 
-/** Public, read-only look at the parts of the API schema this feature uses (for fixing the query when it changes). */
-export async function schemaProbe() {
-  const q = `{ q: __type(name: "Query") { fields { name args { name type { name kind ofType { name kind } } } } }
-    e: __type(name: "Event") { fields { name type { name kind ofType { name kind } } } }
-    s: __type(name: "EventSearchQuery") { inputFields { name type { name kind ofType { name kind } } } } }`;
-  const j = await gql(q, {});
-  return { errors: j.errors?.map(e => e.message), query: j.data?.q?.fields?.filter(f => /event|tag/i.test(f.name)), event: j.data?.e?.fields, input: j.data?.s?.inputFields, using: { fields, inputs } };
-}
+/** What the self-healing query settled on (for the probe workflow). */
+export const usingFields = () => ({ fields, inputs });
 
 export async function locatorApi(url) {
   try {
-    if (url.pathname === '/api/locator/schema') return { status: 200, body: await schemaProbe() };
     const q = url.searchParams.get('q') || '';
     const miles = [25, 50, 100, 150, 250].includes(+url.searchParams.get('miles')) ? +url.searchParams.get('miles') : 50;
     const days = Math.min(180, Math.max(7, +url.searchParams.get('days') || 90));

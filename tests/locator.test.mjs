@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 const store = new Map();
 globalThis.caches = { default: { match: async r => store.get(r.url)?.clone(), put: async (r, res) => { store.set(r.url, res); } } };
 const calls = [];
-const known = new Set(['id', 'name', 'startDatetime', 'timeZone', 'address', 'latitude', 'longitude', 'distance', 'tags', 'capacity', 'entryFee', 'organization']);
+// The live API's fields (Oct 2026), minus a couple, so the self-healing path still gets exercised.
+const known = new Set(['id', 'title', 'scheduledStartTime', 'timeZone', 'address', 'latitude', 'longitude', 'distance', 'tags', 'capacity', 'format', 'entryFee', 'organization']);
 globalThis.fetch = async (url, opt = {}) => {
   url = String(url);
   if (url.includes('zippopotam')) return Response.json({ places: [{ 'place name': 'Tampa', 'state abbreviation': 'FL', latitude: '27.9477', longitude: '-82.4584' }] });
@@ -19,9 +20,9 @@ globalThis.fetch = async (url, opt = {}) => {
     if (/organization \{[^}]*\bphoneNumber\b/.test(sel)) return Response.json({ errors: [{ message: 'Cannot query field "phoneNumber" on type "Organization".' }] });
     if (/\$sort:/.test(query)) return Response.json({ errors: [{ message: 'Unknown type "EventSearchSortField".' }] });
     const tag = variables.tags[0];
-    const ev = (id, days, lat, lng, name) => ({ id, name, startDatetime: new Date(Date.now() + days * 86400000).toISOString(), timeZone: 'America/New_York', address: '1 Main St', latitude: lat, longitude: lng, distance: 1000, tags: [tag], capacity: 32, entryFee: { amount: 30, currency: 'USD' }, organization: { id: 'o' + id, name: 'Store ' + id, website: 'https://store.example', postalAddress: '1 Main St' } });
+    const ev = (id, days, lat, lng, name, format = null) => ({ id, title: name, format, scheduledStartTime: new Date(Date.now() + days * 86400000).toISOString().replace(/\.\d+Z$/, '.0000000Z'), timeZone: 'America/New_York', address: '1 Main St\nSuite 2\nTampa, FL 33602\nUnited States', latitude: lat, longitude: lng, distance: 1000, tags: [tag], capacity: 32, entryFee: { amount: 3000, currency: 'USD' }, organization: { id: 'o' + id, name: 'Store ' + id, website: 'https://store.example', postalAddress: '1 Main St' } });
     const events = tag === 'regional_championship_qualifier'
-      ? [ev(1, 10, 28.05, -82.40, 'RCQ - Modern'), ev(2, 3, 27.77, -82.64, 'Pioneer RCQ'), ev(9, 400, 28, -82.4, 'Far future')]
+      ? [ev(1, 10, 28.05, -82.40, 'RCQ - Modern'), ev(2, 3, 27.77, -82.64, 'Pioneer RCQ'), ev(4, 4, 27.9, -82.5, 'RCQ Round 2 Sealed', 'Sealed_deck'), ev(9, 400, 28, -82.4, 'Far future')]
       : [ev(3, 5, 28.24, -82.33, 'Store Championship (Standard)')];
     return Response.json({ data: { searchEvents: { events, pageInfo: { page: 0, pageSize: 100, totalResults: events.length } } } });
   }
@@ -39,13 +40,14 @@ await t('events: drops fields and inputs the API rejects, then returns normalize
   const r = await locatorApi(new URL('https://x/api/locator/events?q=33602&miles=50&types=rcq,sc&days=90'));
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const ev = r.body.events;
-  assert.deepEqual(ev.map(e => e.id), ['2', '3', '1']); // far-future event filtered out
-  assert.equal(ev[0].format, 'Pioneer'); assert.equal(ev[1].kind, 'sc'); assert.equal(ev[1].format, 'Standard');
-  assert.equal(ev[2].store, 'Store 1'); assert.equal(ev[2].url, 'https://locator.wizards.com/event/1');
-  assert.ok(ev.every(e => e.miles < 51)); assert.deepEqual(ev[0].fee, { amount: 30, currency: 'USD' });
+  assert.deepEqual(ev.map(e => e.id), ['2', '4', '3', '1']); // far-future event filtered out
+  assert.equal(ev[0].format, 'Pioneer'); assert.equal(ev[1].format, 'Sealed'); assert.equal(ev[2].kind, 'sc'); assert.equal(ev[2].format, 'Standard');
+  assert.equal(ev[0].address, '1 Main St, Suite 2, Tampa, FL 33602'); assert.ok(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(ev[0].start));
+  assert.equal(ev[3].store, 'Store 1'); assert.equal(ev[3].url, 'https://locator.wizards.com/event/1');
+  assert.ok(ev.every(e => e.miles < 51)); assert.deepEqual(ev[0].fee, { amount: 30, currency: 'USD' }); // cents → dollars
   const last = calls.at(-1);
   assert.equal(last.variables.maxMeters, Math.round(50 * 1609.344));
-  assert.ok(!/\$sort:/.test(last.query) && !/\btitle\b/.test(last.query));
+  assert.ok(!/\$sort:/.test(last.query) && !/\bdescription\b/.test(last.query) && /\btitle\b/.test(last.query));
 });
 await t('events: bad input is a clear error', async () => {
   const r = await locatorApi(new URL('https://x/api/locator/events?q=&types=rcq'));

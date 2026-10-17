@@ -551,10 +551,10 @@ async function api(req, env, ctx, url) {
   let r;
 
   // Toolbox → Event locator (worker/locator.js): RCQs and Store Championships near a place, from Wizards' locator.
-  if ((p === '/api/locator/events' || p === '/api/locator/schema') && m === 'GET') {
+  if (p === '/api/locator/events' && m === 'GET') {
     await limit(env, `locator:${net}`, 60, 600);
     const r = await locatorApi(url);
-    return json(r.body, r.status, r.status === 200 && p === '/api/locator/events' ? { 'Cache-Control': 'private, max-age=300' } : {});
+    return json(r.body, r.status, r.status === 200 ? { 'Cache-Control': 'private, max-age=300' } : {});
   }
   if (p === '/api/auth/config' && m === 'GET') return json({ google: googleOn(env), email: mailOn(env) });
   if (p === '/api/auth/me' && m === 'GET') return json({ user: selfUser(user) });
