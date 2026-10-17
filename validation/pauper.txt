@@ -1,0 +1,495 @@
+## pauper: 40 decks | land count: mean(ours-pro) 2.63, mean |diff| 3.27 | land overlap with pro (archetype mode) 82% | pro lists meeting Karsten targets 22% | our plans meeting targets 25%
+
+### Golgari Spy Combo (pauper, 1st, 2026-10-17) — archetype match 87%
+lands: pro 4 | formula 20.1 → recommend 20 | archetype avg 4.0 | avg MV 2.75, cheap draw/ramp Lotus Petal, Wall of Roots, Gene Pollinator, Gatecreeper Vine, Saruli Caretaker, Elves of Deep Shadow, Overgrown Battlement
+tapped: pro 0 | ours 1 | limit 3
+  need color B: 13 (Dread Return (2BB)) | pro 1.5 | ours 10.5
+  need color G: 12 (Nyxborn Hydra (XG)) | pro 3 | ours 12
+  need untapped G: 12 (Nyxborn Hydra (XG)) | pro 3 | ours 10
+  pro lands: 1 Swamp, 3 Forest
+  ours (blind):    2 Formidable Commons, 10 Forest, 8 Swamp
+  ours (archetype): 2 Formidable Commons, 10 Forest, 8 Swamp  [overlap with pro 100%, blind 100%]
+
+### Sultai Rogue (pauper, 1st, 2026-10-16) — archetype match 81%
+lands: pro 17 | formula 18.1 → recommend 18 | archetype avg 17.0 | avg MV 2.44, cheap draw/ramp Manamorphose, Pentad Prism, Thirsting Roots, Contentious Plan, Everflowing Chalice, Experimental Augury, Prologue to Phyresis
+tapped: pro 12 | ours 13 | limit 6
+  need color U: 16 (Teach by Example (U/RU/R)) | pro 6 | ours 6
+  need color B: 9 (Infectious Inquiry (2B)) | pro 3 | ours 4
+  need color G: 11 (Manamorphose (1R/G)) | pro 5 | ours 8
+  need untapped G: 11 (Thirsting Roots (G)) | pro 1 | ours 4
+  pro lands: 1 Swamp, 1 Forest, 2 Island, 1 Mountain, 2 Peat Bog, 4 Hickory Woodlot, 2 Sandstone Needle, 4 Saprazzan Skerry
+  ours (blind):    4 Murky Sewer, 4 Theorix Annex, 3 Lakeside Shack, 7 Forest
+  ours (archetype): 4 Hickory Woodlot, 4 Saprazzan Skerry, 2 Murky Sewer, 2 Peat Bog, 2 Sandstone Needle, 4 Forest  [overlap with pro 76%, blind 6%]
+  1-of exceptions: Snap (1U): 11 U sources
+
+### Boros Aggro (pauper, 1st, 2026-10-16) — archetype match 77%
+lands: pro 20 | formula 18.6 → recommend 19 | archetype avg 19.8 | avg MV 1.4, cheap draw/ramp Lembas, Novice Inspector, Thraben Inspector, Ragged Short Spear
+tapped: pro 7 | ours 8 | limit 3
+  need color W: 12 (Dispatch (W)) | pro 13 | ours 13
+  need color R: 12 (Galvanic Blast (R)) | pro 13 | ours 14
+  need untapped W: 12 (Dispatch (W)) | pro 6 | ours 5
+  need untapped R: 12 (Galvanic Blast (R)) | pro 6 | ours 6
+  pro lands: 3 Plains, 3 Mountain, 3 Ancient Den, 3 Great Furnace, 2 Boros Garrison, 1 Rustvale Bridge, 1 Radiant Fountain, 4 Wind-Scarred Crag
+  ours (blind):    10 Mountain, 9 Plains
+  ours (archetype): 4 Ancient Den, 4 Great Furnace, 3 Rustvale Bridge, 3 Wind-Scarred Crag, 2 Boros Garrison, 2 Mountain, 1 Plains  [overlap with pro 75%, blind 30%]
+  consider: Adventurer's Inn 47%, Radiant Fountain 40%, Bojuka Bog 20%
+
+### W-U-R-G (pauper, 1st, 2026-10-16) — archetype match 89%
+lands: pro 19 | formula 22.3 → recommend 22 | archetype avg 19.0 | avg MV 2.59, cheap draw/ramp Preordain, Brainstorm, Augur of Bolas
+tapped: pro 5 | ours 5 | limit 3
+  need color W: 13 (Ephemerate (W)) | pro 4 | ours 6
+  need color U: 19 (Counterspell (UU)) | pro 12 | ours 10
+  need color R: 13 (Skred (R)) | pro 4 | ours 6
+  need untapped W: 13 (Ephemerate (W)) | pro 2 | ours 4
+  need untapped U: 13 (Dispel (U)) | pro 7 | ours 5
+  need untapped R: 13 (Skred (R)) | pro 2 | ours 4
+  pro lands: 1 Rimewood Falls, 2 Volatile Fjord, 2 Glacial Floodplain, 3 Perilous Landscape, 7 Snow-Covered Island, 2 Snow-Covered Plains, 2 Snow-Covered Mountain
+  ours (blind):    2 Abandoned Campground, 1 Innovative Commons, 8 Snow-Covered Island, 6 Snow-Covered Mountain, 5 Snow-Covered Plains
+  ours (archetype): 4 Perilous Landscape, 2 Glacial Floodplain, 2 Volatile Fjord, 1 Rimewood Falls, 5 Snow-Covered Island, 4 Snow-Covered Mountain, 4 Snow-Covered Plains  [overlap with pro 89%, blind 58%]
+  1-of exceptions: Pulse of Murasa (2G): 11 G sources
+
+### Dimir (pauper, 1st, 2026-10-16) — archetype match 48%
+lands: pro 18 | formula 17.4 → recommend 17 | archetype avg 18.9 | avg MV 2.21, cheap draw/ramp Baleful Strix, Cryogen Relic, Blood Fountain, Nihil Spellbomb, Vedalken Engineer, Reckoner's Bargain, Sewer-veillance Cam, Eviscerator's Insight
+tapped: pro 4 | ours 4 | limit 3
+  need color U: 16 (Counterspell (UU)) | pro 13 | ours 12
+  need color B: 11 (Baleful Strix (UB)) | pro 9 | ours 9
+  need untapped U: 11 (Banishing Knack (U)) | pro 9 | ours 8
+  need untapped B: 11 (Blood Fountain (B)) | pro 5 | ours 5
+  need either U/B: 17 (Baleful Strix (UB)) | pro 18 | ours 17
+  pro lands: 1 Swamp, 5 Island, 4 Mistvault Bridge, 4 Seat of the Synod, 4 Vault of Whispers
+  ours (blind):    2 Murky Sewer, 9 Island, 6 Swamp
+  ours (archetype): 4 Mistvault Bridge, 4 Seat of the Synod, 4 Vault of Whispers, 4 Island, 1 Swamp  [overlap with pro 94%, blind 33%]
+  consider: Bojuka Bog 33%, Dimir Aqueduct 33%
+
+### Red Madness (pauper, 1st, 2026-10-16) — archetype match 83%
+lands: pro 19 | formula 20.4 → recommend 20 | archetype avg 18.7 | avg MV 2.32, cheap draw/ramp Melded Moxite, Grab the Prize, Twinned Vision, Highway Robbery, Faithless Looting
+tapped: pro 0 | ours 7 | limit 3
+  need color U: 12 (Sneaky Snacker (UB)) | pro 0 | ours 10
+  need color B: 12 (Sneaky Snacker (UB)) | pro 0 | ours 11
+  need color R: 15 (Fiery Temper (1RR)) | pro 19 | ours 13
+  need untapped R: 12 (Lava Dart (R)) | pro 19 | ours 6
+  need either U/B: 19 (Sneaky Snacker (UB)) | pro 0 | ours 14
+  pro lands: 19 Mountain
+  ours (blind):    4 Murky Sewer, 3 Innovative Commons, 3 Razortrap Gorge, 2 Theorix Annex, 1 Peculiar Lighthouse, 1 Stingerquill Annex, 6 Mountain
+  ours (archetype): 4 Murky Sewer, 4 Razortrap Gorge, 3 Theorix Annex, 2 Innovative Commons, 1 Peculiar Lighthouse, 6 Mountain  [overlap with pro 32%, blind 32%]
+  1-of exceptions: Twinned Vision (1U/R): 11 U/R sources
+
+### Mono-Green (pauper, 1st, 2026-10-15) — archetype match 78%
+lands: pro 13 | formula 21.1 → recommend 21 | archetype avg 12.2 | avg MV 2.55, cheap draw/ramp Fyndhorn Elves, Llanowar Elves, Priest of Titania
+tapped: pro 0.5 | ours 2 | limit 3
+  need color G: 12 (Winding Way (1G)) | pro 17 | ours 25
+  need untapped G: 12 (Nyxborn Hydra (XG)) | pro 12 | ours 17
+  pro lands: 12 Forest, 1 Gingerbread Cabin
+  ours (blind):    21 Forest
+  ours (archetype): 4 Gingerbread Cabin, 17 Forest  [overlap with pro 100%, blind 92%]
+  1-of exceptions: Wellwisher (1G): 12 G sources
+
+### Dimir Control (pauper, 1st, 2026-10-15) — archetype match 69%
+lands: pro 18 | formula 20.5 → recommend 21 | archetype avg 18.3 | avg MV 2.4, cheap draw/ramp Preordain, Brainstorm, Baleful Strix, Plunder the Trollshaws
+tapped: pro 7 | ours 8 | limit 3
+  need color U: 18 (Counterspell (UU)) | pro 15 | ours 14
+  need color B: 13 (Baleful Strix (UB)) | pro 8 | ours 13
+  need untapped U: 12 (Preordain (U)) | pro 9 | ours 8
+  need untapped B: 12 (Cut Down (B)) | pro 1 | ours 5
+  need either U/B: 19 (Baleful Strix (UB)) | pro 17 | ours 21
+  pro lands: 1 Swamp, 9 Island, 1 Bojuka Bog, 1 Ice Tunnel, 1 Dimir Aqueduct, 1 Seething Landscape, 4 Contaminated Aquifer
+  ours (blind):    3 Murky Sewer, 10 Island, 8 Swamp
+  ours (archetype): 3 Contaminated Aquifer, 2 Bojuka Bog, 2 Ice Tunnel, 1 Dimir Aqueduct, 8 Island, 5 Swamp  [overlap with pro 83%, blind 56%]
+  consider: Seat of the Synod 37%, Seething Landscape 28%
+
+### Mono-Blue Terror (pauper, 1st, 2026-10-15) — archetype match 80%
+lands: pro 16 | formula 21.1 → recommend 21 | archetype avg 15.6 | avg MV 3.02, cheap draw/ramp Ponder, Brainstorm, Mental Note, Thought Scour
+tapped: pro 0 | ours 0 | limit 3
+  need color U: 18 (Counterspell (UU)) | pro 16 | ours 21
+  need untapped U: 12 (Ponder (U)) | pro 16 | ours 21
+  pro lands: 16 Island
+  ours (blind):    21 Island
+  ours (archetype): 21 Island  [overlap with pro 100%, blind 100%]
+
+### Grixis Affinity (pauper, 1st, 2026-10-15) — archetype match 70%
+lands: pro 19 | formula 20.3 → recommend 20 | archetype avg 18.9 | avg MV 2.88, cheap draw/ramp Cryogen Relic, Blood Fountain, Toxin Analysis, Giant's Boulder, Nihil Spellbomb, Reckoner's Bargain
+tapped: pro 11 | ours 10 | limit 3
+  need color U: 11 (Cryogen Relic (1U)) | pro 11 | ours 9
+  need color B: 12 (Blood Fountain (B)) | pro 11 | ours 12
+  need color R: 12 (Galvanic Blast (R)) | pro 8 | ours 9
+  need untapped B: 12 (Blood Fountain (B)) | pro 3 | ours 4
+  need untapped R: 12 (Galvanic Blast (R)) | pro 1 | ours 3
+  pro lands: 1 Great Furnace, 4 Mistvault Bridge, 4 Drossforge Bridge, 4 Seat of the Synod, 3 Vault of Whispers, 3 Silverbluff Bridge
+  ours (blind):    2 Innovative Commons, 2 Murky Sewer, 1 Peculiar Lighthouse, 1 Theorix Annex, 7 Mountain, 7 Swamp
+  ours (archetype): 4 Drossforge Bridge, 4 Mistvault Bridge, 4 Vault of Whispers, 3 Great Furnace, 3 Seat of the Synod, 2 Silverbluff Bridge  [overlap with pro 89%, blind 0%]
+
+### Temur Tron (pauper, 1st, 2026-10-14) — archetype match 60%
+lands: pro 18 | formula 23.7 → recommend 24 | archetype avg 17.7 | avg MV 4.1, cheap draw/ramp Crop Rotation, Expedition Map, Giant's Boulder, Barrels of Blasting Jelly
+tapped: pro 1 | ours 2 | limit 4
+  need color U: 9 (Unfathomable Truths (4U)) | pro 2 | ours 4.5
+  need color R: 11 (Breath Weapon (2R)) | pro 2 | ours 5
+  need color G: 14 (Crop Rotation (G)) | pro 4 | ours 9.5
+  need untapped G: 14 (Crop Rotation (G)) | pro 4 | ours 9
+  pro lands: 2 Forest, 1 Bojuka Bog, 4 Urza's Mine, 4 Urza's Tower, 2 Conduit Pylons, 1 Haunted Fengraf, 4 Urza's Power Plant
+  ours (blind):    4 Conduit Pylons, 2 Innovative Commons, 10 Forest, 5 Mountain, 3 Island
+  ours (archetype): 4 Conduit Pylons, 4 Urza's Mine, 4 Urza's Power Plant, 4 Urza's Tower, 1 Bojuka Bog, 1 Haunted Fengraf, 1 Thriving Bluff, 5 Forest  [overlap with pro 100%, blind 22%]
+  1-of exceptions: Kaervek's Torch (XR): 14 R sources; Kaervek's Torch (XR): 14 untapped R sources
+
+### Dimir Control (pauper, 1st, 2026-10-14) — archetype match 79%
+lands: pro 18 | formula 21.2 → recommend 21 | archetype avg 18.3 | avg MV 2.45, cheap draw/ramp Preordain, Baleful Strix, Plunder the Trollshaws
+tapped: pro 8 | ours 7 | limit 3
+  need color U: 18 (Counterspell (UU)) | pro 15 | ours 13
+  need color B: 13 (Baleful Strix (UB)) | pro 8 | ours 11
+  need untapped U: 12 (Preordain (U)) | pro 8 | ours 7
+  need untapped B: 12 (Cut Down (B)) | pro 1 | ours 5
+  need either U/B: 19 (Baleful Strix (UB)) | pro 17 | ours 19
+  pro lands: 1 Swamp, 8 Island, 1 Bojuka Bog, 1 Ice Tunnel, 1 Dimir Aqueduct, 1 Volatile Fjord, 1 Seething Landscape, 4 Contaminated Aquifer
+  ours (blind):    3 Murky Sewer, 10 Island, 8 Swamp
+  ours (archetype): 4 Contaminated Aquifer, 2 Seething Landscape, 1 Bojuka Bog, 1 Dimir Aqueduct, 1 Volatile Fjord, 7 Island, 5 Swamp  [overlap with pro 89%, blind 50%]
+  consider: Ice Tunnel 29%, Molten Tributary 21%
+
+### Esper Affinity (pauper, 1st, 2026-10-14) — archetype match 59%
+lands: pro 19 | formula 20.4 → recommend 20 | archetype avg 18.2 | avg MV 2.93, cheap draw/ramp Baleful Strix, Cryogen Relic, Blood Fountain, Giant's Boulder, Nihil Spellbomb, Reckoner's Bargain
+tapped: pro 8 | ours 8 | limit 3
+  need color W: 12 (Dispatch (W)) | pro 7 | ours 8
+  need color U: 12 (Baleful Strix (UB)) | pro 12 | ours 10
+  need color B: 12 (Baleful Strix (UB)) | pro 8 | ours 10
+  need untapped W: 12 (Dispatch (W)) | pro 3 | ours 3
+  need untapped B: 12 (Blood Fountain (B)) | pro 4 | ours 5
+  need either U/B: 19 (Baleful Strix (UB)) | pro 16 | ours 17
+  pro lands: 3 Ancient Den, 4 Mistvault Bridge, 4 Razortide Bridge, 4 Seat of the Synod, 4 Vault of Whispers
+  ours (blind):    4 Abandoned Campground, 2 Fatehold Annex, 1 Theorix Annex, 9 Swamp, 4 Plains
+  ours (archetype): 4 Seat of the Synod, 4 Vault of Whispers, 3 Ancient Den, 3 Mistvault Bridge, 3 Razortide Bridge, 2 Goldmire Bridge, 1 Swamp  [overlap with pro 89%, blind 0%]
+
+### Azorius Familiars (pauper, 1st, 2026-10-13) — archetype match 66%
+lands: pro 18 | formula 23.7 → recommend 24 | archetype avg 18.9 | avg MV 2.74, cheap draw/ramp Preordain
+tapped: pro 7 | ours 6 | limit 3
+  need color W: 14 (Ephemerate (W)) | pro 8 | ours 12
+  need color U: 16 (Archaeomancer (2UU)) | pro 13 | ours 13
+  need untapped W: 14 (Ephemerate (W)) | pro 2 | ours 7
+  need untapped U: 14 (Preordain (U)) | pro 7 | ours 8
+  pro lands: 1 Lonely Arroyo, 1 Mortuary Mire, 4 Azorius Chancery, 1 Glacial Floodplain, 7 Snow-Covered Island, 2 Snow-Covered Plains, 2 Contaminated Landscape
+  ours (blind):    1 Abandoned Campground, 12 Island, 11 Plains
+  ours (archetype): 4 Azorius Chancery, 3 Contaminated Landscape, 1 Idyllic Beachfront, 1 Mortuary Mire, 8 Island, 7 Plains  [overlap with pro 39%, blind 0%]
+  consider: Glacial Floodplain 40%, Ash Barrens 32%
+
+### Golgari Gardens (pauper, 1st, 2026-10-12) — archetype match 89%
+lands: pro 19 | formula 19 → recommend 19 | archetype avg 18.9 | avg MV 2.37, cheap draw/ramp Lembas, Nihil Spellbomb, Ichor Wellspring, Fanatical Offering, Eviscerator's Insight
+tapped: pro 8 | ours 8 | limit 4
+  need color B: 12 (Defile (B)) | pro 15 | ours 15
+  need untapped B: 12 (Defile (B)) | pro 10 | ours 10
+  pro lands: 10 Swamp, 2 Bojuka Bog, 1 Haunted Mire, 4 Khalni Garden, 2 Witch's Cottage
+  ours (blind):    18 Swamp, 1 Forest
+  ours (archetype): 4 Khalni Garden, 2 Bojuka Bog, 2 Witch's Cottage, 1 Haunted Mire, 10 Swamp  [overlap with pro 100%, blind 53%]
+  1-of exceptions: Avenging Hunter (4G): 7 G sources
+
+### Turbo Fog (pauper, 1st, 2026-10-12) — archetype match 46%
+lands: pro 23 | formula 22.1 → recommend 22 | archetype avg 21.0 | avg MV 2.78, cheap draw/ramp Arcane Denial, Growth Spiral, Plunder the Trollshaws
+tapped: pro 12 | ours 6 | limit 6
+  need color U: 13 (Growth Spiral (GU)) | pro 15 | ours 14
+  need color G: 13 (Growth Spiral (GU)) | pro 9 | ours 10
+  need untapped U: 13 (Stream of Thought (U)) | pro 6 | ours 10
+  need either G/U: 20 (Growth Spiral (GU)) | pro 17 | ours 20
+  pro lands: 3 Desert, 2 Forest, 6 Island, 3 Bojuka Bog, 1 Tangled Islet, 2 Dimir Aqueduct, 2 Meditation Pools, 4 Simic Growth Chamber
+  ours (blind):    2 Lakeside Shack, 11 Island, 9 Forest
+  ours (archetype): 4 Simic Growth Chamber, 2 Bojuka Bog, 10 Island, 6 Forest  [overlap with pro 61%, blind 35%]
+  consider: Tangled Islet 48%, Heap Gate 32%, Black Dragon Gate 32%, Khalni Garden 32%, Desert 32%, Manor Gate 32%, Golgari Rot Farm 27%, Dimir Aqueduct 27%, Paradox Gardens 20%
+  1-of exceptions: Fog (G): 13 G sources; Fog (G): 13 untapped G sources
+
+### Mono-Red (pauper, 1st, 2026-10-12) — archetype match 83%
+lands: pro 18 | formula 19.8 → recommend 20 | archetype avg 17.9 | avg MV 1.29, cheap draw/ramp Voldaren Epicure, Burning-Tree Emissary
+tapped: pro 0 | ours 0 | limit 3
+  need color R: 18 (Burning-Tree Emissary (R/GR/G)) | pro 18 | ours 20
+  need untapped R: 12 (Galvanic Blast (R)) | pro 18 | ours 20
+  pro lands: 14 Mountain, 4 Great Furnace
+  ours (blind):    20 Mountain
+  ours (archetype): 4 Great Furnace, 16 Mountain  [overlap with pro 100%, blind 78%]
+
+### Dimir Faeries (pauper, 1st, 2026-10-11) — archetype match 70%
+lands: pro 18 | formula 20.2 → recommend 20 | archetype avg 18.1 | avg MV 2.55, cheap draw/ramp Preordain, Brainstorm, Faerie Seer, Baleful Strix, Augur of Bolas, Moon-Circuit Hacker
+tapped: pro 6 | ours 6 | limit 3
+  need color U: 18 (Counterspell (UU)) | pro 15 | ours 17
+  need color B: 12 (Baleful Strix (UB)) | pro 7 | ours 9
+  need untapped U: 12 (Dispel (U)) | pro 10 | ours 11
+  need either U/B: 19 (Baleful Strix (UB)) | pro 17 | ours 20
+  pro lands: 1 Swamp, 10 Island, 1 Bojuka Bog, 1 Dimir Aqueduct, 4 Contaminated Aquifer, 1 Contaminated Landscape
+  ours (blind):    4 Murky Sewer, 3 Theorix Annex, 11 Island, 2 Swamp
+  ours (archetype): 4 Contaminated Aquifer, 2 Murky Sewer, 1 Bojuka Bog, 11 Island, 2 Swamp  [overlap with pro 89%, blind 61%]
+  consider: Seething Landscape 46%, Dimir Aqueduct 27%, Contaminated Landscape 26%, Ice Tunnel 21%
+
+### Gruul Ruby Storm (pauper, 1st, 2026-10-10) — archetype match 65%
+lands: pro 17 | formula 22.3 → recommend 22 | archetype avg 17.0 | avg MV 2.74, cheap draw/ramp Manamorphose, First Day of Class, Spider Manifestation
+tapped: pro 12 | ours 12 | limit 6
+  need color R: 13 (Goblin Anarchomancer (RG)) | pro 13 | ours 13
+  need color G: 13 (Goblin Anarchomancer (RG)) | pro 8 | ours 13
+  need either R/G: 20 (Goblin Anarchomancer (RG)) | pro 17 | ours 22
+  pro lands: 5 Mountain, 4 Hickory Woodlot, 4 Sandstone Needle, 4 Geothermal Crevice
+  ours (blind):    3 Bleeding Woods, 1 Konstrari Annex, 9 Forest, 9 Mountain
+  ours (archetype): 4 Geothermal Crevice, 4 Hickory Woodlot, 4 Sandstone Needle, 5 Forest, 5 Mountain  [overlap with pro 100%, blind 29%]
+  consider: Gruul Turf 26%
+
+### Boros Bully (pauper, 1st, 2026-10-10) — archetype match 40%
+lands: pro 19 | formula 19.7 → recommend 20 | archetype avg 17.9 | avg MV 2.1, cheap draw/ramp Mardu Devotee, Pursue the Past, Novice Inspector, Thraben Inspector, Raffine's Informant
+tapped: pro 5 | ours 0 | limit 3
+  need color W: 13 (Battle Screech (2WW)) | pro 14 | ours 10
+  need color R: 12 (Lightning Bolt (R)) | pro 7 | ours 10
+  need untapped W: 12 (Lunarch Veteran (W)) | pro 9 | ours 10
+  need untapped R: 12 (Lightning Bolt (R)) | pro 2 | ours 10
+  need either R/W: 19 (Pursue the Past (RW)) | pro 16 | ours 20
+  pro lands: 1 Desert, 9 Plains, 2 Mountain, 2 Boros Garrison, 3 Wind-Scarred Crag, 2 Shattered Landscape
+  ours (blind):    10 Mountain, 10 Plains
+  ours (archetype): 10 Mountain, 10 Plains  [overlap with pro 58%, blind 58%]
+  consider: Idyllic Grange 50%
+  1-of exceptions: Mardu Devotee (W): 12 W sources; Mardu Devotee (W): 12 untapped W sources
+
+### W-U-R-G Flicker Tron (pauper, 1st, 2026-10-09) — archetype match 38%
+lands: pro 18 | formula 19.8 → recommend 20 | archetype avg 17.4 | avg MV 2.79, cheap draw/ramp Impulse, Crop Rotation, Expedition Map, Giant's Boulder, Prophetic Prism, Energy Refractor, Heritage Reclamation
+tapped: pro 2 | ours 1 | limit 6
+  need color U: 11 (Impulse (1U)) | pro 4 | ours 7
+  need color G: 12 (Crop Rotation (G)) | pro 2 | ours 7
+  need untapped G: 12 (Crop Rotation (G)) | pro 2 | ours 7
+  pro lands: 1 Forest, 2 Island, 1 Bojuka Bog, 1 Remote Isle, 4 Urza's Mine, 4 Urza's Tower, 1 Crystal Grotto, 4 Urza's Power Plant
+  ours (blind):    4 Crystal Grotto, 9 Forest, 7 Island
+  ours (archetype): 4 Conduit Pylons, 4 Urza's Mine, 4 Urza's Power Plant, 4 Urza's Tower, 3 Crystal Grotto, 1 Bojuka Bog  [overlap with pro 78%, blind 22%]
+  consider: Tangled Islet 22%
+  1-of exceptions: Unwind (2U): 10 U sources; Ephemerate (W): 12 W sources; Ephemerate (W): 12 untapped W sources; Breath Weapon (2R): 10 R sources; Thraben Charm (1W): 11 W sources; Stonehorn Dignitary (3W): 9 W sources
+
+### Esper Affinity (pauper, 1st, 2026-10-08) — archetype match 77%
+lands: pro 19 | formula 19.7 → recommend 20 | archetype avg 19.2 | avg MV 2.39, cheap draw/ramp Grim Bauble, Baleful Strix, Cryogen Relic, Blood Fountain, Giant's Boulder, Nihil Spellbomb
+tapped: pro 8 | ours 9 | limit 3
+  need color W: 12 (Dispatch (W)) | pro 7 | ours 8
+  need color U: 12 (Baleful Strix (UB)) | pro 11 | ours 11
+  need color B: 12 (Grim Bauble (B)) | pro 9 | ours 10
+  need untapped W: 12 (Dispatch (W)) | pro 3 | ours 3
+  need untapped B: 12 (Grim Bauble (B)) | pro 4 | ours 4
+  need either U/B: 19 (Baleful Strix (UB)) | pro 16 | ours 17
+  pro lands: 3 Ancient Den, 1 Goldmire Bridge, 4 Mistvault Bridge, 3 Razortide Bridge, 4 Seat of the Synod, 4 Vault of Whispers
+  ours (blind):    4 Abandoned Campground, 2 Fatehold Annex, 1 Theorix Annex, 9 Swamp, 4 Plains
+  ours (archetype): 4 Mistvault Bridge, 4 Seat of the Synod, 4 Vault of Whispers, 3 Ancient Den, 3 Razortide Bridge, 2 Goldmire Bridge  [overlap with pro 100%, blind 0%]
+
+### Orzhov Glintblade (pauper, 1st, 2026-10-06) — archetype match 65%
+lands: pro 20 | formula 19 → recommend 19 | archetype avg 19.6 | avg MV 1.93, cheap draw/ramp Lembas, Grim Bauble, Omen of the Dead, Thraben Inspector, Eviscerator's Insight
+tapped: pro 9 | ours 7 | limit 3
+  need color W: 12 (Dispatch (W)) | pro 13 | ours 12
+  need color B: 12 (Grim Bauble (B)) | pro 14 | ours 12
+  need untapped W: 12 (Dispatch (W)) | pro 5 | ours 7
+  need untapped B: 12 (Grim Bauble (B)) | pro 6 | ours 5
+  pro lands: 2 Swamp, 1 Plains, 1 Bojuka Bog, 4 Ancient Den, 3 Goldmire Bridge, 4 Scoured Barrens, 1 Kabira Crossroads, 4 Vault of Whispers
+  ours (blind):    10 Swamp, 9 Plains
+  ours (archetype): 4 Ancient Den, 4 Vault of Whispers, 3 Goldmire Bridge, 2 Bojuka Bog, 2 Orzhov Basilica, 3 Plains, 1 Swamp  [overlap with pro 70%, blind 15%]
+  consider: Kabira Crossroads 46%, Radiant Fountain 43%, Scoured Barrens 38%
+
+### Temur Aggro (pauper, 1st, 2026-10-06) — archetype match 100%
+lands: pro 20 | formula 25.7 → recommend 26 | archetype avg 20.0 | avg MV 3.83, cheap draw/ramp Brainstorm
+tapped: pro 9 | ours 9 | limit 3
+  need color U: 15 (Lórien Revealed (3UU)) | pro 8 | ours 10
+  need color R: 14 (Lightning Bolt (R)) | pro 5 | ours 9
+  need color G: 14 (Arboreal Grazer (G)) | pro 9 | ours 9
+  need untapped U: 14 (Brainstorm (U)) | pro 2 | ours 4
+  need untapped R: 14 (Lightning Bolt (R)) | pro 2 | ours 6
+  need untapped G: 14 (Arboreal Grazer (G)) | pro 5 | ours 5
+  need either R/G: 18 (Writhing Chrysalis (2RG)) | pro 13 | ours 17
+  pro lands: 5 Forest, 2 Island, 2 Mountain, 1 Bojuka Bog, 1 Mortuary Mire, 1 Tangled Islet, 1 Halimar Depths, 1 Volatile Fjord, 1 Wooded Ridgeline, 1 Izzet Boilerworks, 2 Bountiful Landscape, 2 Simic Growth Chamber
+  ours (blind):    1 Innovative Commons, 9 Forest, 8 Island, 8 Mountain
+  ours (archetype): 2 Bountiful Landscape, 2 Simic Growth Chamber, 1 Bojuka Bog, 1 Halimar Depths, 1 Izzet Boilerworks, 1 Mortuary Mire, 1 Tangled Islet, 1 Volatile Fjord, 1 Wooded Ridgeline, 6 Mountain, 5 Forest, 4 Island  [overlap with pro 100%, blind 45%]
+
+### Mono-Blue Faeries (pauper, 2nd, 2026-10-17) — archetype match 85%
+lands: pro 19 | formula 18.9 → recommend 19 | archetype avg 18.4 | avg MV 1.83, cheap draw/ramp Faerie Seer, Harrier Strix, Faerie Miscreant, Moon-Circuit Hacker, Sewer-veillance Cam
+tapped: pro 0 | ours 0 | limit 3
+  need color U: 17 (Counterspell (UU)) | pro 19 | ours 19
+  need untapped U: 12 (Cryoshatter (U)) | pro 19 | ours 19
+  pro lands: 19 Island
+  ours (blind):    19 Island
+  ours (archetype): 19 Island  [overlap with pro 100%, blind 100%]
+
+### Jeskai Ephemerate (pauper, 2nd, 2026-10-15) — archetype match 76%
+lands: pro 19 | formula 22.4 → recommend 22 | archetype avg 19.5 | avg MV 2.66, cheap draw/ramp Preordain, Brainstorm, Augur of Bolas
+tapped: pro 4 | ours 4 | limit 3
+  need color W: 13 (Ephemerate (W)) | pro 4 | ours 6
+  need color U: 19 (Counterspell (UU)) | pro 11 | ours 10
+  need color R: 13 (Skred (R)) | pro 4 | ours 6
+  need untapped W: 13 (Ephemerate (W)) | pro 2 | ours 4
+  need untapped U: 13 (Dispel (U)) | pro 7 | ours 6
+  need untapped R: 13 (Skred (R)) | pro 2 | ours 4
+  pro lands: 2 Volatile Fjord, 2 Glacial Floodplain, 4 Perilous Landscape, 7 Snow-Covered Island, 2 Snow-Covered Plains, 2 Snow-Covered Mountain
+  ours (blind):    2 Thriving Isle, 1 Abandoned Campground, 8 Snow-Covered Island, 6 Snow-Covered Mountain, 5 Snow-Covered Plains
+  ours (archetype): 4 Perilous Landscape, 2 Glacial Floodplain, 2 Volatile Fjord, 6 Snow-Covered Island, 4 Snow-Covered Mountain, 4 Snow-Covered Plains  [overlap with pro 95%, blind 58%]
+
+### Jund Wildfire (pauper, 2nd, 2026-10-15) — archetype match 80%
+lands: pro 20 | formula 17.9 → recommend 18 | archetype avg 20.4 | avg MV 2.23, cheap draw/ramp Lembas, Toxin Analysis, Nihil Spellbomb, Ichor Wellspring, Cleansing Wildfire, Fanatical Offering, Eviscerator's Insight
+tapped: pro 8 | ours 8 | limit 4
+  need color B: 11 (Cast Down (1B)) | pro 9 | ours 7
+  need color R: 11 (Krark-Clan Shaman (R)) | pro 9 | ours 11
+  need color G: 9 (Writhing Chrysalis (2RG)) | pro 6 | ours 4
+  need untapped B: 11 (Toxin Analysis (B)) | pro 5 | ours 3
+  need untapped R: 11 (Krark-Clan Shaman (R)) | pro 1 | ours 3
+  need either R/G: 13 (Writhing Chrysalis (2RG)) | pro 11 | ours 11
+  pro lands: 3 Swamp, 2 Forest, 1 Mountain, 4 Slagwoods Bridge, 4 Drossforge Bridge, 4 Twisted Landscape, 2 Vault of Whispers
+  ours (blind):    2 Formidable Commons, 2 Thriving Grove, 1 Strangled Cemetery, 8 Mountain, 5 Swamp
+  ours (archetype): 4 Drossforge Bridge, 4 Slagwoods Bridge, 4 Twisted Landscape, 3 Vault of Whispers, 3 Mountain  [overlap with pro 75%, blind 20%]
+  1-of exceptions: Terminate (BR): 12 B sources; Terminate (BR): 12 R sources; Terminate (BR): 17 B/R sources; Pulse of Murasa (2G): 9 G sources
+
+### Selesnya Bogles (pauper, 2nd, 2026-10-14) — archetype match 87%
+lands: pro 17 | formula 20.3 → recommend 20 | archetype avg 17.0 | avg MV 1.56, cheap draw/ramp Abundant Growth, Malevolent Rumble
+tapped: pro 0 | ours 0 | limit 3
+  need color W: 12 (Ethereal Armor (W)) | pro 4 | ours 9
+  need color G: 12 (Rancor (G)) | pro 11 | ours 9
+  need untapped W: 12 (Ethereal Armor (W)) | pro 4 | ours 9
+  need untapped G: 12 (Rancor (G)) | pro 11 | ours 9
+  need either G/W: 16 (Armadillo Cloak (1GW)) | pro 15 | ours 18
+  pro lands: 11 Forest, 4 Plains, 2 Ash Barrens
+  ours (blind):    10 Forest, 10 Plains
+  ours (archetype): 2 Ash Barrens, 9 Forest, 9 Plains  [overlap with pro 88%, blind 82%]
+  consider: Sheltering Landscape 26%
+  1-of exceptions: Lifelink (W): 12 W sources; Lifelink (W): 12 untapped W sources
+
+### Dimir Affinity (pauper, 2nd, 2026-10-13) — archetype match 57%
+lands: pro 19 | formula 21.3 → recommend 21 | archetype avg 19.0 | avg MV 3.12, cheap draw/ramp Baleful Strix, Cryogen Relic, Blood Fountain, Nihil Spellbomb, Reckoner's Bargain
+tapped: pro 5 | ours 8 | limit 6
+  need color U: 13 (Baleful Strix (UB)) | pro 13 | ours 10
+  need color B: 13 (Baleful Strix (UB)) | pro 10 | ours 15
+  need untapped B: 12 (Blood Fountain (B)) | pro 6 | ours 9
+  need either U/B: 19 (Baleful Strix (UB)) | pro 19 | ours 21
+  pro lands: 2 Swamp, 4 Island, 4 Mistvault Bridge, 4 Seat of the Synod, 4 Vault of Whispers, 1 Silverbluff Bridge
+  ours (blind):    2 Murky Sewer, 1 Theorix Annex, 10 Swamp, 8 Island
+  ours (archetype): 4 Mistvault Bridge, 4 Seat of the Synod, 4 Vault of Whispers, 2 Drossforge Bridge, 2 Silverbluff Bridge, 5 Swamp  [overlap with pro 79%, blind 32%]
+
+### Esper (pauper, 2nd, 2026-10-10) — archetype match 69%
+lands: pro 19 | formula 22.1 → recommend 22 | archetype avg 18.9 | avg MV 2.49, cheap draw/ramp Preordain, Baleful Strix
+tapped: pro 8 | ours 10 | limit 3
+  need color W: 13 (Dispatch (W)) | pro 6 | ours 7
+  need color U: 19 (Counterspell (UU)) | pro 13 | ours 15
+  need color B: 13 (Cut Down (B)) | pro 8 | ours 10
+  need untapped W: 13 (Dispatch (W)) | pro 3 | ours 3
+  need untapped U: 13 (Dispel (U)) | pro 5 | ours 5
+  need untapped B: 13 (Cut Down (B)) | pro 3 | ours 4
+  need either U/B: 20 (Baleful Strix (UB)) | pro 16 | ours 19
+  pro lands: 1 Swamp, 2 Island, 1 Plains, 1 Ice Tunnel, 2 Ancient Den, 4 Mistvault Bridge, 2 Razortide Bridge, 3 Seat of the Synod, 2 Vault of Whispers, 1 Glacial Floodplain
+  ours (blind):    2 Abandoned Campground, 2 Thriving Isle, 8 Island, 6 Swamp, 4 Plains
+  ours (archetype): 4 Mistvault Bridge, 4 Seat of the Synod, 4 Vault of Whispers, 3 Ancient Den, 3 Razortide Bridge, 2 Contaminated Aquifer, 1 Glacial Floodplain, 1 Island  [overlap with pro 79%, blind 21%]
+  consider: Ice Tunnel 43%, Idyllic Beachfront 39%, Contaminated Landscape 30%
+
+### Naya Gates Soup (pauper, 2nd, 2026-10-10) — archetype match 34%
+lands: pro 21 | formula 19.1 → recommend 19 | archetype avg 20.0 | avg MV 2.26, cheap draw/ramp Outlaw Medic, Open the Gates, Pursue the Past, Gatecreeper Vine, Malevolent Rumble
+tapped: pro 11 | ours 4 | limit 4
+  need color W: 12 (Sacred Cat (W)) | pro 15 | ours 12
+  need color R: 12 (Pursue the Past (RW)) | pro 11 | ours 11
+  need color G: 12 (Nyxborn Hydra (XG)) | pro 15 | ours 12
+  need untapped W: 12 (Sacred Cat (W)) | pro 4 | ours 9
+  need untapped G: 12 (Nyxborn Hydra (XG)) | pro 4 | ours 7
+  need either R/W: 18 (Pursue the Past (RW)) | pro 15 | ours 16
+  need either R/G: 14 (Writhing Chrysalis (2RG)) | pro 15 | ours 14
+  need either G/W: 16 (Armadillo Cloak (1GW)) | pro 17 | ours 17
+  pro lands: 2 Forest, 2 Plains, 1 Cliffgate, 2 Heap Gate, 4 Manor Gate, 4 Citadel Gate, 4 Basilisk Gate, 2 Selesnya Guildgate
+  ours (blind):    4 Heap Gate, 3 Citadel Gate, 2 Bleeding Woods, 5 Plains, 3 Forest, 2 Mountain
+  ours (archetype): 4 Heap Gate, 3 Citadel Gate, 2 Bleeding Woods, 5 Plains, 3 Forest, 2 Mountain  [overlap with pro 43%, blind 43%]
+
+### W-U-B-R-G Wildfire (pauper, 2nd, 2026-10-10) — archetype match 84%
+lands: pro 20 | formula 17.5 → recommend 18 | archetype avg 20.0 | avg MV 2, cheap draw/ramp Baleful Strix, Cryogen Relic, Blood Fountain, Giant's Boulder, Nihil Spellbomb, Cleansing Wildfire, Eviscerator's Insight
+tapped: pro 11 | ours 11.5 | limit 3
+  need color W: 11 (Dispatch (W)) | pro 3 | ours 5
+  need color U: 12 (Baleful Strix (UB)) | pro 6 | ours 6
+  need color B: 12 (Baleful Strix (UB)) | pro 6 | ours 6
+  need color R: 11 (Galvanic Blast (R)) | pro 12 | ours 9
+  need color G: 11 (Nyxborn Hydra (XG)) | pro 3 | ours 5
+  need untapped W: 11 (Dispatch (W)) | pro 1 | ours 1
+  need untapped R: 11 (Galvanic Blast (R)) | pro 1 | ours 0
+  need untapped G: 11 (Nyxborn Hydra (XG)) | pro 2 | ours 2
+  need either U/B: 17 (Baleful Strix (UB)) | pro 12 | ours 11
+  need either R/G: 13 (Writhing Chrysalis (2RG)) | pro 14 | ours 13
+  pro lands: 2 Swamp, 2 Forest, 2 Island, 1 Plains, 1 Mountain, 1 Ash Barrens, 2 Rustvale Bridge, 1 Slagwoods Bridge, 4 Drossforge Bridge, 4 Silverbluff Bridge
+  ours (blind):    3 Lakeside Shack, 2 Abandoned Campground, 2 Formidable Commons, 2 Innovative Commons, 2 Meticulous Commons, 2 Razortrap Gorge, 2 Forest, 2 Mountain, 1 Plains
+  ours (archetype): 3 Drossforge Bridge, 3 Silverbluff Bridge, 2 Lakeside Shack, 2 Meticulous Commons, 2 Rustvale Bridge, 1 Ash Barrens, 1 Murky Sewer, 1 Slagwoods Bridge, 2 Forest, 1 Plains  [overlap with pro 65%, blind 20%]
+  consider: Command Bridge 20%, Seat of the Synod 20%, Vault of Whispers 20%
+  1-of exceptions: Blood Fountain (B): 11 untapped B sources
+
+### Tireless Tribe (pauper, 2nd, 2026-10-10) — archetype match 70%
+lands: pro 19 | formula 19.2 → recommend 19 | archetype avg 19.2 | avg MV 2.15, cheap draw/ramp Inside Out, Bitter Reunion, Twinned Vision, Pursue the Past, Thrilling Discovery
+tapped: pro 9 | ours 12.5 | limit 3
+  need color W: 12 (Loran's Escape (W)) | pro 13 | ours 11.7
+  need color U: 12 (Sneaky Snacker (UB)) | pro 0 | ours 6.7
+  need color B: 12 (Sneaky Snacker (UB)) | pro 0 | ours 6.7
+  need color R: 12 (Lightning Bolt (R)) | pro 13 | ours 11.7
+  need untapped W: 12 (Loran's Escape (W)) | pro 5 | ours 1
+  need untapped R: 12 (Lightning Bolt (R)) | pro 5 | ours 1
+  need either U/R: 11 (Inside Out (1U/R)) | pro 13 | ours 15.7
+  need either U/B: 18 (Sneaky Snacker (UB)) | pro 0 | ours 9.7
+  need either R/W: 18 (Pursue the Past (RW)) | pro 18 | ours 14.7
+  pro lands: 5 Plains, 5 Mountain, 4 Dimension X, 3 Escape Tunnel, 2 Boros Garrison
+  ours (blind):    4 Abandoned Campground, 3 Razortrap Gorge, 2 Stingerquill Annex, 1 Escape Tunnel, 1 Fatehold Annex, 3 Mountain, 3 Plains, 1 Island, 1 Swamp
+  ours (archetype): 4 Escape Tunnel, 4 Wind-Scarred Crag, 2 Abandoned Campground, 2 Boros Garrison, 2 Razortrap Gorge, 1 Murky Sewer, 1 Island, 1 Mountain, 1 Plains, 1 Swamp  [overlap with pro 37%, blind 37%]
+  consider: Fields of Strife 23%
+  1-of exceptions: Fling (1R): 11 R sources; Lightning Axe (R): 12 R sources; Lightning Axe (R): 12 untapped R sources; Bitter Reunion (1R): 11 R sources
+
+### Gruul Ramp (pauper, 2nd, 2026-10-09) — archetype match 72%
+lands: pro 16 | formula 23.6 → recommend 24 | archetype avg 16.4 | avg MV 2.7, cheap draw/ramp Malevolent Rumble
+tapped: pro 0 | ours 0 | limit 3
+  need color R: 11 (Writhing Chrysalis (2RG)) | pro 2 | ours 10
+  need color G: 14 (Arbor Elf (G)) | pro 14 | ours 14
+  need untapped G: 14 (Arbor Elf (G)) | pro 14 | ours 14
+  need either R/G: 17 (Writhing Chrysalis (2RG)) | pro 16 | ours 24
+  pro lands: 14 Forest, 2 Mountain
+  ours (blind):    14 Forest, 10 Mountain
+  ours (archetype): 14 Forest, 10 Mountain  [overlap with pro 100%, blind 100%]
+
+### Simic Persistent Petitioners (pauper, 2nd, 2026-10-09) — archetype match 100%
+lands: pro 18 | formula 22.1 → recommend 22 | archetype avg 18.0 | avg MV 2.33, cheap draw/ramp Pond Prophet, Bellowing Crier
+tapped: pro 3 | ours 3 | limit 4
+  need color U: 13 (Glistener Seer (U)) | pro 12 | ours 14
+  need color G: 13 (Vitalize (G)) | pro 11 | ours 15
+  need untapped U: 13 (Glistener Seer (U)) | pro 9 | ours 11
+  need untapped G: 13 (Vitalize (G)) | pro 8 | ours 12
+  need either G/U: 19 (Pond Prophet (G/UG/U)) | pro 18 | ours 22
+  pro lands: 6 Forest, 7 Island, 3 Tangled Islet, 2 Conduit Pylons
+  ours (blind):    4 Conduit Pylons, 9 Forest, 9 Island
+  ours (archetype): 4 Conduit Pylons, 3 Tangled Islet, 8 Forest, 7 Island  [overlap with pro 100%, blind 83%]
+
+### Abzan (pauper, 2nd, 2026-10-09)
+lands: pro 7 | formula 21 → recommend 21 | archetype avg - | avg MV 1.91, cheap draw/ramp Loam Dryad, Jaspera Sentinel
+tapped: pro 2 | ours 4 | limit 3
+  need color W: 12 (Hinterland Sanctifier (W)) | pro 1 | ours 10
+  need color B: 13 (Bogwater Lumaret (BG)) | pro 1 | ours 8
+  need color G: 13 (Bogwater Lumaret (BG)) | pro 7 | ours 11
+  need untapped W: 12 (Hinterland Sanctifier (W)) | pro 0 | ours 4
+  need untapped G: 12 (Arbor Elf (G)) | pro 5 | ours 9
+  need either B/G: 19 (Bogwater Lumaret (BG)) | pro 7 | ours 17
+  pro lands: 5 Forest, 1 Haunted Mire, 1 Radiant Grove
+  ours (blind):    4 Meticulous Commons, 2 Neglected Manor, 1 Formidable Commons, 1 Strangled Cemetery, 9 Forest, 4 Plains
+
+### Mono-Black Sacrifice (pauper, 2nd, 2026-10-04) — archetype match 65%
+lands: pro 17 | formula 19.8 → recommend 20 | archetype avg 16.7 | avg MV 1.28, cheap draw/ramp Unearth, Shambling Ghast
+tapped: pro 2 | ours 0 | limit 3
+  need color B: 12 (Unearth (B)) | pro 17 | ours 20
+  need untapped B: 12 (Unearth (B)) | pro 15 | ours 20
+  pro lands: 15 Swamp, 2 Barren Moor
+  ours (blind):    20 Swamp
+  ours (archetype): 20 Swamp  [overlap with pro 88%, blind 88%]
+
+### Mono-Green Aggro (pauper, 3rd, 2026-10-16)
+lands: pro 16 | formula 21.4 → recommend 21 | archetype avg - | avg MV 1.55, cheap draw/ramp Thirsting Roots
+tapped: pro 0 | ours 0 | limit 3
+  need color G: 12 (Smell Fear (1G)) | pro 16 | ours 21
+  need untapped G: 12 (Experiment One (G)) | pro 16 | ours 21
+  pro lands: 16 Forest
+  ours (blind):    21 Forest
+
+### Golgari Tron (pauper, 3rd, 2026-10-15) — archetype match 80%
+lands: pro 17 | formula 15.7 → recommend 16 | archetype avg 17.3 | avg MV 1.93, cheap draw/ramp Candy Trail, Blood Fountain, Expedition Map, Giant's Boulder, Prophetic Prism, Energy Refractor, Ichor Wellspring, Malevolent Rumble, Eviscerator's Insight
+tapped: pro 0 | ours 0 | limit 6
+  need color B: 10 (Eviscerator's Insight (1B)) | pro 2 | ours 3
+  need color G: 10 (Malevolent Rumble (1G)) | pro 4 | ours 3
+  pro lands: 2 Forest, 4 Urza's Mine, 4 Urza's Tower, 2 Conduit Pylons, 1 Haunted Fengraf, 4 Urza's Power Plant
+  ours (blind):    4 Conduit Pylons, 6 Forest, 6 Swamp
+  ours (archetype): 4 Urza's Mine, 4 Urza's Power Plant, 4 Urza's Tower, 3 Conduit Pylons, 1 Haunted Fengraf  [overlap with pro 88%, blind 24%]
+  1-of exceptions: Blood Fountain (B): 10 B sources; Blood Fountain (B): 10 untapped B sources
+
+### Mardu (pauper, 3rd, 2026-10-06) — archetype match 74%
+lands: pro 21 | formula 19.3 → recommend 19 | archetype avg 19.6 | avg MV 1.62, cheap draw/ramp Lembas, Melded Moxite, Pursue the Past, Ragged Short Spear
+tapped: pro 10 | ours 12 | limit 3
+  need color W: 12 (Dispatch (W)) | pro 14 | ours 11
+  need color U: 12 (Sneaky Snacker (UB)) | pro 0 | ours 4
+  need color B: 12 (Sneaky Snacker (UB)) | pro 1 | ours 5
+  need color R: 12 (Galvanic Blast (R)) | pro 13 | ours 10
+  need untapped W: 12 (Dispatch (W)) | pro 5 | ours 2
+  need untapped R: 12 (Galvanic Blast (R)) | pro 6 | ours 3
+  need either U/B: 18 (Sneaky Snacker (UB)) | pro 1 | ours 5
+  need either R/W: 18 (Pursue the Past (RW)) | pro 20 | ours 14
+  pro lands: 3 Plains, 2 Mountain, 1 Bojuka Bog, 2 Ancient Den, 4 Great Furnace, 2 Boros Garrison, 2 Rustvale Bridge, 2 Kabira Crossroads, 3 Wind-Scarred Crag
+  ours (blind):    4 Abandoned Campground, 2 Innovative Commons, 2 Meticulous Commons, 2 Razortrap Gorge, 2 Stingerquill Annex, 1 Murky Sewer, 3 Mountain, 3 Plains
+  ours (archetype): 4 Murky Sewer, 4 Rustvale Bridge, 3 Great Furnace, 2 Ancient Den, 2 Kabira Crossroads, 2 Wind-Scarred Crag, 1 Bojuka Bog, 1 Boros Garrison  [overlap with pro 62%, blind 24%]
+  consider: Shattered Landscape 46%

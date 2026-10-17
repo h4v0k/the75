@@ -1,0 +1,510 @@
+## legacy: 40 decks | land count: mean(ours-pro) 0.38, mean |diff| 2.63 | land overlap with pro (archetype mode) 75% | pro lists meeting Karsten targets 51% | our plans meeting targets 75%
+
+### Sultai Doomsday (legacy, 1st, 2026-10-15) — archetype match 72%
+lands: pro 16 | formula 17.3 → recommend 17 | archetype avg 16.8 | avg MV 2.05, cheap draw/ramp Ponder, Consider, Brainstorm, Flow State, Dark Ritual, Lotus Petal, Cabal Ritual, Edge of Autumn, Theorist's Proxy
+tapped: pro 1 | ours 2 | limit 3
+  need color U: 11 (Ponder (U)) | pro 14 | ours 16
+  need color B: 17 (Doomsday (BBB)) | pro 14 | ours 16
+  need color G: 10 (Edge of Autumn (1G)) | pro 0 | ours 11
+  need untapped U: 11 (Ponder (U)) | pro 13 | ours 14
+  need untapped B: 11 (Dark Ritual (B)) | pro 13 | ours 14
+  pro lands: 1 Swamp, 1 Island, 1 Marsh Flats, 3 Flooded Strand, 4 Polluted Delta, 1 Cavern of Souls, 4 Underground Sea, 1 Undercity Sewers
+  ours (blind):    4 Bad River, 4 Misty Rainforest, 4 Polluted Delta, 4 Verdant Catacombs, 1 Zagoth Triome
+  ours (archetype): 4 Polluted Delta, 4 Underground Sea, 3 Misty Rainforest, 2 Flooded Strand, 1 Cavern of Souls, 1 Scalding Tarn, 1 Undercity Sewers, 1 Zagoth Triome  [overlap with pro 75%, blind 25%]
+  consider: Verdant Catacombs 43%, Marsh Flats 27%, Wasteland 25%
+  1-of exceptions: Thassa's Oracle (UU): 16 U sources; Jace, Wielder of Mysteries (1UUU): 15 U sources
+
+### W-U-B-R-G Reanimator (legacy, 1st, 2026-10-15) — archetype match 91%
+lands: pro 14 | formula 22.1 → recommend 22 | archetype avg 14.3 | avg MV 3.11, cheap draw/ramp Dark Ritual, Lotus Petal, Faithless Looting
+tapped: pro 2 | ours 3 | limit 3
+  need color W: 8 (Atraxa, Grand Unifier (3GWUB)) | pro 0 | ours 12
+  need color U: 8 (Atraxa, Grand Unifier (3GWUB)) | pro 8 | ours 16
+  need color B: 15 (Griselbrand (4BBBB)) | pro 14 | ours 22
+  need color R: 13 (Faithless Looting (R)) | pro 9 | ours 16
+  need color G: 8 (Atraxa, Grand Unifier (3GWUB)) | pro 0 | ours 12
+  need untapped B: 13 (Reanimate (B)) | pro 12 | ours 19
+  need untapped R: 13 (Faithless Looting (R)) | pro 8 | ours 15
+  need either G/W/U/B: 18 (Atraxa, Grand Unifier (3GWUB)) | pro 14 | ours 22
+  pro lands: 3 Swamp, 2 Badlands, 2 Polluted Delta, 1 Raucous Theater, 1 Underground Sea, 1 Undercity Sewers, 4 Bloodstained Mire
+  ours (blind):    4 Blazemire Verge, 4 Starting Town, 3 Bleachbone Verge, 2 Prismatic Vista, 1 Badlands, 1 Floodfarm Verge, 1 Riverpyre Verge, 1 Thornspire Verge, 1 Wastewood Verge, 1 Forest, 1 Island, 1 Mountain, 1 Swamp
+  ours (archetype): 4 Badlands, 4 Bloodstained Mire, 4 Polluted Delta, 4 Underground Sea, 3 Verdant Catacombs, 1 Indatha Triome, 1 Raucous Theater, 1 Undercity Sewers  [overlap with pro 79%, blind 14%]
+  consider: Marsh Flats 43%
+  1-of exceptions: Raph & Mikey, Troublemakers (5R/GR/G): 11 R/G sources
+
+### Sultai Hogaak (legacy, 1st, 2026-10-13) — archetype match 73%
+lands: pro 18 | formula 19.8 → recommend 20 | archetype avg 18.5 | avg MV 2.19, cheap draw/ramp Ponder, Brainstorm, Orcish Bowmasters, Wail of the Forgotten
+tapped: pro 1 | ours 2 | limit 3
+  need color U: 12 (Ponder (U)) | pro 13 | ours 16
+  need color B: 12 (Fatal Push (B)) | pro 14 | ours 16
+  need untapped U: 12 (Ponder (U)) | pro 12 | ours 14
+  need untapped B: 12 (Fatal Push (B)) | pro 13 | ours 14
+  need either U/B: 19 (Wail of the Forgotten (UB)) | pro 14 | ours 16
+  pro lands: 1 Swamp, 3 Wasteland, 1 Dryad Arbor, 4 Underground Sea, 4 Misty Rainforest, 1 Undercity Sewers, 4 Verdant Catacombs
+  ours (blind):    4 Gloomlake Verge, 3 Bad River, 3 Clearwater Pathway // Murkwater Pathway, 5 Island, 5 Swamp
+  ours (archetype): 4 Misty Rainforest, 4 Underground Sea, 4 Verdant Catacombs, 3 Wasteland, 2 Polluted Delta, 2 Undercity Sewers, 1 Dryad Arbor  [overlap with pro 94%, blind 6%]
+
+### Gruul Creative Technique (legacy, 1st, 2026-10-12) — archetype match 80%
+lands: pro 30 | formula 31.6 → recommend 32 | archetype avg 30.2 | avg MV 6.3, cheap draw/ramp none
+tapped: pro 11 | ours 12 | limit 9
+  need color U: 16 (Emergent Ultimatum (BBGGGUU)) | pro 0 | ours 4
+  need color B: 16 (Emergent Ultimatum (BBGGGUU)) | pro 0 | ours 4
+  need color R: 17 (Trumpeting Carnosaur (4RR)) | pro 16 | ours 18
+  need color G: 21 (Emergent Ultimatum (BBGGGUU)) | pro 12 | ours 15
+  need either B/G/U: 32 (Emergent Ultimatum (BBGGGUU)) | pro 12 | ours 15
+  need either R/G: 22 (Violent Outburst (1RG)) | pro 21 | ours 23
+  need either G/U/R: 20 (Maelstrom Wanderer (5GUR)) | pro 21 | ours 23
+  pro lands: 1 Taiga, 1 Forest, 1 Mountain, 2 Tinder Farm, 4 Ancient Tomb, 2 Crystal Vein, 4 Dwarven Ruins, 1 Hickory Woodlot, 4 Mossfire Valley, 3 Petrified Hamlet, 4 Sandstone Needle, 3 Boseiju, Who Endures
+  ours (blind):    4 Bad River, 4 Blazemire Verge, 4 Riverpyre Verge, 4 Rocky Tar Pit, 4 Wastewood Verge, 4 Willowrush Verge, 2 Gloomlake Verge, 2 Thornspire Verge, 1 Bayou, 1 Boseiju, Who Endures, 1 Mossfire Valley, 1 Volcanic Island
+  ours (archetype): 4 Ancient Tomb, 4 Dwarven Ruins, 4 Mossfire Valley, 4 Sandstone Needle, 3 Boseiju, Who Endures, 3 Petrified Hamlet, 3 Starting Town, 2 Crystal Vein, 2 Hickory Woodlot, 2 Tinder Farm, 1 Gemstone Caverns  [overlap with pro 90%, blind 7%]
+  consider: Ferrous Lake 33%
+  1-of exceptions: Aminatou's Augury (6UU): 15 U sources; Call Forth the Tempest (5RRR): 19 R sources
+
+### Show and Tell (legacy, 1st, 2026-10-11) — archetype match 72%
+lands: pro 19 (+0.4 MDFC) | formula 24 → recommend 24 | archetype avg 18.6 | avg MV 4.1, cheap draw/ramp Ponder, Brainstorm, Lotus Petal
+tapped: pro 1.3 | ours 2 | limit 3
+  need color W: 9 (Atraxa, Grand Unifier (3GWUB)) | pro 0 | ours 12
+  need color U: 14 (Ponder (U)) | pro 13.8 | ours 18.8
+  need color B: 9 (Atraxa, Grand Unifier (3GWUB)) | pro 0 | ours 12
+  need color R: 10 (Sneak Attack (3R)) | pro 11 | ours 16
+  need color G: 9 (Atraxa, Grand Unifier (3GWUB)) | pro 0 | ours 12
+  need untapped U: 14 (Ponder (U)) | pro 11.8 | ours 16.8
+  need either G/W/U/B: 19 (Atraxa, Grand Unifier (3GWUB)) | pro 13.8 | ours 18.8
+  pro lands: 2 Island, 1 Mountain, 3 Ancient Tomb, 4 Scalding Tarn, 1 Polluted Delta, 2 Volcanic Island, 2 City of Traitors, 1 Mistrise Village, 2 Misty Rainforest, 1 Thundering Falls
+  ours (blind):    4 Floodfarm Verge, 3 Blazemire Verge, 3 Gloomlake Verge, 3 Riverpyre Verge, 3 Thornspire Verge, 3 Willowrush Verge, 2 Bleachbone Verge, 2 Hushwood Verge, 1 Starting Town
+  ours (archetype): 4 Ancient Tomb, 4 Misty Rainforest, 4 Scalding Tarn, 4 Volcanic Island, 2 City of Traitors, 2 Flooded Strand, 1 Polluted Delta, 1 Raffine's Tower, 1 Thundering Falls, 1 Tropical Island  [overlap with pro 79%, blind 0%]
+  consider: Mistrise Village 33%, Tropical Island 31%, Hedge Maze 29%
+  1-of exceptions: Sink into Stupor (1UU): 18 U sources
+
+### Golgari Cradle Control (legacy, 1st, 2026-10-11) — archetype match 60%
+lands: pro 23 | formula 18.6 → recommend 19 | archetype avg 22.9 | avg MV 1.54, cheap draw/ramp Crop Rotation, Elvish Reclaimer, Ignoble Hierarch, Orcish Bowmasters, Wight of the Reliquary
+tapped: pro 1.5 | ours 1.5 | limit 3
+  need color B: 12 (Moonshadow (B)) | pro 16 | ours 13
+  need color G: 12 (Elvish Reclaimer (G)) | pro 17 | ours 15
+  need untapped B: 12 (Moonshadow (B)) | pro 13 | ours 10
+  need untapped G: 12 (Elvish Reclaimer (G)) | pro 16 | ours 14
+  need either B/G: 18 (Wight of the Reliquary (BG)) | pro 19 | ours 16
+  pro lands: 3 Bayou, 1 Swamp, 1 Forest, 4 Wasteland, 1 Ba Sing Se, 1 Bojuka Bog, 1 Dryad Arbor, 1 Gaea's Cradle, 4 Misty Rainforest, 4 Verdant Catacombs, 1 Boseiju, Who Endures, 1 Talon Gates of Madara
+  ours (blind):    4 Prismatic Vista, 4 Talon Gates of Madara, 4 Verdant Catacombs, 3 Fabled Passage, 1 Boseiju, Who Endures, 1 Gaea's Cradle, 1 Forest, 1 Swamp
+  ours (archetype): 4 Verdant Catacombs, 3 Misty Rainforest, 3 Wasteland, 2 Bayou, 2 Gaea's Cradle, 1 Ba Sing Se, 1 Bojuka Bog, 1 Boseiju, Who Endures, 1 Dryad Arbor, 1 Talon Gates of Madara  [overlap with pro 78%, blind 39%]
+  consider: Marsh Flats 44%, Windswept Heath 42%, Wooded Foothills 22%
+  1-of exceptions: Endurance (1GG): 15 G sources; Crop Rotation (G): 12 G sources; Crop Rotation (G): 12 untapped G sources; Grist, the Hunger Tide (1BG): 16 B/G sources
+
+### Blue Artifacts (legacy, 1st, 2026-10-11) — archetype match 24%
+lands: pro 14 | formula 16.4 → recommend 16 | archetype avg 13.5 | avg MV 1.11, cheap draw/ramp Mox Opal, Chrome Mox, Dark Ritual, Lotus Petal, Giant's Boulder
+tapped: pro 1 | ours 0 | limit 3
+  need color B: 14 (Beseech the Mirror (1BBB)) | pro 10 | ours 16
+  need color R: 10 (Burning Wish (1R)) | pro 6 | ours 13
+  need untapped B: 10 (Duress (B)) | pro 9 | ours 15
+  pro lands: 1 Bayou, 1 Swamp, 1 Badlands, 4 Urza's Saga, 1 Raucous Theater, 2 Bloodstained Mire, 2 Vault of Whispers, 2 Verdant Catacombs
+  ours (blind):    4 Badlands, 4 Blazemire Verge, 4 Blightstep Pathway // Searstep Pathway, 1 Rocky Tar Pit, 3 Swamp
+  ours (archetype): 4 Badlands, 4 Blazemire Verge, 4 Blightstep Pathway // Searstep Pathway, 1 Rocky Tar Pit, 3 Swamp  [overlap with pro 14%, blind 14%]
+  1-of exceptions: Tendrils of Agony (2BB): 11 B sources
+
+### Mono-Blue Tron (legacy, 1st, 2026-10-10) — archetype match 69%
+lands: pro 21 (+0.8 MDFC) | formula 22.5 → recommend 22 | archetype avg 22.0 | avg MV 3.46, cheap draw/ramp Grim Monolith, Expedition Map, Giant's Boulder, Kozilek's Command, Thundertrap Trainer
+tapped: pro 0 | ours 0 | limit 9
+  need color C: 20 (Kozilek's Command (XCC)) | pro 20 | ours 18
+  need color U: 17 (Sink into Stupor (1UU)) | pro 6.6 | ours 9.6
+  pro lands: 1 Island, 4 Urza's Mine, 4 Planar Nexus, 4 Urza's Tower, 4 Petrified Hamlet, 4 Urza's Power Plant
+  ours (blind):    4 Petrified Hamlet, 4 Planar Nexus, 3 Urza's Mine, 2 Urza's Power Plant, 2 Urza's Tower, 7 Island
+  ours (archetype): 4 Petrified Hamlet, 4 Planar Nexus, 4 Urza's Tower, 3 Urza's Mine, 3 Urza's Power Plant, 4 Island  [overlap with pro 90%, blind 76%]
+  consider: Ancient Tomb 45%
+
+### Maverick (legacy, 1st, 2026-10-10) — archetype match 74%
+lands: pro 30 | formula 19 → recommend 19 | archetype avg 28.4 | avg MV 1.43, cheap draw/ramp Mox Diamond, Crop Rotation, Elvish Reclaimer, Avatar of Burgeoning Echoes
+tapped: pro 3 | ours 1 | limit 3
+  need color W: 12 (Swords to Plowshares (W)) | pro 13 | ours 8
+  need color G: 12 (Crop Rotation (G)) | pro 14 | ours 9
+  need untapped W: 12 (Swords to Plowshares (W)) | pro 11 | ours 8
+  need untapped G: 12 (Crop Rotation (G)) | pro 13 | ours 9
+  need either G/W: 16 (Knight of the Reliquary (1GW)) | pro 18 | ours 11
+  pro lands: 1 Forest, 1 Plains, 1 Karakas, 2 Savannah, 4 Wasteland, 1 Bojuka Bog, 2 Dark Depths, 1 Dryad Arbor, 1 Lush Portico, 1 Echoing Deeps, 1 Glacial Chasm, 1 Sejiri Steppe, 1 Tropical Island, 4 Windswept Heath, 1 Misty Rainforest, 2 Thespian's Stage, 1 Boseiju, Who Endures, 1 Flagstones of Trokair, 1 Talon Gates of Madara, 1 Yavimaya, Cradle of Growth, 1 The Tabernacle at Pendrell Vale
+  ours (blind):    4 Flood Plain, 4 Flooded Strand, 4 Misty Rainforest, 3 Grasslands, 3 Windswept Heath, 1 Savannah
+  ours (archetype): 4 Windswept Heath, 3 Wasteland, 2 Dark Depths, 2 Savannah, 2 Thespian's Stage, 2 Yavimaya, Cradle of Growth, 1 Bojuka Bog, 1 Dryad Arbor, 1 Flagstones of Trokair, 1 Karakas  [overlap with pro 60%, blind 17%]
+  consider: Tropical Island 44%, Ghost Quarter 39%, Maze of Ith 28%, Misty Rainforest 22%
+  1-of exceptions: Endurance (1GG): 15 G sources; Icetill Explorer (2GG): 13 G sources; Avatar of Burgeoning Echoes (GU): 12 U sources; Avatar of Burgeoning Echoes (GU): 18 G/U sources
+
+### White Beanstalk (legacy, 1st, 2026-10-09) — archetype match 62%
+lands: pro 20 | formula 21.6 → recommend 22 | archetype avg 20.2 | avg MV 2.8, cheap draw/ramp Ponder, Brainstorm, Up the Beanstalk
+tapped: pro 1 | ours 2 | limit 3
+  need color W: 13 (Swords to Plowshares (W)) | pro 12 | ours 16
+  need color U: 17 (Force of Negation (1UU)) | pro 15 | ours 20
+  need color G: 12 (Up the Beanstalk (1G)) | pro 11 | ours 15
+  need untapped W: 13 (Swords to Plowshares (W)) | pro 12 | ours 15
+  need untapped U: 13 (Ponder (U)) | pro 14 | ours 18
+  pro lands: 1 Island, 1 Plains, 3 Tundra, 4 Wasteland, 1 Hedge Maze, 4 Flooded Strand, 4 Polluted Delta, 2 Tropical Island
+  ours (blind):    4 Floodfarm Verge, 4 Hushwood Verge, 4 Willowrush Verge, 3 Flood Plain, 2 Flooded Strand, 1 Misty Rainforest, 1 Savannah, 1 Tundra, 2 Island
+  ours (archetype): 4 Flooded Strand, 4 Misty Rainforest, 4 Tropical Island, 4 Tundra, 2 Savannah, 1 Meticulous Archive, 1 Polluted Delta, 1 Volcanic Island, 1 Xander's Lounge  [overlap with pro 50%, blind 20%]
+  consider: Wasteland 20%, Karakas 20%
+  1-of exceptions: Prismatic Ending (XW): 13 W sources; Prismatic Ending (XW): 13 untapped W sources
+
+### Izzet Delver (legacy, 1st, 2026-10-08) — archetype match 88%
+lands: pro 19 | formula 18.4 → recommend 18 | archetype avg 18.9 | avg MV 1.85, cheap draw/ramp Ponder, Brainstorm, Flow State, Prismari Charm, Mishra's Bauble
+tapped: pro 1 | ours 1 | limit 3
+  need color U: 11 (Daze (1U)) | pro 15 | ours 14
+  need color R: 11 (Lightning Bolt (R)) | pro 14 | ours 14
+  need untapped U: 11 (Ponder (U)) | pro 14 | ours 13
+  need untapped R: 11 (Lightning Bolt (R)) | pro 13 | ours 13
+  pro lands: 1 Island, 4 Wasteland, 2 Scalding Tarn, 2 Flooded Strand, 3 Polluted Delta, 4 Volcanic Island, 2 Misty Rainforest, 1 Thundering Falls
+  ours (blind):    4 Prismatic Vista, 4 Riverpyre Verge, 4 Scalding Tarn, 3 Fabled Passage, 2 Mountain, 1 Island
+  ours (archetype): 4 Volcanic Island, 4 Wasteland, 3 Polluted Delta, 3 Scalding Tarn, 2 Flooded Strand, 1 Misty Rainforest, 1 Thundering Falls  [overlap with pro 89%, blind 16%]
+  1-of exceptions: Prismari Charm (UR): 12 U sources; Prismari Charm (UR): 12 R sources; Prismari Charm (UR): 17 U/R sources
+
+### Izzet (legacy, 1st, 2026-10-08) — archetype match 56%
+lands: pro 16 | formula 17.6 → recommend 18 | archetype avg 18.1 | avg MV 1.3, cheap draw/ramp Mox Opal, Lotus Petal, Melded Moxite, Mishra's Bauble, Sewer-veillance Cam
+tapped: pro 1 | ours 0.3 | limit 3
+  need color U: 11 (Daze (1U)) | pro 12 | ours 11
+  need color R: 11 (Goblin Welder (R)) | pro 9 | ours 12
+  need untapped U: 11 (Sewer-veillance Cam (U)) | pro 11 | ours 11
+  need untapped R: 11 (Goblin Welder (R)) | pro 8 | ours 11
+  pro lands: 1 Island, 1 Tundra, 4 Urza's Saga, 3 Flooded Strand, 2 Polluted Delta, 3 Volcanic Island, 1 Thundering Falls, 1 Seat of the Synod
+  ours (blind):    4 Riverglide Pathway // Lavaglide Pathway, 4 Riverpyre Verge, 2 Volcanic Island, 4 Island, 4 Mountain
+  ours (archetype): 4 Scalding Tarn, 4 Urza's Saga, 4 Volcanic Island, 2 Seat of the Synod, 1 Arena of Glory, 1 Bloodstained Mire, 1 Great Furnace, 1 Plateau  [overlap with pro 50%, blind 19%]
+  consider: Wooded Foothills 39%, Arid Mesa 30%
+
+### Dimir Tempo (legacy, 1st, 2026-10-07) — archetype match 68%
+lands: pro 19 | formula 18.6 → recommend 19 | archetype avg 19.1 | avg MV 1.56, cheap draw/ramp Ponder, Brainstorm, Mishra's Bauble, Orcish Bowmasters
+tapped: pro 1 | ours 1 | limit 3
+  need color U: 12 (Ponder (U)) | pro 14 | ours 15
+  need color B: 12 (Fatal Push (B)) | pro 15 | ours 15
+  need untapped U: 12 (Ponder (U)) | pro 13 | ours 14
+  need untapped B: 12 (Fatal Push (B)) | pro 14 | ours 14
+  pro lands: 1 Swamp, 4 Wasteland, 2 Marsh Flats, 4 Polluted Delta, 4 Underground Sea, 1 Undercity Sewers, 1 Bloodstained Mire, 2 Verdant Catacombs
+  ours (blind):    4 Bad River, 4 Polluted Delta, 4 Prismatic Vista, 3 Gloomlake Verge, 2 Fabled Passage, 1 Island, 1 Swamp
+  ours (archetype): 4 Polluted Delta, 4 Underground Sea, 4 Wasteland, 3 Bloodstained Mire, 1 Flooded Strand, 1 Misty Rainforest, 1 Scalding Tarn, 1 Undercity Sewers  [overlap with pro 74%, blind 26%]
+  consider: Marsh Flats 47%, Verdant Catacombs 46%
+  1-of exceptions: Kaito, Bane of Nightmares (2UB): 14 U/B sources
+
+### Mono-Red (legacy, 1st, 2026-10-05) — archetype match 47%
+lands: pro 18 | formula 23.5 → recommend 23 | archetype avg 18.1 | avg MV 2.05, cheap draw/ramp none
+tapped: pro 0 | ours 0 | limit 3
+  need color R: 20 (Eidolon of the Great Revel (RR)) | pro 15 | ours 23
+  need untapped R: 13 (Boltwave (R)) | pro 15 | ours 23
+  pro lands: 8 Mountain, 1 Arid Mesa, 3 Wasteland, 1 Fiery Islet, 4 Scalding Tarn, 1 Bloodstained Mire
+  ours (blind):    23 Mountain
+  ours (archetype): 23 Mountain  [overlap with pro 44%, blind 44%]
+  consider: Bloodstained Mire 42%, Barbarian Ring 33%, Wooded Foothills 33%, Arid Mesa 33%
+
+### Jeskai Midrange (legacy, 1st, 2026-10-04) — archetype match 63%
+lands: pro 20 | formula 20.9 → recommend 21 | archetype avg 20.0 | avg MV 2.45, cheap draw/ramp Ponder, Brainstorm, Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar
+tapped: pro 1 | ours 1 | limit 3
+  need color W: 12 (Prismatic Ending (XW)) | pro 13 | ours 13
+  need color U: 16 (Force of Negation (1UU)) | pro 14 | ours 17
+  need untapped W: 12 (Prismatic Ending (XW)) | pro 12 | ours 12
+  need untapped U: 12 (Ponder (U)) | pro 13 | ours 16
+  pro lands: 2 Island, 1 Plains, 2 Tundra, 1 Karakas, 1 Arid Mesa, 4 Wasteland, 3 Scalding Tarn, 4 Flooded Strand, 1 Volcanic Island, 1 Meticulous Archive
+  ours (blind):    4 Floodfarm Verge, 4 Hengegate Pathway // Mistgate Pathway, 3 Flood Plain, 2 Tundra, 1 Karakas, 6 Island, 1 Plains
+  ours (archetype): 4 Flooded Strand, 4 Tundra, 4 Volcanic Island, 4 Wasteland, 2 Arid Mesa, 2 Scalding Tarn, 1 Meticulous Archive  [overlap with pro 75%, blind 30%]
+  consider: Karakas 48%, Prismatic Vista 39%, Polluted Delta 39%
+
+### Golgari Elves (legacy, 1st, 2026-10-04) — archetype match 77%
+lands: pro 19 | formula 21.6 → recommend 22 | archetype avg 19.0 | avg MV 2.07, cheap draw/ramp Elvish Mystic, Fyndhorn Elves, Llanowar Elves, Elvish Visionary
+tapped: pro 0 | ours 0 | limit 3
+  need color G: 15 (Natural Order (2GG)) | pro 22 | ours 25
+  need untapped G: 13 (Elvish Mystic (G)) | pro 19 | ours 22
+  pro lands: 2 Bayou, 2 Forest, 2 Dryad Arbor, 4 Gaea's Cradle, 3 Windswept Heath, 2 Misty Rainforest, 2 Wooded Foothills, 1 Verdant Catacombs, 1 Boseiju, Who Endures
+  ours (blind):    4 Bleachbone Verge, 4 Floodfarm Verge, 4 Hushwood Verge, 4 Wastewood Verge, 4 Willowrush Verge, 1 Boseiju, Who Endures, 1 Gaea's Cradle
+  ours (archetype): 4 Dryad Arbor, 4 Gaea's Cradle, 4 Verdant Catacombs, 2 Bayou, 2 Boseiju, Who Endures, 2 Misty Rainforest, 2 Windswept Heath, 2 Wooded Foothills  [overlap with pro 84%, blind 11%]
+  1-of exceptions: Endurance (1GG): 17 G sources; Eladamri, Korvecdal (1GG): 17 G sources; Atraxa, Grand Unifier (3GWUB): 8 W sources; Atraxa, Grand Unifier (3GWUB): 8 U sources; Atraxa, Grand Unifier (3GWUB): 8 B sources; Atraxa, Grand Unifier (3GWUB): 18 G/W/U/B sources
+
+### Selesnya Cradle Control (legacy, 1st, 2026-10-03) — archetype match 26%
+lands: pro 24 | formula 20 → recommend 20 | archetype avg 21.1 | avg MV 1.69, cheap draw/ramp Devoted Druid, Malevolent Rumble, Life from the Loam, Soul-Guide Lantern
+tapped: pro 2 | ours 3 | limit 3
+  need color W: 15 (Skyclave Apparition (1WW)) | pro 17 | ours 19
+  need color G: 14 (Brightglass Gearhulk (GGWW)) | pro 18 | ours 19
+  need untapped W: 12 (Swords to Plowshares (W)) | pro 15 | ours 12
+  need untapped G: 12 (Green Sun's Zenith (XG)) | pro 16 | ours 12
+  need either G/W: 20 (Brightglass Gearhulk (GGWW)) | pro 20 | ours 20
+  pro lands: 1 Forest, 1 Plains, 1 Karakas, 3 Savannah, 1 Dryad Arbor, 4 Urza's Saga, 2 Lush Portico, 2 Flooded Strand, 4 Windswept Heath, 4 Misty Rainforest, 1 Boseiju, Who Endures
+  ours (blind):    4 Grasslands, 4 Prismatic Vista, 4 Windswept Heath, 3 Fabled Passage, 3 Hushwood Verge, 1 Forest, 1 Plains
+  ours (archetype): 4 Grasslands, 4 Prismatic Vista, 4 Windswept Heath, 3 Fabled Passage, 3 Hushwood Verge, 1 Forest, 1 Plains  [overlap with pro 25%, blind 25%]
+  1-of exceptions: Portable Hole (W): 12 W sources; Portable Hole (W): 12 untapped W sources; Grand Abolisher (WW): 18 W sources
+
+### Nic Fit (legacy, 1st, 2026-10-03) — archetype match 93%
+lands: pro 21 | formula 22 → recommend 22 | archetype avg 21.0 | avg MV 2.15, cheap draw/ramp Eyetwitch, Orcish Bowmasters
+tapped: pro 1 | ours 1 | limit 3
+  need color B: 18 (Vraska, the Cutting Glare (BBG)) | pro 14 | ours 18
+  need color G: 17 (Endurance (1GG)) | pro 15 | ours 19
+  need untapped B: 13 (Eyetwitch (B)) | pro 13 | ours 17
+  need untapped G: 13 (Veteran Explorer (G)) | pro 14 | ours 18
+  need either B/G: 22 (Vraska, the Cutting Glare (BBG)) | pro 18 | ours 19
+  pro lands: 2 Bayou, 2 Swamp, 3 Forest, 1 Karakas, 2 Wasteland, 2 Lazotep Quarry, 1 Windswept Heath, 4 Verdant Catacombs, 1 Nurturing Peatland, 1 Snow-Covered Swamp, 1 Boseiju, Who Endures, 1 Underground Mortuary
+  ours (blind):    4 Lazotep Quarry, 4 Prismatic Vista, 4 Verdant Catacombs, 4 Wastewood Verge, 3 Fabled Passage, 1 Boseiju, Who Endures, 1 Forest, 1 Snow-Covered Swamp
+  ours (archetype): 4 Bayou, 4 Lazotep Quarry, 4 Verdant Catacombs, 4 Windswept Heath, 2 Wasteland, 1 Boseiju, Who Endures, 1 Karakas, 1 Nurturing Peatland, 1 Underground Mortuary  [overlap with pro 71%, blind 43%]
+  1-of exceptions: Alpha Deathclaw (4BG): 13 B/G sources
+
+### Ad Nauseam Tendrils (legacy, 1st, 2026-10-03) — archetype match 73%
+lands: pro 17 | formula 15.4 → recommend 15 | archetype avg 15.0 | avg MV 1.19, cheap draw/ramp Ponder, Brainstorm, Chrome Mox, Dark Ritual, Lotus Petal, Cabal Ritual, Veil of Summer
+tapped: pro 2 | ours 2 | limit 3
+  need color U: 10 (Ponder (U)) | pro 13 | ours 12
+  need color B: 10 (Duress (B)) | pro 13 | ours 15
+  need color G: 10 (Veil of Summer (G)) | pro 12 | ours 11
+  need untapped U: 10 (Ponder (U)) | pro 11 | ours 11
+  need untapped B: 10 (Duress (B)) | pro 12 | ours 13
+  need untapped G: 10 (Veil of Summer (G)) | pro 11 | ours 11
+  pro lands: 1 Bayou, 1 Swamp, 1 Island, 1 Badlands, 1 Hedge Maze, 4 Polluted Delta, 1 Tropical Island, 1 Underground Sea, 3 Misty Rainforest, 1 Undercity Sewers, 1 Verdant Catacombs, 1 Boseiju, Who Endures
+  ours (blind):    4 Misty Rainforest, 4 Polluted Delta, 3 Bad River, 1 Bayou, 1 Gloomlake Verge, 1 Verdant Catacombs, 1 Island
+  ours (archetype): 4 Bloodstained Mire, 4 Polluted Delta, 2 Verdant Catacombs, 1 Badlands, 1 Bayou, 1 Raucous Theater, 1 Undercity Sewers, 1 Underground Sea  [overlap with pro 53%, blind 59%]
+  consider: Misty Rainforest 33%, Scalding Tarn 33%, Commercial District 33%, Volcanic Island 33%, Hedge Maze 33%, Tropical Island 33%, Boseiju, Who Endures 33%
+  1-of exceptions: Death Wish (1BB): 12 B sources; Beseech the Mirror (1BBB): 13 B sources
+
+### W-U-B-G Aluren (legacy, 1st, 2026-10-01) — archetype match 91%
+lands: pro 19 | formula 22.5 → recommend 23 | archetype avg 20.0 | avg MV 3.61, cheap draw/ramp Ponder, Brainstorm, Lotus Petal, Veil of Summer
+tapped: pro 1 | ours 3 | limit 3
+  need color W: 8 (Atraxa, Grand Unifier (3GWUB)) | pro 0 | ours 11
+  need color U: 14 (Force of Will (3UU)) | pro 12 | ours 16
+  need color B: 11 (Acererak the Archlich (2B)) | pro 0 | ours 11
+  need color G: 15 (Aluren (2GG)) | pro 12 | ours 18
+  need untapped U: 13 (Ponder (U)) | pro 11 | ours 14
+  need untapped G: 13 (Veil of Summer (G)) | pro 11 | ours 15
+  need either G/W/U/B: 18 (Atraxa, Grand Unifier (3GWUB)) | pro 14 | ours 18
+  pro lands: 1 Forest, 2 Island, 1 Hedge Maze, 4 Ancient Tomb, 3 Flooded Strand, 2 Tropical Island, 1 City of Traitors, 4 Misty Rainforest, 1 Boseiju, Who Endures
+  ours (blind):    4 Gloomlake Verge, 4 Willowrush Verge, 3 Flood Plain, 3 Hushwood Verge, 3 Wastewood Verge, 2 Flooded Strand, 2 Floodfarm Verge, 1 Savannah, 1 Underground Sea
+  ours (archetype): 4 Ancient Tomb, 4 Flooded Strand, 4 Misty Rainforest, 4 Tropical Island, 2 Hedge Maze, 2 Polluted Delta, 1 Boseiju, Who Endures, 1 City of Traitors, 1 Indatha Triome  [overlap with pro 84%, blind 11%]
+  consider: Prismatic Vista 30%
+
+### Mystic Forge Combo (legacy, 1st, 2026-09-30) — archetype match 58%
+lands: pro 20 | formula 19.1 → recommend 19 | archetype avg 20.2 | avg MV 2.23, cheap draw/ramp Mox Opal, Lotus Petal, Grim Monolith, Giant's Boulder, Kozilek's Command
+tapped: pro 0 | ours 0 | limit 6
+  need color C: 17 (Kozilek's Command (XCC)) | pro 20 | ours 19
+  need color U: 17 (Transmute Artifact (UU)) | pro 4 | ours 4
+  pro lands: 4 Urza's Saga, 4 Ancient Tomb, 4 Planar Nexus, 4 Urza's Tower, 4 Urza's Workshop
+  ours (blind):    4 Planar Nexus, 2 Ancient Tomb, 2 Urza's Saga, 2 Urza's Tower, 1 Urza's Workshop, 8 Island
+  ours (archetype): 4 Ancient Tomb, 4 Planar Nexus, 4 Urza's Saga, 4 Urza's Tower, 3 Urza's Workshop  [overlap with pro 95%, blind 55%]
+  consider: City of Traitors 20%
+
+### Mono-Red Eldrazi (legacy, 1st, 2026-09-28) — archetype match 68%
+lands: pro 24 | formula 21.6 → recommend 22 | archetype avg 24.1 | avg MV 2.25, cheap draw/ramp Lotus Petal, Kozilek's Command
+tapped: pro 0 | ours 0 | limit 6
+  need color C: 19 (Kozilek's Command (XCC)) | pro 11 | ours 9
+  need color R: 11 (Eldrazi Linebreaker (1CR)) | pro 0 | ours 0
+  pro lands: 1 Wastes, 4 Wasteland, 1 Blast Zone, 2 Eye of Ugin, 4 Ancient Tomb, 4 Eldrazi Temple, 4 Cavern of Souls, 1 City of Traitors, 3 Secluded Courtyard
+  ours (blind):    4 Ancient Tomb, 4 Blast Zone, 4 City of Traitors, 3 Wasteland, 7 Mountain
+  ours (archetype): 4 Ancient Tomb, 4 Cavern of Souls, 4 Eldrazi Temple, 4 Wasteland, 3 Eye of Ugin, 2 Abundant Countryside, 1 City of Traitors  [overlap with pro 79%, blind 38%]
+  consider: Secluded Courtyard 43%, Petrified Hamlet 24%
+
+### Blue Painter (legacy, 1st, 2026-09-27) — archetype match 59%
+lands: pro 18 | formula 18.4 → recommend 18 | archetype avg 17.2 | avg MV 2.02, cheap draw/ramp Ponder, Mox Opal, Brainstorm, Lotus Petal, Aether Spellbomb, Soul-Guide Lantern, Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar
+tapped: pro 1 | ours 1 | limit 3
+  need color U: 11 (Ponder (U)) | pro 10 | ours 11
+  need color R: 11 (Pyroblast (R)) | pro 8 | ours 11
+  need untapped U: 11 (Ponder (U)) | pro 9 | ours 10
+  need untapped R: 11 (Pyroblast (R)) | pro 7 | ours 10
+  need either U/R: 15 (Flame of Anor (1UR)) | pro 11 | ours 11
+  pro lands: 3 Island, 1 Mountain, 4 Urza's Saga, 3 Ancient Tomb, 4 Scalding Tarn, 2 Volcanic Island, 1 Thundering Falls
+  ours (blind):    4 Riverpyre Verge, 7 Island, 7 Mountain
+  ours (archetype): 4 Scalding Tarn, 4 Urza's Saga, 4 Volcanic Island, 3 Ancient Tomb, 2 Riverpyre Verge, 1 Thundering Falls  [overlap with pro 78%, blind 22%]
+  consider: Seat of the Synod 20%, Otawara, Soaring City 20%
+
+### Orzhov Death and Taxes (Yorion) (legacy, 1st, 2026-09-26) — archetype match 77%
+lands: pro 30 (+1.2 MDFC) | formula 31.8 → recommend 31 | archetype avg 29.9 | avg MV 2.55, cheap draw/ramp Orcish Bowmasters
+tapped: pro 2 | ours 2 | limit 3
+  need color W: 27 (White Orchid Phantom (WW)) | pro 26.6 | ours 27.6
+  need color B: 19 (Overlord of the Balemurk (3BB)) | pro 17.8 | ours 20.8
+  need untapped W: 18 (Swords to Plowshares (W)) | pro 24.6 | ours 25.6
+  need untapped B: 18 (Thoughtseize (B)) | pro 15.8 | ours 18.8
+  pro lands: 1 Swamp, 5 Plains, 4 Karakas, 3 Scrubland, 4 Wasteland, 4 Marsh Flats, 3 Flooded Strand, 4 Prismatic Vista, 2 Shadowy Backstreet
+  ours (blind):    4 Bleachbone Verge, 4 Brightclimb Pathway // Grimclimb Pathway, 4 Concealed Courtyard, 4 Scrubland, 1 Karakas, 9 Plains, 5 Swamp
+  ours (archetype): 4 Karakas, 4 Marsh Flats, 4 Prismatic Vista, 4 Wasteland, 3 Arid Mesa, 3 Flooded Strand, 3 Scrubland, 2 Flagstones of Trokair, 2 Shadowy Backstreet, 1 Plains, 1 Swamp  [overlap with pro 87%, blind 33%]
+  consider: Windswept Heath 44%
+  1-of exceptions: Flickerwisp (1WW): 24 W sources; Lich's Relic (B): 18 B sources; Lich's Relic (B): 18 untapped B sources; Cloak and Dagger, Entwined (1WB): 25 W/B sources
+
+### Lands (legacy, 1st, 2026-09-26) — archetype match 79%
+lands: pro 32 | formula 17.7 → recommend 18 | archetype avg 31.8 | avg MV 1.36, cheap draw/ramp Mox Diamond, Crop Rotation, Expedition Map, Malevolent Rumble, Life from the Loam
+tapped: pro 1.3 | ours 0 | limit 3
+  need color G: 11 (Exploration (G)) | pro 9 | ours 7
+  need untapped G: 11 (Exploration (G)) | pro 8 | ours 7
+  pro lands: 1 Forest, 1 Karakas, 4 Wasteland, 1 Blast Zone, 1 Bojuka Bog, 2 Dark Depths, 1 Maze of Ith, 4 Urza's Saga, 2 Ancient Tomb, 1 Ghost Quarter, 1 Glacial Chasm, 4 Thespian's Stage, 1 Shifting Woodland, 3 Boseiju, Who Endures, 4 Yavimaya, Cradle of Growth, 1 The Tabernacle at Pendrell Vale
+  ours (blind):    4 Glacial Chasm, 1 Boseiju, Who Endures, 1 Dark Depths, 1 Karakas, 1 Maze of Ith, 1 Yavimaya, Cradle of Growth, 9 Forest
+  ours (archetype): 4 Urza's Saga, 4 Wasteland, 4 Yavimaya, Cradle of Growth, 3 Boseiju, Who Endures, 1 Ghost Quarter, 1 Karakas, 1 Maze of Ith  [overlap with pro 56%, blind 22%]
+  consider: Otawara, Soaring City 47%
+  1-of exceptions: Icetill Explorer (2GG): 12 G sources
+
+### Azorius Midrange (legacy, 1st, 2026-09-25) — archetype match 76%
+lands: pro 21 | formula 19.9 → recommend 20 | archetype avg 20.0 | avg MV 2.38, cheap draw/ramp Ponder, Brainstorm, Flow State, Tune the Narrative, Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar
+tapped: pro 1.5 | ours 1.5 | limit 3
+  need color W: 12 (Swords to Plowshares (W)) | pro 14 | ours 15
+  need color U: 15 (Force of Negation (1UU)) | pro 15 | ours 15
+  need untapped W: 12 (Swords to Plowshares (W)) | pro 13 | ours 14
+  need untapped U: 12 (Ponder (U)) | pro 13 | ours 13
+  pro lands: 2 Island, 1 Plains, 3 Tundra, 1 Karakas, 4 Wasteland, 2 Scalding Tarn, 4 Flooded Strand, 2 Polluted Delta, 1 Mystic Sanctuary, 1 Meticulous Archive
+  ours (blind):    4 Floodfarm Verge, 4 Hengegate Pathway // Mistgate Pathway, 3 Flood Plain, 2 Tundra, 1 Karakas, 5 Island, 1 Plains
+  ours (archetype): 4 Flooded Strand, 4 Wasteland, 3 Tundra, 2 Misty Rainforest, 2 Polluted Delta, 2 Scalding Tarn, 1 Karakas, 1 Meticulous Archive, 1 Mystic Sanctuary  [overlap with pro 86%, blind 29%]
+  1-of exceptions: Prismatic Ending (XW): 12 W sources; Prismatic Ending (XW): 12 untapped W sources; Wrath of the Skies (XWW): 18 W sources
+
+### Mardu (legacy, 1st, 2026-09-24) — archetype match 60%
+lands: pro 22 | formula 21.7 → recommend 22 | archetype avg 23.1 | avg MV 1.55, cheap draw/ramp Orcish Bowmasters
+tapped: pro 2 | ours 1 | limit 3
+  need color W: 13 (Ocelot Pride (W)) | pro 17 | ours 18
+  need color B: 13 (Thoughtseize (B)) | pro 12 | ours 11
+  need color R: 12 (Amped Raptor (1R)) | pro 12 | ours 15
+  need untapped W: 13 (Ocelot Pride (W)) | pro 15 | ours 17
+  need untapped B: 13 (Thoughtseize (B)) | pro 11 | ours 11
+  pro lands: 1 Plains, 2 Karakas, 2 Plateau, 1 Badlands, 4 Arid Mesa, 2 Scrubland, 4 Wasteland, 4 Marsh Flats, 1 Elegant Parlor, 1 Shadowy Backstreet
+  ours (blind):    4 Blazemire Verge, 4 Bleachbone Verge, 4 Sunbillow Verge, 3 Arid Mesa, 3 Rocky Tar Pit, 1 Karakas, 1 Scrubland, 1 Mountain, 1 Swamp
+  ours (archetype): 4 Arid Mesa, 4 Wasteland, 3 Lazotep Quarry, 3 Marsh Flats, 2 Karakas, 2 Plateau, 2 Sunbaked Canyon, 1 Elegant Parlor, 1 Scrubland  [overlap with pro 77%, blind 23%]
+  consider: Windswept Heath 46%, Flooded Strand 46%
+  1-of exceptions: Phlage, Titan of Fire's Fury (1RW): 18 R/W sources
+
+### Esper Blink (legacy, 1st, 2026-09-20) — archetype match 84%
+lands: pro 28 (+0.8 MDFC) | formula 28.7 → recommend 28 | archetype avg 28.0 | avg MV 2.62, cheap draw/ramp Brainstorm, Baleful Strix, Orcish Bowmasters, Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar
+tapped: pro 2 | ours 2 | limit 3
+  need color W: 25 (White Orchid Phantom (WW)) | pro 22.6 | ours 24.6
+  need color U: 17 (Brainstorm (U)) | pro 19 | ours 19
+  need color B: 17 (Baleful Strix (UB)) | pro 17 | ours 18
+  need untapped W: 17 (Erode (W)) | pro 21.6 | ours 23.6
+  need untapped U: 17 (Brainstorm (U)) | pro 17 | ours 17
+  need either U/B: 26 (Baleful Strix (UB)) | pro 22 | ours 23
+  pro lands: 1 Swamp, 1 Island, 1 Plains, 3 Tundra, 2 Karakas, 2 Scrubland, 3 Wasteland, 4 Marsh Flats, 4 Flooded Strand, 4 Polluted Delta, 1 Underground Sea, 1 Undercity Sewers, 1 Meticulous Archive
+  ours (blind):    4 Bad River, 4 Bleachbone Verge, 4 Floodfarm Verge, 4 Gloomlake Verge, 4 Marsh Flats, 2 Flooded Strand, 2 Tundra, 1 Karakas, 1 Polluted Delta, 1 Scrubland, 1 Plains
+  ours (archetype): 4 Flooded Strand, 4 Marsh Flats, 4 Polluted Delta, 4 Scrubland, 4 Tundra, 3 Wasteland, 2 Karakas, 1 Meticulous Archive, 1 Undercity Sewers, 1 Underground Sea  [overlap with pro 89%, blind 43%]
+  1-of exceptions: Soulherder (1WU): 23 W/U sources; Lavinia, Azorius Renegade (WU): 26 W/U sources
+
+### U-B-R-G The EPIC Storm (legacy, 2nd, 2026-10-12) — archetype match 96%
+lands: pro 12 | formula 16.4 → recommend 16 | archetype avg 12.0 | avg MV 1.54, cheap draw/ramp Mox Opal, Chrome Mox, Dark Ritual, Lotus Petal, Veil of Summer, Giant's Boulder
+tapped: pro 1 | ours 1 | limit 3
+  need color U: 9 (Echo of Eons (4UU)) | pro 5 | ours 9
+  need color B: 14 (Beseech the Mirror (1BBB)) | pro 7 | ours 11
+  need color R: 10 (Gamble (R)) | pro 7 | ours 11
+  need color G: 10 (Veil of Summer (G)) | pro 5 | ours 9
+  need untapped B: 10 (Dark Ritual (B)) | pro 6 | ours 10
+  need untapped R: 10 (Gamble (R)) | pro 6 | ours 10
+  need untapped G: 10 (Veil of Summer (G)) | pro 5 | ours 9
+  pro lands: 1 Taiga, 1 Badlands, 4 Urza's Saga, 1 Scalding Tarn, 1 Raucous Theater, 1 Underground Sea, 1 Bloodstained Mire, 2 Verdant Catacombs
+  ours (blind):    3 Bloodstained Mire, 2 Mountain Valley, 2 Scalding Tarn, 2 Thornspire Verge, 2 Wastewood Verge, 1 Badlands, 1 Blazemire Verge, 1 Gloomlake Verge, 1 Wooded Foothills, 1 Zagoth Triome
+  ours (archetype): 4 Bloodstained Mire, 4 Urza's Saga, 3 Verdant Catacombs, 1 Badlands, 1 Raucous Theater, 1 Scalding Tarn, 1 Taiga, 1 Underground Sea  [overlap with pro 100%, blind 25%]
+  1-of exceptions: Song of Creation (1GUR): 15 G/U/R sources; Tendrils of Agony (2BB): 11 B sources
+
+### Sultai Reanimator (legacy, 2nd, 2026-10-12) — archetype match 100%
+lands: pro 16 | formula 22.7 → recommend 23 | archetype avg 16.0 | avg MV 3.2, cheap draw/ramp Chrome Mox, Lotus Petal, Grim Monolith
+tapped: pro 0 | ours 1 | limit 9
+  need color U: 11 (Evil Twin (2UB)) | pro 0 | ours 7
+  need color B: 11 (Evil Twin (2UB)) | pro 0 | ours 7
+  need color G: 9 (Progenitor Mimic (4GU)) | pro 0 | ours 7
+  need either U/B: 16 (Evil Twin (2UB)) | pro 0 | ours 7
+  need either G/U: 13 (Progenitor Mimic (4GU)) | pro 0 | ours 7
+  pro lands: 4 Ancient Tomb, 4 Crystal Vein, 4 Cavern of Souls, 4 City of Traitors
+  ours (blind):    4 Bad River, 4 Gloomlake Verge, 4 Wastewood Verge, 4 Willowrush Verge, 1 Underground Sea, 4 Forest, 1 Island, 1 Swamp
+  ours (archetype): 4 Ancient Tomb, 4 Bad River, 4 Cavern of Souls, 4 City of Traitors, 4 Crystal Vein, 2 Misty Rainforest, 1 Zagoth Triome  [overlap with pro 100%, blind 0%]
+  1-of exceptions: Dread Return (2BB): 15 B sources; Thassa's Oracle (UU): 20 U sources
+
+### Golgari Landfall (legacy, 2nd, 2026-10-11) — archetype match 73%
+lands: pro 22 | formula 20.5 → recommend 21 | archetype avg 22.6 | avg MV 1.97, cheap draw/ramp Elvish Reclaimer, Orcish Bowmasters, Wight of the Reliquary
+tapped: pro 2 | ours 2 | limit 3
+  need color B: 13 (Wight of the Reliquary (BG)) | pro 14 | ours 14
+  need color G: 13 (Wight of the Reliquary (BG)) | pro 15 | ours 15
+  need untapped B: 12 (Moonshadow (B)) | pro 12 | ours 12
+  need untapped G: 12 (Elvish Reclaimer (G)) | pro 14 | ours 14
+  need either B/G: 19 (Wight of the Reliquary (BG)) | pro 18 | ours 17
+  pro lands: 3 Bayou, 1 Swamp, 1 Forest, 4 Wasteland, 1 Bojuka Bog, 1 Dryad Arbor, 1 Polluted Delta, 1 Misty Rainforest, 1 Eumidian Hatchery, 4 Verdant Catacombs, 2 Boseiju, Who Endures, 1 Underground Mortuary, 1 Talon Gates of Madara
+  ours (blind):    4 Prismatic Vista, 4 Talon Gates of Madara, 4 Verdant Catacombs, 3 Fabled Passage, 3 Wastewood Verge, 1 Boseiju, Who Endures, 1 Forest, 1 Swamp
+  ours (archetype): 4 Verdant Catacombs, 4 Wasteland, 3 Bayou, 2 Boseiju, Who Endures, 2 Polluted Delta, 1 Bojuka Bog, 1 Dryad Arbor, 1 Eumidian Hatchery, 1 Misty Rainforest, 1 Talon Gates of Madara, 1 Underground Mortuary  [overlap with pro 91%, blind 36%]
+
+### Cloudpost (legacy, 2nd, 2026-10-09) — archetype match 45%
+lands: pro 22 | formula 23.8 → recommend 24 | archetype avg 22.7 | avg MV 3.82, cheap draw/ramp Crop Rotation, Giant's Boulder, Kozilek's Command
+tapped: pro 4 | ours 4 | limit 4
+  need color C: 20 (Kozilek's Command (XCC)) | pro 17 | ours 20
+  need color U: 14 (Portent of Calamity (XU)) | pro 4 | ours 9
+  need color G: 14 (Crop Rotation (G)) | pro 7 | ours 9
+  need untapped U: 14 (Portent of Calamity (XU)) | pro 4 | ours 9
+  need untapped G: 14 (Crop Rotation (G)) | pro 7 | ours 9
+  pro lands: 1 Forest, 1 Karakas, 4 Cloudpost, 2 Glimmerpost, 4 Planar Nexus, 4 Urza's Tower, 3 Petrified Hamlet, 2 Boseiju, Who Endures, 1 The Tabernacle at Pendrell Vale
+  ours (blind):    4 Glimmerpost, 4 Misty Rainforest, 4 Planar Nexus, 4 Skyshroud Forest, 4 Yavimaya Coast, 1 Petrified Hamlet, 1 Prismatic Vista, 1 Forest, 1 Island
+  ours (archetype): 4 Cloudpost, 4 Planar Nexus, 4 Urza's Tower, 3 Glimmerpost, 3 Petrified Hamlet, 2 Yavimaya Coast, 1 Misty Rainforest, 1 Prismatic Vista, 1 Forest, 1 Island  [overlap with pro 82%, blind 36%]
+  consider: Karakas 46%, The Tabernacle at Pendrell Vale 46%, Ancient Tomb 38%, Boseiju, Who Endures 38%
+
+### Mono-Black (legacy, 2nd, 2026-09-26) — archetype match 100%
+lands: pro 18 | formula 18.1 → recommend 18 | archetype avg 18.0 | avg MV 1.26, cheap draw/ramp Urza's Bauble, Mishra's Bauble, Obsessive Pursuit, Orcish Bowmasters
+tapped: pro 0 | ours 0 | limit 3
+  need color B: 16 (Dauthi Voidwalker (BB)) | pro 14 | ours 14
+  need untapped B: 11 (Fatal Push (B)) | pro 14 | ours 14
+  pro lands: 2 Bayou, 4 Swamp, 4 Wasteland, 4 Polluted Delta, 4 Verdant Catacombs
+  ours (blind):    18 Swamp
+  ours (archetype): 4 Bayou, 4 Polluted Delta, 4 Verdant Catacombs, 4 Wasteland, 2 Swamp  [overlap with pro 89%, blind 22%]
+
+### Esper Cephalid Breakfast (legacy, 2nd, 2026-09-26) — archetype match 85%
+lands: pro 20 | formula 18.5 → recommend 18 | archetype avg 20.0 | avg MV 1.78, cheap draw/ramp Ponder, Brainstorm, Loki, God of Mischief, Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar
+tapped: pro 2 | ours 2 | limit 3
+  need color W: 11 (Nomads en-Kor (W)) | pro 13 | ours 13
+  need color U: 11 (Ponder (U)) | pro 15 | ours 14
+  need untapped W: 11 (Nomads en-Kor (W)) | pro 12 | ours 12
+  need untapped U: 11 (Ponder (U)) | pro 13 | ours 12
+  pro lands: 2 Island, 1 Plains, 2 Tundra, 1 Karakas, 1 Marsh Flats, 3 Urza's Saga, 4 Flooded Strand, 3 Polluted Delta, 1 Underground Sea, 1 Undercity Sewers, 1 Meticulous Archive
+  ours (blind):    4 Bleachbone Verge, 4 Floodfarm Verge, 4 Gloomlake Verge, 3 Tundra, 2 Bad River, 1 Karakas
+  ours (archetype): 4 Flooded Strand, 3 Polluted Delta, 3 Tundra, 3 Urza's Saga, 1 Karakas, 1 Marsh Flats, 1 Meticulous Archive, 1 Undercity Sewers, 1 Underground Sea  [overlap with pro 85%, blind 15%]
+  1-of exceptions: Dread Return (2BB): 12 B sources; Orim's Chant (W): 11 W sources; Orim's Chant (W): 11 untapped W sources; Cabal Therapy (B): 11 B sources; Cabal Therapy (B): 11 untapped B sources; Thassa's Oracle (UU): 16 U sources
+
+### Dimir Midrange (legacy, 2nd, 2026-09-20) — archetype match 70%
+lands: pro 19 | formula 18.9 → recommend 19 | archetype avg 18.9 | avg MV 1.68, cheap draw/ramp Ponder, Brainstorm, Flow State, Mishra's Bauble
+tapped: pro 1 | ours 1 | limit 3
+  need color U: 12 (Ponder (U)) | pro 14 | ours 15
+  need color B: 12 (Fatal Push (B)) | pro 14 | ours 15
+  need untapped U: 12 (Ponder (U)) | pro 13 | ours 14
+  need untapped B: 12 (Fatal Push (B)) | pro 13 | ours 14
+  pro lands: 1 Swamp, 1 Island, 4 Wasteland, 1 Marsh Flats, 3 Flooded Strand, 4 Polluted Delta, 4 Underground Sea, 1 Undercity Sewers
+  ours (blind):    4 Bad River, 4 Polluted Delta, 4 Prismatic Vista, 3 Gloomlake Verge, 2 Fabled Passage, 1 Island, 1 Swamp
+  ours (archetype): 4 Polluted Delta, 4 Underground Sea, 4 Wasteland, 2 Flooded Strand, 2 Misty Rainforest, 1 Bloodstained Mire, 1 Scalding Tarn, 1 Undercity Sewers  [overlap with pro 79%, blind 32%]
+  consider: Verdant Catacombs 33%, Marsh Flats 25%
+
+### Grixis Midrange (legacy, 2nd, 2026-09-20) — archetype match 34%
+lands: pro 19 | formula 17.7 → recommend 18 | archetype avg 19.0 | avg MV 1.54, cheap draw/ramp Ponder, Brainstorm, Flow State, Urza's Bauble, Mishra's Bauble
+tapped: pro 1 | ours 0 | limit 3
+  need color U: 11 (Ponder (U)) | pro 14 | ours 15
+  need color B: 11 (Moonshadow (B)) | pro 14 | ours 17
+  need color R: 11 (Lightning Bolt (R)) | pro 13 | ours 15
+  need untapped U: 11 (Ponder (U)) | pro 13 | ours 11
+  need untapped B: 11 (Moonshadow (B)) | pro 13 | ours 13
+  need untapped R: 11 (Lightning Bolt (R)) | pro 13 | ours 11
+  pro lands: 2 Badlands, 3 Wasteland, 3 Scalding Tarn, 3 Polluted Delta, 2 Underground Sea, 2 Volcanic Island, 1 Undercity Sewers, 3 Bloodstained Mire
+  ours (blind):    4 Bad River, 4 Polluted Delta, 4 Scalding Tarn, 2 Bloodstained Mire, 2 Gloomlake Verge, 1 Badlands, 1 Island
+  ours (archetype): 4 Bad River, 4 Polluted Delta, 4 Scalding Tarn, 2 Bloodstained Mire, 2 Gloomlake Verge, 1 Badlands, 1 Island  [overlap with pro 47%, blind 47%]
+  1-of exceptions: Snuff Out (3B): 8 B sources
+
+### Temur Tempo (legacy, 3rd, 2026-10-15) — archetype match 100%
+lands: pro 19 | formula 19.7 → recommend 20 | archetype avg 19.0 | avg MV 1.95, cheap draw/ramp Ponder, Brainstorm, Flow State, Mishra's Bauble
+tapped: pro 1 | ours 1 | limit 3
+  need color U: 12 (Ponder (U)) | pro 15 | ours 16
+  need color R: 12 (Lightning Bolt (R)) | pro 13 | ours 15
+  need color G: 11 (Questing Druid (1G)) | pro 9 | ours 11
+  need untapped U: 12 (Ponder (U)) | pro 14 | ours 15
+  need untapped R: 12 (Lightning Bolt (R)) | pro 12 | ours 14
+  pro lands: 1 Island, 4 Wasteland, 2 Scalding Tarn, 2 Flooded Strand, 2 Polluted Delta, 1 Tropical Island, 4 Volcanic Island, 2 Misty Rainforest, 1 Thundering Falls
+  ours (blind):    4 Misty Rainforest, 4 Mountain Valley, 4 Scalding Tarn, 4 Wooded Foothills, 2 Prismatic Vista, 1 Taiga, 1 Tropical Island
+  ours (archetype): 4 Flooded Strand, 4 Volcanic Island, 4 Wasteland, 2 Misty Rainforest, 2 Polluted Delta, 2 Scalding Tarn, 1 Thundering Falls, 1 Tropical Island  [overlap with pro 95%, blind 26%]
+  1-of exceptions: Unholy Heat (R): 12 R sources; Unholy Heat (R): 12 untapped R sources; Brazen Borrower (1UU): 15 U sources
+
+### Dimir Ninjas (legacy, 3rd, 2026-10-01) — archetype match 56%
+lands: pro 19 | formula 20.8 → recommend 21 | archetype avg 17.6 | avg MV 2.41, cheap draw/ramp Brainstorm, Orcish Bowmasters, Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar
+tapped: pro 1 | ours 3 | limit 3
+  need color U: 12 (Daze (1U)) | pro 15 | ours 16
+  need color B: 12 (Orcish Bowmasters (1B)) | pro 14 | ours 20
+  need untapped U: 12 (Brainstorm (U)) | pro 14 | ours 13
+  need untapped B: 12 (Changeling Outcast (B)) | pro 13 | ours 17
+  need either U/B: 17 (Yuriko, the Tiger's Shadow (1UB)) | pro 16 | ours 21
+  pro lands: 1 Swamp, 1 Island, 3 Wasteland, 1 Marsh Flats, 1 Flooded Strand, 4 Polluted Delta, 4 Underground Sea, 1 Misty Rainforest, 1 Undercity Sewers, 1 Bloodstained Mire, 1 Otawara, Soaring City
+  ours (blind):    4 Gloomlake Verge, 3 Bad River, 2 Clearwater Pathway // Murkwater Pathway, 1 Otawara, Soaring City, 6 Swamp, 5 Island
+  ours (archetype): 4 Polluted Delta, 4 Prismatic Vista, 4 Underground Sea, 3 Undercity Sewers, 5 Swamp, 1 Island  [overlap with pro 58%, blind 16%]
+  consider: Flooded Strand 43%, Marsh Flats 43%, Bloodstained Mire 43%, Misty Rainforest 29%
+  1-of exceptions: Snuff Out (3B): 9 B sources; Lethal Scheme (2BB): 14 B sources; Flare of Malice (2BB): 14 B sources; Force of Despair (1BB): 16 B sources
+
+### Mono-Black Stompy (legacy, 3rd, 2026-09-30) — archetype match 77%
+lands: pro 15 (+1.6 MDFC) | formula 20.5 → recommend 19 | archetype avg 15.0 | avg MV 2.27, cheap draw/ramp Chrome Mox, Dark Ritual, Orcish Bowmasters
+tapped: pro 0 | ours 0 | limit 4
+  need color B: 14 (Fell the Profane (2BB)) | pro 10.2 | ours 14.2
+  need untapped B: 12 (Dark Ritual (B)) | pro 10.2 | ours 14.2
+  pro lands: 7 Swamp, 4 Ancient Tomb, 4 City of Traitors
+  ours (blind):    19 Swamp
+  ours (archetype): 4 Ancient Tomb, 4 City of Traitors, 11 Swamp  [overlap with pro 100%, blind 47%]
+  consider: Cavern of Souls 25%
+
+### Azorius (legacy, 3rd, 2026-09-28) — archetype match 48%
+lands: pro 23 | formula 21.9 → recommend 22 | archetype avg 19.4 | avg MV 1.98, cheap draw/ramp Ponder, Brainstorm, Aether Spellbomb
+tapped: pro 2 | ours 1 | limit 3
+  need color W: 13 (Erode (W)) | pro 13 | ours 14
+  need color U: 17 (Harbinger of the Seas (1UU)) | pro 12 | ours 13
+  need untapped W: 13 (Erode (W)) | pro 12 | ours 13
+  need untapped U: 13 (Ponder (U)) | pro 10 | ours 12
+  pro lands: 1 Island, 2 Plains, 2 Tundra, 1 Karakas, 4 Wasteland, 1 Hedge Maze, 4 Urza's Saga, 3 Flooded Strand, 4 Misty Rainforest, 1 Meticulous Archive
+  ours (blind):    4 Floodfarm Verge, 4 Hengegate Pathway // Mistgate Pathway, 3 Flood Plain, 3 Tundra, 1 Karakas, 6 Island, 1 Plains
+  ours (archetype): 4 Flooded Strand, 4 Urza's Saga, 4 Wasteland, 3 Polluted Delta, 3 Tundra, 2 Misty Rainforest, 1 Karakas, 1 Meticulous Archive  [overlap with pro 74%, blind 22%]
+  consider: Underground Sea 36%, Scalding Tarn 36%, Volcanic Island 36%, Marsh Flats 21%
