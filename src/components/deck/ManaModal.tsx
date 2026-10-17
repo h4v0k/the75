@@ -74,7 +74,7 @@ export function ManaModal({ lines, format, onClose }: { lines: Line[]; format: F
 
   return (
     <Modal title="Mana base" onClose={onClose} wide="xl">
-      <div className="mana">
+      <div className="mana-panel">
         {err && <p className="form-error">{err}</p>}
         {!err && !report && <Spinner label={arch === null && texts ? 'Comparing with winning lists…' : 'Reading the deck…'} />}
         {report && !nonland && <p className="muted">Add some spells first: the mana base is built around what you cast.</p>}

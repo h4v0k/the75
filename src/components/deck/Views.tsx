@@ -28,7 +28,7 @@ function Spicy({ p, l }: { p: ViewProps; l: Line }) {
   const n = l.card?.n || l.n;
   if (!p.spicy?.has(n)) return null;
   const incl = p.spicy.get(n)!;
-  return <span className="spicy" title={`Spicy: in ${incl ? `${Math.round(incl * 100)}%` : 'none'} of recent ${p.spicyArch || 'archetype'} lists`} aria-label="Spicy pick">🌶</span>;
+  return <span className="spicy" title={`Spicy: in ${incl ? `${Math.round(incl * 100)}%` : 'none'} of recent ${p.spicyArch || 'archetype'} lists`} aria-label="Spicy pick">Spicy</span>;
 }
 
 function Problem({ l, format }: { l: Line; format: Format }) {

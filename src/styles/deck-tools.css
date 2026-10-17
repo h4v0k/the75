@@ -1,5 +1,5 @@
 /* Sideboard guide, match log, proxies, spicy picks, draw odds options. */
-.spicy { font-size: 13px; line-height: 1; cursor: help; }
+.spicy { display: inline-block; font-family: var(--mono); font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; line-height: 1; padding: 2px 5px 2px 6px; color: var(--accent); border: 1.5px solid var(--accent); border-radius: 3px; background: var(--accent-soft); transform: rotate(-4deg); cursor: help; white-space: nowrap; flex: none; }
 .spicy-legend { margin: 4px 0 8px; }
 .odds-opts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
 

@@ -370,7 +370,7 @@ export function DeckPage({ id }: { id: string }) {
               {illegal.length > 0 && (
                 <div className="notice bad" role="status"><Icon name="warn" size={16} /> {illegal.length === 1 ? `${illegal[0]} isn’t` : `${illegal.slice(0, 4).join(', ')}${illegal.length > 4 ? ` and ${illegal.length - 4} more` : ''} aren’t`} legal in {FORMAT_LABEL[row.format]} anymore (banned or rotated out).</div>
               )}
-              {spicyNames.size > 0 && <p className="muted small spicy-legend">🌶 Spicy: {spicyNames.size} card{spicyNames.size === 1 ? '' : 's'} few recent {arch?.name} lists play. <Link to="/settings">Turn off</Link></p>}
+              {spicyNames.size > 0 && <p className="muted small spicy-legend"><span className="spicy">Spicy</span> {spicyNames.size === 1 ? 'marks a card' : `marks ${spicyNames.size} cards`} few recent {arch?.name} lists play. <Link to="/settings">Turn off</Link></p>}
               <div className="deck-toolbar">
                 <Segmented label="Board" value={board} onChange={setBoard} options={[
                   { value: 'main', label: <>Main <b>{counts.main}</b></> },
