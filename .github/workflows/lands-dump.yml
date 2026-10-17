@@ -1,0 +1,22 @@
+# Manual: dump every land from Scryfall to the mana-data branch (input for the mana optimizer's land rules).
+name: Lands dump
+on:
+  workflow_dispatch:
+  push:
+    branches: [mana-probe]
+permissions:
+  contents: write
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --max-old-space-size=6000 scripts/lands-dump.mjs
+      - name: Commit to mana-data
+        run: |
+          git config user.name "the75 bot"; git config user.email "bot@the75.gg"
+          git checkout --orphan mana-data
+          git rm -rq --cached . ; cp probe-out/lands.json lands.json
+          git add lands.json && git commit -qm "lands dump $(date -u +%F)" && git push -f origin mana-data
