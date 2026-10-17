@@ -1,2 +1,718 @@
-GET /api/decks -> 404
-public decks: 0; testing 
+signup 200
+decks created: modern Izzet Prowess, modern Abzan Devoted Druid Combo, modern Rakdos Aggro, pioneer null, pioneer null, standard null, standard null, legacy Sultai Doomsday, pauper Golgari Spy Combo
+
+### modern — Izzet Prowess
+Mana base
+18
+lands
+
+You have 18: that's right.
+
+Winning Izzet Prowess lists run 17.9 lands, moved -0.2 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 18.1.
+
+Fetch lands
+Shock lands
+Compared with Izzet Prowess (80% match, 584 lists)
+Color sources
+TARGET	NEED	YOU	PLAN
+
+Blue
+for Expressive Iteration (UR)
+	12	14	14
+
+Red
+for Expressive Iteration (UR)
+	12	18	18
+
+untapped on turn 1
+for Monastery Swiftspear (R)
+	11	17	17
+
+Blue or Red combined
+for Expressive Iteration (UR)
+	17	18	18
+
+Tapped lands: you 1, plan 1, comfortable limit about 3 for this curve.
+
+Recommended lands
+Copy list
+3
+Bloodstained Mire
+in 94% of Izzet Prowess lists · finds Mountain
+3
+Scalding Tarn
+in 94% of Izzet Prowess lists · finds Island or Mountain
+3
+Steam Vents
+in 100% of Izzet Prowess lists · untapped for 2 life
+2
+Arid Mesa
+1 → 2
+in 86% of Izzet Prowess lists · finds Mountain
+2
+Fiery Islet
+in 96% of Izzet Prowess lists · untapped, 1 damage for colored mana · {1}, {T}, Sacrifice this land: Draw a card.
+2
+Wooded Foothills
+in 76% of Izzet Prowess lists · finds Mountain
+1
+Thundering Falls
+in 98% of Izzet Prowess lists · enters tapped · When this land enters, surveil 1.
+2
+Mountain
+3 → 2
+in 99% of Izzet Prowess lists · basic
+
+Cut: 1 Mountain
+
+Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight.
+
+Phyrexian mana can be paid with life, so those pips don't set a color target.
+
+Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+
+How this is worked out
+
+This is a recommendation only. Your deck isn't changed.
+
+### modern — Abzan Devoted Druid Combo
+Mana base
+21
+lands
+
+You have 21: that's right.
+
+Winning Devoted Combo lists run 20.6 lands, moved +0.2 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 21.2.
+
+Fetch lands
+Shock lands
+Compared with Devoted Combo (81% match, 292 lists)
+Color sources
+TARGET	NEED	YOU	PLAN
+
+Black
+for Tyvar, Jubilant Brawler (1BG)
+	11	13	13
+
+Green
+for Nature's Rhythm (XGG)
+	14	23	24
+
+untapped on turn 1
+for Birds of Paradise (G)
+	12	19	20
+
+Black or Green combined
+for Tyvar, Jubilant Brawler (1BG)
+	17	20	21
+
+One-ofs that would ask for more, not built around: Thoughtseize (B): 12 B sources; Fiend Artisan (B/GB/G): 18 B/G sources; Vizier of Remedies (1W): 12 W sources; Tyvar, the Pummeler (1GG): 16 G sources.
+
+Tapped lands: you 1, plan 1, comfortable limit about 4 for this curve.
+
+Recommended lands
+Copy list
+3
+Verdant Catacombs
+in 96% of Devoted Combo lists · finds Swamp or Forest
+3
+Windswept Heath
+2 → 3
+in 98% of Devoted Combo lists · finds Plains or Forest
+2
+Boseiju, Who Endures
+in 99% of Devoted Combo lists · Channel — {1}{G}, Discard this card: Destroy target artifact, encha…
+2
+Dryad Arbor
+in 100% of Devoted Combo lists
+2
+Misty Rainforest
+1 → 2
+in 82% of Devoted Combo lists · finds Forest
+2
+Overgrown Tomb
+in 99% of Devoted Combo lists · untapped for 2 life
+2
+Wooded Foothills
+in 87% of Devoted Combo lists · finds Forest
+1
+Horizon Canopy
+in 53% of Devoted Combo lists · untapped, 1 damage for colored mana · {1}, {T}, Sacrifice this land: Draw a card.
+1
+Nurturing Peatland
+in 86% of Devoted Combo lists · untapped, 1 damage for colored mana · {1}, {T}, Sacrifice this land: Draw a card.
+1
+Temple Garden
+in 100% of Devoted Combo lists · untapped for 2 life
+1
+Underground Mortuary
+in 97% of Devoted Combo lists · enters tapped · When this land enters, surveil 1.
+1
+Forest
+2 → 1
+in 100% of Devoted Combo lists · basic
+
+Cut: 1 Forest, 1 Gemstone Caverns
+
+Also seen in Devoted Combo lists
+Gemstone Caverns in 49% of lists · If this card is in your opening hand and you're not the starting player, you …
+
+Mana creatures (Birds of Paradise, Delighted Halfling) count as half a source for spells costing 2 or more.
+
+Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+
+How this is worked out
+
+This is a recommendation only. Your deck isn't changed.
+
+### modern — Rakdos Aggro
+Mana base
+17
+lands
+
+You have 18: cut 1.
+
+Winning Rakdos Moonshadow lists run 17.0 lands, moved +0.3 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 21.
+
+Fetch lands
+Shock lands
+Compared with Rakdos Moonshadow (73% match, 115 lists)
+Color sources
+TARGET	NEED	YOU	PLAN
+
+Black
+for Flare of Malice (BB)
+	16	17	17
+
+Red
+for Lightning Bolt (R)
+	11	16	15
+
+untapped on turn 1
+for Moonshadow (B)
+	11	15	15
+
+Tapped lands: you 2, plan 2, comfortable limit about 3 for this curve.
+
+Recommended lands
+Copy list
+4
+Bloodstained Mire
+in 100% of Rakdos Moonshadow lists · finds Swamp or Mountain
+3
+Blood Crypt
+in 100% of Rakdos Moonshadow lists · untapped for 2 life
+2
+Marsh Flats
+4 → 2
+in 86% of Rakdos Moonshadow lists · finds Swamp
+2
+Polluted Delta
+new
+in 38% of Rakdos Moonshadow lists · finds Swamp
+2
+Raucous Theater
+in 100% of Rakdos Moonshadow lists · enters tapped · When this land enters, surveil 1.
+2
+Verdant Catacombs
+1 → 2
+in 72% of Rakdos Moonshadow lists · finds Swamp
+1
+Arid Mesa
+in 67% of Rakdos Moonshadow lists · finds Mountain
+1
+Swamp
+2 → 1
+in 99% of Rakdos Moonshadow lists · basic
+
+Cut: 1 Swamp, 1 Mountain, 2 Marsh Flats
+
+Also seen in Rakdos Moonshadow lists
+Polluted Delta in 38% of lists · Fetch land
+Wooded Foothills in 23% of lists · Fetch land
+
+Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight.
+
+Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+
+How this is worked out
+
+This is a recommendation only. Your deck isn't changed.
+
+### pioneer — null
+Mana base
+22
+lands
+
+You have 22: that's right.
+
+Winning Jund Sacrifice lists run 21.8 lands, moved -0.3 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 17.1.
+
+Fetch lands
+Shock lands
+Compared with Jund Sacrifice (92% match, 4 lists)
+Color sources
+TARGET	NEED	YOU	PLAN
+
+Black
+for Thoughtseize (B)
+	13	20	18
+
+Red
+for Biotech Specialist (RG)
+	13	12	13
+
+Green
+for Biotech Specialist (RG)
+	13	14	13
+
+untapped on turn 1
+for Shambling Ghast (B)
+	13	20	18
+
+Black or Red combined
+for Mayhem Devil (1BR)
+	18	22	22
+
+Red or Green combined
+for Biotech Specialist (RG)
+	20	20	21
+
+Tapped lands: you 0, plan 0, comfortable limit about 3 for this curve.
+
+Recommended lands
+Copy list
+4
+Blackcleave Cliffs
+in 100% of Jund Sacrifice lists · untapped on turns 1–3
+4
+Blazemire Verge
+2 → 4
+in 100% of Jund Sacrifice lists · untapped dual · {T}: Add {R}. Activate only if you control a Swamp or a Mountain.
+4
+Blooming Marsh
+in 100% of Jund Sacrifice lists · untapped on turns 1–3
+4
+Overgrown Tomb
+in 100% of Jund Sacrifice lists · untapped for 2 life
+4
+Stomping Ground
+2 → 4
+in 100% of Jund Sacrifice lists · untapped for 2 life
+1
+Starting Town
+4 → 1
+in 25% of Jund Sacrifice lists · untapped on turns 1–3 · {T}, Pay 1 life: Add one mana of any color.
+1
+Swamp
+2 → 1
+in 100% of Jund Sacrifice lists · basic
+
+Cut: 1 Swamp, 3 Starting Town
+
+Also seen in Jund Sacrifice lists
+Starting Town in 25% of lists · {T}, Pay 1 life: Add one mana of any color.
+
+Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+
+How this is worked out
+
+This is a recommendation only. Your deck isn't changed.
+
+### pioneer — null
+Mana base
+22
+lands
+
+You have 22: that's right.
+
+Winning Jund Sacrifice lists run 21.8 lands, moved +0.1 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 18.
+
+Fetch lands
+Shock lands
+Compared with Jund Sacrifice (98% match, 4 lists)
+Color sources
+TARGET	NEED	YOU	PLAN
+
+Black
+for Shambling Ghast (B)
+	13	18	18
+
+Red
+for Biotech Specialist (RG)
+	13	12	13
+
+Green
+for Biotech Specialist (RG)
+	13	12	13
+
+untapped on turn 1
+for Shambling Ghast (B)
+	13	18	18
+
+Black or Red combined
+for Mayhem Devil (1BR)
+	18	22	22
+
+Black or Green combined
+for Ygra, Eater of All (3BG)
+	14	22	22
+
+Red or Green combined
+for Biotech Specialist (RG)
+	20	20	21
+
+One-ofs that would ask for more, not built around: Thoughtseize (B): 13 B sources.
+
+Tapped lands: you 0, plan 0, comfortable limit about 3 for this curve.
+
+Recommended lands
+Copy list
+4
+Blackcleave Cliffs
+in 100% of Jund Sacrifice lists · untapped on turns 1–3
+4
+Blazemire Verge
+in 100% of Jund Sacrifice lists · untapped dual · {T}: Add {R}. Activate only if you control a Swamp or a Mountain.
+4
+Blooming Marsh
+in 100% of Jund Sacrifice lists · untapped on turns 1–3
+4
+Overgrown Tomb
+in 100% of Jund Sacrifice lists · untapped for 2 life
+4
+Stomping Ground
+in 100% of Jund Sacrifice lists · untapped for 2 life
+1
+Starting Town
+new
+in 25% of Jund Sacrifice lists · untapped on turns 1–3 · {T}, Pay 1 life: Add one mana of any color.
+1
+Swamp
+2 → 1
+in 100% of Jund Sacrifice lists · basic
+
+Cut: 1 Swamp
+
+Also seen in Jund Sacrifice lists
+Starting Town in 25% of lists · {T}, Pay 1 life: Add one mana of any color.
+
+Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+
+How this is worked out
+
+This is a recommendation only. Your deck isn't changed.
+
+### standard — null
+Mana base
+25
+lands
+
+You have 26: cut 1.
+
+Winning Jeskai Control lists run 25.4 lands, moved -0.2 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 25.2.
+
+Fetch lands
+Shock lands
+Compared with Jeskai Control (51% match, 113 lists)
+Color sources
+TARGET	NEED	YOU	PLAN
+
+White
+for Day of Judgment (2WW)
+	16	11	12
+
+Blue
+for No More Lies (WU)
+	14	11	11
+
+Black
+for Inevitable Defeat (1RWB)
+	11	7	8
+
+Red
+for Flashback (R)
+	14	11	13
+
+White or Blue combined
+for No More Lies (WU)
+	22	19	18
+
+Blue or Red or White combined
+for Jeskai Revelation (4URW)
+	17	22	21
+
+Red or White combined
+for Lightning Helix (RW)
+	22	18	20
+
+Red or White or Black combined
+for Inevitable Defeat (1RWB)
+	22	20	20
+
+One-ofs that would ask for more, not built around: North Wind Avatar (2UUR): 16 U sources; North Wind Avatar (2UUR): 20 U/R sources.
+
+Tapped lands: you 2.5, plan 2, comfortable limit about 4 for this curve.
+
+Recommended lands
+Copy list
+4
+Great Hall of the Biblioplex
+in 89% of Jeskai Control lists · {T}, Pay 1 life: Add one mana of any color. Spend this mana only to…
+3
+Bleachbone Verge
+new
+in 37% of Jeskai Control lists · untapped dual · {T}: Add {W}. Activate only if you control a Plains or a Swamp.
+2
+Blood Crypt
+1 → 2
+in 60% of Jeskai Control lists · untapped for 2 life
+2
+Hallowed Fountain
+in 59% of Jeskai Control lists · untapped for 2 life
+2
+Riverpyre Verge
+new
+in 52% of Jeskai Control lists · untapped dual · {T}: Add {U}. Activate only if you control an Island or a Mountain.
+2
+Sacred Foundry
+in 93% of Jeskai Control lists · untapped for 2 life
+2
+Starting Town
+new
+in 44% of Jeskai Control lists · untapped on turns 1–3 · {T}, Pay 1 life: Add one mana of any color.
+2
+Steam Vents
+3 → 2
+in 96% of Jeskai Control lists · untapped for 2 life
+1
+Cori Mountain Monastery
+in 54% of Jeskai Control lists · untapped with Plains or Island · {3}{R}, {T}: Exile the top card of your library. Until the end of y…
+1
+Floodfarm Verge
+new
+untapped dual · {T}: Add {U}. Activate only if you control a Plains or an Island.
+1
+Mistrise Village
+in 74% of Jeskai Control lists · untapped with Mountain or Forest · {U}, {T}: The next spell you cast this turn can't be countered.
+1
+Shattered Sanctum
+in 80% of Jeskai Control lists · untapped from turn 3
+1
+Stormcarved Coast
+in 55% of Jeskai Control lists · untapped from turn 3
+1
+Sundown Pass
+in 71% of Jeskai Control lists · untapped from turn 3
+
+Cut: 1 Island, 1 Plains, 1 Steam Vents, 1 Deserted Beach, 2 Godless Shrine, 1 Blazemire Verge, 2 Gloomlake Verge, 1 Sunbillow Verge
+
+Also seen in Jeskai Control lists
+Godless Shrine in 45% of lists · Shock land
+Starting Town in 44% of lists · {T}, Pay 1 life: Add one mana of any color.
+Sunbillow Verge in 42% of lists · {T}: Add {R}. Activate only if you control a Mountain or a Plains.
+Gloomlake Verge in 40% of lists · {T}: Add {B}. Activate only if you control an Island or a Swamp.
+Bleachbone Verge in 37% of lists · {T}: Add {W}. Activate only if you control a Plains or a Swamp.
+Blazemire Verge in 37% of lists · {T}: Add {R}. Activate only if you control a Swamp or a Mountain.
+Deserted Beach in 32% of lists · Slow land
+Undercity Sewers in 31% of lists · When this land enters, surveil 1.
+Watery Grave in 29% of lists · Shock land
+Meticulous Archive in 22% of lists · When this land enters, surveil 1.
+
+Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+
+How this is worked out
+
+This is a recommend
+
+### standard — null
+Mana base
+21
+lands
+
+You have 20: add 1.
+
+Winning Izzet Spellementals lists run 20.1 lands, moved +0.5 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 21.4.
+
+Fetch lands
+Shock lands
+Compared with Izzet Spellementals (81% match, 251 lists)
+Color sources
+TARGET	NEED	YOU	PLAN
+
+Blue
+for Get Out (UU)
+	18	20	21
+
+Red
+for Prismari Charm (UR)
+	13	13	13
+
+Blue or Red combined
+for Prismari Charm (UR)
+	19	20	21
+
+Tapped lands: you 0, plan 0.5, comfortable limit about 3 for this curve.
+
+Recommended lands
+Copy list
+4
+Riverpyre Verge
+in 99% of Izzet Spellementals lists · untapped dual · {T}: Add {U}. Activate only if you control an Island or a Mountain.
+4
+Spirebluff Canal
+in 99% of Izzet Spellementals lists · untapped on turns 1–3
+4
+Steam Vents
+in 99% of Izzet Spellementals lists · untapped for 2 life
+1
+Stormcarved Coast
+new
+in 80% of Izzet Spellementals lists · untapped from turn 3
+8
+Island
+7 → 8
+in 100% of Izzet Spellementals lists · basic
+
+Cut: 1 Multiversal Passage
+
+How this is worked out
+
+This is a recommendation only. Your deck isn't changed.
+
+### legacy — Sultai Doomsday
+Mana base
+17
+lands
+
+You have 16: add 1.
+
+Winning Doomsday lists run 16.8 lands, moved +0.2 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 16.9.
+
+Fetch lands
+Shock lands
+Compared with Doomsday (72% match, 115 lists)
+Color sources
+TARGET	NEED	YOU	PLAN
+
+Blue
+for Force of Will (1UU)
+	13	14	14
+
+Black
+for Doomsday (BBB)
+	17	14	16
+
+Green
+for Edge of Autumn (1G)
+	10	0	9
+
+One-ofs that would ask for more, not built around: Thassa's Oracle (UU): 16 U sources; Jace, Wielder of Mysteries (1UUU): 15 U sources.
+
+Tapped lands: you 1, plan 2.6, comfortable limit about 3 for this curve.
+
+Recommended lands
+Copy list
+4
+Polluted Delta
+in 98% of Doomsday lists · finds Island or Swamp
+4
+Underground Sea
+in 100% of Doomsday lists · untapped dual
+2
+Flooded Strand
+3 → 2
+in 84% of Doomsday lists · finds Island
+1
+Bayou
+new
+untapped dual
+1
+Cavern of Souls
+in 98% of Doomsday lists · {T}: Add one mana of any color. Spend this mana only to cast a crea…
+1
+Misty Rainforest
+new
+in 85% of Doomsday lists · finds Island or Forest
+1
+Scalding Tarn
+new
+in 76% of Doomsday lists · finds Island
+1
+Undercity Sewers
+in 100% of Doomsday lists · enters tapped · When this land enters, surveil 1.
+1
+Vernal Fen
+new
+Battle land
+1
+Zagoth Triome
+new
+enters tapped · Cycling {3}
+
+Cut: 1 Swamp, 1 Island, 1 Marsh Flats, 1 Flooded Strand
+
+Also seen in Doomsday lists
+Verdant Catacombs in 43% of lists · Fetch land
+Marsh Flats in 27% of lists · Fetch land
+Wasteland in 25% of lists · {T}, Sacrifice this land: Destroy target nonbasic land.
+
+Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight.
+
+Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+
+How this is worked out
+
+This is a recommendation only. Your deck isn't changed.
+
+### pauper — Golgari Spy Combo
+Mana base
+4
+lands
+
+You have 4: that's right.
+
+Winning Spy Combo lists run 4.0 lands, moved +0.1 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 20.1.
+
+Fetch lands
+Shock lands
+Compared with Spy Combo (87% match, 193 lists)
+Color sources
+TARGET	NEED	YOU	PLAN
+
+Black
+for Dread Return (2BB)
+	10	1.5	2.5
+
+Green
+for Land Grant (G)
+	9	3	4
+
+untapped on turn 1
+for Roost Seek (G)
+	9	3	2
+
+Tapped lands: you 0, plan 1, comfortable limit about 3 for this curve.
+
+Recommended lands
+Copy list
+2
+Formidable Commons
+new
+Conditional dual
+2
+Forest
+3 → 2
+in 100% of Spy Combo lists · basic
+
+Cut: 1 Swamp, 1 Forest
+
+Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+
+Mana creatures (Elves of Deep Shadow) count as half a source for spells costing 2 or more.
+
+Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+
+How this is worked out
+
+This is a recommendation only. Your deck isn't changed.
