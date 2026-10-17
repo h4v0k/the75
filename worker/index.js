@@ -752,6 +752,37 @@ async function api(req, env, ctx, url) {
     if (mailOn(env)) later(ctx, () => sendConfirmation(env, u.id, u.email));
     return json({ ok: true });
   }
+  // Your data: everything stored about your account, as one JSON file (passwords and keys only as "set"/"not set").
+  if (p === '/api/me/export' && m === 'GET') {
+    const u = need();
+    await limit(env, `export:${u.id}`, 10, 3600);
+    const q = (sql, ...a) => env.DB.prepare(sql).bind(...a).all().then(r => r.results);
+    const [decks, matches, likes, following, followers, comments, passkeys, reports] = await Promise.all([
+      q('SELECT id, name, format, description, primer, sbguide, cards, is_public, archetype, source, cover, created_at, updated_at FROM decks WHERE owner = ? ORDER BY created_at', u.id),
+      q('SELECT m.deck_id, d.name AS deck, m.played_on, m.event, m.opponent, m.start, m.gw, m.gl, m.gd, m.result, m.notes, m.created_at FROM matches m JOIN decks d ON d.id = m.deck_id WHERE m.user_id = ? ORDER BY m.created_at', u.id),
+      q('SELECT l.deck_id, d.name AS deck FROM likes l LEFT JOIN decks d ON d.id = l.deck_id WHERE l.user_id = ?', u.id),
+      q('SELECT x.username, f.created_at FROM follows f JOIN users x ON x.id = f.followee WHERE f.follower = ?', u.id),
+      q('SELECT COUNT(*) AS n FROM follows WHERE followee = ?', u.id),
+      q('SELECT c.deck_id, c.body, c.created_at FROM comments c WHERE c.user_id = ? ORDER BY c.created_at', u.id),
+      q('SELECT name, created_at, last_used_at FROM passkeys WHERE user_id = ?', u.id),
+      q('SELECT message, email, page, created_at FROM reports WHERE user_id = ? ORDER BY created_at', u.id),
+    ]);
+    const body = {
+      exported_at: now(),
+      account: { id: u.id, email: u.email, email_verified: !!u.email_verified, username: u.username, bio: u.bio, avatar_card: u.avatar, created_at: u.created_at,
+        password: u.pw_hash ? 'set (stored only as a salted hash)' : 'not set', google_sign_in: u.google_sub ? 'linked' : 'not linked',
+        registration_sheet: { first_name: u.reg_first, last_name: u.reg_last, wizards_account: u.reg_wizards }, settings: { hide_spicy: !!u.hide_spicy } },
+      decks: decks.map(d => ({ ...d, is_public: !!d.is_public, cards: JSON.parse(d.cards || '[]'), sbguide: d.sbguide ? JSON.parse(d.sbguide) : null })),
+      match_log: matches, likes, following, followers: followers[0]?.n || 0, comments, passkeys, reports_sent: reports,
+    };
+    return new Response(JSON.stringify(body, null, 2), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="the75-data-${(u.username || 'account').replace(/[^A-Za-z0-9_-]/g, '')}.json"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+  }
+  // Sign out everywhere: ends every session for this account, this one included.
+  if (p === '/api/me/sessions' && m === 'DELETE') {
+    const u = need();
+    await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id).run();
+    return json({ ok: true }, 200, { 'Set-Cookie': cookie(COOKIE, '', 0) });
+  }
   if (p === '/api/me' && m === 'DELETE') {
     const u = need();
     // Likes and comments on other people's decks go with the account, so their counts come down first.
@@ -762,6 +793,10 @@ async function api(req, env, ctx, url) {
       env.DB.prepare('DELETE FROM webauthn_challenges WHERE user_id = ?').bind(u.id),
       env.DB.prepare('DELETE FROM password_resets WHERE user_id = ?').bind(u.id),
       env.DB.prepare('DELETE FROM email_tokens WHERE user_id = ?').bind(u.id),
+      env.DB.prepare('DELETE FROM matches WHERE user_id = ?').bind(u.id),
+      env.DB.prepare('DELETE FROM follows WHERE follower = ? OR followee = ?').bind(u.id, u.id),
+      env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id),
+      env.DB.prepare('UPDATE reports SET user_id = NULL WHERE user_id = ?').bind(u.id),
       env.DB.prepare('DELETE FROM users WHERE id = ?').bind(u.id),
     ]);
     return json({ ok: true }, 200, { 'Set-Cookie': cookie(COOKIE, '', 0) });
@@ -911,10 +946,12 @@ async function api(req, env, ctx, url) {
       const deck = await env.DB.prepare('SELECT owner, is_public FROM decks WHERE id = ?').bind(id).first();
       if (!deck || (!deck.is_public && deck.owner !== user?.id)) fail(404, 'Deck not found');
       if (m === 'GET') {
+        if (true) return json({ comments: [] }); // comments aren't shown any more (see the privacy policy)
         const rows = await env.DB.prepare('SELECT c.id, c.body, c.created_at, c.user_id, u.username, u.avatar FROM comments c JOIN users u ON u.id = c.user_id WHERE c.deck_id = ? ORDER BY c.created_at LIMIT 500').bind(id).all();
         return json({ comments: rows.results.map(c => ({ id: c.id, body: c.body, created_at: c.created_at, user_id: c.user_id, author: { username: c.username, avatar: c.avatar } })) });
       }
       if (m === 'POST') {
+        fail(410, 'Comments are turned off');
         const u = need(); if (!u.username) fail(400, 'Pick a username first');
         await limit(env, `comment:${u.id}`, 30, 3600);
         const body = str((await readBody(req)).body, 2000, 'Comment').trim();

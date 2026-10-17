@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, navigate } from '../router';
 import { toast, useAuth } from '../state';
-import { Avatar, Empty, Modal } from '../components/ui';
+import { Avatar, Empty, Icon, Modal } from '../components/ui';
 import * as api from '../lib/api';
 import { fmtDate } from '../lib/cards';
 import type { Passkey } from '../lib/types';
@@ -111,9 +111,21 @@ export function SettingsPage() {
 
       <PasskeysPanel />
 
+      <section className="panel">
+        <h2>Your data</h2>
+        <p className="muted small">Everything stored about your account (profile, decks including private ones, match log, likes, follows, passkeys and registration details) as one file. See the <Link to="/privacy">privacy policy</Link> for what we keep and why.</p>
+        <div className="row-gap">
+          <a className="btn" href="/api/me/export" download><Icon name="download" />Download my data</a>
+          <button className="btn" onClick={async () => {
+            if (!confirm('Sign out on every device, including this one?')) return;
+            try { await api.logoutEverywhere(); setUser(null); toast('Signed out everywhere', 'ok'); navigate('/login'); } catch (e: any) { toast(e.message, 'bad'); }
+          }}>Sign out everywhere</button>
+        </div>
+      </section>
+
       <section className="panel danger-zone">
         <h2>Delete account</h2>
-        <p className="muted">This permanently removes your account, your decks and your comments. It can’t be undone.</p>
+        <p className="muted">This permanently removes your account and everything in it: decks, match log, likes, follows, comments and passkeys. It can’t be undone. Download your data first if you want a copy.</p>
         <button className="btn danger" onClick={() => setDel(true)}>Delete my account…</button>
       </section>
 

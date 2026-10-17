@@ -224,6 +224,7 @@ export function LoginPage({ mode }: { mode: 'signin' | 'signup' }) {
           <button className="btn primary block" disabled={busy}>{busy ? 'One moment…' : mode === 'signin' ? 'Sign in' : 'Create account'}</button>
         </form>
 
+        <p className="muted small auth-legal">{mode === 'signup' ? 'By creating an account' : 'By signing in'}, including with Google or a passkey, you agree to the <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy policy</Link>{mode === 'signup' ? ' and confirm you’re at least 13' : ''}.</p>
         <p className="auth-alt">{mode === 'signin' ? <>New here? <Link to={other}>Create an account</Link></> : <>Already have an account? <Link to={other}>Sign in</Link></>}</p>
         {mode === 'signin' && !emailOn && <p className="auth-alt muted small">Forgot your password? Use “Report an issue” at the bottom of the page and we’ll help you get back in.</p>}
       </div>
