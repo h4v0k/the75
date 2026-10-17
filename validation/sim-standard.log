@@ -1,0 +1,4 @@
+## standard: 81 cards in 8 decks | Karsten verdict agrees with the new odds 79.0% | Karsten pass but new fail 13, Karsten fail but new pass 4 | answered exactly 97, sampled 65 | avg 1.22s per question | mana creatures add 8.9 pts on curve (8 cards), cast a turn early 9.3% (7 cards)
+referee null: exact over 2M states, skipped
+referee deck 1c+0 T1: sampled 57.13±0.35 vs exact 57.49 (z -1.04, 3s)
+referee deck 2c+0 T2: sampled 66.31±0.33 vs exact 67.67 (z -4.06, 24s)
