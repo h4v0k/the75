@@ -58,7 +58,7 @@ for (const [i, d] of created.entries()) {
       await page.goto(`${BASE}/decks/${d.id}`, { waitUntil: 'networkidle', timeout: 60000 });
       const btn = page.getByRole('button', { name: 'Mana', exact: true });
       await btn.scrollIntoViewIfNeeded(); await btn.click({ timeout: 20000 });
-      await page.waitForSelector('.mana-num, .mana .form-error, .mana .muted', { timeout: 120000 });
+      await page.waitForSelector('.mana-num, .mana-panel .form-error, .mana-panel .muted', { timeout: 120000 });
       await page.waitForSelector('.mana-num', { timeout: 120000 }).catch(() => {});
       await page.waitForTimeout(600);
       // Cast odds fill in from a web worker; on the phone run, wait for them (up to 5 minutes) and time it.

@@ -1,7 +1,7 @@
 /* Deck page → Mana base */
-.mana { display: flex; flex-direction: column; gap: 18px; }
-.mana * { min-width: 0; overflow-wrap: anywhere; }
-.mana h3 { font-size: 15px; margin: 0 0 8px; }
+.mana-panel { display: flex; flex-direction: column; gap: 18px; }
+.mana-panel * { min-width: 0; overflow-wrap: anywhere; }
+.mana-panel h3 { font-size: 15px; margin: 0 0 8px; }
 .mana-head { background: var(--panel2); border-radius: var(--radius); padding: 14px 16px; }
 .mana-big { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 18px; font-weight: 700; }
 .mana-num { font-size: 40px; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
@@ -33,5 +33,5 @@
 .mana-how ul { padding-left: 18px; line-height: 1.5; }
 .mana-how li { margin-bottom: 6px; }
 .mana-odds td.num { white-space: nowrap; }
-.mana .segmented { margin-right: 8px; }
+.mana-panel .segmented { margin-right: 8px; }
 .mana-odds-alt { display: block; font-weight: 400; }

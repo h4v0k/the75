@@ -45,7 +45,7 @@
 .mm-share { font-variant-numeric: tabular-nums; color: var(--muted); }
 
 /* mana symbols */
-.mana { display: inline-flex; align-items: center; gap: 1px; flex-wrap: wrap; vertical-align: middle; }
+.mana { display: inline-flex; align-items: center; gap: 1px; flex-wrap: nowrap; white-space: nowrap; vertical-align: middle; }
 .mana .ms { display: inline-block; vertical-align: -2px; flex: none; }
 .mana-text { white-space: pre-wrap; }
 .rules-text p { margin: 0 0 6px; line-height: 1.5; }
