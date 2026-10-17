@@ -45,6 +45,8 @@ export type LandInfo = {
   /** Abilities besides making mana (creature lands, channel, cycling, Cabal Coffers…). */
   utility: string[];
   category: string;
+  /** An artifact land (Seat of the Synod, Darksteel Citadel). */
+  artifact?: boolean;
   /** Spell on the front, land on the back (Sink into Stupor // Soporific Springs). */
   mdfc: boolean;
 };
@@ -163,7 +165,7 @@ export function classifyLand(c: LandSource): LandInfo | null {
   else if (/\{1\}, \{T\}: Add \{[WUBRG]\}\{[WUBRG]\}|\{[WUBRG]\/[WUBRG]\}, \{T\}: Add/i.test(text)) category = 'Filter land';
   else if (!utility.length && nColors === 1) category = 'Mono-color land';
   else if (!utility.length && !nColors && colorless) category = 'Colorless land';
-  return { name: face.name, colors, colorless, anyColor, types, basic, enters, needs, painPerUse, pathway: face.pathway, choose: choose || undefined, restricted: restricted || undefined, fetch, utility, category, mdfc: face.mdfc };
+  return { name: face.name, colors, colorless, anyColor, types, basic, enters, needs, painPerUse, pathway: face.pathway, choose: choose || undefined, restricted: restricted || undefined, artifact: /\bArtifact\b/.test(face.type) || undefined, fetch, utility, category, mdfc: face.mdfc };
 }
 
 /** Odds-ish weight that this land is untapped on turns 1–3, used to rank lands for fast decks. */

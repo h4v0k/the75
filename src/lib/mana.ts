@@ -91,23 +91,51 @@ export function parseCost(cost: string): Pips {
 }
 const mvOf = (cost: string) => [...cost.matchAll(/\{([^}]+)\}/g)].reduce((s, m) => s + (/^\d+$/.test(m[1]) ? +m[1] : m[1] === 'X' ? 0 : /^2\/[WUBRG]$/.test(m[1]) ? 2 : 1), 0);
 
+/** What you usually pay: cost reducers (delve, affinity, "costs {1} less for each…"), madness and free spells are cast
+ *  for less than their printed mana value. Returns the cost string and mana value to plan around. */
+export function effectiveCost(cost: string, mv: number, text: string): { cost: string; mv: number; why?: string } {
+  const madness = text.match(/\bMadness (\{[^—\n(]+\})/);
+  if (madness) return { cost: madness[1].trim(), mv: mvOf(madness[1]), why: 'madness' };
+  const strip = (n: number) => { // drop n generic mana from the cost
+    let left = n;
+    const out = cost.replace(/\{(\d+)\}/, (_, g) => { const v = Math.max(0, +g - left); left = Math.max(0, left - +g); return v ? `{${v}}` : ''; });
+    return { cost: out, mv: Math.max(1, mv - n + left) };
+  };
+  if (/\bDelve\b/.test(text)) return { ...strip(4), why: 'delve' };
+  if (/\bAffinity for\b/i.test(text)) return { ...strip(4), why: 'affinity' };
+  if (/This spell costs \{1\} less to cast for each/i.test(text)) return { ...strip(3), why: 'cost reduction' };
+  if (/\b(Improvise|Convoke)\b/.test(text)) return { ...strip(2), why: 'convoke/improvise' };
+  if (/rather than pay this spell's mana cost/i.test(text)) return { ...strip(2), why: 'alternative cost' };
+  return { cost, mv };
+}
+
 /** The faces you cast: front of MDFCs/adventures, both halves of split cards and spell/spell MDFCs. */
 function castableFaces(card: Card, text?: CardText): { name: string; cost: string; mv: number }[] {
+  return rawFaces(card, text).map(f => { const e = effectiveCost(f.cost, f.mv, f.text); return { name: f.name, cost: e.cost, mv: e.mv }; });
+}
+function rawFaces(card: Card, text?: CardText): { name: string; cost: string; mv: number; text: string }[] {
   const faces = text?.faces;
   if (faces?.length) {
     const spellFaces = faces.filter(f => f.m && !/\bLand\b/.test(f.t));
-    if (card.k === 'split' || (card.k === 'modal_dfc' && spellFaces.length === 2)) return spellFaces.map(f => ({ name: f.n, cost: f.m, mv: mvOf(f.m) }));
-    if (card.k === 'adventure') return spellFaces.map(f => ({ name: f.n, cost: f.m, mv: mvOf(f.m) }));
+    if (card.k === 'split' || (card.k === 'modal_dfc' && spellFaces.length === 2)) return spellFaces.map(f => ({ name: f.n, cost: f.m, mv: mvOf(f.m), text: f.x }));
+    if (card.k === 'adventure') return spellFaces.map(f => ({ name: f.n, cost: f.m, mv: mvOf(f.m), text: f.x }));
     const f0 = faces[0];
-    return f0.m ? [{ name: f0.n, cost: f0.m, mv: mvOf(f0.m) }] : [];
+    return f0.m ? [{ name: f0.n, cost: f0.m, mv: mvOf(f0.m), text: f0.x }] : [];
   }
-  return card.m ? [{ name: card.n, cost: card.m, mv: card.v }] : [];
+  return card.m ? [{ name: card.n, cost: card.m, mv: card.v, text: text?.x || '' }] : [];
 }
 
 /* ---------------- inputs and outputs ---------------- */
 
 export type DeckCard = { name: string; qty: number; card: Card; text?: CardText; rarity?: string };
-export type ArchRef = { id: number; name: string; decks: number; similarity: number; lands: { name: string; incl: number; avg: number }[]; landCount: number };
+export type ArchRef = {
+  id: number; name: string; decks: number; similarity: number;
+  lands: { name: string; incl: number; avg: number }[];
+  /** Average number of lands in the archetype's lists (incl × avg copies, lands only). */
+  landCount: number;
+  /** The archetype's nonland cards with their weight (incl × avg copies), for comparing curves. */
+  spells?: { card: Card; text?: CardText; weight: number; rarity?: string }[];
+};
 export type Options = { fetches: boolean; shocks: boolean };
 
 export type Requirement = {
@@ -127,7 +155,7 @@ export type ManaReport = {
   cheapDraw: string[];
   dorks: string[];
   mdfcs: { name: string; qty: number; land: number; source: number }[];
-  lands: { current: number; mdfcCredit: number; formula: number; recommended: number; archetype?: number };
+  lands: { current: number; mdfcCredit: number; formula: number; recommended: number; archetype?: number; basis: 'formula' | 'archetype'; archAdjust: number };
   requirements: Requirement[];
   exceptions: string[];
   tapped: { current: number; recommended: number; limit: number };
@@ -223,10 +251,21 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
   const nSpells = pureSpells.reduce((s, d) => s + d.qty, 0);
 
   // Faces you cast, with their pips.
-  const faces = spells.flatMap(d => castableFaces(d.card, d.text).map(f => ({ ...f, qty: d.qty, pips: parseCost(f.cost) })));
+  let faces = spells.flatMap(d => castableFaces(d.card, d.text).map(f => ({ ...f, qty: d.qty, pips: parseCost(f.cost), permanent: !/\b(Instant|Sorcery)\b/.test(d.card.t.split('//')[0]) })));
   const colorSet = new Set<Color>();
   for (const f of faces) for (const c of Object.keys(f.pips.color)) if (c !== 'C') colorSet.add(c as Color);
   for (const f of faces) for (const [a, b] of f.pips.hybrid) if (!colorSet.has(a) && !colorSet.has(b)) colorSet.add(a);
+  // A color with no sources in the deck (and none in the archetype's lands, when one matched) isn't being cast for:
+  // Karsten says to ignore costs you never pay (Sneaky Snacker in Red Madness comes back from the graveyard).
+  const landProduces = (c: Color) => lands.some(d => (d.card.pm || '').includes(c) || /\bLand\b/.test(d.card.t) && new RegExp(`\\b${BASIC_TYPE[c]}\\b`).test(d.card.t)) || mdfcs.some(d => (d.card.pm || '').includes(c));
+  const archProduces = (c: Color) => !arch || arch.similarity < 0.35 || arch.lands.some(l => l.incl >= 0.2 && pool.find(p => p.card.n === l.name)?.info.colors.includes(c));
+  const ignored: Color[] = [];
+  if (lands.length) for (const c of [...colorSet]) if (!landProduces(c) && !archProduces(c)) { colorSet.delete(c); ignored.push(c); }
+  if (ignored.length) {
+    const names = [...new Set(faces.filter(f => ignored.some(c => f.pips.color[c])).map(f => f.name))];
+    notes.push(`Your lands make no ${ignored.map(c => BASIC_TYPE[c].replace(/s$/, '')).join(' or ')} mana${arch && arch.similarity >= 0.35 ? ` and neither do ${arch.name} lists` : ''}, so ${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} treated as not cast for ${names.length === 1 ? 'its' : 'their'} mana cost.`);
+    faces = faces.filter(f => !ignored.some(c => f.pips.color[c]));
+  }
   const colors = COLORS.filter(c => colorSet.has(c));
   const deckTypes = new Set(colors.map(c => BASIC_TYPE[c]));
 
@@ -239,8 +278,23 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
   const mdfcInfo = mdfcs.map(d => ({ d, v: mdfcValue(d.rarity) }));
   const mdfcCredit = mdfcInfo.reduce((s, x) => s + x.d.qty * x.v.land, 0);
   const currentLands = lands.reduce((s, d) => s + d.qty, 0);
-  const recommended = Math.max(0, Math.round(formula - mdfcCredit));
+  let recommended = Math.max(0, Math.round(formula - mdfcCredit));
   const archCount = arch && arch.similarity >= 0.35 && arch.landCount ? Math.round(arch.landCount * 10) / 10 : undefined;
+  // Matched archetype: start from what its winning lists run, then move by Karsten's slopes for how this deck's curve,
+  // cheap card draw and MDFCs differ from theirs. Winning lists already account for free spells, cost reduction and
+  // the like that no formula sees.
+  let landBasis: 'formula' | 'archetype' = 'formula';
+  let archAdjust = 0;
+  if (arch && arch.similarity >= 0.5 && arch.landCount && arch.spells?.length) {
+    const w = arch.spells.filter(x => !isMdfcLand(x.card));
+    const wSum = w.reduce((s, x) => s + x.weight, 0) || 1;
+    const aMv = w.reduce((s, x) => s + x.weight * (castableFaces(x.card, x.text)[0]?.mv ?? x.card.v), 0) / wSum;
+    const aCheap = w.filter(x => isCheapDrawOrRamp(x.card, x.text)).reduce((s, x) => s + x.weight, 0);
+    const aMdfc = arch.spells.filter(x => isMdfcLand(x.card)).reduce((s, x) => s + x.weight * mdfcValue(x.rarity).land, 0);
+    archAdjust = Math.max(-2, Math.min(2, (1.90 * (avgMv - aMv) - 0.28 * (cheapN - aCheap)) * (N / 60) - (mdfcCredit - aMdfc)));
+    recommended = Math.max(0, Math.round(arch.landCount + archAdjust));
+    landBasis = 'archetype';
+  }
   const Lmodel = Math.max(14, Math.round(recommended + mdfcCredit));
 
   // Requirements (Karsten): the most demanding spell with 2+ copies sets each one; 1-ofs are listed, not built around.
@@ -269,7 +323,7 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     const gold = realColors.length >= 2 ? 1 : 0;
     for (const [c, k] of merged) {
       bump('color', [c], Math.min(Lmodel, sourcesNeeded(T, k, N, Lmodel) + (c === 'C' ? 0 : gold)), label, f.qty);
-      if (T === 1) bump('untapped', [c], sourcesNeeded(1, 1, N, Lmodel), label, f.qty);
+      if (T === 1 && f.permanent) bump('untapped', [c], sourcesNeeded(1, 1, N, Lmodel), label, f.qty);
     }
     if (gold) { const total = realColors.reduce((s, c) => s + (merged.get(c) || 0), 0); bump('either', realColors, Math.min(Lmodel, sourcesNeeded(T, total, N, Lmodel) + 1), label, f.qty); }
     for (const [a, b] of hybridEither) bump('either', [a, b], sourcesNeeded(T, f.pips.hybrid.length, N, Lmodel), label, f.qty);
@@ -336,10 +390,12 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     domain: /basic land types among lands you control|\bdomain\b/i.test(allText),
     moon: /Nonbasic lands are Mountains/i.test(allText),
     snow: /\{S\}|\bsnow\b/i.test(allText) || spells.some(d => /\bSnow\b/.test(d.card.t)),
+    artifacts: /\bAffinity for artifacts\b|\bmetalcraft\b|for each artifact you control|artifacts you control|\bImprovise\b/i.test(allText),
   };
   if (syn.fetch) notes.push('Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight.');
   if (syn.domain) notes.push('Domain: lands with basic land types (triomes, shocks) get extra weight.');
   if (syn.moon) notes.push('You play Blood Moon effects, so basics get extra weight.');
+  if (syn.artifacts) notes.push('Your deck counts artifacts, so artifact lands get extra weight.');
 
   // Candidate lands.
   const inDeck = new Set(lands.map(d => d.card.n));
@@ -357,6 +413,7 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     if (i.fetch) return (i.fetch.basicOnly ? /^(Prismatic Vista|Fabled Passage)$/.test(n) : i.fetch.types.filter(t => deckTypes.has(t)).length >= 2) && nColors >= 2;
     if (i.anyColor) return nColors >= 3 && ANY_OK.test(n);
     if (i.choose) return colors.includes(i.colors as Color) && nColors >= 2;
+    if (i.artifact && syn.artifacts) return !i.colors || i.colors.split('').every(c => colors.includes(c as Color));
     const cs = i.colors.split('') as Color[];
     return cs.length >= 2 && cs.every(c => colors.includes(c)) && !['Bounce land', 'Tapped dual'].includes(i.category);
   });
@@ -378,6 +435,7 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     if (syn.domain && !i.basic) c -= 0.08 * Math.max(0, i.types.length - 1);
     if (syn.moon && !i.basic) c += 0.25;
     if (syn.snow && i.basic) c += 0.02;
+    if (syn.artifacts && i.artifact) c -= 0.25;
     return c;
   };
   const evaluate = (b: Base) => {
@@ -449,12 +507,12 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
   if (requirements.some(r => r.recommended < r.needed)) notes.push('Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.');
   if (faces.some(f => f.pips.phyrexian)) notes.push('Phyrexian mana can be paid with life, so those pips don\'t set a color target.');
   if (dorks.length) notes.push(`Mana creatures (${dorks.map(x => x.d.name).join(', ')}) count as half a source for spells costing 2 or more.`);
-  if (oneDrops) notes.push('Only lands that can enter untapped count toward casting one-drops on turn one.');
+  if (reqList.some(r => r.kind === 'untapped')) notes.push('Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don\'t set one.');
 
   return {
     deckSize: N, colors, spells: nSpells, avgMv: Math.round(avgMv * 100) / 100, cheapDraw: cheap.map(d => d.name), dorks: dorks.map(x => x.d.name),
     mdfcs: mdfcInfo.map(({ d, v }) => ({ name: d.name, qty: d.qty, land: v.land, source: v.source })),
-    lands: { current: currentLands, mdfcCredit: Math.round(mdfcCredit * 100) / 100, formula: Math.round(formula * 10) / 10, recommended, archetype: archCount },
+    lands: { current: currentLands, mdfcCredit: Math.round(mdfcCredit * 100) / 100, formula: Math.round(formula * 10) / 10, recommended, archetype: archCount, basis: landBasis, archAdjust: Math.round(archAdjust * 10) / 10 },
     requirements, exceptions: [...new Set(exceptions)].slice(0, 6),
     tapped: { current: tappedIn(curBase), recommended: tappedIn(plan), limit: tapLimit },
     picks, changes: { add: addL, remove: remL }, archetype: archOk, consider, notes,

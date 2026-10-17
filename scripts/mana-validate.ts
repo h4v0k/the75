@@ -45,26 +45,27 @@ for (const format of formats) {
       const a = snap[0]?.data;
       if (a?.main) {
         const landStats = a.main.filter((s: any) => isLand(s.card));
-        arch = { id: a.id, name: a.name, decks: a.count60, similarity: archetypeSimilarity(deck, a.main, isLand), lands: landStats.map((s: any) => ({ name: byName.get(s.card.toLowerCase())?.n || s.card, incl: s.incl, avg: s.avg })), landCount: landStats.reduce((s: number, x: any) => s + x.incl * x.avg, 0) };
+        arch = { id: a.id, name: a.name, decks: a.count60, similarity: archetypeSimilarity(deck, a.main, isLand), lands: landStats.map((s: any) => ({ name: byName.get(s.card.toLowerCase())?.n || s.card, incl: s.incl, avg: s.avg })), landCount: landStats.reduce((s: number, x: any) => s + x.incl * x.avg, 0),
+          spells: a.main.filter((s: any) => !isLand(s.card)).map((s: any) => { const c = byName.get(s.card.toLowerCase()); return c && { card: c, text: texts[c.i], weight: s.incl * s.avg, rarity: rarity(c) }; }).filter(Boolean) };
       }
     }
     const blind = analyzeMana(deck, format, pool, { fetches: true, shocks: true });
     const withArch = arch ? analyzeMana(deck, format, pool, { fetches: true, shocks: true }, arch) : blind;
     const proLands = blind.lands.current + blind.lands.mdfcCredit;
-    const ourLands = blind.lands.recommended + blind.lands.mdfcCredit;
+    const ourLands = withArch.lands.recommended + withArch.lands.mdfcCredit;
     const proLandMap = new Map(deck.filter(x => /\bLand\b/.test(x.card.t.split('//')[0])).map(x => [x.name, x.qty]));
     const overlap = (r: typeof blind) => { let o = 0; for (const p of r.picks) o += Math.min(p.qty, proLandMap.get(p.name) || 0); return o / Math.max(1, blind.lands.current); };
     n++; landDiff += ourLands - proLands; absDiff += Math.abs(ourLands - proLands); overlapSum += overlap(withArch);
-    for (const r of blind.requirements) { reqTotal++; if (r.current >= r.needed - 0.01) proMeets++; }
-    for (const r of withArch.requirements) if (r.recommended >= r.needed - 0.01) planMeets++;
+    for (const r of withArch.requirements) { reqTotal++; if (r.current >= r.needed - 0.01) proMeets++; if (r.recommended >= r.needed - 0.01) planMeets++; }
     lines.push(`\n### ${d.deck_name || arch?.name || '?'} (${format}, ${d.finish}${['st', 'nd', 'rd'][d.finish - 1] || 'th'}, ${d.date})${arch ? ` — archetype match ${(arch.similarity * 100).toFixed(0)}%` : ''}`);
-    lines.push(`lands: pro ${blind.lands.current}${blind.lands.mdfcCredit ? ` (+${blind.lands.mdfcCredit} MDFC)` : ''} | formula ${blind.lands.formula} → recommend ${blind.lands.recommended} | archetype avg ${arch ? arch.landCount.toFixed(1) : '-'} | avg MV ${blind.avgMv}, cheap draw/ramp ${blind.cheapDraw.length ? blind.cheapDraw.join(', ') : 'none'}`);
+    lines.push(`lands: pro ${blind.lands.current} | ours(arch) ${withArch.lands.recommended} [${withArch.lands.basis}${withArch.lands.archAdjust ? ' ' + withArch.lands.archAdjust : ''}]${blind.lands.mdfcCredit ? ` (+${blind.lands.mdfcCredit} MDFC)` : ''} | formula ${blind.lands.formula} → recommend ${blind.lands.recommended} | archetype avg ${arch ? arch.landCount.toFixed(1) : '-'} | avg MV ${blind.avgMv}, cheap draw/ramp ${blind.cheapDraw.length ? blind.cheapDraw.join(', ') : 'none'}`);
     lines.push(`tapped: pro ${blind.tapped.current} | ours ${withArch.tapped.recommended} | limit ${blind.tapped.limit}`);
-    for (const r of withArch.requirements) lines.push(`  need ${r.kind} ${r.colors.join('/')}: ${r.needed} (${r.drivenBy}) | pro ${blind.requirements.find(x => x.kind === r.kind && x.colors.join() === r.colors.join())?.current ?? '?'} | ours ${r.recommended}`);
+    for (const r of withArch.requirements) lines.push(`  need ${r.kind} ${r.colors.join('/')}: ${r.needed} (${r.drivenBy}) | pro ${r.current} | ours ${r.recommended}`);
     lines.push(`  pro lands: ${[...proLandMap].map(([k, v]) => `${v} ${k}`).join(', ')}`);
     lines.push(`  ours (blind):    ${blind.picks.map(p => `${p.qty} ${p.name}`).join(', ')}`);
     if (arch) lines.push(`  ours (archetype): ${withArch.picks.map(p => `${p.qty} ${p.name}`).join(', ')}  [overlap with pro ${(overlap(withArch) * 100).toFixed(0)}%, blind ${(overlap(blind) * 100).toFixed(0)}%]`);
     if (withArch.consider.length) lines.push(`  consider: ${withArch.consider.map(c => `${c.name} ${(c.incl * 100).toFixed(0)}%`).join(', ')}`);
+    if (withArch.notes.length) lines.push(`  notes: ${withArch.notes.join(' / ')}`);
     if (withArch.exceptions.length) lines.push(`  1-of exceptions: ${withArch.exceptions.join('; ')}`);
   }
   const head = `## ${format}: ${n} decks | land count: mean(ours-pro) ${(landDiff / n).toFixed(2)}, mean |diff| ${(absDiff / n).toFixed(2)} | land overlap with pro (archetype mode) ${(overlapSum / n * 100).toFixed(0)}% | pro lists meeting Karsten targets ${(proMeets / reqTotal * 100).toFixed(0)}% | our plans meeting targets ${(planMeets / reqTotal * 100).toFixed(0)}%`;
