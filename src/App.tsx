@@ -4,6 +4,7 @@ import { Link, match, navigate, useRoute } from './router';
 import { Avatar, HoverPreview, Icon, Menu, MenuItem, Modal, Slogan, Spinner, Wordmark } from './components/ui';
 import { NewDeckButton } from './components/NewDeck';
 import { GlobalSearch } from './components/GlobalSearch';
+import { CardPreviewHost } from './components/CardPreview';
 import { ReportIssueButton, SupportButton } from './components/ReportIssue';
 import * as api from './lib/api';
 import { Home } from './pages/Home';
@@ -94,6 +95,7 @@ function Shell() {
       <Footer />
       {needsUsername && <UsernameModal />}
       <HoverPreview />
+      <CardPreviewHost />
       <ToTop />
       <Toasts />
     </>

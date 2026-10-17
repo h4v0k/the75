@@ -5,6 +5,7 @@ import { pref, setPref, toast, useAuth, useDb } from '../state';
 import { Empty, ErrorBox, Segmented, Spinner, Tag, copyText, useAsync, useDebounced } from '../components/ui';
 import { ColorPips } from '../components/DeckTile';
 import { DeckView, type ViewMode } from '../components/deck/Views';
+import { openCardPreview } from '../components/CardPreview';
 import { useLines } from '../hooks';
 import * as ms from '../lib/metascout';
 import * as api from '../lib/api';
@@ -13,7 +14,7 @@ import { fromCounts } from '../lib/convert';
 import { ago, fmtDate, linePrice, money, sum } from '../lib/cards';
 import { massEntry } from '../lib/tcgplayer';
 import { exportList } from '../lib/decklist';
-import { FORMAT_LABEL, type Format } from '../lib/types';
+import { FORMAT_LABEL, type Format, type Line } from '../lib/types';
 
 /* ---------------- shared bits ---------------- */
 
@@ -42,10 +43,12 @@ function FormatTabs({ value, onChange }: { value: Format; onChange: (f: Format) 
   );
 }
 
-/** A card name that shows the card image on hover (and on touch-hold where supported). */
+const previewLine = (l: Line) => openCardPreview({ name: l.n, card: l.card, pid: l.p || l.card?.d, hasBack: !!l.print?.b });
+
+/** A card name that shows the card image on hover, and opens it in a popup on tap or click. */
 function CardName({ name, db }: { name: string; db: Db | null }) {
   const c = db ? findCard(db, name) : undefined;
-  return <span className="card-name" data-preview={c?.d || undefined}>{name}</span>;
+  return <button type="button" className="card-name link-btn" data-preview={c?.d || undefined} onClick={() => openCardPreview({ name, card: c })}>{name}</button>;
 }
 
 function TableWrap({ children }: { children: ReactNode }) {
@@ -703,12 +706,12 @@ export function TournamentList({ id, header }: { id: string; header?: (d: { deck
           <div className="list-boards">
             <section>
               <h3 className="side-head">Main deck <span className="count">{mainCount}</span></h3>
-              {mainLines.length ? <DeckView mode={mode} lines={mainLines} format={deck.format} group="type" sort="mv" /> : <p className="muted">No main deck cards.</p>}
+              {mainLines.length ? <DeckView mode={mode} lines={mainLines} format={deck.format} group="type" sort="mv" onOpen={previewLine} /> : <p className="muted">No main deck cards.</p>}
             </section>
             {sideLines.length > 0 && (
               <section>
                 <h3 className="side-head">Sideboard <span className="count">{sideCount}</span></h3>
-                <DeckView mode={mode} lines={sideLines} format={deck.format} group="none" sort="mv" />
+                <DeckView mode={mode} lines={sideLines} format={deck.format} group="none" sort="mv" onOpen={previewLine} />
               </section>
             )}
           </div>

@@ -90,3 +90,8 @@ h2 + .panel, .page > h2 { margin-top: 0; }
 .bookmarklet { cursor: grab; }
 .show-touch { display: none; }
 @media (hover: none) { .hide-touch { display: none; } .show-touch { display: block; } }
+
+/* Card names on meta and tournament pages: tap or click for the card popup. */
+.card-name.link-btn { margin-left: 0; color: inherit; font-weight: inherit; text-align: left; display: inline; min-height: 0; cursor: pointer; border-radius: 0; }
+.card-name.link-btn:hover { color: var(--accent); }
+.card-preview .card-modal-art .card-img { width: 100%; }
