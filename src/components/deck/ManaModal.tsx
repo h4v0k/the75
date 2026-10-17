@@ -50,6 +50,8 @@ export function ManaModal({ lines, format, onClose }: { lines: Line[]; format: F
   const deck: DeckCard[] = useMemo(() => !texts ? [] : lines.filter(l => l.b === 'main' && l.card && l.q > 0)
     .map(l => ({ name: l.card!.n, qty: l.q, card: l.card!, text: texts[l.card!.i], rarity: l.print?.r })), [lines, texts]);
   const pool: PoolLand[] | null = useMemo(() => (db && texts ? buildPool(db.cards, texts, format) : null), [db, texts, format]);
+  // Only offer the fetch/shock switches when the format has any legal (Standard and Pauper often have neither).
+  const avail = useMemo(() => ({ fetches: !!pool?.some(p => p.info.category === 'Fetch land'), shocks: !!pool?.some(p => p.info.category === 'Shock land') }), [pool]);
 
   useEffect(() => { loadText().then(setTexts).catch(e => setErr(e.message || 'Card text failed to load.')); }, []);
   useEffect(() => {
@@ -76,13 +78,13 @@ export function ManaModal({ lines, format, onClose }: { lines: Line[]; format: F
         {err && <p className="form-error">{err}</p>}
         {!err && !report && <Spinner label={arch === null && texts ? 'Comparing with winning lists…' : 'Reading the deck…'} />}
         {report && !nonland && <p className="muted">Add some spells first: the mana base is built around what you cast.</p>}
-        {report && nonland > 0 && <ManaReportView r={report} format={format} opts={opts} setOpts={setOpts} onCopy={copyLands} />}
+        {report && nonland > 0 && <ManaReportView r={report} format={format} opts={opts} setOpts={setOpts} onCopy={copyLands} avail={avail} />}
       </div>
     </Modal>
   );
 }
 
-function ManaReportView({ r, format, opts, setOpts, onCopy }: { r: ManaReport; format: Format; opts: { fetches: boolean; shocks: boolean }; setOpts: (o: any) => void; onCopy: () => void }) {
+function ManaReportView({ r, format, opts, setOpts, onCopy, avail }: { r: ManaReport; format: Format; opts: { fetches: boolean; shocks: boolean }; setOpts: (o: any) => void; onCopy: () => void; avail: { fetches: boolean; shocks: boolean } }) {
   const delta = r.lands.recommended - r.lands.current;
   const unmet = r.requirements.filter(q => q.recommended < q.needed - 0.01);
   return (
@@ -103,8 +105,8 @@ function ManaReportView({ r, format, opts, setOpts, onCopy }: { r: ManaReport; f
       </section>
 
       <section className="mana-opts" aria-label="Options">
-        <label className="mana-check"><input type="checkbox" checked={opts.fetches} onChange={e => setOpts({ ...opts, fetches: e.target.checked })} /> Fetch lands</label>
-        <label className="mana-check"><input type="checkbox" checked={opts.shocks} onChange={e => setOpts({ ...opts, shocks: e.target.checked })} /> Shock lands</label>
+        {avail.fetches && <label className="mana-check"><input type="checkbox" checked={opts.fetches} onChange={e => setOpts({ ...opts, fetches: e.target.checked })} /> Fetch lands</label>}
+        {avail.shocks && <label className="mana-check"><input type="checkbox" checked={opts.shocks} onChange={e => setOpts({ ...opts, shocks: e.target.checked })} /> Shock lands</label>}
         {r.archetype && <span className="muted small">Compared with {r.archetype.name} ({Math.round(r.archetype.similarity * 100)}% match, {r.archetype.decks} lists)</span>}
         {!r.archetype && ms.META_FORMATS.includes(format) && <span className="muted small">No close match among recent {FORMAT_LABEL[format]} archetypes, so this is built from the math alone.</span>}
       </section>
