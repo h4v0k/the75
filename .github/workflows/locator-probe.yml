@@ -1,0 +1,14 @@
+# Manual check of the event locator against the real Wizards API (logs the schema and a sample search).
+name: Event locator probe
+on:
+  workflow_dispatch:
+  push:
+    branches: [locator-probe]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/locator-probe.mjs 33602
