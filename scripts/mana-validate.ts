@@ -67,7 +67,7 @@ for (const format of formats) {
   const fT: Tally = { n: 0, agree: 0, falsePass: 0, falseFail: 0, fpGap: 0, ffGap: 0, gold: 0, goldFalse: 0, mono: 0, monoFalse: 0, planMeets: 0, curMeets: 0, drawGain: 0, illegal: 0 };
   const legalOk = (n: string) => { const c = byName.get(n.toLowerCase()); const v = c?.l[['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'].indexOf(format)]; return v === 'l' || v === 'r'; };
   const lines: string[] = [];
-  let n = 0, landDiff = 0, absDiff = 0, overlapSum = 0, proMeets = 0, reqTotal = 0, planMeets = 0, consSum = 0, consN = 0, blindAbs = 0, blindOverlap = 0;
+  let n = 0, bPro = 0, bArch = 0, bBlind = 0, bFewer = 0, landDiff = 0, absDiff = 0, overlapSum = 0, proMeets = 0, reqTotal = 0, planMeets = 0, consSum = 0, consN = 0, blindAbs = 0, blindOverlap = 0;
   for (const d of pick) {
     const deck: DeckCard[] = [];
     let miss = 0;
@@ -95,6 +95,10 @@ for (const format of formats) {
     if (arch) { let o = 0; for (const l of arch.lands) o += Math.min(Math.round(l.incl * l.avg), proLandMap.get(l.name) || 0); consSum += o / Math.max(1, blind.lands.current); consN++; }
     blindAbs += Math.abs(blind.lands.recommended + blind.lands.mdfcCredit - proLands); blindOverlap += overlap(blind);
     n++; landDiff += ourLands - proLands; absDiff += Math.abs(ourLands - proLands); overlapSum += overlap(withArch);
+    const nb = (ps: { name: string; qty: number; category: string }[]) => ps.filter(p => p.category === 'Basic land').reduce((t, p) => t + p.qty, 0);
+    const proB = deck.filter(x => /\bBasic\b/.test(x.card.t) && /\bLand\b/.test(x.card.t)).reduce((t, x) => t + x.qty, 0);
+    bPro += proB; bArch += nb(withArch.picks); bBlind += nb(blind.picks); if (nb(withArch.picks) < proB) bFewer++;
+    lines.push(`basics: pro ${proB} | ours(arch) ${nb(withArch.picks)} | ours(blind) ${nb(blind.picks)}`);
     for (const r of withArch.requirements) { reqTotal++; if (r.current >= r.needed - 0.01) proMeets++; if (r.recommended >= r.needed - 0.01) planMeets++; }
     lines.push(`\n### ${d.deck_name || arch?.name || '?'} (${format}, ${d.finish}${['st', 'nd', 'rd'][d.finish - 1] || 'th'}, ${d.date})${arch ? ` — archetype match ${(arch.similarity * 100).toFixed(0)}%` : ''}`);
     lines.push(`lands: pro ${blind.lands.current} | ours(arch) ${withArch.lands.recommended} [${withArch.lands.basis}${withArch.lands.archAdjust ? ' ' + withArch.lands.archAdjust : ''}]${blind.lands.mdfcCredit ? ` (+${blind.lands.mdfcCredit} MDFC)` : ''} | formula ${blind.lands.formula} → recommend ${blind.lands.recommended} | archetype avg ${arch ? arch.landCount.toFixed(1) : '-'} | avg MV ${blind.avgMv}, cheap draw/ramp ${blind.cheapDraw.length ? blind.cheapDraw.join(', ') : 'none'}`);
@@ -107,7 +111,7 @@ for (const format of formats) {
     if (withArch.notes.length) lines.push(`  notes: ${withArch.notes.join(' / ')}`);
     if (withArch.exceptions.length) lines.push(`  1-of exceptions: ${withArch.exceptions.join('; ')}`);
   }
-  const head = `## ${format}: ${n} decks | land count: mean(ours-pro) ${(landDiff / n).toFixed(2)}, mean |diff| ${(absDiff / n).toFixed(2)} | land overlap with pro (archetype mode) ${(overlapSum / n * 100).toFixed(0)}% vs archetype consensus ${(consSum / Math.max(1, consN) * 100).toFixed(0)}% | blind: |diff| ${(blindAbs / n).toFixed(2)}, overlap ${(blindOverlap / n * 100).toFixed(0)}% | pro lists meeting Karsten targets ${(proMeets / reqTotal * 100).toFixed(0)}% | our plans meeting targets ${(planMeets / reqTotal * 100).toFixed(0)}%`;
+  const head = `## ${format}: ${n} decks | land count: mean(ours-pro) ${(landDiff / n).toFixed(2)}, mean |diff| ${(absDiff / n).toFixed(2)} | land overlap with pro (archetype mode) ${(overlapSum / n * 100).toFixed(0)}% vs archetype consensus ${(consSum / Math.max(1, consN) * 100).toFixed(0)}% | blind: |diff| ${(blindAbs / n).toFixed(2)}, overlap ${(blindOverlap / n * 100).toFixed(0)}% | pro lists meeting Karsten targets ${(proMeets / reqTotal * 100).toFixed(0)}% | our plans meeting targets ${(planMeets / reqTotal * 100).toFixed(0)}% | basics avg pro ${(bPro / n).toFixed(1)}, ours ${(bArch / n).toFixed(1)}, blind ${(bBlind / n).toFixed(1)}, ours fewer than pro in ${bFewer}/${n}`;
   summary.push(head);
   summary.push('   ' + fmtTally('exact vs Karsten', fT));
   writeFileSync(`validation/${format}.txt`, head + '\n' + lines.join('\n') + '\n');

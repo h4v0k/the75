@@ -356,6 +356,16 @@ t('mana: Izzet — targets, gold +1, turn-one rule, fetch counting', () => {
   assert.ok(r.requirements.every(q => q.recommended >= q.needed - 0.01), JSON.stringify(r.requirements));
   assert.equal(r.picks.reduce((s, p) => s + p.qty, 0), r.lands.recommended);
 });
+t('mana: the plan keeps basics (Path, Field of Ruin, Blood Moon) even when duals score better', () => {
+  const noBasics = [...izzet.filter(x => !/\bLand\b/.test(x.card.t)), land('Steam Vents', 4), land('Scalding Tarn', 4), land('Spirebluff Canal', 4), land('Shivan Reef', 4), land('Sulfur Falls', 4)];
+  for (const deck of [izzet, noBasics]) {
+    const r = analyzeMana(deck, 'modern', MODERN, { fetches: true, shocks: true });
+    const b = r.picks.filter(p => p.category === 'Basic land');
+    assert.ok(b.reduce((s, p) => s + p.qty, 0) >= 4, JSON.stringify(r.picks));
+    assert.ok(['Island', 'Mountain'].every(n => b.some(p => p.name === n)), JSON.stringify(b));
+    assert.ok(r.notes.some(n => /Keeps at least 4 basics, including one of each color/.test(n)), r.notes.join(' | '));
+  }
+});
 t('mana: fetches are capped by what they can find', () => {
   const r = analyzeMana([...izzet.filter(x => !/\bLand\b/.test(x.card.t)), land('Scalding Tarn', 4), land('Bloodstained Mire', 4), land('Wooded Foothills', 4), land('Steam Vents', 1), land('Island', 5), land('Mountain', 4)], 'modern', MODERN, { fetches: true, shocks: true });
   const u = r.requirements.find(q => q.kind === 'color' && q.colors[0] === 'U');
