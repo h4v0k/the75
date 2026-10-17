@@ -1,0 +1,38 @@
+# Manual: cast odds (fetches, mana creatures) on recent top-8 lists, one format per job; results to the mana-data branch.
+name: Cast odds validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [castodds-probe]
+permissions:
+  contents: write
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        format: [standard, modern]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund --omit=optional
+      - run: node scripts/cards.mjs
+      - name: Validate
+        run: |
+          npx esbuild scripts/castodds-validate.ts --bundle --platform=node --format=esm --outfile=/tmp/v.mjs --log-level=warning
+          FORMAT=${{ matrix.format }} DECKS=8 node /tmp/v.mjs 2>&1 | tee /tmp/v.log
+          head -n 4 validation/sim-${{ matrix.format }}.txt | while read -r l; do [ -n "$l" ] && echo "::warning::$l"; done
+      - name: Commit to mana-data
+        if: always()
+        run: |
+          git config user.name "the75 bot"; git config user.email "bot@the75.gg"
+          mkdir -p /tmp/out && cp validation/sim-*.txt /tmp/out/ 2>/dev/null || true; cp /tmp/v.log /tmp/out/sim-${{ matrix.format }}.log 2>/dev/null || true
+          for i in 1 2 3 4 5; do
+            git fetch -q origin mana-data && git checkout -q -f -B mana-data origin/mana-data
+            mkdir -p validation && cp /tmp/out/* validation/ && git add validation && git commit -qm "cast odds ${{ matrix.format }} $(date -u +%FT%H%M)" || exit 0
+            git push -q origin mana-data && exit 0
+            sleep $((RANDOM % 10 + 5))
+          done

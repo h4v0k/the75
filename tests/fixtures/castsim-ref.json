@@ -1,0 +1,617 @@
+[
+{
+"id": "hand1_plain_play_t1",
+"onDraw": false,
+"t": 1,
+"X": {
+"pips": [
+16
+],
+"generic": 0
+},
+"cards": [
+{
+"kind": "land",
+"qty": 2,
+"masks": [
+16
+],
+"enters": "untapped",
+"needs": 0,
+"types": 16,
+"basic": true,
+"creature": false
+},
+{
+"kind": "blank",
+"qty": 8
+}
+],
+"expected": 0.9898864197530864
+},
+{
+"id": "hand2_tapped_play_t2",
+"onDraw": false,
+"t": 2,
+"X": {
+"pips": [
+16
+],
+"generic": 0
+},
+"cards": [
+{
+"kind": "land",
+"qty": 2,
+"masks": [
+16
+],
+"enters": "tapped",
+"needs": 0,
+"types": 16,
+"basic": false,
+"creature": false
+},
+{
+"kind": "blank",
+"qty": 8
+}
+],
+"expected": 0.9898864197530864
+},
+{
+"id": "hand3_plain_draw_t1",
+"onDraw": true,
+"t": 1,
+"X": {
+"pips": [
+16
+],
+"generic": 0
+},
+"cards": [
+{
+"kind": "land",
+"qty": 2,
+"masks": [
+16
+],
+"enters": "untapped",
+"needs": 0,
+"types": 16,
+"basic": true,
+"creature": false
+},
+{
+"kind": "blank",
+"qty": 8
+}
+],
+"expected": 0.9966288065843621
+},
+{
+"id": "fast_lands_t3",
+"onDraw": false,
+"t": 3,
+"X": {
+"pips": [
+16,
+2
+],
+"generic": 1
+},
+"cards": [
+{
+"kind": "land",
+"qty": 4,
+"masks": [
+16
+],
+"enters": "untapped",
+"needs": 0,
+"types": 16,
+"basic": true,
+"creature": false
+},
+{
+"kind": "land",
+"qty": 3,
+"masks": [
+18
+],
+"enters": "fast",
+"needs": 0,
+"types": 0,
+"basic": false,
+"creature": false
+},
+{
+"kind": "land",
+"qty": 2,
+"masks": [
+2
+],
+"enters": "untapped",
+"needs": 0,
+"types": 2,
+"basic": true,
+"creature": false
+},
+{
+"kind": "blank",
+"qty": 5
+}
+],
+"expected": 0.9994252217850786
+},
+{
+"id": "fetch_two_types_t2",
+"onDraw": true,
+"t": 2,
+"X": {
+"pips": [
+16,
+2
+],
+"generic": 0
+},
+"cards": [
+{
+"kind": "fetch",
+"qty": 2,
+"find": {
+"types": 18,
+"basicOnly": false,
+"tapped": false,
+"untapIf4": false
+}
+},
+{
+"kind": "land",
+"qty": 3,
+"masks": [
+16
+],
+"enters": "untapped",
+"needs": 0,
+"types": 16,
+"basic": true,
+"creature": false
+},
+{
+"kind": "land",
+"qty": 3,
+"masks": [
+2
+],
+"enters": "untapped",
+"needs": 0,
+"types": 2,
+"basic": true,
+"creature": false
+},
+{
+"kind": "blank",
+"qty": 6
+}
+],
+"expected": 0.9990325072970556
+},
+{
+"id": "fetch_basiconly_t2",
+"onDraw": false,
+"t": 2,
+"X": {
+"pips": [
+8,
+1
+],
+"generic": 0
+},
+"cards": [
+{
+"kind": "fetch",
+"qty": 2,
+"find": {
+"types": 9,
+"basicOnly": true,
+"tapped": false,
+"untapIf4": false
+}
+},
+{
+"kind": "land",
+"qty": 2,
+"masks": [
+8
+],
+"enters": "untapped",
+"needs": 0,
+"types": 8,
+"basic": false,
+"creature": false
+},
+{
+"kind": "land",
+"qty": 2,
+"masks": [
+1
+],
+"enters": "untapped",
+"needs": 0,
+"types": 1,
+"basic": true,
+"creature": false
+},
+{
+"kind": "land",
+"qty": 1,
+"masks": [
+8
+],
+"enters": "untapped",
+"needs": 0,
+"types": 8,
+"basic": true,
+"creature": false
+},
+{
+"kind": "blank",
+"qty": 7
+}
+],
+"expected": 0.9855943587925455
+},
+{
+"id": "dryad_fetch_t2",
+"onDraw": true,
+"t": 2,
+"X": {
+"pips": [
+16,
+16
+],
+"generic": 0
+},
+"cards": [
+{
+"kind": "land",
+"qty": 1,
+"masks": [
+31
+],
+"enters": "untapped",
+"needs": 0,
+"types": 31,
+"basic": false,
+"creature": true
+},
+{
+"kind": "fetch",
+"qty": 3,
+"find": {
+"types": 16,
+"basicOnly": false,
+"tapped": false,
+"untapIf4": false
+}
+},
+{
+"kind": "land",
+"qty": 2,
+"masks": [
+16
+],
+"enters": "untapped",
+"needs": 0,
+"types": 16,
+"basic": true,
+"creature": false
+},
+{
+"kind": "blank",
+"qty": 8
+}
+],
+"expected": 0.9999992309975078
+},
+{
+"id": "dork_t2_draw",
+"onDraw": true,
+"t": 2,
+"X": {
+"pips": [],
+"generic": 3
+},
+"cards": [
+{
+"kind": "land",
+"qty": 5,
+"masks": [
+16
+],
+"enters": "untapped",
+"needs": 0,
+"types": 16,
+"basic": true,
+"creature": false
+},
+{
+"kind": "dork",
+"qty": 3,
+"cost": {
+"pips": [
+16
+],
+"generic": 0
+},
+"prod": 16
+},
+{
+"kind": "blank",
+"qty": 6
+}
+],
+"expected": 0.9375596070322196
+},
+{
+"id": "amp_dorks_t3",
+"onDraw": false,
+"t": 3,
+"X": {
+"pips": [
+16
+],
+"generic": 4
+},
+"cards": [
+{
+"kind": "land",
+"qty": 5,
+"masks": [
+16
+],
+"enters": "untapped",
+"needs": 0,
+"types": 16,
+"basic": true,
+"creature": false
+},
+{
+"kind": "dork",
+"qty": 3,
+"cost": {
+"pips": [
+16
+],
+"generic": 0
+},
+"prod": 16
+},
+{
+"kind": "amp",
+"qty": 2,
+"cost": {
+"pips": [
+16
+],
+"generic": 1
+},
+"extra": 16
+},
+{
+"kind": "blank",
+"qty": 6
+}
+],
+"expected": 0.7165720724806979
+},
+{
+"id": "pathway_t3",
+"onDraw": false,
+"t": 3,
+"X": {
+"pips": [
+8,
+16
+],
+"generic": 1
+},
+"cards": [
+{
+"kind": "land",
+"qty": 3,
+"masks": [
+8,
+16
+],
+"enters": "untapped",
+"needs": 0,
+"types": 0,
+"basic": false,
+"creature": false
+},
+{
+"kind": "land",
+"qty": 2,
+"masks": [
+8
+],
+"enters": "untapped",
+"needs": 0,
+"types": 8,
+"basic": true,
+"creature": false
+},
+{
+"kind": "land",
+"qty": 2,
+"masks": [
+16
+],
+"enters": "untapped",
+"needs": 0,
+"types": 16,
+"basic": true,
+"creature": false
+},
+{
+"kind": "blank",
+"qty": 7
+}
+],
+"expected": 0.9936974988873154
+},
+{
+"id": "slow_check_untapif4_t3",
+"onDraw": true,
+"t": 3,
+"X": {
+"pips": [
+1,
+2
+],
+"generic": 1
+},
+"cards": [
+{
+"kind": "land",
+"qty": 2,
+"masks": [
+1,
+2
+],
+"enters": "slow",
+"needs": 0,
+"types": 0,
+"basic": false,
+"creature": false
+},
+{
+"kind": "land",
+"qty": 2,
+"masks": [
+1
+],
+"enters": "check",
+"needs": 3,
+"types": 0,
+"basic": false,
+"creature": false
+},
+{
+"kind": "fetch",
+"qty": 2,
+"find": {
+"types": 3,
+"basicOnly": false,
+"tapped": false,
+"untapIf4": true
+}
+},
+{
+"kind": "land",
+"qty": 2,
+"masks": [
+1
+],
+"enters": "untapped",
+"needs": 0,
+"types": 1,
+"basic": true,
+"creature": false
+},
+{
+"kind": "land",
+"qty": 2,
+"masks": [
+2
+],
+"enters": "untapped",
+"needs": 0,
+"types": 2,
+"basic": true,
+"creature": false
+},
+{
+"kind": "blank",
+"qty": 4
+}
+],
+"expected": 1.0
+},
+{
+"id": "amp_earthbend_dryad_t3",
+"onDraw": true,
+"t": 3,
+"X": {
+"pips": [
+16
+],
+"generic": 5
+},
+"cards": [
+{
+"kind": "land",
+"qty": 1,
+"masks": [
+16
+],
+"enters": "untapped",
+"needs": 0,
+"types": 16,
+"basic": false,
+"creature": true
+},
+{
+"kind": "land",
+"qty": 4,
+"masks": [
+16
+],
+"enters": "untapped",
+"needs": 0,
+"types": 16,
+"basic": true,
+"creature": false
+},
+{
+"kind": "fetch",
+"qty": 1,
+"find": {
+"types": 16,
+"basicOnly": false,
+"tapped": false,
+"untapIf4": false
+}
+},
+{
+"kind": "dork",
+"qty": 2,
+"cost": {
+"pips": [
+16
+],
+"generic": 0
+},
+"prod": 16
+},
+{
+"kind": "amp",
+"qty": 2,
+"cost": {
+"pips": [
+16
+],
+"generic": 1
+},
+"extra": 16
+},
+{
+"kind": "blank",
+"qty": 4
+}
+],
+"expected": 0.8516076413057772
+}
+]

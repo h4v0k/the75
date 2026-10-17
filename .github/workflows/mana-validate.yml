@@ -1,0 +1,29 @@
+# Manual: run the mana optimizer against recent top-8 lists and save the comparison to the mana-data branch.
+name: Mana optimizer validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [mana-probe]
+permissions:
+  contents: write
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund --omit=optional
+      - run: node scripts/cards.mjs
+      - name: Validate
+        run: |
+          npx esbuild scripts/mana-validate.ts --bundle --platform=node --format=esm --outfile=/tmp/validate.mjs --log-level=warning
+          node /tmp/validate.mjs 2>&1 | tee /tmp/validate.log
+          head -n 12 validation/summary.txt | while read -r l; do [ -n "$l" ] && echo "::warning::$l"; done
+      - name: Commit to mana-data
+        if: always()
+        run: |
+          git config user.name "the75 bot"; git config user.email "bot@the75.gg"
+          cp -r validation /tmp/validation 2>/dev/null || mkdir -p /tmp/validation; cp /tmp/validate.log /tmp/validation/ 2>/dev/null || true
+          git fetch -q origin mana-data && git checkout -q -f -B mana-data origin/mana-data
+          mkdir -p validation && find validation -maxdepth 1 -type f ! -name "sim-*" -delete && cp -r /tmp/validation/. validation/ && git add validation && git commit -qm "validation $(date -u +%FT%H%M)" && git push -q origin mana-data

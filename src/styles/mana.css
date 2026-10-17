@@ -1,0 +1,37 @@
+/* Deck page → Mana base */
+.mana { display: flex; flex-direction: column; gap: 18px; }
+.mana * { min-width: 0; overflow-wrap: anywhere; }
+.mana h3 { font-size: 15px; margin: 0 0 8px; }
+.mana-head { background: var(--panel2); border-radius: var(--radius); padding: 14px 16px; }
+.mana-big { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 18px; font-weight: 700; }
+.mana-num { font-size: 40px; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.mana-sub { margin: 6px 0 4px; font-weight: 600; }
+.mana-opts { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.mana-check { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; min-height: 34px; cursor: pointer; }
+.mana-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.mana-table-wrap { overflow-x: auto; }
+.mana-table { width: 100%; border-collapse: collapse; }
+.mana-table th { font-size: 12px; color: var(--muted); text-align: left; padding: 4px 6px; font-weight: 600; }
+.mana-table td { padding: 6px; border-top: 1px solid var(--line); vertical-align: top; }
+.mana-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mana-target { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; flex-wrap: wrap; }
+.mana-why { display: block; margin-top: 2px; }
+.mana-section-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.mana-section-head h3 { margin: 0; }
+.mana-picks { list-style: none; margin: 0; padding: 0; }
+.mana-picks li { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); align-items: flex-start; }
+.mana-qty { flex: none; width: 2ch; text-align: right; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+.mana-pick { display: flex; flex-direction: column; gap: 2px; }
+.mana-pick b { font-weight: 600; }
+.mana-diff { align-self: flex-start; font-size: 11px; font-weight: 700; border-radius: 99px; padding: 1px 7px; }
+.mana-diff.add { background: var(--ok-soft); color: var(--ok); }
+.mana-diff.cut { background: var(--warn-soft); color: var(--warn); }
+.mana-consider { margin: 0; padding-left: 18px; line-height: 1.5; }
+.mana-notes p { display: flex; gap: 6px; align-items: flex-start; margin: 4px 0; line-height: 1.45; }
+.mana-notes .icon { flex: none; margin-top: 3px; }
+.mana-how summary { cursor: pointer; font-weight: 600; }
+.mana-how ul { padding-left: 18px; line-height: 1.5; }
+.mana-how li { margin-bottom: 6px; }
+.mana-odds td.num { white-space: nowrap; }
+.mana .segmented { margin-right: 8px; }
+.mana-odds-alt { display: block; font-weight: 400; }

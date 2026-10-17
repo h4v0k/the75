@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { buildMessage, encodeHeader, sendMail, smtpDialog } from '../worker/mail.js';
 import { cborDecode, parseAuthData, derToRaw, coseToJwk } from '../worker/webauthn.js';
 
@@ -306,6 +307,163 @@ t('top8: pairings lock what points alone cannot', () => {
   const r4 = analyze({ players, me: 1, totalPlayers: 14, roundsPlayed: 4, totalRounds: 5, cut: 4, opponent: 2, sims: 200 });
   assert.ok(!r4.lockedByPairings && r4.verdict !== 'locked');
   assert.equal(recommendedRounds(15), 4); assert.equal(recommendedRounds(24), 5); assert.equal(recommendedRounds(300), 9);
+});
+
+// ---- mana optimizer ----
+const { classifyLand, castChance, sourcesNeeded, analyzeMana, parseCost, effectiveCost } = mod;
+const LANDS = JSON.parse(await readFile('tests/fixtures/lands-sample.json', 'utf8'));
+const L = n => LANDS.find(c => c.n === n);
+const poolFor = f => LANDS.filter(c => c.l[f] === 'l').map(c => ({ card: { i: c.i, n: c.n, m: c.m, v: c.v, t: c.t, c: '', ci: '', l: c.l, k: c.k, d: c.i, pm: c.pm }, info: classifyLand(c) })).filter(p => p.info);
+const MODERN = poolFor(2);
+t('mana: exact model reproduces Karsten 2022 tables', () => {
+  // [deck size, lands, mana value, pips, published sources]
+  for (const [N, Ln, T, k, want] of [[60, 25, 1, 1, 14], [60, 25, 2, 2, 21], [60, 25, 3, 2, 18], [60, 25, 4, 2, 16], [60, 25, 3, 3, 23], [60, 25, 3, 1, 12], [60, 20, 3, 2, 15], [60, 30, 2, 2, 23], [40, 17, 2, 1, 9], [80, 35, 4, 2, 23], [99, 41, 2, 2, 30]])
+    assert.equal(sourcesNeeded(T, k, N, Ln), want, `${N}/${Ln} T${T} k${k}`);
+  assert.ok(castChance(60, 25, 14, 1, 1) >= 0.90 && castChance(60, 25, 13, 1, 1) < 0.90);
+});
+t('mana: land classifier on real Scryfall text', () => {
+  const c = n => classifyLand(L(n));
+  assert.deepEqual([c('Hallowed Fountain').enters, c('Hallowed Fountain').colors, c('Hallowed Fountain').types], ['shock', 'WU', ['Plains', 'Island']]);
+  assert.deepEqual(c('Scalding Tarn').fetch, { types: ['Island', 'Mountain'], basicOnly: false, tapped: false, life: 1 });
+  assert.equal(c('Fabled Passage').fetch.basicOnly, true); assert.equal(c('Evolving Wilds').fetch.tapped, true);
+  assert.equal(c('Spirebluff Canal').enters, 'fast'); assert.equal(c('Starting Town').enters, 'fast');
+  assert.equal(c('Stormcarved Coast').enters, 'slow'); assert.equal(c('Sulfur Falls').enters, 'check');
+  assert.equal(c('Game Trail').enters, 'reveal'); assert.equal(c('Raugrin Triome').enters, 'tapped');
+  assert.equal(c('Vivid Creek').enters, 'tapped'); assert.equal(c('Fiery Islet').painPerUse, 1);
+  assert.ok(c('Riverglide Pathway // Lavaglide Pathway').pathway); assert.ok(c('Multiversal Passage').pathway);
+  assert.ok(c('Sink into Stupor // Soporific Springs').mdfc); assert.equal(c('Sink into Stupor // Soporific Springs').colors, 'U');
+  assert.equal(c('Cavern of Souls').colors, ''); assert.equal(c('Command Tower').colors, ''); assert.equal(c('Gemstone Caverns').colors, '');
+  assert.ok(c('Mana Confluence').anyColor); assert.ok(c('Thriving Isle').choose); assert.ok(c('Seat of the Synod').artifact);
+});
+t('mana: costs — hybrid, Phyrexian, X, delve, madness', () => {
+  assert.deepEqual(parseCost('{1}{U}{U}').color, { U: 2 });
+  const h = parseCost('{W/U}{W/P}{X}'); assert.deepEqual([h.hybrid, h.phyrexian, h.x], [[['W', 'U']], 1, true]);
+  assert.deepEqual(effectiveCost('{5}{U}{U}', 7, 'Delve').mv, 3);
+  assert.deepEqual(effectiveCost('{1}{R}{R}', 3, 'Madness {R}'), { cost: '{R}', mv: 1, why: 'madness' });
+});
+const card = (n, m, v, t = 'Creature', x = '') => ({ name: n, qty: 4, card: { i: n, n, m, v, t, c: '', ci: '', l: 'lllllll', k: 'normal', d: n }, text: { x } });
+const land = (n, q) => { const c = L(n); return { name: n, qty: q, card: { i: c.i, n: c.n, m: c.m, v: c.v, t: c.t, c: '', ci: '', l: c.l, k: c.k, d: c.i, pm: c.pm }, text: { x: c.x, faces: c.f?.map(f => ({ n: f.n, t: f.t, m: f.m || '', x: f.x || '' })) } }; };
+const izzet = [card('One', '{R}', 1), card('Cantrip', '{U}', 1, 'Instant', 'Draw a card.'), card('Counter', '{U}{U}', 2, 'Instant'), card('Gold', '{U}{R}', 2, 'Sorcery'),
+  card('Two', '{1}{U}', 2), card('Three', '{2}{R}', 3), card('Four', '{2}{U}{U}', 4), card('Burn', '{R}', 1, 'Instant'), card('Five', '{4}{R}', 5, 'Creature'),
+  land('Steam Vents', 4), land('Scalding Tarn', 4), land('Island', 6), land('Mountain', 6)];
+t('mana: Izzet — targets, gold +1, turn-one rule, fetch counting', () => {
+  const r = analyzeMana(izzet, 'modern', MODERN, { fetches: true, shocks: true });
+  const req = (kind, cs) => r.requirements.find(q => q.kind === kind && q.colors.join('') === cs);
+  assert.equal(req('color', 'U').needed, sourcesNeeded(2, 2, 60, r.lands.recommended)); // Counter (UU)
+  assert.ok(req('either', 'UR'), 'gold card adds a combined requirement');
+  assert.ok(req('untapped', 'R') && !req('untapped', 'U'), 'turn-one target only from the one-drop creature');
+  assert.equal(req('color', 'U').current, 4 + 4 + 6); // Vents + Tarn (finds Vents/Island) + Islands
+  assert.ok(r.requirements.every(q => q.recommended >= q.needed - 0.01), JSON.stringify(r.requirements));
+  assert.equal(r.picks.reduce((s, p) => s + p.qty, 0), r.lands.recommended);
+});
+t('mana: fetches are capped by what they can find', () => {
+  const r = analyzeMana([...izzet.filter(x => !/\bLand\b/.test(x.card.t)), land('Scalding Tarn', 4), land('Bloodstained Mire', 4), land('Wooded Foothills', 4), land('Steam Vents', 1), land('Island', 5), land('Mountain', 4)], 'modern', MODERN, { fetches: true, shocks: true });
+  const u = r.requirements.find(q => q.kind === 'color' && q.colors[0] === 'U');
+  // 12 fetches, but blue targets are 1 Vents + 5 Islands → fetches add at most 12 blue sources (2×6); Tarn alone could reach blue.
+  assert.ok(u.current <= 1 + 5 + 12);
+});
+t('mana: a color with no sources (and no archetype support) is not cast for', () => {
+  const r = analyzeMana([...izzet.filter(x => !/\bLand\b/.test(x.card.t)), card('Never cast', '{1}{B}{B}', 3, 'Creature', 'Return this card from your graveyard'), land('Steam Vents', 4), land('Island', 8), land('Mountain', 8)], 'modern', MODERN, { fetches: true, shocks: true });
+  assert.ok(!r.colors.includes('B')); assert.ok(r.notes.some(n => /Never cast/.test(n)));
+});
+t('mana: MDFC credit and archetype-anchored land count', () => {
+  const deck = [...izzet.filter(x => !/\bLand\b/.test(x.card.t)), { ...land('Sink into Stupor // Soporific Springs', 2), rarity: 'u' }, land('Steam Vents', 4), land('Island', 8), land('Mountain', 8)];
+  const r = analyzeMana(deck, 'modern', MODERN, { fetches: true, shocks: true });
+  assert.equal(r.lands.mdfcCredit, 0.8); // 2 × 0.40
+  const arch = { id: 1, name: 'Izzet', decks: 30, similarity: 0.8, landCount: 18, lands: [{ name: 'Steam Vents', incl: 1, avg: 4 }, { name: 'Island', incl: 1, avg: 7 }, { name: 'Mountain', incl: 1, avg: 7 }],
+    spells: izzet.filter(x => !/\bLand\b/.test(x.card.t)).map(x => ({ card: x.card, text: x.text, weight: 4 })) };
+  const ra = analyzeMana(deck, 'modern', MODERN, { fetches: true, shocks: true }, arch);
+  assert.equal(ra.lands.basis, 'archetype'); assert.equal(ra.lands.recommended, Math.round(18 - 0.8)); // same spells, more MDFCs than the archetype
+});
+
+t('mana: the full Karsten 2022 table (114 cells; two differ by one where his simulation has noise)', () => {
+  // cost: [60/25, 80/35, 99/41, 40/17, 60/20, 60/30] from the article
+  const pub = { '5C': [9,12,14,6,7,10], '4C': [9,14,15,6,8,11], '3C': [10,15,16,7,9,12], '2C': [12,16,18,8,10,13], '5CC': [12,17,20,8,10,15], '1C': [13,18,19,9,11,14], '4CC': [13,19,22,9,11,16], 'C': [14,19,19,9,12,15], '3CC': [15,20,23,10,12,17], '4CCC': [16,22,26,10,12,19], '2CC': [16,23,26,11,13,19], '3CCC': [17,24,28,11,14,20], '1CC': [18,25,28,12,15,21], '2CCC': [19,26,30,13,15,22], 'CC': [21,28,30,14,18,23], '1CCC': [21,29,33,14,17,24], '1CCCC': [22,31,36,15,18,26], 'CCC': [23,32,36,16,19,27], 'CCCC': [24,34,39,17,20,29] };
+  const cols = [[60, 25], [80, 35], [99, 41], [40, 17], [60, 20], [60, 30]];
+  const known = new Set(['4C|80', '4CCC|60/20']); // his 5M-game simulation sits on the threshold here (verified by re-running his code)
+  let exact = 0, total = 0;
+  for (const [cost, row] of Object.entries(pub)) {
+    const k = (cost.match(/C/g) || []).length, T = (+cost.replace(/C/g, '') || 0) + k;
+    row.forEach((want, i) => {
+      const [N, Ln] = cols[i]; const got = sourcesNeeded(T, k, N, Ln); total++;
+      if (got === want) exact++;
+      else assert.ok(known.has(`${cost}|${i === 4 ? '60/20' : N}`) && Math.abs(got - want) === 1, `${cost} ${N}/${Ln}: ${got} vs ${want}`);
+    });
+  }
+  assert.equal(total, 114); assert.equal(exact, 112);
+});
+t('mana: gated lands are partial sources (Cabal Coffers, Spire of Industry, filter lands, Exotic Orchard)', () => {
+  const c = n => classifyLand(L(n));
+  assert.deepEqual([c('Cabal Coffers').colors, c('Cabal Coffers').gated], ['', { colors: 'B', value: 0.25 }]);
+  assert.equal(c('Spire of Industry').colors, ''); assert.equal(c('Spire of Industry').anyColor, false);
+  assert.deepEqual(c('Flooded Grove').gated, { colors: 'UG', value: 0.5 });
+  assert.equal(c('Exotic Orchard').colors, ''); assert.equal(c('Vivid Creek').colors, 'U');
+  const deck = [card('Bx', '{1}{B}{B}', 3), card('B1', '{B}', 1), card('B2', '{2}{B}', 3), card('B3', '{3}{B}{B}', 5), land('Cabal Coffers', 4), land('Swamp', 16)];
+  const r = analyzeMana(deck, 'modern', poolFor(2), { fetches: true, shocks: true });
+  assert.equal(r.requirements.find(q => q.kind === 'color' && q.colors[0] === 'B').current, 17); // 16 Swamps + 4 × 0.25
+});
+t('mana: Force of Will is planned at its printed cost (Karsten: alternative costs don\'t lower the target)', () => {
+  const r = analyzeMana([card('Force of Will', '{3}{U}{U}', 5, 'Instant', 'You may pay 1 life and exile a blue card from your hand rather than pay this spell\'s mana cost.'), card('Two', '{1}{U}', 2), card('Three', '{2}{U}', 3), card('Four', '{3}{U}', 4), card('Five', '{4}{U}', 5), card('Six', '{1}{U}', 2), card('Seven', '{2}{U}', 3), card('Eight', '{U}', 1, 'Instant', 'Draw a card.'), card('Nine', '{1}{U}', 2), land('Island', 20)], 'legacy', poolFor(3), { fetches: true, shocks: true });
+  const u = r.requirements.find(q => q.kind === 'color' && q.colors[0] === 'U');
+  assert.equal(u.needed, sourcesNeeded(5, 2, r.deckSize, Math.max(14, r.lands.recommended))); assert.ok(u.drivenBy.startsWith('Force of Will (3UU)'), u.drivenBy);
+});
+t('mana: hybrid cards are an either-color target when the lands make both', () => {
+  const r = analyzeMana([card('Boros Reckoner', '{R/W}{R/W}{R/W}', 3), card('Hy2', '{1}{R/W}', 2), card('Hy3', '{R/W}', 1), card('Hy4', '{2}{R/W}{R/W}', 4), card('Hy5', '{3}{R/W}', 4), card('Hy6', '{1}{R/W}{R/W}', 3), card('Hy7', '{1}{R/W}', 2), card('Hy8', '{2}{R/W}', 3), card('Hy9', '{R/W}', 1), land('Plains', 10), land('Mountain', 10)], 'modern', MODERN, { fetches: true, shocks: true });
+  assert.ok(!r.requirements.some(q => q.kind === 'color' && q.colors[0] === 'R' && q.needed > 15), JSON.stringify(r.requirements));
+  assert.ok(r.requirements.some(q => q.kind === 'either'));
+  assert.ok(r.picks.some(p => p.name === 'Plains') && r.picks.some(p => p.name === 'Mountain'), r.picks.map(p => p.name).join());
+});
+t('mana: Noble Hierarch counts for all three of its colors', () => {
+  const hierarch = { ...card('Noble Hierarch', '{G}', 1, 'Creature — Human Druid', 'Exalted\n{T}: Add {G}, {W}, or {U}.') };
+  const r = analyzeMana([hierarch, card('W2', '{1}{W}', 2), card('U2', '{1}{U}', 2), card('G3', '{2}{G}', 3), card('W3', '{2}{W}', 3), card('U3', '{2}{U}', 3), card('G2', '{1}{G}', 2), card('Wx', '{3}{W}', 4), card('Ux', '{3}{U}', 4), land('Forest', 13), land('Plains', 5), land('Island', 5)], 'modern', MODERN, { fetches: true, shocks: true });
+  const w = r.requirements.find(q => q.kind === 'color' && q.colors[0] === 'W');
+  assert.equal(w.current, 5 + 2); // 5 Plains + 4 Hierarchs × 0.5 (castable: 13 untapped green sources)
+});
+t('mana: a one-of splash doesn\'t weaken Pathways; tapped fetch targets don\'t count for turn one', () => {
+  const rb = [card('R1', '{R}', 1), card('B1', '{B}', 1), card('R2', '{1}{R}', 2), card('B2', '{1}{B}', 2), card('RB', '{R}{B}', 2), card('R3', '{2}{R}', 3), card('B3', '{2}{B}', 3), card('X4', '{3}{R}', 4), { ...card('Splash', '{1}{W}', 2), qty: 1 }, land('Blightstep Pathway // Searstep Pathway', 4), land('Mountain', 8), land('Swamp', 8)];
+  const r = analyzeMana(rb, 'modern', MODERN, { fetches: true, shocks: true });
+  assert.equal(r.requirements.find(q => q.kind === 'color' && q.colors[0] === 'R').current, 12); // 8 + 4 full Pathways
+  const ub = [card('B1', '{B}', 1), card('U1', '{U}', 1), card('U2', '{1}{U}', 2), card('B2', '{1}{B}', 2), card('U3', '{2}{U}', 3), card('B3', '{2}{B}', 3), card('U4', '{3}{U}', 4), card('B4', '{3}{B}', 4), land('Polluted Delta', 4), land('Undercity Sewers', 4), land('Island', 12)];
+  const r2 = analyzeMana(ub, 'modern', MODERN, { fetches: true, shocks: true });
+  assert.equal(r2.requirements.find(q => q.kind === 'untapped' && q.colors[0] === 'B').current, 0);
+});
+t('cast odds: exact solver matches the independent reference solver (fetches, Arbor, dorks, Cub, pathways, fast/slow/check lands)', () => {
+  const ref = JSON.parse(readFileSync(new URL('./fixtures/castsim-ref.json', import.meta.url), 'utf8'));
+  for (const c of ref) assert.ok(Math.abs(mod.makeModel(c.cards, c.X, c.t, c.onDraw, true).exact().p - c.expected) < 1e-9, c.id);
+});
+t('cast odds: sampled games agree with the exact answer', () => {
+  const ref = JSON.parse(readFileSync(new URL('./fixtures/castsim-ref.json', import.meta.url), 'utf8'));
+  for (const id of ['amp_dorks_t3', 'dork_t2_draw', 'fetch_basiconly_t2']) {
+    const c = ref.find(x => x.id === id);
+    const s = mod.makeModel(c.cards, c.X, c.t, c.onDraw, true).sample(20000, 3, 1);
+    assert.ok(Math.abs(s.p - c.expected) < 4 * Math.max(s.se, 0.002), `${id}: ${s.p} vs ${c.expected}`);
+  }
+});
+t('cast odds: deck cards as the model sees them', () => {
+  const arbor = classifyLand({ n: 'Dryad Arbor', t: 'Land Creature — Forest Dryad', x: '', pm: 'G' });
+  assert.deepEqual(mod.landCard(arbor, 1, 'G'), { kind: 'land', qty: 1, masks: [16], enters: 'untapped', needs: 0, types: 16, basic: false, creature: true });
+  const fp = mod.landCard(classifyLand(L('Fabled Passage')), 4, 'RG');
+  assert.equal(fp.kind, 'fetch'); assert.equal(fp.find.untapIf4, true); assert.equal(fp.find.basicOnly, true);
+  const wf = mod.landCard(classifyLand(L('Wooded Foothills')), 4, 'RG');
+  assert.deepEqual(wf.find, { types: 8 | 16, basicOnly: false, tapped: false, untapIf4: false });
+  const path = mod.landCard(classifyLand(L('Riverglide Pathway // Lavaglide Pathway')), 4, 'UR');
+  assert.deepEqual(path.masks, [2, 8]);
+  assert.deepEqual(mod.spellCard('Creature — Elf Druid', '{G}', '{T}: Add {G}.', 4), { kind: 'dork', qty: 4, cost: { pips: [16], generic: 0 }, prod: 16 });
+  assert.deepEqual(mod.spellCard('Creature — Bird', '{G}', 'Flying\n{T}: Add one mana of any color.', 4).prod, 31);
+  const cub = mod.spellCard('Creature — Badger Mole', '{1}{G}', 'When this creature enters, earthbend 1. (Target land you control becomes a 0/0 creature with haste that\'s still a land. Put a +1/+1 counter on it.)\nWhenever you tap a creature for mana, add an additional {G}.', 4);
+  assert.deepEqual(cub, { kind: 'amp', qty: 4, cost: { pips: [16], generic: 1 }, extra: 16 });
+  assert.equal(mod.spellCard('Instant', '{G}', 'Add {G}{G}.', 4).kind, 'blank');
+  assert.equal(mod.spellCard('Creature — Elf', '{G}', '{T}: Add {G}, {W}, or {U}.', 4).prod, 16 | 1 | 2);
+  for (const x of ['{T}: Add {C}. Spend this mana only to cast creature spells.', '{T}: Add {G}. Activate only if you control a Forest.', '{T}: Add {G} for each Elf you control.', '{T}: Add {G}{G}.', '{T}, Pay 1 life: Add {G}.'])
+    assert.equal(mod.spellCard('Creature — Elf', '{G}', x, 4).kind, 'blank', x);
+});
+t('cast odds: land-drop odds agree with the solver (one-drop with all-untapped Forests = hitting the first land drop)', () => {
+  for (const onDraw of [false, true]) {
+    const p = mod.makeModel([{ kind: 'land', qty: 17, masks: [16], enters: 'untapped', types: 16, basic: true }, { kind: 'blank', qty: 43 }], { pips: [16], generic: 0 }, 1, onDraw, true).exact().p;
+    assert.ok(Math.abs(p - mod.landDropChance(60, 17, 1, onDraw)) < 1e-12);
+    const p3 = mod.makeModel([{ kind: 'land', qty: 24, masks: [16], enters: 'untapped', types: 16, basic: true }, { kind: 'blank', qty: 36 }], { pips: [16], generic: 2 }, 3, onDraw, true).exact().p;
+    assert.ok(Math.abs(p3 - mod.landDropChance(60, 24, 3, onDraw)) < 1e-12);
+  }
 });
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');
