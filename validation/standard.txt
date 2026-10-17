@@ -1,4 +1,4 @@
-## standard: 37 decks | land count: mean(ours-pro) 0.00, mean |diff| 0.70 | land overlap with pro (archetype mode) 79% | pro lists meeting Karsten targets 66% | our plans meeting targets 79%
+## standard: 37 decks | land count: mean(ours-pro) 0.00, mean |diff| 0.70 | land overlap with pro (archetype mode) 79% vs archetype consensus 85% | blind: |diff| 1.86, overlap 55% | pro lists meeting Karsten targets 66% | our plans meeting targets 79%
 
 ### Izzet Spellementals (standard, 1st, 2026-10-16) — archetype match 81%
 lands: pro 20 | ours(arch) 21 [archetype 0.5] | formula 21.4 → recommend 21 | archetype avg 20.1 | avg MV 3.18, cheap draw/ramp Opt, Prismari Charm, Sleight of Hand, Traumatic Critique

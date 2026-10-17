@@ -1,4 +1,4 @@
-## modern: 40 decks | land count: mean(ours-pro) -0.13, mean |diff| 0.78 | land overlap with pro (archetype mode) 80% | pro lists meeting Karsten targets 82% | our plans meeting targets 91%
+## modern: 40 decks | land count: mean(ours-pro) -0.13, mean |diff| 0.78 | land overlap with pro (archetype mode) 80% vs archetype consensus 83% | blind: |diff| 2.35, overlap 34% | pro lists meeting Karsten targets 82% | our plans meeting targets 91%
 
 ### Abzan Devoted Druid Combo (modern, 1st, 2026-10-17) — archetype match 81%
 lands: pro 21 | ours(arch) 21 [archetype 0.2] | formula 21.2 → recommend 21 | archetype avg 20.6 | avg MV 2.64, cheap draw/ramp Devoted Druid, Birds of Paradise, Delighted Halfling, Beastrider Vanguard, Shang-Chi, Master of Kung Fu

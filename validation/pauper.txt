@@ -1,4 +1,4 @@
-## pauper: 40 decks | land count: mean(ours-pro) 0.53, mean |diff| 0.97 | land overlap with pro (archetype mode) 76% | pro lists meeting Karsten targets 34% | our plans meeting targets 33%
+## pauper: 40 decks | land count: mean(ours-pro) 0.53, mean |diff| 0.97 | land overlap with pro (archetype mode) 76% vs archetype consensus 86% | blind: |diff| 3.25, overlap 57% | pro lists meeting Karsten targets 34% | our plans meeting targets 33%
 
 ### Golgari Spy Combo (pauper, 1st, 2026-10-17) — archetype match 87%
 lands: pro 4 | ours(arch) 4 [archetype 0.1] | formula 20.1 → recommend 20 | archetype avg 4.0 | avg MV 2.75, cheap draw/ramp Lotus Petal, Wall of Roots, Gene Pollinator, Gatecreeper Vine, Saruli Caretaker, Elves of Deep Shadow, Overgrown Battlement

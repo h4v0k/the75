@@ -1,4 +1,4 @@
-## legacy: 40 decks | land count: mean(ours-pro) 0.10, mean |diff| 0.95 | land overlap with pro (archetype mode) 78% | pro lists meeting Karsten targets 52% | our plans meeting targets 67%
+## legacy: 40 decks | land count: mean(ours-pro) 0.10, mean |diff| 0.95 | land overlap with pro (archetype mode) 78% vs archetype consensus 82% | blind: |diff| 2.63, overlap 29% | pro lists meeting Karsten targets 52% | our plans meeting targets 67%
 
 ### Sultai Doomsday (legacy, 1st, 2026-10-15) — archetype match 72%
 lands: pro 16 | ours(arch) 17 [archetype 0.2] | formula 16.9 → recommend 17 | archetype avg 16.8 | avg MV 1.82, cheap draw/ramp Ponder, Consider, Brainstorm, Flow State, Dark Ritual, Lotus Petal, Cabal Ritual, Edge of Autumn, Theorist's Proxy

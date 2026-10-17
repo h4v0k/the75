@@ -1,4 +1,4 @@
-## pioneer: 37 decks | land count: mean(ours-pro) -0.22, mean |diff| 0.49 | land overlap with pro (archetype mode) 84% | pro lists meeting Karsten targets 81% | our plans meeting targets 87%
+## pioneer: 37 decks | land count: mean(ours-pro) -0.22, mean |diff| 0.49 | land overlap with pro (archetype mode) 84% vs archetype consensus 93% | blind: |diff| 2.49, overlap 46% | pro lists meeting Karsten targets 81% | our plans meeting targets 87%
 
 ### Jund Sacrifice (pioneer, 1st, 2026-10-15) — archetype match 92%
 lands: pro 22 | ours(arch) 22 [archetype -0.3] | formula 17.1 → recommend 17 | archetype avg 21.8 | avg MV 1.63, cheap draw/ramp Deadly Dispute, Shambling Ghast, Greedy Freebooter, Biotech Specialist, The Sackville-Bagginses
