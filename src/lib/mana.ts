@@ -109,9 +109,12 @@ export function effectiveCost(cost: string, mv: number, text: string): { cost: s
   return { cost, mv };
 }
 
+/** X spells are planned as if cast with X = 2. */
+export const X_ASSUMED = 2;
+
 /** The faces you cast: front of MDFCs/adventures, both halves of split cards and spell/spell MDFCs. */
 function castableFaces(card: Card, text?: CardText): { name: string; cost: string; mv: number }[] {
-  return rawFaces(card, text).map(f => { const e = effectiveCost(f.cost, f.mv, f.text); return { name: f.name, cost: e.cost, mv: e.mv }; });
+  return rawFaces(card, text).map(f => { const e = effectiveCost(f.cost, f.mv, f.text); return { name: f.name, cost: e.cost, mv: e.mv + (/\{X\}/.test(e.cost) ? X_ASSUMED : 0) }; });
 }
 function rawFaces(card: Card, text?: CardText): { name: string; cost: string; mv: number; text: string }[] {
   const faces = text?.faces;
@@ -207,8 +210,8 @@ type Base = Map<string, { info: LandInfo; qty: number; src?: number }>;
 
 /** Sources of `color` from one copy of a land, given the rest of the mana base. `untapped` = for turn one. */
 function landSource(l: LandInfo, color: Color | 'C', base: Base, nColors: number, untapped: boolean): number {
-  if (l.restricted) return 0;
   if (color === 'C') return l.colorless && (!untapped || l.enters === 'untapped' || l.enters === 'shock' || l.enters === 'fast') ? 1 : 0;
+  if (l.restricted) return 0;
   if (untapped && !['untapped', 'shock', 'fast'].includes(l.enters)) return 0;
   const partial = nColors >= 3 ? 2 / 3 : 1;
   if (l.fetch) {
@@ -258,7 +261,7 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
   // A color with no sources in the deck (and none in the archetype's lands, when one matched) isn't being cast for:
   // Karsten says to ignore costs you never pay (Sneaky Snacker in Red Madness comes back from the graveyard).
   const landProduces = (c: Color) => lands.some(d => (d.card.pm || '').includes(c) || /\bLand\b/.test(d.card.t) && new RegExp(`\\b${BASIC_TYPE[c]}\\b`).test(d.card.t)) || mdfcs.some(d => (d.card.pm || '').includes(c));
-  const archProduces = (c: Color) => !arch || arch.similarity < 0.35 || arch.lands.some(l => l.incl >= 0.2 && pool.find(p => p.card.n === l.name)?.info.colors.includes(c));
+  const archProduces = (c: Color) => !!arch && arch.similarity >= 0.35 && arch.lands.reduce((s, l) => s + (pool.find(p => p.card.n === l.name)?.info.colors.includes(c) ? l.incl * l.avg : 0), 0) >= 3;
   const ignored: Color[] = [];
   if (lands.length) for (const c of [...colorSet]) if (!landProduces(c) && !archProduces(c)) { colorSet.delete(c); ignored.push(c); }
   if (ignored.length) {
@@ -375,10 +378,14 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
   // Archetype lands: in at least half of winning lists → keep; 20–50% → offered as options.
   const archOk = arch && arch.similarity >= 0.35 ? arch : undefined;
   const archCore = new Map<string, number>();
+  const share = (n: string) => archOk?.lands.find(l => l.name === n)?.incl || 0;
   const consider: ManaReport['consider'] = [];
+  // An archetype can span color variants (Living End in three or four colors), so only lands that fit this deck count.
+  const fits = (i: LandInfo) => i.fetch ? i.fetch.types.filter(t => deckTypes.has(t)).length >= (i.fetch.basicOnly ? 1 : Math.min(2, nColors))
+    : !i.colors ? true : i.anyColor ? nColors >= 2 : i.colors.split('').every(c => colors.includes(c as Color)) || (i.choose && colors.includes(i.colors as Color));
   if (archOk) for (const l of archOk.lands) {
     const p = pool.find(x => x.card.n === l.name);
-    if (!p || p.info.basic) continue;
+    if (!p || p.info.basic || !fits(p.info)) continue;
     if (l.incl >= 0.5) archCore.set(l.name, Math.max(1, Math.round(l.avg)));
     else if (l.incl >= 0.2) consider.push({ name: l.name, incl: l.incl, avg: l.avg, note: p.info.utility[0] || p.info.category });
   }
@@ -397,6 +404,7 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
   if (syn.moon) notes.push('You play Blood Moon effects, so basics get extra weight.');
   if (syn.artifacts) notes.push('Your deck counts artifacts, so artifact lands get extra weight.');
 
+  const needsColorless = faces.some(f => f.pips.color.C);
   // Candidate lands.
   const inDeck = new Set(lands.map(d => d.card.n));
   const UTILITY_OK = new Set(['Creature land', 'Horizon land', 'Triome', 'Surveil land', 'Gain land', 'Scry land', 'Verge', 'Fast land', 'Slow land', 'Check land', 'Reveal land', 'Battle land', 'Pain land', 'Thriving land']);
@@ -404,7 +412,9 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
   const cands = pool.filter(p => {
     const i = p.info, n = p.card.n;
     if (archCore.has(n)) return true;
-    if (inDeck.has(n) && (i.colors.split('').some(c => colors.includes(c as Color)) || i.utility.length)) return true;
+    if (share(n) >= 0.2 && fits(i) && !i.mdfc) return true;
+    if (inDeck.has(n) && (fits(i) || (i.utility.length && !i.colors))) return true;
+    if (needsColorless && i.colorless && !i.colors && !i.mdfc && (i.basic || !i.utility.length || /Eldrazi|colorless/i.test(i.utility.join(' ')))) return true;
     if (i.mdfc || i.restricted) return false;
     if (!opts.fetches && (i.category === 'Fetch land')) return false;
     if (!opts.shocks && i.category === 'Shock land') return false;
@@ -419,7 +429,6 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
   });
 
   // Score: unmet requirements dominate, then tapped lands over the limit, then small per-land costs.
-  const share = (n: string) => archOk?.lands.find(l => l.name === n)?.incl || 0;
   const perLand = (n: string, i: LandInfo) => {
     let c = 0;
     if (i.enters === 'shock') c += 0.06;
@@ -431,6 +440,8 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     if (i.utility.length && !i.basic) c -= 0.04;
     c -= share(n) * 0.25;
     if (archCore.has(n)) c -= 0.6;
+    // With a strong archetype match, lands its winning lists don't play lose ties to ones they do.
+    if (archOk && archOk.similarity >= 0.5 && !share(n)) c += 0.12;
     if (syn.fetch && i.fetch) c -= 0.3;
     if (syn.domain && !i.basic) c -= 0.08 * Math.max(0, i.types.length - 1);
     if (syn.moon && !i.basic) c += 0.25;
