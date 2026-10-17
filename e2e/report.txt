@@ -1,238 +1,320 @@
 signup 200
-decks created: modern Rakdos Aggro, modern Jeskai Midrange, modern Mono-Green Broodscale, pioneer null, pioneer null, standard null, standard null, legacy Sultai Doomsday, pauper Golgari Spy Combo
+decks created: modern Dimir Midrange, modern null, modern null, pioneer null, pioneer null, standard null, standard null, legacy Mono-Red Eldrazi, pauper null
+  cast odds still working after 5 minutes
+  cast odds took 300s
 
-### modern — Rakdos Aggro
+### modern — Dimir Midrange
 Mana base
-17
-lands
+19
+lands + 2 spell/land cards
 
-You have 17: that's right.
+You have 20: cut 1.
 
-Winning Rakdos Moonshadow lists run 17.0 lands, moved +0.4 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 22.2.
+Winning Dimir Frog lists run 19.7 lands, moved -0.2 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 22.7.
 
 Fetch lands
 Shock lands
-Compared with Rakdos Moonshadow (71% match, 115 lists)
+Compared with Dimir Frog (83% match, 148 lists)
 Color sources
 TARGET	NEED	YOU	PLAN
-
-Black
-for Flare of Malice (2BB)
-	12	17	15
-
-Red
-for Lightning Bolt (R)
-	11	13	15
-
-untapped on turn 1
-for Moonshadow (B)
-	11	16	13
-
-Tapped lands: you 1, plan 2, comfortable limit about 3 for this curve.
-
-Recommended lands
-Copy list
-4
-Bloodstained Mire
-in 100% of Rakdos Moonshadow lists · finds Swamp or Mountain
-3
-Blood Crypt
-in 100% of Rakdos Moonshadow lists · untapped for 2 life
-2
-Marsh Flats
-4 → 2
-in 86% of Rakdos Moonshadow lists · finds Swamp
-2
-Polluted Delta
-in 38% of Rakdos Moonshadow lists · finds Swamp
-2
-Raucous Theater
-1 → 2
-in 100% of Rakdos Moonshadow lists · enters tapped · When this land enters, surveil 1.
-2
-Verdant Catacombs
-new
-in 72% of Rakdos Moonshadow lists · finds Swamp
-1
-Arid Mesa
-new
-in 67% of Rakdos Moonshadow lists · finds Mountain
-1
-Wooded Foothills
-new
-in 23% of Rakdos Moonshadow lists · finds Mountain
-
-Cut: 2 Swamp, 2 Marsh Flats, 1 Blackcleave Cliffs
-
-Also seen in Rakdos Moonshadow lists
-Polluted Delta in 38% of lists · Fetch land
-Wooded Foothills in 23% of lists · Fetch land
-
-Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight.
-
-Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
-
-How this is worked out
-
-This is a recommendation only. Your deck isn't changed.
-
-### modern — Jeskai Midrange
-Mana base
-23
-lands + 1 spell/land card
-
-You have 23: that's right.
-
-Winning Jeskai Blink lists run 23.6 lands, moved -0.3 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 24.6.
-
-Fetch lands
-Shock lands
-Compared with Jeskai Blink (84% match, 72 lists)
-Color sources
-TARGET	NEED	YOU	PLAN
-
-White
-for Wrath of the Skies (XWW)
-	15	17.8	18.8
 
 Blue
-for Quantum Riddler (3UU)
-	14	17	18
+for Counterspell (UU)
+	18	20.6	19.6
 
-Red
-for Galvanic Discharge (R)
-	13	18	16
+Black
+for Fatal Push (B)
+	12	17	16.5
 
 untapped on turn 1
-for Ragavan, Nimble Pilferer (R)
-	13	15	13
+for Tamiyo, Inquisitive Student (U)
+	12	18.6	17.6
 
-White or Blue combined
-for Teferi, Time Raveler (1WU)
-	18	21.8	22.8
+Blue or Black combined
+for Psychic Frog (UB)
+	19	21.6	19.6
 
-One-ofs that would ask for more, not built around: Force of Negation (1UU): 17 U sources.
+One-ofs that would ask for more, not built around: Force of Despair (1BB): 15 B sources.
 
-Tapped lands: you 3.3, plan 3.3, comfortable limit about 3 for this curve.
+Tapped lands: you 2, plan 2, comfortable limit about 3 for this curve.
 
+Cast on curve
+
+How often you can cast each card on its turn, counting every game: real fetches (what's left to find, thinning, Fabled Passage), lands that enter tapped, Dryad Arbor's summoning sickness. The best sequencing is found by search. Green meets Frank Karsten's bar, adjusted to count the games where you miss land drops too.
+
+Your lands
+Recommended
+CARD	TURN	PLAY	DRAW
+2 Consign to Memory
+bar 90.0% / 90.0%
+	1	…	…
+4 Fatal Push
+bar 90.0% / 90.0%
+	1	…	…
+2 Spell Snare
+bar 90.0% / 90.0%
+	1	…	…
+2 Tamiyo, Inquisitive Student
+bar 90.0% / 90.0%
+	1	…	…
+4 Thoughtseize
+bar 90.0% / 90.0%
+	1	…	…
+2 Counterspell
+bar 90.9% / 90.9%
+	2	…	…
+3 Orcish Bowmasters
+bar 90.9% / 90.9%
+	2	…	…
+4 Psychic Frog
+bar 90.9% / 90.9%
+	2	…	…
+3 Force of Negation
+bar 78.7% / 83.9%
+	3	…	…
+2 Sink into Stupor
+bar 78.7% / 83.9%
+	3	…	…
+2 Subtlety
+bar 59.3% / 69.0%
+	4	…	…
+4 Quantum Riddler
+bar 39.9% / 50.8%
+	5	…	…
+Working it out… 29 of 32
 Recommended lands
 Copy list
 4
-Arid Mesa
-3 → 4
-in 99% of Jeskai Blink lists · finds Plains or Mountain
-4
+Polluted Delta
+in 100% of Dimir Frog lists · finds Island or Swamp
+3
+Watery Grave
+in 100% of Dimir Frog lists · untapped for 2 life
+2
+Bloodstained Mire
+new
+in 59% of Dimir Frog lists · finds Swamp
+2
 Flooded Strand
-in 100% of Jeskai Blink lists · finds Plains or Island
-4
+3 → 2
+in 84% of Dimir Frog lists · finds Island
+2
+Marsh Flats
+in 74% of Dimir Frog lists · finds Swamp
+2
+Undercity Sewers
+in 100% of Dimir Frog lists · enters tapped · When this land enters, surveil 1.
+1
+Darkslick Shores
+2 → 1
+in 89% of Dimir Frog lists · untapped on turns 1–3
+1
+Gloomlake Verge
+new
+in 65% of Dimir Frog lists · untapped dual · {T}: Add {B}. Activate only if you control an Island or a Swamp.
+1
+Otawara, Soaring City
+in 92% of Dimir Frog lists · Channel — {3}{U}, Discard this card: Return target artifact, creatu…
+1
 Scalding Tarn
-in 97% of Jeskai Blink lists · finds Island or Mountain
-2
-Sacred Foundry
-in 100% of Jeskai Blink lists · untapped for 2 life
-1
-Arena of Glory
-in 96% of Jeskai Blink lists · untapped with Mountain · {R}, {T}, Exert this land: Add {R}{R}. If any of that mana is spent…
-1
-Elegant Parlor
-in 97% of Jeskai Blink lists · enters tapped · When this land enters, surveil 1.
-1
-Hallowed Fountain
-in 100% of Jeskai Blink lists · untapped for 2 life
-1
-Meticulous Archive
-in 100% of Jeskai Blink lists · enters tapped · When this land enters, surveil 1.
-1
-Steam Vents
-in 100% of Jeskai Blink lists · untapped for 2 life
-1
-Thundering Falls
-in 100% of Jeskai Blink lists · enters tapped · When this land enters, surveil 1.
-2
-Island
-1 → 2
-in 96% of Jeskai Blink lists · basic
-1
-Plains
-in 97% of Jeskai Blink lists · basic
+new
+in 53% of Dimir Frog lists · finds Island
 
-Cut: 1 Mountain, 1 Theorist's Sanctum
+Cut: 1 Swamp, 2 Island, 1 Flooded Strand, 1 Darkslick Shores
 
-Keeps your spell/land cards: 1 Witch Enchanter // Witch-Blessed Meadow (each counts as 0.4 of a land).
+Keeps your spell/land cards: 2 Sink into Stupor // Soporific Springs (each counts as 0.4 of a land).
 
 Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
 How this is worked out
 
 This is a recommendation only. Your deck isn't changed.
+  cast odds took 0s
 
-### modern — Mono-Green Broodscale
+### modern — null
 Mana base
-23
-lands
+16
+lands + 1 spell/land card
 
-You have 22: add 1.
+You have 16: that's right.
 
-Winning Broodscale lists run 22.5 lands, moved +0.4 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 23.4.
+Winning Affinity lists run 16.5 lands, moved -0.3 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 21.7.
 
 Fetch lands
 Shock lands
-Compared with Broodscale (84% match, 938 lists)
+Compared with Affinity (72% match, 383 lists)
 Color sources
 TARGET	NEED	YOU	PLAN
 
-Colorless
-for Kozilek's Command (XCC)
-	15	13	14
+Blue
+for Preordain (U)
+	10	12.8	12.8
 
-Green
-for Ancient Stirrings (G)
-	13	9	8.3
+Red
+for Weapons Manufacturing (1R)
+	10	10	11
 
-Tapped lands: you 0.3, plan 0.3, comfortable limit about 4 for this curve.
+untapped on turn 1
+for Emry, Lurker of the Loch (U)
+	10	12.8	12.8
 
+Blue or Red combined
+for Pinnacle Emissary (1UR)
+	14	12.8	12.8
+
+One-ofs that would ask for more, not built around: Sink into Stupor (1UU): 13 U sources.
+
+Tapped lands: you 0, plan 0, comfortable limit about 4 for this curve.
+
+Cast on curve
+
+How often you can cast each card on its turn, counting every game: real fetches (what's left to find, thinning, Fabled Passage), lands that enter tapped, Dryad Arbor's summoning sickness. The best sequencing is found by search. Green meets Frank Karsten's bar, adjusted to count the games where you miss land drops too.
+
+Your lands
+Recommended
+CARD	TURN	PLAY	DRAW
+2 Emry, Lurker of the Loch
+bar 89.7% / 89.8%
+	1	…	…
+3 Metallic Rebuke
+bar 89.7% / 89.8%
+	1	…	…
+2 Preordain
+bar 89.7% / 89.8%
+	1	…	…
+4 Weapons Manufacturing
+bar 89.9% / 90.2%
+	2	…	…
+4 Pinnacle Emissary
+bar 66.5% / 73.7%
+	3	…	…
+4 Kappa Cannoneer
+bar 39.1% / 49.0%
+	4	…	…
 Recommended lands
 Copy list
 4
-Eldrazi Temple
-in 100% of Broodscale lists · {T}: Add {C}{C}. Spend this mana only to cast colorless Eldrazi spe…
+Fiery Islet
+in 85% of Affinity lists · untapped, 1 damage for colored mana · {1}, {T}, Sacrifice this land: Draw a card.
 4
-Ugin's Labyrinth
-in 92% of Broodscale lists · Imprint — When this land enters, you may exile a colorless card wit…
+Spirebluff Canal
+3 → 4
+in 85% of Affinity lists · untapped on turns 1–3
 4
 Urza's Saga
-in 100% of Broodscale lists · I — This Saga gains "{T}: Add {C}."
+in 99% of Affinity lists · I — This Saga gains "{T}: Add {C}."
 2
-Boseiju, Who Endures
-in 100% of Broodscale lists · Channel — {1}{G}, Discard this card: Destroy target artifact, encha…
+Shivan Reef
+in 73% of Affinity lists · untapped, 1 damage for colored mana
 1
-Cavern of Souls
-new
-in 78% of Broodscale lists · {T}: Add one mana of any color. Spend this mana only to cast a crea…
+Steam Vents
+in 79% of Affinity lists · untapped for 2 life
 1
-Gemstone Caverns
-in 77% of Broodscale lists · If this card is in your opening hand and you're not the starting pl…
-1
-Shifting Woodland
-in 82% of Broodscale lists · untapped with Forest · Delirium — {2}{G}{G}: This land becomes a copy of target permanent …
-1
-Yavimaya, Cradle of Growth
-new
-in 58% of Broodscale lists · Each land is a Forest in addition to its other land types.
-5
-Forest
-6 → 5
-in 99% of Broodscale lists · basic
+Island
+2 → 1
+in 93% of Affinity lists · basic
 
-Cut: 1 Forest
+Cut: 1 Island
+
+Keeps your spell/land cards: 1 Sink into Stupor // Soporific Springs (each counts as 0.4 of a land).
+
+Your lands make no Swamp mana and neither do Affinity lists, so Salvage Titan is treated as not cast for its mana cost.
+
+Your deck counts artifacts, so artifact lands get extra weight.
 
 Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
 
-Phyrexian mana can be paid with life, so those pips don't set a color target.
+Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
 How this is worked out
 
 This is a recommendation only. Your deck isn't changed.
+  cast odds took 80s
+
+### modern — null
+Mana base
+19
+lands + 1 spell/land card
+
+You have 19: that's right.
+
+Frank Karsten's formula: 19.59 + 1.90 × 2.3 average mana value − 0.28 × 4 cheap card draw/ramp, minus 0.4 for spell/land cards = 19.4.
+
+Fetch lands
+Shock lands
+No close match among recent Modern archetypes, so this is built from the math alone.
+Color sources
+TARGET	NEED	YOU	PLAN
+
+Red
+for Pyretic Ritual (1R)
+	11	17.8	19.8
+
+Blue or Red combined
+for Twinned Vision (1U/R)
+	11	17.8	19.8
+
+Red or Green combined
+for Manamorphose (1R/G)
+	11	18.8	19.8
+
+Tapped lands: you 2, plan 0, comfortable limit about 6 for this curve.
+
+Cast on curve
+
+How often you can cast each card on its turn, counting every game: real fetches (what's left to find, thinning, Fabled Passage), lands that enter tapped, Dryad Arbor's summoning sickness. The best sequencing is found by search. Green meets Frank Karsten's bar, adjusted to count the games where you miss land drops too.
+
+Your lands
+Recommended
+CARD	TURN	PLAY	DRAW
+2 Artist's Talent
+bar 90.8% / 90.8%
+	2	…	…
+4 Desperate Ritual
+bar 90.8% / 90.8%
+	2	…	…
+4 Manamorphose
+bar 90.8% / 90.8%
+	2	…	…
+4 Pyretic Ritual
+bar 90.8% / 90.8%
+	2	…	…
+4 Ral, Monsoon Mage
+bar 90.8% / 90.8%
+	2	…	…
+3 Reckless Impulse
+bar 90.8% / 90.8%
+	2	…	…
+3 Twinned Vision
+bar 90.8% / 90.8%
+	2	…	…
+3 Wrenn's Resolve
+bar 90.8% / 90.8%
+	2	…	…
+4 Hex Magic
+bar 74.6% / 80.7%
+	3	…	…
+2 Wish
+bar 74.6% / 80.7%
+	3	…	…
+3 Past in Flames
+bar 51.6% / 61.8%
+	4	…	…
+Recommended lands
+Copy list
+19
+Mountain
+4 → 19
+basic
+
+Cut: 2 Arid Mesa, 2 Blood Crypt, 2 Scalding Tarn, 1 Raucous Theater, 1 Stomping Ground, 1 Gemstone Caverns, 2 Wooded Foothills, 2 Bloodstained Mire, 1 Commercial District, 1 Boseiju, Who Endures
+
+Keeps your spell/land cards: 1 Valakut Awakening // Valakut Stoneforge (each counts as 0.4 of a land).
+
+How this is worked out
+
+This is a recommendation only. Your deck isn't changed.
+  cast odds took 2s
 
 ### pioneer — null
 Mana base
@@ -275,6 +357,40 @@ for Biotech Specialist (RG)
 
 Tapped lands: you 0, plan 0, comfortable limit about 3 for this curve.
 
+Cast on curve
+
+How often you can cast each card on its turn, counting every game: real fetches (what's left to find, thinning, Fabled Passage), lands that enter tapped, Dryad Arbor's summoning sickness. The best sequencing is found by search. Green meets Frank Karsten's bar, adjusted to count the games where you miss land drops too.
+
+Your lands
+Recommended
+CARD	TURN	PLAY	DRAW
+4 Cauldron Familiar
+bar 90.0% / 90.0%
+	1	…	…
+4 Greedy Freebooter
+bar 90.0% / 90.0%
+	1	…	…
+4 Shambling Ghast
+bar 90.0% / 90.0%
+	1	…	…
+2 Thoughtseize
+bar 90.0% / 90.0%
+	1	…	…
+4 Biotech Specialist
+bar 90.9% / 90.9%
+	2	…	…
+4 Deadly Dispute
+bar 90.9% / 90.9%
+	2	…	…
+3 Lively Dirge
+bar 90.9% / 90.9%
+	2	…	…
+4 The Sackville-Bagginses
+bar 90.9% / 90.9%
+	2	…	…
+4 Mayhem Devil
+bar 78.7% / 83.9%
+	3	…	…
 Recommended lands
 Copy list
 4
@@ -313,6 +429,7 @@ Turn-one targets come from one-drop creatures and permanents, and only lands tha
 How this is worked out
 
 This is a recommendation only. Your deck isn't changed.
+  cast odds took 9s
 
 ### pioneer — null
 Mana base
@@ -359,6 +476,40 @@ for Biotech Specialist (RG)
 
 Tapped lands: you 0, plan 0, comfortable limit about 3 for this curve.
 
+Cast on curve
+
+How often you can cast each card on its turn, counting every game: real fetches (what's left to find, thinning, Fabled Passage), lands that enter tapped, Dryad Arbor's summoning sickness. The best sequencing is found by search. Green meets Frank Karsten's bar, adjusted to count the games where you miss land drops too.
+
+Your lands
+Recommended
+CARD	TURN	PLAY	DRAW
+4 Cauldron Familiar
+bar 90.0% / 90.0%
+	1	…	…
+4 Greedy Freebooter
+bar 90.0% / 90.0%
+	1	…	…
+4 Shambling Ghast
+bar 90.0% / 90.0%
+	1	…	…
+4 Biotech Specialist
+bar 90.9% / 90.9%
+	2	…	…
+4 Deadly Dispute
+bar 90.9% / 90.9%
+	2	…	…
+4 Lively Dirge
+bar 90.9% / 90.9%
+	2	…	…
+4 The Sackville-Bagginses
+bar 90.9% / 90.9%
+	2	…	…
+4 Mayhem Devil
+bar 77.3% / 82.8%
+	3	…	…
+2 Ygra, Eater of All
+bar 36.9% / 47.6%
+	5	…	…
 Recommended lands
 Copy list
 4
@@ -395,6 +546,8 @@ Turn-one targets come from one-drop creatures and permanents, and only lands tha
 How this is worked out
 
 This is a recommendation only. Your deck isn't changed.
+  cast odds still working after 5 minutes
+  cast odds took 300s
 
 ### standard — null
 Mana base
@@ -447,6 +600,47 @@ One-ofs that would ask for more, not built around: North Wind Avatar (2UUR): 16 
 
 Tapped lands: you 2.5, plan 3, comfortable limit about 4 for this curve.
 
+Cast on curve
+
+How often you can cast each card on its turn, counting every game: real fetches (what's left to find, thinning, Fabled Passage), lands that enter tapped, Dryad Arbor's summoning sickness. The best sequencing is found by search. Green meets Frank Karsten's bar, adjusted to count the games where you miss land drops too.
+
+Your lands
+Recommended
+CARD	TURN	PLAY	DRAW
+2 Firebending Lesson
+bar 90.0% / 90.0%
+	1	…	…
+2 Flashback
+bar 90.0% / 90.0%
+	1	…	…
+3 Consult the Star Charts
+bar 91.0% / 91.0%
+	2	…	…
+3 Lightning Helix
+bar 91.0% / 91.0%
+	2	…	…
+3 No More Lies
+bar 91.0% / 91.0%
+	2	…	…
+2 Plunder the Trollshaws
+bar 91.0% / 91.0%
+	2	…	…
+3 Stock Up
+bar 84.7% / 88.1%
+	3	…	…
+4 Tablet of Discovery
+bar 84.7% / 88.1%
+	3	…	…
+2 Day of Judgment
+bar 72.3% / 80.0%
+	4	…	…
+4 Inevitable Defeat
+bar 72.3% / 80.0%
+	4	…	…
+4 Jeskai Revelation
+bar 28.1% / 39.0%
+	7	…	…
+Working it out… 16 of 36
 Recommended lands
 Copy list
 4
@@ -519,7 +713,8 @@ Not every target can be met with this many lands. Cheaper colored cards, fewer c
 
 How this is worked out
 
-This is a recommendation only. Your d
+This is a recommendation only. Your deck isn't changed.
+  cast odds took 11s
 
 ### standard — null
 Mana base
@@ -550,6 +745,52 @@ for Prismari Charm (UR)
 
 Tapped lands: you 0, plan 0.5, comfortable limit about 3 for this curve.
 
+Cast on curve
+
+How often you can cast each card on its turn, counting every game: real fetches (what's left to find, thinning, Fabled Passage), lands that enter tapped, Dryad Arbor's summoning sickness. The best sequencing is found by search. Green meets Frank Karsten's bar, adjusted to count the games where you miss land drops too.
+
+Your lands
+Recommended
+CARD	TURN	PLAY	DRAW
+3 Burst Lightning
+bar 89.9% / 90.0%
+	1	…	…
+2 Impractical Joke
+bar 89.9% / 90.0%
+	1	…	…
+4 Opt
+bar 89.9% / 90.0%
+	1	…	…
+4 Sleight of Hand
+bar 89.9% / 90.0%
+	1	…	…
+2 Spell Snare
+bar 89.9% / 90.0%
+	1	…	…
+2 Get Out
+bar 90.8% / 90.8%
+	2	…	…
+3 Prismari Charm
+bar 90.8% / 90.8%
+	2	…	…
+4 Stoke Genius
+bar 90.8% / 90.8%
+	2	…	…
+3 Winternight Stories
+bar 74.6% / 80.7%
+	3	…	…
+4 Eddymurk Crab
+bar 51.6% / 61.8%
+	4	…	…
+4 Traumatic Critique
+bar 51.6% / 61.8%
+	4	…	…
+4 Hearth Elemental
+bar 16.9% / 24.7%
+	6	…	…
+4 Sunderflock
+bar 8.2% / 13.2%
+	7	…	…
 Recommended lands
 Copy list
 4
@@ -575,137 +816,206 @@ Cut: 1 Multiversal Passage
 How this is worked out
 
 This is a recommendation only. Your deck isn't changed.
+  cast odds took 0s
 
-### legacy — Sultai Doomsday
+### legacy — Mono-Red Eldrazi
 Mana base
-17
+24
 lands
 
-You have 16: add 1.
+You have 24: that's right.
 
-Winning Doomsday lists run 16.8 lands, moved +0.1 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 17.9.
+Winning Eldrazi lists run 24.1 lands, moved +0.2 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 22.9.
 
 Fetch lands
 Shock lands
-Compared with Doomsday (72% match, 115 lists)
+Compared with Eldrazi (74% match, 110 lists)
 Color sources
 TARGET	NEED	YOU	PLAN
 
-Blue
-for Ponder (U)
-	11	14	14
+Colorless
+for Kozilek's Command (XCC)
+	16	21	21
 
-Black
-for Doomsday (BBB)
-	17	14	16
+Red
+for Eldrazi Linebreaker (1CR)
+	11	0	0
 
-Green
-for Edge of Autumn (1G)
-	10	0	9
+Tapped lands: you 0, plan 0, comfortable limit about 9 for this curve.
 
-One-ofs that would ask for more, not built around: Thassa's Oracle (UU): 16 U sources; Jace, Wielder of Mysteries (1UUU): 15 U sources.
+Cast on curve
 
-Tapped lands: you 1, plan 2.6, comfortable limit about 3 for this curve.
+How often you can cast each card on its turn, counting every game: real fetches (what's left to find, thinning, Fabled Passage), lands that enter tapped, Dryad Arbor's summoning sickness. The best sequencing is found by search. Green meets Frank Karsten's bar, adjusted to count the games where you miss land drops too.
 
+Your lands
+Recommended
+CARD	TURN	PLAY	DRAW
+2 It That Heralds the End
+bar 91.0% / 91.0%
+	2	…	…
+4 Wastescape Battlemage
+bar 91.0% / 91.0%
+	2	…	…
+4 Eldrazi Linebreaker
+bar 82.1% / 86.3%
+	3	…	…
+4 Glaring Fleshraker
+bar 82.1% / 86.3%
+	3	…	…
+4 Eldrazi Confluence
+bar 66.3% / 75.1%
+	4	…	…
+4 Kozilek's Command
+bar 66.3% / 75.1%
+	4	…	…
+4 Thought-Knot Seer
+bar 66.3% / 75.1%
+	4	…	…
 Recommended lands
 Copy list
 4
-Polluted Delta
-in 98% of Doomsday lists · finds Island or Swamp
+Abundant Countryside
+in 60% of Eldrazi lists · {T}: Add one mana of any color. Spend this mana only to cast a crea…
 4
-Underground Sea
-in 100% of Doomsday lists · untapped dual
-2
-Flooded Strand
-3 → 2
-in 84% of Doomsday lists · finds Island
-1
-Bayou
-new
-untapped dual
-1
+Ancient Tomb
+in 100% of Eldrazi lists · {T}: Add {C}{C}. This land deals 2 damage to you.
+4
 Cavern of Souls
-in 98% of Doomsday lists · {T}: Add one mana of any color. Spend this mana only to cast a crea…
-1
-Misty Rainforest
+in 100% of Eldrazi lists · {T}: Add one mana of any color. Spend this mana only to cast a crea…
+4
+Eldrazi Temple
+in 100% of Eldrazi lists · {T}: Add {C}{C}. Spend this mana only to cast colorless Eldrazi spe…
+4
+Wasteland
 new
-in 85% of Doomsday lists · finds Island or Forest
+in 75% of Eldrazi lists · {T}, Sacrifice this land: Destroy target nonbasic land.
+3
+Eye of Ugin
+in 100% of Eldrazi lists · Colorless Eldrazi spells you cast cost {2} less to cast.
 1
-Scalding Tarn
-new
-in 76% of Doomsday lists · finds Island
-1
-Undercity Sewers
-in 100% of Doomsday lists · enters tapped · When this land enters, surveil 1.
-1
-Vernal Fen
-new
-Battle land
-1
-Zagoth Triome
-new
-enters tapped · Cycling {3}
+City of Traitors
+in 76% of Eldrazi lists · When you play another land, sacrifice this land.
 
-Cut: 1 Swamp, 1 Island, 1 Marsh Flats, 1 Flooded Strand
+Cut: 4 Petrified Hamlet
 
-Also seen in Doomsday lists
-Verdant Catacombs in 43% of lists · Fetch land
-Marsh Flats in 27% of lists · Fetch land
-Wasteland in 25% of lists · {T}, Sacrifice this land: Destroy target nonbasic land.
-
-Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight.
+Also seen in Eldrazi lists
+Secluded Courtyard in 42% of lists · {T}: Add one mana of any color. Spend this mana only to cast a creature spell…
+Petrified Hamlet in 25% of lists · When this land enters, choose a land card name.
 
 Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
 
 How this is worked out
 
 This is a recommendation only. Your deck isn't changed.
+  cast odds took 2s
 
-### pauper — Golgari Spy Combo
+### pauper — null
 Mana base
-4
+18
 lands
 
-You have 4: that's right.
+You have 18: that's right.
 
-Winning Spy Combo lists run 4.0 lands, moved +0.4 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 22.7.
+Winning Dimir Faeries lists run 18.1 lands, moved -0.4 for how your curve, card draw and MDFCs differ from theirs. Frank Karsten's formula alone says 22.
 
 Fetch lands
 Shock lands
-Compared with Spy Combo (87% match, 193 lists)
+Compared with Dimir Faeries (73% match, 186 lists)
 Color sources
 TARGET	NEED	YOU	PLAN
 
-Black
-for Dread Return (2BB)
-	10	1	2
+Blue
+for Counterspell (UU)
+	16	15	16
 
-Green
-for Land Grant (1G)
-	9	3	4
+Black
+for Baleful Strix (UB)
+	12	7	8
 
 untapped on turn 1
-for Roost Seek (G)
-	9	3	2
+for Faerie Seer (U)
+	11	10	10
 
-Tapped lands: you 0, plan 1, comfortable limit about 3 for this curve.
+Blue or Black combined
+for Baleful Strix (UB)
+	17	17	18
 
+Tapped lands: you 6, plan 6, comfortable limit about 3 for this curve.
+
+Cast on curve
+
+How often you can cast each card on its turn, counting every game: real fetches (what's left to find, thinning, Fabled Passage), lands that enter tapped, Dryad Arbor's summoning sickness. The best sequencing is found by search. Green meets Frank Karsten's bar, adjusted to count the games where you miss land drops too.
+
+Your lands
+Recommended
+CARD	TURN	PLAY	DRAW
+3 Brainstorm
+bar 89.8% / 89.9%
+	1	…	…
+2 Dispel
+bar 89.8% / 89.9%
+	1	…	…
+3 Faerie Seer
+bar 89.8% / 89.9%
+	1	…	…
+2 Augur of Bolas
+bar 90.3% / 90.5%
+	2	…	…
+4 Baleful Strix
+bar 90.3% / 90.5%
+	2	…	…
+2 Cast Down
+bar 90.3% / 90.5%
+	2	…	…
+4 Counterspell
+bar 90.3% / 90.5%
+	2	…	…
+2 Plunder the Trollshaws
+bar 90.3% / 90.5%
+	2	…	…
+4 Spellstutter Sprite
+bar 90.3% / 90.5%
+	2	…	…
+2 Ninja of the Deep Hours
+bar 43.4% / 53.5%
+	4	…	…
+4 Snuff Out
+bar 43.4% / 53.5%
+	4	…	…
+2 Thorn of the Black Rose
+bar 43.4% / 53.5%
+	4	…	…
+4 Lórien Revealed
+bar 23.2% / 32.0%
+	5	…	…
 Recommended lands
 Copy list
+4
+Contaminated Aquifer
+in 89% of Dimir Faeries lists · enters tapped
 2
-Formidable Commons
+Murky Sewer
 new
 Conditional dual
-2
-Forest
-3 → 2
-in 100% of Spy Combo lists · basic
+1
+Bojuka Bog
+in 87% of Dimir Faeries lists · enters tapped · When this land enters, exile target player's graveyard.
+10
+Island
+in 99% of Dimir Faeries lists · basic
+1
+Swamp
+in 88% of Dimir Faeries lists · basic
 
-Cut: 1 Swamp, 1 Forest
+Cut: 1 Dimir Aqueduct, 1 Seething Landscape
+
+Also seen in Dimir Faeries lists
+Seething Landscape in 46% of lists · {T}, Sacrifice this land: Search your library for a basic Island, Swamp, or M…
+Dimir Aqueduct in 28% of lists · When this land enters, return a land you control to its owner's hand.
+Contaminated Landscape in 26% of lists · {T}, Sacrifice this land: Search your library for a basic Plains, Island, or …
+Ice Tunnel in 20% of lists · Tapped dual
 
 Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
-
-Mana creatures (Elves of Deep Shadow) count as half a source for spells costing 2 or more.
 
 Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
