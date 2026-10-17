@@ -28,6 +28,7 @@ export type Card = {
   q?: number;       // copies allowed when not 4 (999 = any number)
   bl?: 1;           // basic land
   rl?: 1;           // reserved list
+  pm?: string;      // lands only: colors it can make (Scryfall produced_mana), e.g. "WU" or "C"
 };
 
 /** Rules text and faces, from text.json. */

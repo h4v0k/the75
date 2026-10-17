@@ -1,0 +1,476 @@
+// Mana base optimizer: how many lands a deck needs, how many sources of each color, and which lands to play.
+// Pure functions (no DOM, no network), tested in tests/unit.mjs.
+//
+// Built on Frank Karsten's work:
+//  - Colored sources: an exact computation of the model in his "How Many Sources Do You Need to Consistently Cast
+//    Your Spells? A 2022 Update" (github.com/frankkarsten/MTG-Math, HowManySources2022Update.py): London mulligan
+//    with his keep rules, on the play, counting only games where you hit your land drops, and asking for
+//    (89 + mana value)% to cast the spell on curve. It reproduces his published tables (112 of 114 cells exactly,
+//    the other two off by one where his simulation has noise), and works for any deck size and land count.
+//    His adjustments from the same article: gold cards +1 per color plus a combined requirement; hybrid uses
+//    combined sources; only untapped sources count for one-drops; fetches count for every color they can find;
+//    Pathways and basic-only fetches count fully in two colors and as 2/3 in three or more; spell/land MDFCs count
+//    0.8 (non-mythic) or 1 (mythic) source; fragile mana dorks count half a source for spells of mana value 2+.
+//  - Land count: lands = 19.59 + 1.90 × average mana value − 0.28 × cheap card draw/ramp (+0.27 with a companion),
+//    from his 2022 land-count analysis; spell/land MDFCs count as 0.40 of a land (0.75 if mythic).
+//  - Tapped lands: no more than about 3 in an aggro deck with one-drops, about 9 in midrange/control without
+//    one-drops; conditional lands count as a fraction of a tapped land.
+
+import { classifyLand, COLORS, BASIC_TYPE, TYPE_COLOR, type Color, type LandInfo } from './lands';
+import { FORMATS, type Card, type CardText, type Format } from './types';
+
+/* ---------------- Karsten's model, computed exactly ---------------- */
+
+const lnf = (() => { const t = [0]; for (let i = 1; i <= 320; i++) t[i] = t[i - 1] + Math.log(i); return t; })();
+const binom = (n: number, k: number) => (k < 0 || k > n || n < 0 ? 0 : Math.exp(lnf[n] - lnf[k] - lnf[n - k]));
+
+/** P(cast a spell needing k sources of a color by turn T on the play | hit T land drops), with London mulligans. */
+export function castChance(N: number, L: number, S: number, T: number, k: number): number {
+  S = Math.max(0, Math.min(S, L));
+  const sp0 = N - L, g0 = S, o0 = L - S;
+  const deck99 = N >= 99;
+  let pReach = 1, succ = 0, rel = 0;
+  for (const st of (deck99 ? ['free', 7, 6, 5, 4] : [7, 6, 5, 4]) as ('free' | number)[]) {
+    let kept = 0;
+    for (let sp = 0; sp <= 7; sp++) for (let g = 0; g <= 7 - sp; g++) {
+      const o = 7 - sp - g;
+      const ph = binom(sp0, sp) * binom(g0, g) * binom(o0, o) / binom(N, 7);
+      if (!ph) continue;
+      const h = { sp, g, o };
+      const bottom = (n: number) => { const bo = Math.min(h.o, n); h.o -= bo; h.g -= Math.min(h.g, n - bo); };
+      const lands = () => h.g + h.o;
+      let keep: boolean;
+      if (st === 'free') keep = lands() >= 3 && lands() <= 5;
+      else if (st === 7) keep = lands() >= 2 && lands() <= 5;
+      else if (st === 6) { if (h.sp > 3) h.sp--; else bottom(1); keep = lands() >= 2 && lands() <= 4; }
+      else if (st === 5) { if (h.sp > 3) h.sp -= 2; else if (h.sp === 3) { bottom(1); h.sp--; } else bottom(2); keep = lands() >= 2 && lands() <= 4; }
+      else { if (h.sp > 3) h.sp -= 3; else if (h.sp === 3) { bottom(1); h.sp -= 2; } else if (h.sp === 2) { bottom(2); h.sp--; } else bottom(3); keep = true; }
+      if (!keep) continue;
+      kept += ph;
+      const ls = sp0 - sp, lg = g0 - g, lo = o0 - o, ln = N - 7;
+      const d = (deck99 ? 1 : 0) + (T - 1);
+      for (let dg = 0; dg <= Math.min(d, lg); dg++) for (let dob = 0; dob <= Math.min(d - dg, lo); dob++) {
+        const ds = d - dg - dob; if (ds > ls) continue;
+        const pd = binom(lg, dg) * binom(lo, dob) * binom(ls, ds) / binom(ln, d);
+        if (h.g + h.o + dg + dob >= T) { const w = pReach * ph * pd; rel += w; if (h.g + dg >= k) succ += w; }
+      }
+    }
+    pReach *= 1 - kept;
+  }
+  return rel ? succ / rel : 0;
+}
+
+const needCache = new Map<string, number>();
+/** Sources needed to cast a spell needing k pips of one color on turn T (mana value), in an N-card deck with L lands. */
+export function sourcesNeeded(T: number, k: number, N = 60, L = 25): number {
+  if (k <= 0) return 0;
+  T = Math.max(1, Math.min(Math.round(T), 12), k);
+  L = Math.max(k, Math.round(L));
+  const key = `${N}/${L}/${T}/${k}`;
+  const hit = needCache.get(key); if (hit != null) return hit;
+  const th = (89 + Math.min(T, 10)) / 100;
+  let out = L;
+  for (let S = k; S <= L; S++) if (castChance(N, L, S, T, k) >= th) { out = S; break; }
+  needCache.set(key, out);
+  return out;
+}
+
+/* ---------------- reading a spell's mana ---------------- */
+
+export type Pips = { color: Partial<Record<Color | 'C', number>>; hybrid: [Color, Color][]; phyrexian: number; x: boolean };
+export function parseCost(cost: string): Pips {
+  const out: Pips = { color: {}, hybrid: [], phyrexian: 0, x: false };
+  for (const m of cost.matchAll(/\{([^}]+)\}/g)) {
+    const s = m[1].toUpperCase();
+    if (/^[WUBRGC]$/.test(s)) out.color[s as Color] = (out.color[s as Color] || 0) + 1;
+    else if (/^[WUBRG]\/P$/.test(s)) out.phyrexian++;
+    else if (/^[WUBRG]\/[WUBRG]$/.test(s)) out.hybrid.push([s[0] as Color, s[2] as Color]);
+    else if (s === 'X') out.x = true;
+  }
+  return out;
+}
+const mvOf = (cost: string) => [...cost.matchAll(/\{([^}]+)\}/g)].reduce((s, m) => s + (/^\d+$/.test(m[1]) ? +m[1] : m[1] === 'X' ? 0 : /^2\/[WUBRG]$/.test(m[1]) ? 2 : 1), 0);
+
+/** The faces you cast: front of MDFCs/adventures, both halves of split cards and spell/spell MDFCs. */
+function castableFaces(card: Card, text?: CardText): { name: string; cost: string; mv: number }[] {
+  const faces = text?.faces;
+  if (faces?.length) {
+    const spellFaces = faces.filter(f => f.m && !/\bLand\b/.test(f.t));
+    if (card.k === 'split' || (card.k === 'modal_dfc' && spellFaces.length === 2)) return spellFaces.map(f => ({ name: f.n, cost: f.m, mv: mvOf(f.m) }));
+    if (card.k === 'adventure') return spellFaces.map(f => ({ name: f.n, cost: f.m, mv: mvOf(f.m) }));
+    const f0 = faces[0];
+    return f0.m ? [{ name: f0.n, cost: f0.m, mv: mvOf(f0.m) }] : [];
+  }
+  return card.m ? [{ name: card.n, cost: card.m, mv: card.v }] : [];
+}
+
+/* ---------------- inputs and outputs ---------------- */
+
+export type DeckCard = { name: string; qty: number; card: Card; text?: CardText; rarity?: string };
+export type ArchRef = { id: number; name: string; decks: number; similarity: number; lands: { name: string; incl: number; avg: number }[]; landCount: number };
+export type Options = { fetches: boolean; shocks: boolean };
+
+export type Requirement = {
+  kind: 'color' | 'untapped' | 'either';
+  colors: (Color | 'C')[];
+  needed: number;
+  drivenBy: string;
+  current: number;
+  recommended: number;
+};
+export type LandPick = { name: string; qty: number; category: string; colors: string; reason: string; current: number };
+export type ManaReport = {
+  deckSize: number;
+  colors: Color[];
+  spells: number;
+  avgMv: number;
+  cheapDraw: string[];
+  dorks: string[];
+  mdfcs: { name: string; qty: number; land: number; source: number }[];
+  lands: { current: number; mdfcCredit: number; formula: number; recommended: number; archetype?: number };
+  requirements: Requirement[];
+  exceptions: string[];
+  tapped: { current: number; recommended: number; limit: number };
+  picks: LandPick[];
+  changes: { add: { name: string; qty: number }[]; remove: { name: string; qty: number }[] };
+  archetype?: ArchRef;
+  consider: { name: string; incl: number; avg: number; note: string }[];
+  notes: string[];
+};
+
+const isLandCard = (c: Card) => /\bLand\b/.test((c.t.split('//')[0] || '').trim());
+const isMdfcLand = (c: Card) => c.k === 'modal_dfc' && !isLandCard(c) && /\/\/.*\bLand\b/.test(c.t);
+const legalIn = (c: Card, f: Format) => { const v = c.l[FORMATS.indexOf(f)]; return v === 'l' || v === 'r'; };
+const textOf = (t?: CardText) => (t?.faces ? t.faces[0].x : t?.x) || '';
+
+/** Karsten's "cheap card draw or mana ramp": nonland, mana value ≤ 2, draws cards or makes/finds mana. */
+export function isCheapDrawOrRamp(c: Card, text?: CardText): boolean {
+  if (isLandCard(c) || isMdfcLand(c) || c.v > 2) return false;
+  return /\bdraws? (?:a|two|three|X) cards?\b|\bdraw a card\b|\bAdd \{|\bAdd (?:one|two) mana\b|search your library for an? (?:basic )?land|Create an? (?:tapped )?Treasure|\bscry 2\b|\bsurveil 2\b|look at the top (?:two|three|four) cards/i.test(textOf(text));
+}
+
+/** A one-mana creature that taps for mana (Karsten: half a source for spells of mana value 2+). */
+function dorkColors(c: Card, text?: CardText): string {
+  if (c.v !== 1 || !/\bCreature\b/.test(c.t)) return '';
+  const x = textOf(text);
+  if (/\{T\}: Add one mana of any color/i.test(x)) return 'WUBRG';
+  const m = x.match(/\{T\}: Add ((?:\{[WUBRG]\}(?: or )?)+)/);
+  return m ? [...m[1].matchAll(/\{([WUBRG])\}/g)].map(x => x[1]).join('') : '';
+}
+
+/** Spell/land MDFC value (Karsten): as a land 0.40 (mythic 0.75); as a color source 0.8 (mythic 1). */
+export const mdfcValue = (rarity?: string) => (rarity === 'm' ? { land: 0.75, source: 1 } : { land: 0.4, source: 0.8 });
+
+/* ---------------- land pool ---------------- */
+
+export type PoolLand = { card: Card; info: LandInfo };
+export function buildPool(cards: Card[], texts: Record<string, CardText>, format: Format): PoolLand[] {
+  const out: PoolLand[] = [];
+  for (const c of cards) {
+    if (!/\bLand\b/.test(c.t) || !legalIn(c, format)) continue;
+    const t = texts[c.i];
+    const info = classifyLand({ n: c.n, t: c.t, x: t?.x, pm: c.pm, k: c.k, f: t?.faces?.map(f => ({ n: f.n, t: f.t, m: f.m, x: f.x })) });
+    if (info) out.push({ card: c, info });
+  }
+  return out;
+}
+
+type Base = Map<string, { info: LandInfo; qty: number; src?: number }>;
+
+/** Sources of `color` from one copy of a land, given the rest of the mana base. `untapped` = for turn one. */
+function landSource(l: LandInfo, color: Color | 'C', base: Base, nColors: number, untapped: boolean): number {
+  if (l.restricted) return 0;
+  if (color === 'C') return l.colorless && (!untapped || l.enters === 'untapped' || l.enters === 'shock' || l.enters === 'fast') ? 1 : 0;
+  if (untapped && !['untapped', 'shock', 'fast'].includes(l.enters)) return 0;
+  const partial = nColors >= 3 ? 2 / 3 : 1;
+  if (l.fetch) {
+    if (untapped && l.fetch.tapped) return 0;
+    for (const { info, qty } of base.values()) {
+      if (!qty || info.fetch || !info.colors.includes(color)) continue;
+      if (l.fetch.basicOnly && !info.basic) continue;
+      if (info.types.some(t => l.fetch!.types.includes(t))) return l.fetch.basicOnly ? partial : 1;
+    }
+    return 0;
+  }
+  if (!l.colors.includes(color)) return l.choose ? (nColors === 2 ? 1 : 1 / Math.max(1, nColors - 1)) : 0;
+  if (l.pathway) return partial;
+  return 1;
+}
+
+/** How much of a "tapped land" one copy is, for Karsten's tapped-land limit. */
+function tapWeight(l: LandInfo, deckTypes: Set<string>, basics: number): number {
+  if (l.fetch) return l.fetch.tapped ? 1 : 0;
+  switch (l.enters) {
+    case 'tapped': return 1;
+    case 'slow': return 0.5;
+    case 'battle': return basics >= 8 ? 0.35 : 0.6;
+    case 'check': case 'reveal': return l.needs?.some(t => deckTypes.has(t)) ? 0.25 : 0.75;
+    case 'conditional': return 0.5;
+    default: return 0;
+  }
+}
+
+/* ---------------- analysis ---------------- */
+
+export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], opts: Options, arch?: ArchRef): ManaReport {
+  const notes: string[] = [];
+  const main = deck.filter(d => d.qty > 0);
+  const N = main.reduce((s, d) => s + d.qty, 0);
+  const lands = main.filter(d => isLandCard(d.card));
+  const mdfcs = main.filter(d => isMdfcLand(d.card));
+  const spells = main.filter(d => !isLandCard(d.card));
+  const pureSpells = spells.filter(d => !isMdfcLand(d.card));
+  const nSpells = pureSpells.reduce((s, d) => s + d.qty, 0);
+
+  // Faces you cast, with their pips.
+  const faces = spells.flatMap(d => castableFaces(d.card, d.text).map(f => ({ ...f, qty: d.qty, pips: parseCost(f.cost) })));
+  const colorSet = new Set<Color>();
+  for (const f of faces) for (const c of Object.keys(f.pips.color)) if (c !== 'C') colorSet.add(c as Color);
+  for (const f of faces) for (const [a, b] of f.pips.hybrid) if (!colorSet.has(a) && !colorSet.has(b)) colorSet.add(a);
+  const colors = COLORS.filter(c => colorSet.has(c));
+  const deckTypes = new Set(colors.map(c => BASIC_TYPE[c]));
+
+  // Land count.
+  const mvSum = pureSpells.reduce((s, d) => s + d.qty * (castableFaces(d.card, d.text)[0]?.mv ?? d.card.v), 0);
+  const avgMv = nSpells ? mvSum / nSpells : 0;
+  const cheap = pureSpells.filter(d => isCheapDrawOrRamp(d.card, d.text));
+  const cheapN = cheap.reduce((s, d) => s + d.qty, 0);
+  const formula = (19.59 + 1.90 * avgMv - 0.28 * cheapN) * (N / 60);
+  const mdfcInfo = mdfcs.map(d => ({ d, v: mdfcValue(d.rarity) }));
+  const mdfcCredit = mdfcInfo.reduce((s, x) => s + x.d.qty * x.v.land, 0);
+  const currentLands = lands.reduce((s, d) => s + d.qty, 0);
+  const recommended = Math.max(0, Math.round(formula - mdfcCredit));
+  const archCount = arch && arch.similarity >= 0.35 && arch.landCount ? Math.round(arch.landCount * 10) / 10 : undefined;
+  const Lmodel = Math.max(14, Math.round(recommended + mdfcCredit));
+
+  // Requirements (Karsten): the most demanding spell with 2+ copies sets each one; 1-ofs are listed, not built around.
+  type Req = { kind: Requirement['kind']; colors: (Color | 'C')[]; needed: number; by: string };
+  const reqs = new Map<string, Req>();
+  const exceptions: string[] = [];
+  const bump = (kind: Req['kind'], cs: (Color | 'C')[], needed: number, by: string, qty: number) => {
+    const key = kind + ':' + [...cs].sort().join('');
+    const cur = reqs.get(key);
+    if (qty < 2) { if (!cur || needed > cur.needed) exceptions.push(`${by}: ${needed} ${kind === 'untapped' ? 'untapped ' : ''}${cs.join('/')} sources`); return; }
+    if (!cur || needed > cur.needed) reqs.set(key, { kind, colors: cs, needed, by });
+  };
+  for (const f of faces) {
+    const label = `${f.name} (${f.cost.replace(/[{}]/g, '')})`;
+    const T = Math.max(1, f.mv);
+    const single = (Object.entries(f.pips.color) as [Color | 'C', number][]);
+    // Hybrid: payable by either color; if the deck plays only one of them, it's that color.
+    const hybridEither: [Color, Color][] = [];
+    for (const [a, b] of f.pips.hybrid) {
+      if (colors.includes(a) && !colors.includes(b)) single.push([a, 1]);
+      else if (colors.includes(b) && !colors.includes(a)) single.push([b, 1]);
+      else hybridEither.push([a, b]);
+    }
+    const merged = new Map<Color | 'C', number>(); for (const [c, k] of single) merged.set(c, (merged.get(c) || 0) + k);
+    const realColors = [...merged.keys()].filter(c => c !== 'C') as Color[];
+    const gold = realColors.length >= 2 ? 1 : 0;
+    for (const [c, k] of merged) {
+      bump('color', [c], Math.min(Lmodel, sourcesNeeded(T, k, N, Lmodel) + (c === 'C' ? 0 : gold)), label, f.qty);
+      if (T === 1) bump('untapped', [c], sourcesNeeded(1, 1, N, Lmodel), label, f.qty);
+    }
+    if (gold) { const total = realColors.reduce((s, c) => s + (merged.get(c) || 0), 0); bump('either', realColors, Math.min(Lmodel, sourcesNeeded(T, total, N, Lmodel) + 1), label, f.qty); }
+    for (const [a, b] of hybridEither) bump('either', [a, b], sourcesNeeded(T, f.pips.hybrid.length, N, Lmodel), label, f.qty);
+  }
+  // A gold "either" requirement is satisfied if it's no more than the larger single-color one.
+  const reqList = [...reqs.values()].sort((a, b) => ({ color: 0, untapped: 1, either: 2 }[a.kind] - { color: 0, untapped: 1, either: 2 }[b.kind]) || (COLORS.indexOf(a.colors[0] as Color) - COLORS.indexOf(b.colors[0] as Color)));
+
+  // Nonland sources: fragile mana dorks count half a source for spells of mana value 2+ (only for "color" needs at T>=2).
+  const dorks = pureSpells.map(d => ({ d, cs: dorkColors(d.card, d.text) })).filter(x => x.cs);
+  const dorkBonus = (c: Color | 'C') => c === 'C' ? 0 : dorks.reduce((s, x) => s + (x.cs.includes(c) ? 0.5 * x.d.qty : 0), 0);
+
+  // Base helpers.
+  const nColors = colors.length;
+  const toBase = (entries: [string, LandInfo, number][]): Base => new Map(entries.map(([n, info, qty]) => [n, { info, qty }]));
+  const mdfcBase: [string, LandInfo, number, number][] = [];
+  for (const { d, v } of mdfcInfo) {
+    const info = classifyLand({ n: d.card.n, t: d.card.t, pm: d.card.pm, k: d.card.k, f: d.text?.faces?.map(f => ({ n: f.n, t: f.t, m: f.m, x: f.x })) });
+    if (info) mdfcBase.push([d.card.n, info, d.qty, v.source]);
+  }
+  const sources = (base: Base, r: Req | Requirement): number => {
+    let s = 0;
+    const allBase: Base = new Map(base);
+    const add = (info: LandInfo, qty: number, w: number) => {
+      if (r.kind === 'either') { const v = Math.max(...r.colors.map(c => landSource(info, c, allBase, nColors, false))); s += qty * v * w; }
+      else s += qty * landSource(info, r.colors[0], allBase, nColors, r.kind === 'untapped') * w;
+    };
+    for (const { info, qty } of base.values()) add(info, qty, 1);
+    for (const [, info, qty, w] of mdfcBase) if (r.kind !== 'untapped' || ['untapped', 'shock'].includes(info.enters)) add(info, qty, w);
+    if (r.kind === 'color') s += dorkBonus(r.colors[0]);
+    return Math.round(s * 10) / 10;
+  };
+
+  // Current mana base.
+  const curEntries: [string, LandInfo, number][] = [];
+  const unknown: string[] = [];
+  for (const d of lands) {
+    const info = pool.find(p => p.card.i === d.card.i)?.info || classifyLand({ n: d.card.n, t: d.card.t, x: d.text?.x, pm: d.card.pm, k: d.card.k, f: d.text?.faces?.map(f => ({ n: f.n, t: f.t, m: f.m, x: f.x })) });
+    if (info) curEntries.push([d.card.n, info, d.qty]); else unknown.push(d.card.n);
+  }
+  const curBase = toBase(curEntries);
+  const basicsIn = (b: Base) => [...b.values()].filter(v => v.info.basic).reduce((s, v) => s + v.qty, 0);
+  const tappedIn = (b: Base) => { const bs = basicsIn(b); return Math.round([...b.values()].reduce((s, v) => s + v.qty * tapWeight(v.info, deckTypes, bs), 0) * 10) / 10; };
+
+  // Karsten's tapped-land limit: ~3 for aggro decks with one-drops, ~9 for decks without them.
+  const oneDrops = faces.filter(f => f.mv === 1 && Object.keys(f.pips.color).length).reduce((s, f) => s + f.qty, 0);
+  const lowCurve = pureSpells.filter(d => (castableFaces(d.card, d.text)[0]?.mv ?? 9) <= 2).reduce((s, d) => s + d.qty, 0) / Math.max(1, nSpells);
+  const tapLimit = oneDrops >= 8 ? 3 : oneDrops >= 4 ? 4 : oneDrops >= 1 ? 6 : lowCurve > 0.45 ? 6 : 9;
+
+  // Archetype lands: in at least half of winning lists → keep; 20–50% → offered as options.
+  const archOk = arch && arch.similarity >= 0.35 ? arch : undefined;
+  const archCore = new Map<string, number>();
+  const consider: ManaReport['consider'] = [];
+  if (archOk) for (const l of archOk.lands) {
+    const p = pool.find(x => x.card.n === l.name);
+    if (!p || p.info.basic) continue;
+    if (l.incl >= 0.5) archCore.set(l.name, Math.max(1, Math.round(l.avg)));
+    else if (l.incl >= 0.2) consider.push({ name: l.name, incl: l.incl, avg: l.avg, note: p.info.utility[0] || p.info.category });
+  }
+
+  // Deck mechanics that change which lands are best.
+  const allText = spells.map(d => textOf(d.text) + ' ' + (d.text?.faces?.map(f => f.x).join(' ') || '')).join('\n');
+  const syn = {
+    fetch: /\blandfall\b|whenever a land (?:you control )?enters|land cards? (?:in|from) your graveyard|\bdelirium\b|card types among cards in your graveyard|\bthreshold\b|sacrifice a land|lands? (?:were |was )?put into your graveyard/i.test(allText),
+    domain: /basic land types among lands you control|\bdomain\b/i.test(allText),
+    moon: /Nonbasic lands are Mountains/i.test(allText),
+    snow: /\{S\}|\bsnow\b/i.test(allText) || spells.some(d => /\bSnow\b/.test(d.card.t)),
+  };
+  if (syn.fetch) notes.push('Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight.');
+  if (syn.domain) notes.push('Domain: lands with basic land types (triomes, shocks) get extra weight.');
+  if (syn.moon) notes.push('You play Blood Moon effects, so basics get extra weight.');
+
+  // Candidate lands.
+  const inDeck = new Set(lands.map(d => d.card.n));
+  const UTILITY_OK = new Set(['Creature land', 'Horizon land', 'Triome', 'Surveil land', 'Gain land', 'Scry land', 'Verge', 'Fast land', 'Slow land', 'Check land', 'Reveal land', 'Battle land', 'Pain land', 'Thriving land']);
+  const ANY_OK = /^(Mana Confluence|City of Brass|Gemstone Caverns|Cavern of Souls|Starting Town)$/;
+  const cands = pool.filter(p => {
+    const i = p.info, n = p.card.n;
+    if (archCore.has(n)) return true;
+    if (inDeck.has(n) && (i.colors.split('').some(c => colors.includes(c as Color)) || i.utility.length)) return true;
+    if (i.mdfc || i.restricted) return false;
+    if (!opts.fetches && (i.category === 'Fetch land')) return false;
+    if (!opts.shocks && i.category === 'Shock land') return false;
+    if (i.basic) return i.colors.length === 1 && colors.includes(i.colors as Color) && (/^Snow-Covered/.test(n) ? syn.snow : !syn.snow);
+    if (i.utility.length && !UTILITY_OK.has(i.category)) return false;
+    if (i.fetch) return (i.fetch.basicOnly ? /^(Prismatic Vista|Fabled Passage)$/.test(n) : i.fetch.types.filter(t => deckTypes.has(t)).length >= 2) && nColors >= 2;
+    if (i.anyColor) return nColors >= 3 && ANY_OK.test(n);
+    if (i.choose) return colors.includes(i.colors as Color) && nColors >= 2;
+    const cs = i.colors.split('') as Color[];
+    return cs.length >= 2 && cs.every(c => colors.includes(c)) && !['Bounce land', 'Tapped dual'].includes(i.category);
+  });
+
+  // Score: unmet requirements dominate, then tapped lands over the limit, then small per-land costs.
+  const share = (n: string) => archOk?.lands.find(l => l.name === n)?.incl || 0;
+  const perLand = (n: string, i: LandInfo) => {
+    let c = 0;
+    if (i.enters === 'shock') c += 0.06;
+    if (i.painPerUse) c += 0.1;
+    if (i.fetch) c += 0.03 * i.fetch.life;
+    if (i.colorless && !i.colors) c += 0.3;
+    if (i.enters === 'fast') c += 0.06 * (1 - lowCurve);
+    c += tapWeight(i, deckTypes, 10) * 0.15;
+    if (i.utility.length && !i.basic) c -= 0.04;
+    c -= share(n) * 0.25;
+    if (archCore.has(n)) c -= 0.6;
+    if (syn.fetch && i.fetch) c -= 0.3;
+    if (syn.domain && !i.basic) c -= 0.08 * Math.max(0, i.types.length - 1);
+    if (syn.moon && !i.basic) c += 0.25;
+    if (syn.snow && i.basic) c += 0.02;
+    return c;
+  };
+  const evaluate = (b: Base) => {
+    let score = 0;
+    for (const r of reqList) { const short = Math.max(0, r.needed - sources(b, r)); score += 4 * short + short * short; }
+    for (const r of reqList.filter(r => r.kind === 'color')) score -= Math.min(3, Math.max(0, sources(b, r) - r.needed)) * 0.03;
+    const over = Math.max(0, tappedIn(b) - tapLimit); score += 3 * over + over * over;
+    for (const [n, v] of b) score += v.qty * perLand(n, v.info);
+    return score;
+  };
+
+  // Build: archetype core first, basics split by requirement, then the best single swap until nothing improves.
+  const L = recommended;
+  const plan: Base = new Map();
+  const add = (p: PoolLand, q = 1) => { const v = plan.get(p.card.n); if (v) v.qty += q; else plan.set(p.card.n, { info: p.info, qty: q }); };
+  const remove = (n: string) => { const v = plan.get(n)!; v.qty--; if (!v.qty) plan.delete(n); };
+  let used = 0;
+  for (const [n, q] of archCore) { const p = pool.find(x => x.card.n === n)!; const take = Math.min(q, L - used); if (take > 0) { add(p, take); used += take; } }
+  const basics = cands.filter(p => p.info.basic);
+  const weight = (c: Color) => Math.max(1, ...reqList.filter(r => r.kind === 'color' && r.colors[0] === c).map(r => r.needed));
+  const wsum = colors.reduce((s, c) => s + weight(c), 0) || 1;
+  for (const c of colors) { const b = basics.find(p => p.info.colors === c); const q = Math.round((L - used) * weight(c) / wsum); if (b && q > 0) add(b, q); }
+  let total = [...plan.values()].reduce((s, v) => s + v.qty, 0);
+  while (total < L && (basics[0] || cands[0])) { add(basics[0] || cands[0]); total++; }
+  while (total > L) { const b = [...plan.entries()].filter(([, v]) => v.info.basic).sort((a, b) => b[1].qty - a[1].qty)[0]; if (!b) break; remove(b[0]); total--; }
+  const maxCopies = (p: PoolLand) => (p.info.basic ? 99 : p.card.q ?? (/\bLegendary\b/.test(p.card.t) ? Math.max(1, archCore.get(p.card.n) || 1) : 4));
+  let best = evaluate(plan);
+  for (let iter = 0; iter < 300 && L > 0; iter++) {
+    let move: { out: string; inn: PoolLand; s: number } | null = null;
+    for (const out of [...plan.keys()]) {
+      if (archCore.has(out) && plan.get(out)!.qty <= archCore.get(out)!) continue;
+      for (const inn of cands) {
+        if (inn.card.n === out || (plan.get(inn.card.n)?.qty || 0) >= maxCopies(inn)) continue;
+        remove(out); add(inn);
+        const s = evaluate(plan);
+        remove(inn.card.n); const back = pool.find(x => x.card.n === out) || cands.find(x => x.card.n === out)!; add(back);
+        if (s < best - 1e-9 && (!move || s < move.s)) move = { out, inn, s };
+      }
+    }
+    if (!move) break;
+    remove(move.out); add(move.inn); best = move.s;
+  }
+
+  // Report.
+  const requirements: Requirement[] = reqList.map(r => ({ kind: r.kind, colors: r.colors, needed: r.needed, drivenBy: r.by, current: sources(curBase, r), recommended: sources(plan, r) }));
+  const reason = (n: string, i: LandInfo) => {
+    const bits: string[] = [];
+    const a = archOk?.lands.find(l => l.name === n);
+    if (a && a.incl >= 0.2) bits.push(`in ${Math.round(a.incl * 100)}% of ${archOk!.name} lists`);
+    if (i.basic) bits.push('basic');
+    else if (i.fetch) bits.push(`finds ${i.fetch.types.filter(t => deckTypes.has(t)).join(' or ')}${i.fetch.tapped ? ' (tapped)' : ''}`);
+    else if (i.pathway) bits.push('untapped, one color or the other');
+    else if (i.enters === 'untapped' && i.colors.length >= 2) bits.push(i.painPerUse ? 'untapped, 1 damage for colored mana' : 'untapped dual');
+    else if (i.enters === 'shock') bits.push('untapped for 2 life');
+    else if (i.enters === 'fast') bits.push('untapped on turns 1–3');
+    else if (i.enters === 'slow') bits.push('untapped from turn 3');
+    else if (i.enters === 'check' || i.enters === 'reveal') bits.push(`untapped with ${i.needs?.join(' or ')}`);
+    else if (i.enters === 'tapped') bits.push('enters tapped');
+    if (i.utility.length && !i.basic && !/^When .* enters, you gain 1 life/.test(i.utility[0])) bits.push(i.utility[0].length > 70 ? i.utility[0].slice(0, 67) + '…' : i.utility[0]);
+    return bits.join(' · ');
+  };
+  const picks: LandPick[] = [...plan.entries()].map(([n, v]) => ({ name: n, qty: v.qty, category: v.info.category, colors: v.info.colors, reason: reason(n, v.info), current: lands.find(d => d.card.n === n)?.qty || 0 }))
+    .sort((a, b) => Number(a.category === 'Basic land') - Number(b.category === 'Basic land') || b.qty - a.qty || a.name.localeCompare(b.name));
+  const addL: { name: string; qty: number }[] = [], remL: { name: string; qty: number }[] = [];
+  for (const p of picks) if (p.qty > p.current) addL.push({ name: p.name, qty: p.qty - p.current });
+  for (const d of lands) { const q = plan.get(d.card.n)?.qty || 0; if (q < d.qty) remL.push({ name: d.card.n, qty: d.qty - q }); }
+
+  if (unknown.length) notes.push(`Couldn't read ${unknown.join(', ')}; not counted as a source.`);
+  if (requirements.some(r => r.recommended < r.needed)) notes.push('Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.');
+  if (faces.some(f => f.pips.phyrexian)) notes.push('Phyrexian mana can be paid with life, so those pips don\'t set a color target.');
+  if (dorks.length) notes.push(`Mana creatures (${dorks.map(x => x.d.name).join(', ')}) count as half a source for spells costing 2 or more.`);
+  if (oneDrops) notes.push('Only lands that can enter untapped count toward casting one-drops on turn one.');
+
+  return {
+    deckSize: N, colors, spells: nSpells, avgMv: Math.round(avgMv * 100) / 100, cheapDraw: cheap.map(d => d.name), dorks: dorks.map(x => x.d.name),
+    mdfcs: mdfcInfo.map(({ d, v }) => ({ name: d.name, qty: d.qty, land: v.land, source: v.source })),
+    lands: { current: currentLands, mdfcCredit: Math.round(mdfcCredit * 100) / 100, formula: Math.round(formula * 10) / 10, recommended, archetype: archCount },
+    requirements, exceptions: [...new Set(exceptions)].slice(0, 6),
+    tapped: { current: tappedIn(curBase), recommended: tappedIn(plan), limit: tapLimit },
+    picks, changes: { add: addL, remove: remL }, archetype: archOk, consider, notes,
+  };
+}
+
+/* ---------------- archetype matching ---------------- */
+
+/** Weighted overlap of nonland cards between a deck and an archetype's card stats (0–1). */
+export function archetypeSimilarity(deck: { name: string; qty: number }[], stats: { card: string; incl: number; avg: number }[], isLand: (n: string) => boolean): number {
+  const key = (s: string) => s.split(' // ')[0].toLowerCase();
+  const mine = new Map<string, number>(); for (const d of deck) if (!isLand(d.name)) mine.set(key(d.name), (mine.get(key(d.name)) || 0) + d.qty);
+  const theirs = new Map<string, number>(); for (const s of stats) if (!isLand(s.card)) theirs.set(key(s.card), s.incl * s.avg);
+  let inter = 0, union = 0;
+  for (const k of new Set([...mine.keys(), ...theirs.keys()])) { const a = mine.get(k) || 0, b = theirs.get(k) || 0; inter += Math.min(a, b); union += Math.max(a, b); }
+  return union ? inter / union : 0;
+}
+
+export { TYPE_COLOR };

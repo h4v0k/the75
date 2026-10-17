@@ -104,6 +104,8 @@ export function oracleRows(c) {
   if (many) core.q = many[1].toLowerCase() === 'any number' ? 999 : ({ seven: 7, nine: 9 }[many[2].toLowerCase()] || 4);
   if (/^Basic\b/.test(front.type_line || c.type_line || '')) core.bl = 1;
   if (c.reserved) core.rl = 1;
+  // Colors a land (or a spell//land MDFC's land face) can make, for the mana optimizer. Lands only, to keep core.json small.
+  if ((/\bLand\b/.test(c.type_line || '') || faces.some(f => /\bLand\b/.test(f.type_line || ''))) && c.produced_mana?.length) core.pm = c.produced_mana.join('');
   if (c.game_changer) core.gc = 1;
   const tx = {};
   if (faces.length > 1) {

@@ -1,0 +1,75 @@
+// Checks the mana optimizer against real tournament decks: runs it on recent top-8 lists from MetaScout and compares
+// its land count and land choices with what those players actually registered. Run in GitHub Actions
+// (.github/workflows/mana-validate.yml) after `node scripts/cards.mjs`; writes validation/*.txt.
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { analyzeMana, buildPool, archetypeSimilarity, type DeckCard, type ArchRef } from '../src/lib/mana';
+import type { Card, CardText, Format, Printing } from '../src/lib/types';
+
+const BASE = 'https://lahrijpkftuyfbkartqs.supabase.co/rest/v1/';
+const KEY = readFileSync('src/lib/metascout.ts', 'utf8').match(/const KEY = '([^']+)'/)![1];
+const rest = async (p: string) => { const r = await fetch(BASE + p, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } }); if (!r.ok) throw new Error(`${r.status} ${p}`); return r.json(); };
+
+const cards: Card[] = JSON.parse(readFileSync('data-build/core.json', 'utf8'));
+const texts: Record<string, CardText> = JSON.parse(readFileSync('data-build/text.json', 'utf8'));
+const byName = new Map<string, Card>();
+for (const c of cards) { byName.set(c.n.toLowerCase(), c); const front = c.n.split(' // ')[0].toLowerCase(); if (!byName.has(front)) byName.set(front, c); }
+const shardCache = new Map<string, Record<string, Printing[]>>();
+const rarity = (c: Card) => {
+  const sh = c.i.slice(0, 2);
+  if (!shardCache.has(sh)) { const f = `data-build/p/${sh}.json`; shardCache.set(sh, existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}); }
+  return shardCache.get(sh)![c.i]?.find(p => p.id === c.d)?.r;
+};
+const isLand = (n: string) => { const c = byName.get(n.toLowerCase()); return !!c && /\bLand\b/.test(c.t.split('//')[0]); };
+
+const formats: Format[] = ['standard', 'pioneer', 'modern', 'legacy', 'pauper'];
+const since = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10);
+mkdirSync('validation', { recursive: true });
+const summary: string[] = [];
+
+for (const format of formats) {
+  const pool = buildPool(cards, texts, format);
+  const decks: any[] = await rest(`decks?format=eq.${format}&date=gte.${since}&finish=lte.8&select=id,deck_name,main,archetype_id,finish,date&order=date.desc&limit=400`);
+  // One list per archetype (its best recent finish) so popular decks don't dominate.
+  const seen = new Set<number>(); const pick: any[] = [];
+  for (const d of decks.sort((a, b) => (a.finish || 99) - (b.finish || 99))) { const k = d.archetype_id ?? -Math.random(); if (seen.has(k)) continue; seen.add(k); pick.push(d); if (pick.length >= 40) break; }
+  const lines: string[] = [];
+  let n = 0, landDiff = 0, absDiff = 0, overlapSum = 0, proMeets = 0, reqTotal = 0, planMeets = 0;
+  for (const d of pick) {
+    const deck: DeckCard[] = [];
+    let miss = 0;
+    for (const [name, qty] of Object.entries(d.main as Record<string, number>)) { const c = byName.get(name.toLowerCase()); if (!c) { miss++; continue; } deck.push({ name: c.n, qty, card: c, text: texts[c.i], rarity: rarity(c) }); }
+    if (miss || deck.reduce((s, x) => s + x.qty, 0) < 60) continue;
+    let arch: ArchRef | undefined;
+    if (d.archetype_id != null) {
+      const snap: any[] = await rest(`snapshots?key=eq.arch:${d.archetype_id}&select=data`);
+      const a = snap[0]?.data;
+      if (a?.main) {
+        const landStats = a.main.filter((s: any) => isLand(s.card));
+        arch = { id: a.id, name: a.name, decks: a.count60, similarity: archetypeSimilarity(deck, a.main, isLand), lands: landStats.map((s: any) => ({ name: byName.get(s.card.toLowerCase())?.n || s.card, incl: s.incl, avg: s.avg })), landCount: landStats.reduce((s: number, x: any) => s + x.incl * x.avg, 0) };
+      }
+    }
+    const blind = analyzeMana(deck, format, pool, { fetches: true, shocks: true });
+    const withArch = arch ? analyzeMana(deck, format, pool, { fetches: true, shocks: true }, arch) : blind;
+    const proLands = blind.lands.current + blind.lands.mdfcCredit;
+    const ourLands = blind.lands.recommended + blind.lands.mdfcCredit;
+    const proLandMap = new Map(deck.filter(x => /\bLand\b/.test(x.card.t.split('//')[0])).map(x => [x.name, x.qty]));
+    const overlap = (r: typeof blind) => { let o = 0; for (const p of r.picks) o += Math.min(p.qty, proLandMap.get(p.name) || 0); return o / Math.max(1, blind.lands.current); };
+    n++; landDiff += ourLands - proLands; absDiff += Math.abs(ourLands - proLands); overlapSum += overlap(withArch);
+    for (const r of blind.requirements) { reqTotal++; if (r.current >= r.needed - 0.01) proMeets++; }
+    for (const r of withArch.requirements) if (r.recommended >= r.needed - 0.01) planMeets++;
+    lines.push(`\n### ${d.deck_name || arch?.name || '?'} (${format}, ${d.finish}${['st', 'nd', 'rd'][d.finish - 1] || 'th'}, ${d.date})${arch ? ` — archetype match ${(arch.similarity * 100).toFixed(0)}%` : ''}`);
+    lines.push(`lands: pro ${blind.lands.current}${blind.lands.mdfcCredit ? ` (+${blind.lands.mdfcCredit} MDFC)` : ''} | formula ${blind.lands.formula} → recommend ${blind.lands.recommended} | archetype avg ${arch ? arch.landCount.toFixed(1) : '-'} | avg MV ${blind.avgMv}, cheap draw/ramp ${blind.cheapDraw.length ? blind.cheapDraw.join(', ') : 'none'}`);
+    lines.push(`tapped: pro ${blind.tapped.current} | ours ${withArch.tapped.recommended} | limit ${blind.tapped.limit}`);
+    for (const r of withArch.requirements) lines.push(`  need ${r.kind} ${r.colors.join('/')}: ${r.needed} (${r.drivenBy}) | pro ${blind.requirements.find(x => x.kind === r.kind && x.colors.join() === r.colors.join())?.current ?? '?'} | ours ${r.recommended}`);
+    lines.push(`  pro lands: ${[...proLandMap].map(([k, v]) => `${v} ${k}`).join(', ')}`);
+    lines.push(`  ours (blind):    ${blind.picks.map(p => `${p.qty} ${p.name}`).join(', ')}`);
+    if (arch) lines.push(`  ours (archetype): ${withArch.picks.map(p => `${p.qty} ${p.name}`).join(', ')}  [overlap with pro ${(overlap(withArch) * 100).toFixed(0)}%, blind ${(overlap(blind) * 100).toFixed(0)}%]`);
+    if (withArch.consider.length) lines.push(`  consider: ${withArch.consider.map(c => `${c.name} ${(c.incl * 100).toFixed(0)}%`).join(', ')}`);
+    if (withArch.exceptions.length) lines.push(`  1-of exceptions: ${withArch.exceptions.join('; ')}`);
+  }
+  const head = `## ${format}: ${n} decks | land count: mean(ours-pro) ${(landDiff / n).toFixed(2)}, mean |diff| ${(absDiff / n).toFixed(2)} | land overlap with pro (archetype mode) ${(overlapSum / n * 100).toFixed(0)}% | pro lists meeting Karsten targets ${(proMeets / reqTotal * 100).toFixed(0)}% | our plans meeting targets ${(planMeets / reqTotal * 100).toFixed(0)}%`;
+  summary.push(head);
+  writeFileSync(`validation/${format}.txt`, head + '\n' + lines.join('\n') + '\n');
+  console.log(head);
+}
+writeFileSync('validation/summary.txt', summary.join('\n') + '\n');

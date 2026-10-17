@@ -1,5 +1,5 @@
-# Manual: fetch reference articles (Karsten mana math) to the mana-data branch for the mana optimizer.
-name: Lands dump
+# Manual: run the mana optimizer against recent top-8 lists and save the comparison to the mana-data branch.
+name: Mana optimizer validation
 on:
   workflow_dispatch:
   push:
@@ -7,25 +7,23 @@ on:
 permissions:
   contents: write
 jobs:
-  dump:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch articles
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund --omit=optional
+      - run: node scripts/cards.mjs
+      - name: Validate
         run: |
-          mkdir -p out
-          for u in \
-            "https://strategy.channelfireball.com/all-strategy/home/how-many-lands-do-you-need-in-your-deck-an-updated-analysis/" \
-            "https://infinite-api.tcgplayer.com/content/articles/search/?q=How%20Many%20Lands%20Do%20You%20Need%20in%20Your%20Deck&rows=5&contentMode=infinite" \
-            "https://infinite-api.tcgplayer.com/content/articles/search/?query=How%20Many%20Lands%20Do%20You%20Need%20in%20Your%20Deck&rows=5" \
-            "https://infinite-api.tcgplayer.com/content/articles/search/?contentMode=article&game=magic&q=updated%20analysis%20lands&rows=10" \
-            "https://www.tcgplayer.com/search/articles?q=How%20Many%20Lands%20Do%20You%20Need%20in%20Your%20Deck" ; do
-            f=out/$(echo "$u" | md5sum | cut -c1-8).txt
-            echo "$u" > $f; curl -sSL -D - -A "Mozilla/5.0" -m 30 "$u" >> $f 2>&1 || true
-            echo "::warning::$u -> $(wc -c < $f) bytes"
-          done
+          npx esbuild scripts/mana-validate.ts --bundle --platform=node --format=esm --outfile=/tmp/validate.mjs --log-level=warning
+          node /tmp/validate.mjs 2>&1 | tee /tmp/validate.log
+          while read -r l; do echo "::warning::$l"; done < validation/summary.txt
       - name: Commit to mana-data
+        if: always()
         run: |
           git config user.name "the75 bot"; git config user.email "bot@the75.gg"
-          git fetch -q origin mana-data && git checkout -q -B mana-data origin/mana-data
-          mkdir -p articles && cp out/* articles/ && git add articles && git commit -qm "articles $(date -u +%F)" && git push -q origin mana-data
+          cp -r validation /tmp/validation 2>/dev/null || mkdir -p /tmp/validation; cp /tmp/validate.log /tmp/validation/ 2>/dev/null || true
+          git fetch -q origin mana-data && git checkout -q -f -B mana-data origin/mana-data
+          rm -rf validation && cp -r /tmp/validation validation && git add validation && git commit -qm "validation $(date -u +%FT%H%M)" && git push -q origin mana-data
