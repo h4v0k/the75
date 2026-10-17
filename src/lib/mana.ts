@@ -553,6 +553,9 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
     for (const r of softList) { const short = Math.max(0, r.needed - sources(b, r)); score += 0.6 * short; }
     for (const r of reqList.filter(r => r.kind === 'color')) score -= Math.min(3, Math.max(0, sources(b, r) - r.needed)) * 0.03;
     const over = Math.max(0, tappedIn(b) - tapLimit); score += 3 * over + over * over;
+    // Basics floor: weighted above a missing color source, so only an impossible color target can push below it.
+    score += 12 * Math.max(0, basicFloor - basicsIn(b));
+    for (const c of basicColors) if (![...b.values()].some(v => v.info.basic && v.info.colors === c)) score += 12;
     for (const [n, v] of b) score += v.qty * perLand(n, v.info);
     return score;
   };
@@ -565,6 +568,21 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
   let used = 0;
   for (const [n, q] of archCore) { const p = pool.find(x => x.card.n === n)!; const take = Math.min(q, L - used); if (take > 0) { add(p, take); used += take; } }
   const basics = cands.filter(p => p.info.basic);
+  // Keep basics even where a dual would score better on mana alone: Path to Exile, Field of Ruin, Ghost Quarter and
+  // Assassin's Trophy give a basic (none in the library = nothing), and Blood Moon turns nonbasics into Mountains.
+  // One basic of each color (unless the archetype's winning lists skip that color's basic), and at least as many basics
+  // as those lists average; with no archetype match, 2 per color in one- and two-color decks, 1 per color otherwise.
+  let archBasics = 0;
+  const archBasicIncl = new Map<string, number>();
+  if (archOk) for (const l of archOk.lands) {
+    const i = pool.find(x => x.card.n === l.name)?.info;
+    if (!i?.basic || i.colors.length !== 1 || !colors.includes(i.colors as Color)) continue;
+    archBasics += l.incl * l.avg;
+    archBasicIncl.set(i.colors, Math.max(archBasicIncl.get(i.colors) || 0, l.incl));
+  }
+  const basicColors = nColors < 2 ? [] : colors.filter(c => basics.some(p => p.info.colors === c) && (!archOk || (archBasicIncl.get(c) || 0) >= 0.2));
+  const basicFloor = Math.min(L, Math.max(basicColors.length, archOk ? Math.floor(archBasics) : nColors <= 2 ? 2 * Math.max(1, nColors) : nColors));
+  if (basicFloor > 0 && nColors >= 2) notes.push(`Keeps at least ${basicFloor} basic${basicFloor === 1 ? '' : 's'}${basicColors.length ? `, including ${basicColors.length === nColors ? 'one of each color' : basicColors.map(c => BASIC_TYPE[c].replace(/s$/, '')).join(' and ')}` : ''}: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics.`);
   const weight = (c: Color) => Math.max(1, ...reqList.filter(r => r.kind === 'color' && r.colors[0] === c).map(r => r.needed));
   const wsum = colors.reduce((s, c) => s + weight(c), 0) || 1;
   for (const c of colors) { const b = basics.find(p => p.info.colors === c); const q = Math.round((L - used) * weight(c) / wsum); if (b && q > 0) add(b, q); }
