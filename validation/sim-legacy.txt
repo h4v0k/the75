@@ -1,0 +1,98 @@
+## legacy: 70 cards in 8 decks | Karsten verdict agrees with the new odds 87.1% | Karsten pass but new fail 5, Karsten fail but new pass 4 | answered exactly 78, sampled 62 | avg 2.16s per question | mana creatures add 0.0 pts on curve (0 cards), cast a turn early 0.0% (0 cards)
+referee Ad Nauseam Tendrils T2: sampled 95.23±0.15 vs exact 95.07 (z 1.06, 2s)
+referee Ad Nauseam Tendrils T2: sampled 95.23±0.15 vs exact 95.07 (z 1.06, 2s)
+referee null T6: sampled 0.00±0.00 vs exact 0.00 (z NaN, 156s)
+
+### Mono-Red Eldrazi (1st, 2026-10-17)
+  4 Kozilek's Command {X}{C}{C} T4: play 55.2% (bar 66.3) draw 65.7% (bar 75.1) | Karsten pass, new FAIL  <-- differs
+  4 Thought-Knot Seer {3}{C} T4: play 55.2% (bar 66.3) draw 65.7% (bar 75.1) | Karsten pass, new FAIL  <-- differs
+  4 Eldrazi Confluence {2}{C}{C} T4: play 55.2% (bar 66.3) draw 65.7% (bar 75.1) | Karsten pass, new FAIL  <-- differs
+  4 Glaring Fleshraker {2}{C} T3: play 77.2% (bar 82.1) draw 84.4% (bar 86.3) | Karsten pass, new FAIL  <-- differs
+  4 Eldrazi Linebreaker {1}{C}{R} T3: play 0.0% (bar 82.1) draw 0.0% (bar 86.3) | Karsten FAIL, new FAIL
+  4 Wastescape Battlemage {1}{C} T2: play 94.3% (bar 91.0) draw 96.4% (bar 91.0) | Karsten pass, new pass
+  2 It That Heralds the End {1}{C} T2: play 94.3% (bar 91.0) draw 96.4% (bar 91.0) | Karsten pass, new pass
+  (0.1s for this deck)
+
+### Ad Nauseam Tendrils (1st, 2026-10-17)
+  3 Duress {B} T1: play 92.5% (bar 89.7) draw 94.1%±0.2 (bar 89.8) | Karsten pass, new pass
+  4 Ponder {U} T1: play 92.5% (bar 89.7) draw 94.0%±0.2 (bar 89.8) | Karsten pass, new pass
+  4 Brainstorm {U} T1: play 92.5% (bar 89.7) draw 94.0%±0.2 (bar 89.8) | Karsten pass, new pass
+  4 Dark Ritual {B} T1: play 92.5% (bar 89.7) draw 94.1%±0.2 (bar 89.8) | Karsten pass, new pass
+  2 Cabal Ritual {1}{B} T2: play 95.2%±0.2 (bar 89.9) draw 96.2%±0.1 (bar 90.2) | Karsten pass, new pass
+  3 Thoughtseize {B} T1: play 92.5% (bar 89.7) draw 94.1%±0.2 (bar 89.8) | Karsten pass, new pass
+  4 Infernal Tutor {1}{B} T2: play 95.2%±0.2 (bar 89.9) draw 96.2%±0.1 (bar 90.2) | Karsten pass, new pass
+  3 Veil of Summer {G} T1: play 95.0% (bar 89.7) draw 96.2%±0.1 (bar 89.8) | Karsten pass, new pass
+  (11.1s for this deck)
+
+### null (1st, 2026-10-16)
+  4 Gamble {R} T1: play 76.7% (bar 86.8) draw 79.4% (bar 87.5) | Karsten FAIL, new FAIL
+  4 Dark Ritual {B} T1: play 76.7% (bar 86.8) draw 79.4% (bar 87.5) | Karsten FAIL, new FAIL
+  4 Burning Wish {1}{R} T2: play 81.3% (bar 82.6) draw 83.7% (bar 83.9) | Karsten FAIL, new FAIL
+  3 Echo of Eons {4}{U}{U} T6: play 0.0%±0.0 (bar 1.4) draw 0.0%±0.0 (bar 2.4) | Karsten FAIL, new FAIL
+  2 Veil of Summer {G} T1: play 68.8% (bar 86.8) draw 71.8% (bar 87.5) | Karsten FAIL, new FAIL
+  4 Hexing Squelcher {1}{R} T2: play 81.3% (bar 82.6) draw 83.7% (bar 83.9) | Karsten FAIL, new FAIL
+  3 Beseech the Mirror {1}{B}{B}{B} T4: play 8.7%±0.2 (bar 17.7) draw 12.4%±0.2 (bar 24.2) | Karsten FAIL, new FAIL
+  (33.2s for this deck)
+
+### W-U-B-R-G Reanimator (1st, 2026-10-15)
+  4 Unmask {3}{B} T4: play 27.0%±0.3 (bar 26.0) draw 35.9%±0.3 (bar 34.3) | Karsten pass, new pass
+  4 Reanimate {B} T1: play 97.3% (bar 88.6) draw 97.9% (bar 89.0) | Karsten pass, new pass
+  4 Dark Ritual {B} T1: play 97.3% (bar 88.6) draw 97.9% (bar 89.0) | Karsten pass, new pass
+  4 Griselbrand {4}{B}{B}{B}{B} T7: play 0.0% (bar 0.9) draw 0.0% (bar 1.7) | Karsten FAIL, new FAIL
+  4 Animate Dead {1}{B} T2: play 95.0% (bar 87.1) draw 96.0% (bar 87.8) | Karsten pass, new pass
+  4 Thoughtseize {B} T1: play 97.3% (bar 88.6) draw 97.9% (bar 89.0) | Karsten pass, new pass
+  4 Shallow Grave {1}{B} T2: play 95.0% (bar 87.1) draw 96.0% (bar 87.8) | Karsten pass, new pass
+  3 Archon of Cruelty {6}{B}{B} T7: play 0.0% (bar 0.9) draw 0.0% (bar 1.7) | Karsten pass, new FAIL  <-- differs
+  4 Faithless Looting {R} T1: play 85.6% (bar 88.6) draw 87.7% (bar 89.0) | Karsten FAIL, new FAIL
+  2 Collective Brutality {1}{B} T2: play 95.0% (bar 87.1) draw 96.0% (bar 87.8) | Karsten pass, new pass
+  (5.9s for this deck)
+
+### Sultai Doomsday (1st, 2026-10-15)
+  2 Daze {1}{U} T2: play 97.8% (bar 89.3) draw 98.3% (bar 89.7) | Karsten pass, new pass
+  4 Ponder {U} T1: play 97.7% (bar 89.5) draw 98.1%±0.1 (bar 89.6) | Karsten pass, new pass
+  4 Doomsday {B}{B}{B} T3: play 52.9%±0.4 (bar 63.1) draw 61.7%±0.3 (bar 70.7) | Karsten FAIL, new FAIL
+  4 Brainstorm {U} T1: play 97.7% (bar 89.5) draw 98.1%±0.1 (bar 89.6) | Karsten pass, new pass
+  2 Flow State {1}{U} T2: play 97.8% (bar 89.3) draw 98.3% (bar 89.7) | Karsten pass, new pass
+  4 Dark Ritual {B} T1: play 97.7% (bar 89.5) draw 98.1%±0.1 (bar 89.6) | Karsten pass, new pass
+  3 Thoughtseize {B} T1: play 97.7% (bar 89.5) draw 98.1%±0.1 (bar 89.6) | Karsten pass, new pass
+  4 Force of Will {3}{U}{U} T5: play 17.6%±0.3 (bar 16.0) draw 24.4%±0.3 (bar 23.0) | Karsten pass, new pass
+  3 Street Wraith {3}{B}{B} T5: play 17.6%±0.3 (bar 16.0) draw 24.4%±0.3 (bar 23.0) | Karsten pass, new pass
+  2 Edge of Autumn {1}{G} T2: play 0.0%±0.0 (bar 89.3) draw 0.0%±0.0 (bar 89.7) | Karsten FAIL, new FAIL
+  3 Personal Tutor {U} T1: play 97.7% (bar 89.5) draw 98.1%±0.1 (bar 89.6) | Karsten pass, new pass
+  2 Theorist's Proxy {1}{U} T2: play 97.8% (bar 89.3) draw 98.3% (bar 89.7) | Karsten pass, new pass
+  (83.9s for this deck)
+
+### null (1st, 2026-10-13)
+  4 Daze {1}{U} T2: play 96.2% (bar 90.3) draw 97.1% (bar 90.5) | Karsten pass, new pass
+  4 Ponder {U} T1: play 93.8% (bar 89.8) draw 95.4%±0.1 (bar 89.9) | Karsten pass, new pass
+  4 Brainstorm {U} T1: play 93.8% (bar 89.8) draw 95.4%±0.1 (bar 89.9) | Karsten pass, new pass
+  2 Fatal Push {B} T1: play 95.9% (bar 89.8) draw 97.0%±0.1 (bar 89.9) | Karsten pass, new pass
+  4 Moonshadow {B} T1: play 95.9% (bar 89.8) draw 97.0%±0.1 (bar 89.9) | Karsten pass, new pass
+  2 Cabal Therapy {B} T1: play 95.9% (bar 89.8) draw 97.0%±0.1 (bar 89.9) | Karsten pass, new pass
+  4 Force of Will {3}{U}{U} T5: play 23.9%±0.3 (bar 23.2) draw 32.8%±0.3 (bar 32.0) | Karsten pass, new pass
+  4 Orcish Bowmasters {1}{B} T2: play 97.4% (bar 90.3) draw 98.1% (bar 90.5) | Karsten pass, new pass
+  4 Stitcher's Supplier {B} T1: play 95.9% (bar 89.8) draw 97.0%±0.1 (bar 89.9) | Karsten pass, new pass
+  2 Wail of the Forgotten {U}{B} T2: play 80.4% (bar 90.3) draw 84.8%±0.3 (bar 90.5) | Karsten FAIL, new FAIL
+  4 Dark Matter Manipulator {B} T1: play 95.9% (bar 89.8) draw 97.0%±0.1 (bar 89.9) | Karsten pass, new pass
+  4 Hogaak, Arisen Necropolis {3}{B/G}{B/G} T5: play 24.3%±0.3 (bar 23.2) draw 33.1%±0.3 (bar 32.0) | Karsten pass, new pass
+  (38.3s for this deck)
+
+### Gruul Creative Technique (1st, 2026-10-12)
+  4 Apex Devastator {8}{G}{G} T7: play 0.0% (bar 46.4) draw 0.0% (bar 59.1) | Karsten FAIL, new FAIL
+  4 Throes of Chaos {3}{R} T4: play 36.1%±0.3 (bar 81.7) draw 45.2%±0.4 (bar 86.9) | Karsten FAIL, new FAIL
+  4 Violent Outburst {1}{R}{G} T3: play 34.9%±0.3 (bar 88.4) draw 42.4%±0.3 (bar 90.4) | Karsten FAIL, new FAIL
+  3 Tibalt's Trickery {1}{R} T2: play 51.3%±0.4 (bar 91.0) draw 57.6%±0.3 (bar 91.0) | Karsten FAIL, new FAIL
+  4 Creative Technique {4}{R} T5: play 23.0%±0.3 (bar 71.5) draw 31.8%±0.3 (bar 80.2) | Karsten FAIL, new FAIL
+  2 Trumpeting Carnosaur {4}{R}{R} T6: play 7.7%±0.2 (bar 59.2) draw 12.3%±0.2 (bar 70.5) | Karsten FAIL, new FAIL
+  (17.3s for this deck)
+
+### null (1st, 2026-10-11)
+  4 Ponder {U} T1: play 91.4% (bar 89.9) draw 93.7%±0.2 (bar 90.0) | Karsten FAIL, new pass  <-- differs
+  4 Stock Up {2}{U} T3: play 79.6%±0.3 (bar 74.6) draw 86.9%±0.2 (bar 80.7) | Karsten pass, new pass
+  4 Brainstorm {U} T1: play 91.4% (bar 89.9) draw 93.7%±0.2 (bar 90.0) | Karsten FAIL, new pass  <-- differs
+  2 Omniscience {7}{U}{U}{U} T7: play 0.0% (bar 8.2) draw 0.0% (bar 13.2) | Karsten FAIL, new FAIL
+  2 Flusterstorm {U} T1: play 91.4% (bar 89.9) draw 93.7%±0.2 (bar 90.0) | Karsten FAIL, new pass  <-- differs
+  4 Sneak Attack {3}{R} T4: play 53.8%±0.4 (bar 51.6) draw 65.2%±0.3 (bar 61.8) | Karsten pass, new pass
+  4 Force of Will {3}{U}{U} T5: play 32.7%±0.3 (bar 31.3) draw 43.2%±0.4 (bar 41.4) | Karsten FAIL, new pass  <-- differs
+  4 Show and Tell {2}{U} T3: play 79.6%±0.3 (bar 74.6) draw 86.9%±0.2 (bar 80.7) | Karsten pass, new pass
+  (112.3s for this deck)
