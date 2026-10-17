@@ -1,12 +1,6 @@
 ## standard: 37 decks | land count: mean(ours-pro) 0.38, mean |diff| 0.76 | land overlap with pro (archetype mode) 77% vs archetype consensus 85% | blind: |diff| 1.76, overlap 59% | pro lists meeting Karsten targets 58% | our plans meeting targets 74%
 ## pioneer: 37 decks | land count: mean(ours-pro) 0.08, mean |diff| 0.35 | land overlap with pro (archetype mode) 86% vs archetype consensus 93% | blind: |diff| 1.92, overlap 54% | pro lists meeting Karsten targets 73% | our plans meeting targets 82%
-file:///tmp/validate.mjs:981
-  if (!r.ok) throw new Error(`${r.status} ${p}`);
-                   ^
-
-Error: 500 decks?format=eq.modern&date=gte.2026-09-02&finish=lte.8&select=id,deck_name,main,archetype_id,finish,date&order=date.desc&limit=400
-    at rest (file:///tmp/validate.mjs:981:20)
-    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
-    at async file:///tmp/validate.mjs:1042:17
-
-Node.js v22.23.3
+## modern: 40 decks | land count: mean(ours-pro) -0.23, mean |diff| 0.63 | land overlap with pro (archetype mode) 80% vs archetype consensus 83% | blind: |diff| 2.77, overlap 36% | pro lists meeting Karsten targets 72% | our plans meeting targets 82%
+## legacy: 40 decks | land count: mean(ours-pro) 0.20, mean |diff| 0.80 | land overlap with pro (archetype mode) 79% vs archetype consensus 82% | blind: |diff| 2.90, overlap 40% | pro lists meeting Karsten targets 55% | our plans meeting targets 67%
+## pauper: 40 decks | land count: mean(ours-pro) 0.68, mean |diff| 1.13 | land overlap with pro (archetype mode) 76% vs archetype consensus 86% | blind: |diff| 3.73, overlap 52% | pro lists meeting Karsten targets 28% | our plans meeting targets 31%
+ALL FORMATS: 1946 cards | Karsten agrees with exact 94.6% | false pass 38 (avg 10.1 pts short) | false fail 67 (avg 3.8 pts over) | disagreement: gold/hybrid 11.8% of 195, mono 4.7% of 1751 | meeting target: pro lands 76%, our plan 81% | on the draw +1.0 pts | illegal picks 0
