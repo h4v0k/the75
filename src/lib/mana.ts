@@ -381,8 +381,9 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
   const share = (n: string) => archOk?.lands.find(l => l.name === n)?.incl || 0;
   const consider: ManaReport['consider'] = [];
   // An archetype can span color variants (Living End in three or four colors), so only lands that fit this deck count.
-  const fits = (i: LandInfo) => i.fetch ? i.fetch.types.filter(t => deckTypes.has(t)).length >= (i.fetch.basicOnly ? 1 : Math.min(2, nColors))
-    : !i.colors ? true : i.anyColor ? nColors >= 2 : i.colors.split('').every(c => colors.includes(c as Color)) || (i.choose && colors.includes(i.colors as Color));
+  // A fetch fits if it can find any land type the deck uses (Bloodstained Mire finds Steam Vents in Izzet).
+  const fits = (i: LandInfo) => i.fetch ? i.fetch.types.some(t => deckTypes.has(t))
+    : !i.colors || i.anyColor ? true : i.colors.split('').every(c => colors.includes(c as Color)) || !!(i.choose && colors.includes(i.colors as Color));
   if (archOk) for (const l of archOk.lands) {
     const p = pool.find(x => x.card.n === l.name);
     if (!p || p.info.basic || !fits(p.info)) continue;
@@ -472,7 +473,14 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
   let total = [...plan.values()].reduce((s, v) => s + v.qty, 0);
   while (total < L && (basics[0] || cands[0])) { add(basics[0] || cands[0]); total++; }
   while (total > L) { const b = [...plan.entries()].filter(([, v]) => v.info.basic).sort((a, b) => b[1].qty - a[1].qty)[0]; if (!b) break; remove(b[0]); total--; }
-  const maxCopies = (p: PoolLand) => (p.info.basic ? 99 : p.card.q ?? (/\bLegendary\b/.test(p.card.t) ? Math.max(1, archCore.get(p.card.n) || 1) : 4));
+  // Copies follow what the archetype runs when it plays the land at all (a one-of stays a one-of).
+  const maxCopies = (p: PoolLand) => {
+    if (p.info.basic) return 99;
+    if (p.card.q) return p.card.q;
+    const a = archOk?.lands.find(l => l.name === p.card.n);
+    if (a) return Math.max(1, archCore.get(p.card.n) || Math.ceil(a.avg - 0.25));
+    return /\bLegendary\b/.test(p.card.t) ? 1 : 4;
+  };
   let best = evaluate(plan);
   for (let iter = 0; iter < 300 && L > 0; iter++) {
     let move: { out: string; inn: PoolLand; s: number } | null = null;
