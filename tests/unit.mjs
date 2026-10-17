@@ -307,5 +307,72 @@ t('top8: pairings lock what points alone cannot', () => {
   assert.ok(!r4.lockedByPairings && r4.verdict !== 'locked');
   assert.equal(recommendedRounds(15), 4); assert.equal(recommendedRounds(24), 5); assert.equal(recommendedRounds(300), 9);
 });
+
+// ---- mana optimizer ----
+const { classifyLand, castChance, sourcesNeeded, analyzeMana, parseCost, effectiveCost } = mod;
+const LANDS = JSON.parse(await readFile('tests/fixtures/lands-sample.json', 'utf8'));
+const L = n => LANDS.find(c => c.n === n);
+const poolFor = f => LANDS.filter(c => c.l[f] === 'l').map(c => ({ card: { i: c.i, n: c.n, m: c.m, v: c.v, t: c.t, c: '', ci: '', l: c.l, k: c.k, d: c.i, pm: c.pm }, info: classifyLand(c) })).filter(p => p.info);
+const MODERN = poolFor(2);
+t('mana: exact model reproduces Karsten 2022 tables', () => {
+  // [deck size, lands, mana value, pips, published sources]
+  for (const [N, Ln, T, k, want] of [[60, 25, 1, 1, 14], [60, 25, 2, 2, 21], [60, 25, 3, 2, 18], [60, 25, 4, 2, 16], [60, 25, 3, 3, 23], [60, 25, 3, 1, 12], [60, 20, 3, 2, 15], [60, 30, 2, 2, 23], [40, 17, 2, 1, 9], [80, 35, 4, 2, 23], [99, 41, 2, 2, 30]])
+    assert.equal(sourcesNeeded(T, k, N, Ln), want, `${N}/${Ln} T${T} k${k}`);
+  assert.ok(castChance(60, 25, 14, 1, 1) >= 0.90 && castChance(60, 25, 13, 1, 1) < 0.90);
+});
+t('mana: land classifier on real Scryfall text', () => {
+  const c = n => classifyLand(L(n));
+  assert.deepEqual([c('Hallowed Fountain').enters, c('Hallowed Fountain').colors, c('Hallowed Fountain').types], ['shock', 'WU', ['Plains', 'Island']]);
+  assert.deepEqual(c('Scalding Tarn').fetch, { types: ['Island', 'Mountain'], basicOnly: false, tapped: false, life: 1 });
+  assert.equal(c('Fabled Passage').fetch.basicOnly, true); assert.equal(c('Evolving Wilds').fetch.tapped, true);
+  assert.equal(c('Spirebluff Canal').enters, 'fast'); assert.equal(c('Starting Town').enters, 'fast');
+  assert.equal(c('Stormcarved Coast').enters, 'slow'); assert.equal(c('Sulfur Falls').enters, 'check');
+  assert.equal(c('Game Trail').enters, 'reveal'); assert.equal(c('Raugrin Triome').enters, 'tapped');
+  assert.equal(c('Vivid Creek').enters, 'tapped'); assert.equal(c('Fiery Islet').painPerUse, 1);
+  assert.ok(c('Riverglide Pathway // Lavaglide Pathway').pathway); assert.ok(c('Multiversal Passage').pathway);
+  assert.ok(c('Sink into Stupor // Soporific Springs').mdfc); assert.equal(c('Sink into Stupor // Soporific Springs').colors, 'U');
+  assert.equal(c('Cavern of Souls').colors, ''); assert.equal(c('Command Tower').colors, ''); assert.equal(c('Gemstone Caverns').colors, '');
+  assert.ok(c('Mana Confluence').anyColor); assert.ok(c('Thriving Isle').choose); assert.ok(c('Seat of the Synod').artifact);
+});
+t('mana: costs — hybrid, Phyrexian, X, delve, madness', () => {
+  assert.deepEqual(parseCost('{1}{U}{U}').color, { U: 2 });
+  const h = parseCost('{W/U}{W/P}{X}'); assert.deepEqual([h.hybrid, h.phyrexian, h.x], [[['W', 'U']], 1, true]);
+  assert.deepEqual(effectiveCost('{5}{U}{U}', 7, 'Delve').mv, 3);
+  assert.deepEqual(effectiveCost('{1}{R}{R}', 3, 'Madness {R}'), { cost: '{R}', mv: 1, why: 'madness' });
+});
+const card = (n, m, v, t = 'Creature', x = '') => ({ name: n, qty: 4, card: { i: n, n, m, v, t, c: '', ci: '', l: 'lllllll', k: 'normal', d: n }, text: { x } });
+const land = (n, q) => { const c = L(n); return { name: n, qty: q, card: { i: c.i, n: c.n, m: c.m, v: c.v, t: c.t, c: '', ci: '', l: c.l, k: c.k, d: c.i, pm: c.pm }, text: { x: c.x, faces: c.f?.map(f => ({ n: f.n, t: f.t, m: f.m || '', x: f.x || '' })) } }; };
+const izzet = [card('One', '{R}', 1), card('Cantrip', '{U}', 1, 'Instant', 'Draw a card.'), card('Counter', '{U}{U}', 2, 'Instant'), card('Gold', '{U}{R}', 2, 'Sorcery'),
+  card('Two', '{1}{U}', 2), card('Three', '{2}{R}', 3), card('Four', '{2}{U}{U}', 4), card('Burn', '{R}', 1, 'Instant'), card('Five', '{4}{R}', 5, 'Creature'),
+  land('Steam Vents', 4), land('Scalding Tarn', 4), land('Island', 6), land('Mountain', 6)];
+t('mana: Izzet — targets, gold +1, turn-one rule, fetch counting', () => {
+  const r = analyzeMana(izzet, 'modern', MODERN, { fetches: true, shocks: true });
+  const req = (kind, cs) => r.requirements.find(q => q.kind === kind && q.colors.join('') === cs);
+  assert.equal(req('color', 'U').needed, sourcesNeeded(2, 2, 60, r.lands.recommended)); // Counter (UU)
+  assert.ok(req('either', 'UR'), 'gold card adds a combined requirement');
+  assert.ok(req('untapped', 'R') && !req('untapped', 'U'), 'turn-one target only from the one-drop creature');
+  assert.equal(req('color', 'U').current, 4 + 4 + 6); // Vents + Tarn (finds Vents/Island) + Islands
+  assert.ok(r.requirements.every(q => q.recommended >= q.needed - 0.01), JSON.stringify(r.requirements));
+  assert.equal(r.picks.reduce((s, p) => s + p.qty, 0), r.lands.recommended);
+});
+t('mana: fetches are capped by what they can find', () => {
+  const r = analyzeMana([...izzet.filter(x => !/\bLand\b/.test(x.card.t)), land('Scalding Tarn', 4), land('Bloodstained Mire', 4), land('Wooded Foothills', 4), land('Steam Vents', 1), land('Island', 5), land('Mountain', 4)], 'modern', MODERN, { fetches: true, shocks: true });
+  const u = r.requirements.find(q => q.kind === 'color' && q.colors[0] === 'U');
+  // 12 fetches, but blue targets are 1 Vents + 5 Islands → fetches add at most 12 blue sources (2×6); Tarn alone could reach blue.
+  assert.ok(u.current <= 1 + 5 + 12);
+});
+t('mana: a color with no sources (and no archetype support) is not cast for', () => {
+  const r = analyzeMana([...izzet.filter(x => !/\bLand\b/.test(x.card.t)), card('Never cast', '{1}{B}{B}', 3, 'Creature', 'Return this card from your graveyard'), land('Steam Vents', 4), land('Island', 8), land('Mountain', 8)], 'modern', MODERN, { fetches: true, shocks: true });
+  assert.ok(!r.colors.includes('B')); assert.ok(r.notes.some(n => /Never cast/.test(n)));
+});
+t('mana: MDFC credit and archetype-anchored land count', () => {
+  const deck = [...izzet.filter(x => !/\bLand\b/.test(x.card.t)), { ...land('Sink into Stupor // Soporific Springs', 2), rarity: 'u' }, land('Steam Vents', 4), land('Island', 8), land('Mountain', 8)];
+  const r = analyzeMana(deck, 'modern', MODERN, { fetches: true, shocks: true });
+  assert.equal(r.lands.mdfcCredit, 0.8); // 2 × 0.40
+  const arch = { id: 1, name: 'Izzet', decks: 30, similarity: 0.8, landCount: 18, lands: [{ name: 'Steam Vents', incl: 1, avg: 4 }, { name: 'Island', incl: 1, avg: 7 }, { name: 'Mountain', incl: 1, avg: 7 }],
+    spells: izzet.filter(x => !/\bLand\b/.test(x.card.t)).map(x => ({ card: x.card, text: x.text, weight: 4 })) };
+  const ra = analyzeMana(deck, 'modern', MODERN, { fetches: true, shocks: true }, arch);
+  assert.equal(ra.lands.basis, 'archetype'); assert.equal(ra.lands.recommended, Math.round(18 - 0.8)); // same spells, more MDFCs than the archetype
+});
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');
