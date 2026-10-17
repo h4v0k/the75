@@ -631,6 +631,10 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
       if (T === 1 && f.permanent && sources(base, { kind: 'untapped', colors: [c], needed: 0, by: '' } as Req) < sourcesNeeded(1, 1, N, Lmodel) - 0.01) return false;
     }
     if (gold) { const tot = real.reduce((t, c) => t + (merged.get(c) || 0), 0); const need = Math.min(Lmodel, sourcesNeeded(T, tot, N, Lmodel) + 1); if (sources(base, { kind: 'either', colors: real, needed: need, by: '' } as Req) < need - 0.01) return false; }
+    // Hybrid pips the lands can pay either way: Karsten counts a land that makes either color.
+    const pairs = new Map<string, number>();
+    for (const [a, b] of f.pips.hybrid) { const pa = colors.includes(a) || landProduces(a), pb = colors.includes(b) || landProduces(b); if (pa && pb) { const k = [a, b].sort().join(''); pairs.set(k, (pairs.get(k) || 0) + 1); } }
+    for (const [k, n] of pairs) { const need = Math.min(Lmodel, sourcesNeeded(T, n, N, Lmodel)); if (sources(base, { kind: 'either', colors: k.split('') as Color[], needed: need, by: '' } as Req) < need - 0.01) return false; }
     return true;
   };
   const cardOdds: CardOdds[] = [];

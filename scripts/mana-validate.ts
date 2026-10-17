@@ -40,7 +40,7 @@ const tally = (t: Tally, r: any, deckName: string, format: string, legalOk: (n: 
   for (const c of r.cards) {
     const ok = c.play >= c.target - 1e-9;
     t.n++; if (ok === c.karsten) t.agree++;
-    if (c.karsten && !ok) { t.falsePass++; t.fpGap += c.target - c.play; if (examples.length < 40) examples.push(`FALSE PASS ${format} ${deckName}: ${c.name} ${c.cost} exact ${(c.play * 100).toFixed(1)}% < ${(c.target * 100).toFixed(0)}%`); }
+    if (c.karsten && !ok) { t.falsePass++; t.fpGap += c.target - c.play; if (t === tallyAll && examples.length < 40) examples.push(`FALSE PASS ${format} ${deckName}: ${c.name} ${c.cost} exact ${(c.play * 100).toFixed(1)}% < ${(c.target * 100).toFixed(0)}%`); }
     if (!c.karsten && ok) { t.falseFail++; t.ffGap += c.play - c.target; }
     const gold = new Set((c.cost.match(/\{([WUBRG])\}/g) || [])).size >= 2 || /\{[WUBRG]\/[WUBRG]\}/.test(c.cost);
     if (gold) { t.gold++; if (ok !== c.karsten) t.goldFalse++; } else { t.mono++; if (ok !== c.karsten) t.monoFalse++; }
