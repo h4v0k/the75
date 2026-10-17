@@ -23,6 +23,18 @@ tapped: pro 12 | ours 13.5 | limit 6
   notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
   1-of exceptions: Snap (1U): 10 U sources
 
+### W-U-R-G (pauper, 1st, 2026-10-16) — archetype match 89%
+lands: pro 19 | ours(arch) 19 [archetype] | formula 22.3 → recommend 22 | archetype avg 19.0 | avg MV 2.59, cheap draw/ramp Preordain, Brainstorm, Augur of Bolas
+tapped: pro 5 | ours 10 | limit 3
+  need color W: 12 (Ephemerate (W)) | pro 4 | ours 8
+  need color U: 17 (Counterspell (UU)) | pro 12 | ours 13
+  need color R: 12 (Skred (R)) | pro 4 | ours 8
+  pro lands: 1 Rimewood Falls, 2 Volatile Fjord, 2 Glacial Floodplain, 3 Perilous Landscape, 7 Snow-Covered Island, 2 Snow-Covered Plains, 2 Snow-Covered Mountain
+  ours (blind):    4 Abandoned Campground, 4 Fatehold Annex, 4 Innovative Commons, 3 Seat of the Synod, 2 Dedicated Commons, 2 Great Furnace, 2 Peculiar Lighthouse, 1 Raucous Carnival
+  ours (archetype): 4 Perilous Landscape, 2 Abandoned Campground, 2 Dedicated Commons, 2 Fatehold Annex, 2 Glacial Floodplain, 2 Innovative Commons, 2 Peculiar Lighthouse, 2 Volatile Fjord, 1 Rimewood Falls  [overlap with pro 42%, blind 0%]
+  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
+  1-of exceptions: Pulse of Murasa (2G): 10 G sources
+
 ### Boros Aggro (pauper, 1st, 2026-10-16) — archetype match 77%
 lands: pro 20 | ours(arch) 19 [archetype -0.5] | formula 18.6 → recommend 19 | archetype avg 19.8 | avg MV 1.4, cheap draw/ramp Lembas, Novice Inspector, Thraben Inspector, Ragged Short Spear
 tapped: pro 7 | ours 8 | limit 3
@@ -35,18 +47,6 @@ tapped: pro 7 | ours 8 | limit 3
   ours (archetype): 4 Ancient Den, 3 Great Furnace, 3 Rustvale Bridge, 3 Wind-Scarred Crag, 2 Boros Garrison, 2 Mountain, 2 Plains  [overlap with pro 80%, blind 65%]
   consider: Adventurer's Inn 47%, Radiant Fountain 40%
   notes: Your deck counts artifacts, so artifact lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
-
-### W-U-R-G (pauper, 1st, 2026-10-16) — archetype match 89%
-lands: pro 19 | ours(arch) 19 [archetype] | formula 22.3 → recommend 22 | archetype avg 19.0 | avg MV 2.59, cheap draw/ramp Preordain, Brainstorm, Augur of Bolas
-tapped: pro 5 | ours 10 | limit 3
-  need color W: 12 (Ephemerate (W)) | pro 4 | ours 8
-  need color U: 17 (Counterspell (UU)) | pro 12 | ours 13
-  need color R: 12 (Skred (R)) | pro 4 | ours 8
-  pro lands: 1 Rimewood Falls, 2 Volatile Fjord, 2 Glacial Floodplain, 3 Perilous Landscape, 7 Snow-Covered Island, 2 Snow-Covered Plains, 2 Snow-Covered Mountain
-  ours (blind):    4 Abandoned Campground, 4 Fatehold Annex, 4 Innovative Commons, 3 Seat of the Synod, 2 Dedicated Commons, 2 Great Furnace, 2 Peculiar Lighthouse, 1 Raucous Carnival
-  ours (archetype): 4 Perilous Landscape, 2 Abandoned Campground, 2 Dedicated Commons, 2 Fatehold Annex, 2 Glacial Floodplain, 2 Innovative Commons, 2 Peculiar Lighthouse, 2 Volatile Fjord, 1 Rimewood Falls  [overlap with pro 42%, blind 0%]
-  notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
-  1-of exceptions: Pulse of Murasa (2G): 10 G sources
 
 ### Dimir (pauper, 1st, 2026-10-16) — archetype match 48%
 lands: pro 18 | ours(arch) 16 [formula] | formula 16.1 → recommend 16 | archetype avg 18.9 | avg MV 1.55, cheap draw/ramp Baleful Strix, Cryogen Relic, Blood Fountain, Nihil Spellbomb, Vedalken Engineer, Reckoner's Bargain, Sewer-veillance Cam, Eviscerator's Insight
@@ -173,7 +173,7 @@ lands: pro 19 | ours(arch) 19 [archetype -0.2] | formula 18.9 → recommend 19 |
 tapped: pro 8 | ours 8 | limit 4
   need color B: 12 (Defile (B)) | pro 15 | ours 15
   pro lands: 10 Swamp, 2 Bojuka Bog, 1 Haunted Mire, 4 Khalni Garden, 2 Witch's Cottage
-  ours (blind):    4 Vault of Whispers, 14 Swamp, 1 Forest
+  ours (blind):    4 Vault of Whispers, 10 Swamp, 5 Forest
   ours (archetype): 4 Khalni Garden, 2 Bojuka Bog, 2 Witch's Cottage, 1 Haunted Mire, 10 Swamp  [overlap with pro 100%, blind 53%]
   1-of exceptions: Avenging Hunter (4G): 7 G sources; Spinning Darkness (2BB): 13 B sources
 
@@ -244,8 +244,8 @@ tapped: pro 2 | ours 3.5 | limit 6
   need color U: 11 (Impulse (1U)) | pro 4 | ours 8
   need color G: 12 (Crop Rotation (G)) | pro 2 | ours 8
   pro lands: 1 Forest, 2 Island, 1 Bojuka Bog, 1 Remote Isle, 4 Urza's Mine, 4 Urza's Tower, 1 Crystal Grotto, 4 Urza's Power Plant
-  ours (blind):    4 Crystal Grotto, 4 Seat of the Synod, 1 Ancient Den, 8 Forest, 3 Island
-  ours (archetype): 4 Lakeside Shack, 4 Urza's Mine, 4 Urza's Power Plant, 4 Urza's Tower, 1 Conduit Pylons, 1 Crystal Grotto, 1 Tangled Islet, 1 Transformative Commons  [overlap with pro 72%, blind 22%]
+  ours (blind):    4 Crystal Grotto, 3 Razortide Bridge, 3 Seat of the Synod, 1 Dedicated Commons, 1 Silverbluff Bridge, 8 Forest
+  ours (archetype): 4 Lakeside Shack, 4 Urza's Mine, 4 Urza's Power Plant, 4 Urza's Tower, 1 Conduit Pylons, 1 Crystal Grotto, 1 Tangled Islet, 1 Transformative Commons  [overlap with pro 72%, blind 11%]
   consider: Tangled Islet 22%
   notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
   1-of exceptions: Unwind (2U): 10 U sources; Ephemerate (W): 12 W sources; Breath Weapon (2R): 10 R sources; Thraben Charm (1W): 11 W sources; Stonehorn Dignitary (3W): 9 W sources

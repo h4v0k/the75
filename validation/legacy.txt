@@ -1,4 +1,4 @@
-## legacy: 40 decks | land count: mean(ours-pro) 0.10, mean |diff| 0.95 | land overlap with pro (archetype mode) 78% vs archetype consensus 82% | blind: |diff| 2.63, overlap 39% | pro lists meeting Karsten targets 52% | our plans meeting targets 64%
+## legacy: 40 decks | land count: mean(ours-pro) 0.10, mean |diff| 0.95 | land overlap with pro (archetype mode) 78% vs archetype consensus 82% | blind: |diff| 2.63, overlap 40% | pro lists meeting Karsten targets 52% | our plans meeting targets 64%
 
 ### Sultai Doomsday (legacy, 1st, 2026-10-15) — archetype match 72%
 lands: pro 16 | ours(arch) 17 [archetype 0.2] | formula 16.9 → recommend 17 | archetype avg 16.8 | avg MV 1.82, cheap draw/ramp Ponder, Consider, Brainstorm, Flow State, Dark Ritual, Lotus Petal, Cabal Ritual, Edge of Autumn, Theorist's Proxy
@@ -19,8 +19,8 @@ tapped: pro 2 | ours 2 | limit 3
   need color B: 9 (Unmask (1B)) | pro 14 | ours 14
   need color R: 9 (Faithless Looting (R)) | pro 9 | ours 9
   pro lands: 3 Swamp, 2 Badlands, 2 Polluted Delta, 1 Raucous Theater, 1 Underground Sea, 1 Undercity Sewers, 4 Bloodstained Mire
-  ours (blind):    4 Blazemire Verge, 4 Flooded Strand, 4 Polluted Delta, 4 Underground Sea, 4 Volcanic Island, 2 Gloomlake Verge
-  ours (archetype): 2 Badlands, 2 Bloodstained Mire, 2 Polluted Delta, 2 Verdant Catacombs, 1 Raucous Theater, 1 Undercity Sewers, 1 Underground Sea, 3 Swamp  [overlap with pro 86%, blind 21%]
+  ours (blind):    4 Blazemire Verge, 4 Flooded Strand, 4 Polluted Delta, 4 Underground Sea, 4 Volcanic Island, 1 Badlands, 1 Gloomlake Verge
+  ours (archetype): 2 Badlands, 2 Bloodstained Mire, 2 Polluted Delta, 2 Verdant Catacombs, 1 Raucous Theater, 1 Undercity Sewers, 1 Underground Sea, 3 Swamp  [overlap with pro 86%, blind 29%]
   consider: Marsh Flats 43%
   notes: Your lands make no Forest or Plain mana and neither do Grixis Reanimator lists, so Atraxa, Grand Unifier is treated as not cast for its mana cost.
 
@@ -44,7 +44,7 @@ tapped: pro 11 | ours 10 | limit 9
   need either R/G: 22 (Violent Outburst (1RG)) | pro 21 | ours 20
   pro lands: 1 Taiga, 1 Forest, 1 Mountain, 2 Tinder Farm, 4 Ancient Tomb, 2 Crystal Vein, 4 Dwarven Ruins, 1 Hickory Woodlot, 4 Mossfire Valley, 3 Petrified Hamlet, 4 Sandstone Needle, 3 Boseiju, Who Endures
   ours (blind):    4 Dryad Arbor, 4 Misty Rainforest, 4 Mossfire Valley, 4 Scalding Tarn, 4 Taiga, 4 Thornspire Verge, 4 Verdant Catacombs, 3 Arid Mesa, 1 Boseiju, Who Endures
-  ours (archetype): 4 Ancient Tomb, 4 Dwarven Ruins, 4 Mossfire Valley, 4 Sandstone Needle, 3 Boseiju, Who Endures, 3 Petrified Hamlet, 2 Crystal Vein, 2 Hickory Woodlot, 2 Thornspire Verge, 1 Gemstone Caverns, 1 Taiga  [overlap with pro 87%, blind 20%]
+  ours (archetype): 4 Ancient Tomb, 4 Dwarven Ruins, 4 Mossfire Valley, 4 Sandstone Needle, 3 Boseiju, Who Endures, 3 Petrified Hamlet, 2 Crystal Vein, 2 Hickory Woodlot, 1 Cragcrown Pathway // Timbercrown Pathway, 1 Gemstone Caverns, 1 Mountain Valley, 1 Taiga  [overlap with pro 87%, blind 20%]
   notes: Your lands make no Island or Swamp mana and neither do Creative Combo lists, so Aminatou's Augury, Emergent Ultimatum, Maelstrom Wanderer are treated as not cast for their mana cost. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
   1-of exceptions: Call Forth the Tempest (5RRR): 18 R sources
 
@@ -54,7 +54,7 @@ tapped: pro 1.3 | ours 1 | limit 3
   need color U: 15 (Force of Will (1UU)) | pro 13.8 | ours 13.8
   need color R: 8 (Sneak Attack (3R)) | pro 11 | ours 11
   pro lands: 2 Island, 1 Mountain, 3 Ancient Tomb, 4 Scalding Tarn, 1 Polluted Delta, 2 Volcanic Island, 2 City of Traitors, 1 Mistrise Village, 2 Misty Rainforest, 1 Thundering Falls
-  ours (blind):    4 Flooded Strand, 4 Misty Rainforest, 4 Polluted Delta, 4 Riverpyre Verge, 4 Volcanic Island, 2 Scalding Tarn, 1 Island
+  ours (blind):    4 Flooded Strand, 4 Misty Rainforest, 4 Polluted Delta, 4 Riverpyre Verge, 4 Volcanic Island, 1 Scalding Tarn, 2 Island
   ours (archetype): 4 Ancient Tomb, 3 Scalding Tarn, 3 Volcanic Island, 2 City of Traitors, 2 Misty Rainforest, 1 Flooded Strand, 1 Polluted Delta, 1 Thundering Falls, 2 Island  [overlap with pro 84%, blind 42%]
   consider: Mistrise Village 33%
   notes: Your lands make no Forest or Plain or Swamp mana and neither do Show and Tell lists, so Atraxa, Grand Unifier is treated as not cast for its mana cost. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
@@ -80,8 +80,8 @@ tapped: pro 1 | ours 0 | limit 3
   need color B: 14 (Beseech the Mirror (1BBB)) | pro 10 | ours 14
   need color R: 10 (Burning Wish (1R)) | pro 6 | ours 12
   pro lands: 1 Bayou, 1 Swamp, 1 Badlands, 4 Urza's Saga, 1 Raucous Theater, 2 Bloodstained Mire, 2 Vault of Whispers, 2 Verdant Catacombs
-  ours (blind):    4 Blazemire Verge, 4 Polluted Delta, 4 Vault of Whispers, 2 Badlands, 2 Great Furnace
-  ours (archetype): 4 Blazemire Verge, 4 Polluted Delta, 4 Vault of Whispers, 2 Badlands, 2 Great Furnace  [overlap with pro 21%, blind 21%]
+  ours (blind):    4 Badlands, 4 Polluted Delta, 4 Vault of Whispers, 2 Great Furnace, 2 Scalding Tarn
+  ours (archetype): 4 Badlands, 4 Polluted Delta, 4 Vault of Whispers, 2 Great Furnace, 2 Scalding Tarn  [overlap with pro 21%, blind 21%]
   notes: Your deck counts artifacts, so artifact lands get extra weight.
   1-of exceptions: Tendrils of Agony (2BB): 11 B sources
 
@@ -104,8 +104,8 @@ tapped: pro 3 | ours 2 | limit 3
   need untapped G: 15 (Elvish Reclaimer (G)) | pro 13 | ours 15
   need either G/W: 21 (Knight of the Reliquary (1GW)) | pro 18 | ours 20
   pro lands: 1 Forest, 1 Plains, 1 Karakas, 2 Savannah, 4 Wasteland, 1 Bojuka Bog, 2 Dark Depths, 1 Dryad Arbor, 1 Lush Portico, 1 Echoing Deeps, 1 Glacial Chasm, 1 Sejiri Steppe, 1 Tropical Island, 4 Windswept Heath, 1 Misty Rainforest, 2 Thespian's Stage, 1 Boseiju, Who Endures, 1 Flagstones of Trokair, 1 Talon Gates of Madara, 1 Yavimaya, Cradle of Growth, 1 The Tabernacle at Pendrell Vale
-  ours (blind):    4 Flooded Strand, 4 Misty Rainforest, 4 Polluted Delta, 4 Savannah, 1 Scalding Tarn, 1 Tropical Island, 1 Tundra
-  ours (archetype): 4 Windswept Heath, 3 Wasteland, 2 Dark Depths, 2 Flooded Strand, 2 Savannah, 2 Thespian's Stage, 2 Yavimaya, Cradle of Growth, 1 Boseiju, Who Endures, 1 Dryad Arbor, 1 Echoing Deeps, 1 Flagstones of Trokair, 1 Karakas, 1 Lush Portico, 1 Misty Rainforest, 1 Sejiri Steppe, 1 Talon Gates of Madara, 1 Forest, 1 Plains  [overlap with pro 83%, blind 13%]
+  ours (blind):    4 Flooded Strand, 4 Misty Rainforest, 4 Polluted Delta, 3 Savannah, 2 Tundra, 1 Scalding Tarn, 1 Tropical Island
+  ours (archetype): 4 Windswept Heath, 3 Wasteland, 2 Dark Depths, 2 Savannah, 2 Starting Town, 2 Thespian's Stage, 2 Yavimaya, Cradle of Growth, 1 Boseiju, Who Endures, 1 Dryad Arbor, 1 Echoing Deeps, 1 Flagstones of Trokair, 1 Karakas, 1 Lush Portico, 1 Misty Rainforest, 1 Sejiri Steppe, 1 Talon Gates of Madara, 1 Tropical Island, 1 Tundra  [overlap with pro 80%, blind 13%]
   consider: Tropical Island 44%, Ghost Quarter 39%, Maze of Ith 28%, Misty Rainforest 22%
   notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
   1-of exceptions: Endurance (1GG): 20 G sources; Icetill Explorer (2GG): 18 G sources; Avatar of Burgeoning Echoes (GU): 15 U sources; Avatar of Burgeoning Echoes (GU): 23 G/U sources
@@ -117,8 +117,8 @@ tapped: pro 1 | ours 1 | limit 3
   need color U: 18 (Force of Negation (UU)) | pro 15 | ours 19
   need color G: 12 (Up the Beanstalk (1G)) | pro 9 | ours 12
   pro lands: 1 Island, 1 Plains, 3 Tundra, 4 Wasteland, 1 Hedge Maze, 4 Flooded Strand, 4 Polluted Delta, 2 Tropical Island
-  ours (blind):    4 Flooded Strand, 4 Tundra, 3 Floodfarm Verge, 3 Tropical Island, 3 Willowrush Verge, 2 Polluted Delta, 1 Boseiju, Who Endures, 1 Karakas
-  ours (archetype): 4 Flooded Strand, 4 Misty Rainforest, 3 Tundra, 2 Tropical Island, 1 Meticulous Archive, 1 Polluted Delta, 1 Savannah, 4 Island, 1 Forest  [overlap with pro 55%, blind 55%]
+  ours (blind):    4 Flooded Strand, 4 Polluted Delta, 4 Tropical Island, 4 Tundra, 2 Willowrush Verge, 1 Boseiju, Who Endures, 1 Floodfarm Verge, 1 Karakas
+  ours (archetype): 4 Flooded Strand, 4 Misty Rainforest, 3 Tundra, 2 Tropical Island, 1 Meticulous Archive, 1 Polluted Delta, 1 Savannah, 4 Island, 1 Forest  [overlap with pro 55%, blind 65%]
   consider: Wasteland 20%, Karakas 20%
 
 ### Izzet Delver (legacy, 1st, 2026-10-08) — archetype match 88%
@@ -129,7 +129,7 @@ tapped: pro 1 | ours 1 | limit 3
   need untapped U: 12 (Delver of Secrets (U)) | pro 14 | ours 14
   need untapped R: 12 (Dragon's Rage Channeler (R)) | pro 13 | ours 14
   pro lands: 1 Island, 4 Wasteland, 2 Scalding Tarn, 2 Flooded Strand, 3 Polluted Delta, 4 Volcanic Island, 2 Misty Rainforest, 1 Thundering Falls
-  ours (blind):    4 Flooded Strand, 4 Misty Rainforest, 4 Polluted Delta, 4 Volcanic Island, 1 Riverpyre Verge
+  ours (blind):    4 Flooded Strand, 4 Misty Rainforest, 4 Polluted Delta, 4 Volcanic Island, 1 Scorched Geyser
   ours (archetype): 4 Volcanic Island, 4 Wasteland, 3 Polluted Delta, 3 Scalding Tarn, 2 Flooded Strand, 2 Misty Rainforest, 1 Thundering Falls  [overlap with pro 95%, blind 58%]
   notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
   1-of exceptions: Prismari Charm (UR): 18 U/R sources
@@ -142,8 +142,8 @@ tapped: pro 1 | ours 0.3 | limit 3
   need untapped U: 12 (Sewer-veillance Cam (U)) | pro 11 | ours 12
   need untapped R: 12 (Goblin Welder (R)) | pro 8 | ours 13
   pro lands: 1 Island, 1 Tundra, 4 Urza's Saga, 3 Flooded Strand, 2 Polluted Delta, 3 Volcanic Island, 1 Thundering Falls, 1 Seat of the Synod
-  ours (blind):    4 Flooded Strand, 4 Great Furnace, 4 Seat of the Synod, 4 Volcanic Island, 1 Riverpyre Verge
-  ours (archetype): 4 Urza's Saga, 4 Volcanic Island, 3 Scalding Tarn, 2 Wooded Foothills, 1 Arena of Glory, 1 Arid Mesa, 1 Bloodstained Mire, 1 Great Furnace, 1 Seat of the Synod, 1 Mountain  [overlap with pro 50%, blind 44%]
+  ours (blind):    4 Flooded Strand, 4 Great Furnace, 4 Seat of the Synod, 4 Volcanic Island, 1 Polluted Delta
+  ours (archetype): 4 Urza's Saga, 4 Volcanic Island, 3 Scalding Tarn, 2 Wooded Foothills, 1 Arena of Glory, 1 Arid Mesa, 1 Bloodstained Mire, 1 Great Furnace, 1 Seat of the Synod, 1 Mountain  [overlap with pro 50%, blind 50%]
   consider: Wooded Foothills 39%, Arid Mesa 30%
   notes: Your deck counts artifacts, so artifact lands get extra weight. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
@@ -176,8 +176,8 @@ tapped: pro 1 | ours 1.6 | limit 3
   need color U: 18 (Force of Negation (UU)) | pro 14 | ours 17
   need untapped U: 12 (Tamiyo, Inquisitive Student (U)) | pro 13 | ours 15
   pro lands: 2 Island, 1 Plains, 2 Tundra, 1 Karakas, 1 Arid Mesa, 4 Wasteland, 3 Scalding Tarn, 4 Flooded Strand, 1 Volcanic Island, 1 Meticulous Archive
-  ours (blind):    4 Flooded Strand, 4 Floodfarm Verge, 4 Polluted Delta, 4 Tundra, 2 Misty Rainforest, 1 Karakas, 1 Island
-  ours (archetype): 4 Flooded Strand, 4 Wasteland, 2 Arid Mesa, 2 Scalding Tarn, 2 Tundra, 1 Meticulous Archive, 1 Prairie Stream, 5 Island  [overlap with pro 80%, blind 40%]
+  ours (blind):    4 Flooded Strand, 4 Polluted Delta, 4 Tundra, 3 Misty Rainforest, 2 Floodfarm Verge, 1 Karakas, 2 Island
+  ours (archetype): 4 Flooded Strand, 4 Wasteland, 2 Arid Mesa, 2 Scalding Tarn, 2 Tundra, 1 Meticulous Archive, 1 Prairie Stream, 5 Island  [overlap with pro 80%, blind 45%]
   consider: Karakas 48%, Prismatic Vista 39%, Polluted Delta 39%
   notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
@@ -274,7 +274,7 @@ tapped: pro 1 | ours 1 | limit 3
   need either U/R: 14 (Flame of Anor (1UR)) | pro 11 | ours 10
   pro lands: 3 Island, 1 Mountain, 4 Urza's Saga, 3 Ancient Tomb, 4 Scalding Tarn, 2 Volcanic Island, 1 Thundering Falls
   ours (blind):    4 Great Furnace, 4 Seat of the Synod, 4 Volcanic Island, 3 Flooded Strand, 3 Island
-  ours (archetype): 4 Scalding Tarn, 4 Urza's Saga, 3 Ancient Tomb, 3 Riverpyre Verge, 2 Volcanic Island, 1 Thundering Falls  [overlap with pro 78%, blind 28%]
+  ours (archetype): 4 Scalding Tarn, 4 Urza's Saga, 3 Ancient Tomb, 3 Riverglide Pathway // Lavaglide Pathway, 2 Volcanic Island, 1 Thundering Falls  [overlap with pro 78%, blind 28%]
   consider: Seat of the Synod 20%, Otawara, Soaring City 20%
   notes: You play Blood Moon effects, so basics get extra weight. / Your deck counts artifacts, so artifact lands get extra weight. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 
@@ -308,8 +308,8 @@ tapped: pro 1.5 | ours 1.5 | limit 3
   need color U: 18 (Force of Negation (UU)) | pro 15 | ours 15
   need untapped U: 12 (Tamiyo, Inquisitive Student (U)) | pro 13 | ours 13
   pro lands: 2 Island, 1 Plains, 3 Tundra, 1 Karakas, 4 Wasteland, 2 Scalding Tarn, 4 Flooded Strand, 2 Polluted Delta, 1 Mystic Sanctuary, 1 Meticulous Archive
-  ours (blind):    4 Flooded Strand, 4 Floodfarm Verge, 4 Polluted Delta, 4 Tundra, 1 Karakas, 1 Misty Rainforest, 1 Island
-  ours (archetype): 4 Flooded Strand, 4 Wasteland, 3 Tundra, 2 Misty Rainforest, 2 Polluted Delta, 2 Scalding Tarn, 1 Karakas, 1 Meticulous Archive, 1 Mystic Sanctuary  [overlap with pro 86%, blind 52%]
+  ours (blind):    4 Flooded Strand, 4 Polluted Delta, 4 Tundra, 2 Floodfarm Verge, 2 Misty Rainforest, 1 Karakas, 2 Island
+  ours (archetype): 4 Flooded Strand, 4 Wasteland, 3 Tundra, 2 Misty Rainforest, 2 Polluted Delta, 2 Scalding Tarn, 1 Karakas, 1 Meticulous Archive, 1 Mystic Sanctuary  [overlap with pro 86%, blind 57%]
   notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
   1-of exceptions: Prismatic Ending (XW): 10 W sources; Wrath of the Skies (XWW): 13 W sources
 
@@ -321,7 +321,7 @@ tapped: pro 2 | ours 1 | limit 3
   need color R: 13 (Amped Raptor (1R)) | pro 12 | ours 15
   need untapped W: 13 (Ocelot Pride (W)) | pro 15 | ours 17
   pro lands: 1 Plains, 2 Karakas, 2 Plateau, 1 Badlands, 4 Arid Mesa, 2 Scrubland, 4 Wasteland, 4 Marsh Flats, 1 Elegant Parlor, 1 Shadowy Backstreet
-  ours (blind):    4 Flooded Strand, 4 Polluted Delta, 3 Badlands, 3 Blazemire Verge, 3 Bleachbone Verge, 3 Scrubland, 1 Karakas, 1 Plateau
+  ours (blind):    4 Badlands, 4 Flooded Strand, 4 Polluted Delta, 3 Scrubland, 2 Bleachbone Verge, 2 Sunbillow Verge, 1 Blazemire Verge, 1 Karakas, 1 Plateau
   ours (archetype): 4 Arid Mesa, 4 Wasteland, 3 Marsh Flats, 2 Karakas, 2 Lazotep Quarry, 2 Plateau, 2 Scrubland, 2 Sunbaked Canyon, 1 Badlands, 1 Elegant Parlor  [overlap with pro 86%, blind 23%]
   consider: Windswept Heath 46%, Flooded Strand 46%
   notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
@@ -336,8 +336,8 @@ tapped: pro 2 | ours 4 | limit 3
   need untapped U: 17 (Tamiyo, Inquisitive Student (U)) | pro 17 | ours 17
   need either U/B: 26 (Baleful Strix (UB)) | pro 22 | ours 23
   pro lands: 1 Swamp, 1 Island, 1 Plains, 3 Tundra, 2 Karakas, 2 Scrubland, 3 Wasteland, 4 Marsh Flats, 4 Flooded Strand, 4 Polluted Delta, 1 Underground Sea, 1 Undercity Sewers, 1 Meticulous Archive
-  ours (blind):    4 Flooded Strand, 4 Misty Rainforest, 4 Polluted Delta, 4 Tundra, 4 Underground Sea, 2 Bleachbone Verge, 2 Floodfarm Verge, 2 Scrubland, 1 Karakas
-  ours (archetype): 4 Flooded Strand, 4 Marsh Flats, 4 Polluted Delta, 3 Tundra, 3 Wasteland, 2 Karakas, 2 Raffine's Tower, 2 Scrubland, 1 Floodfarm Verge, 1 Meticulous Archive, 1 Undercity Sewers, 1 Underground Sea  [overlap with pro 89%, blind 54%]
+  ours (blind):    4 Flooded Strand, 4 Misty Rainforest, 4 Polluted Delta, 4 Tundra, 4 Underground Sea, 3 Scrubland, 2 Floodfarm Verge, 1 Karakas, 1 Scalding Tarn
+  ours (archetype): 4 Flooded Strand, 4 Marsh Flats, 4 Polluted Delta, 3 Tundra, 3 Wasteland, 2 Karakas, 2 Raffine's Tower, 2 Scrubland, 1 Meticulous Archive, 1 Seachrome Coast, 1 Undercity Sewers, 1 Underground Sea  [overlap with pro 89%, blind 54%]
   notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
   1-of exceptions: Soulherder (1WU): 23 W/U sources; Lavinia, Azorius Renegade (WU): 26 W/U sources
 
@@ -363,7 +363,7 @@ tapped: pro 0 | ours 0 | limit 9
   need either U/B: 12 (Evil Twin (2UB)) | pro 0 | ours 0
   need either G/U: 10 (Progenitor Mimic (4GU)) | pro 0 | ours 0
   pro lands: 4 Ancient Tomb, 4 Crystal Vein, 4 Cavern of Souls, 4 City of Traitors
-  ours (blind):    4 Flooded Strand, 4 Gloomlake Verge, 4 Tropical Island, 4 Underground Sea, 4 Wastewood Verge, 2 Willowrush Verge, 1 Boseiju, Who Endures
+  ours (blind):    4 Flooded Strand, 4 Gloomlake Verge, 4 Tropical Island, 4 Underground Sea, 4 Wastewood Verge, 1 Boseiju, Who Endures, 1 Polluted Delta, 1 Willowrush Verge
   ours (archetype): 4 Ancient Tomb, 4 Cavern of Souls, 4 City of Traitors, 4 Crystal Vein  [overlap with pro 100%, blind 0%]
   notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
   1-of exceptions: Dread Return (2BB): 11 B sources; Thassa's Oracle (UU): 15 U sources
@@ -411,8 +411,8 @@ tapped: pro 2 | ours 2 | limit 3
   need untapped W: 12 (Nomads en-Kor (W)) | pro 12 | ours 12
   need untapped U: 12 (Tamiyo, Inquisitive Student (U)) | pro 13 | ours 13
   pro lands: 2 Island, 1 Plains, 2 Tundra, 1 Karakas, 1 Marsh Flats, 3 Urza's Saga, 4 Flooded Strand, 3 Polluted Delta, 1 Underground Sea, 1 Undercity Sewers, 1 Meticulous Archive
-  ours (blind):    4 Flooded Strand, 4 Floodfarm Verge, 4 Tundra, 4 Underground Sea, 1 Karakas, 1 Polluted Delta
-  ours (archetype): 4 Flooded Strand, 3 Polluted Delta, 3 Urza's Saga, 2 Tundra, 1 Karakas, 1 Marsh Flats, 1 Meticulous Archive, 1 Undercity Sewers, 1 Underground Sea, 2 Island, 1 Plains  [overlap with pro 100%, blind 45%]
+  ours (blind):    4 Flooded Strand, 4 Polluted Delta, 4 Tundra, 4 Underground Sea, 1 Floodfarm Verge, 1 Karakas
+  ours (archetype): 4 Flooded Strand, 3 Polluted Delta, 3 Urza's Saga, 2 Tundra, 1 Karakas, 1 Marsh Flats, 1 Meticulous Archive, 1 Scrubland, 1 Undercity Sewers, 1 Underground Sea, 2 Island  [overlap with pro 95%, blind 55%]
   notes: Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
   1-of exceptions: Dread Return (2BB): 13 B sources; Orim's Chant (W): 12 W sources; Cabal Therapy (B): 12 B sources; Thassa's Oracle (UU): 18 U sources
 
@@ -464,7 +464,7 @@ tapped: pro 1 | ours 1 | limit 3
   need untapped B: 12 (Changeling Outcast (B)) | pro 13 | ours 14
   need either U/B: 16 (Yuriko, the Tiger's Shadow (1UB)) | pro 16 | ours 19
   pro lands: 1 Swamp, 1 Island, 3 Wasteland, 1 Marsh Flats, 1 Flooded Strand, 4 Polluted Delta, 4 Underground Sea, 1 Misty Rainforest, 1 Undercity Sewers, 1 Bloodstained Mire, 1 Otawara, Soaring City
-  ours (blind):    4 Flooded Strand, 4 Gloomlake Verge, 4 Polluted Delta, 4 Underground Sea, 3 Misty Rainforest, 1 Otawara, Soaring City
+  ours (blind):    4 Flooded Strand, 4 Gloomlake Verge, 4 Polluted Delta, 4 Underground Sea, 2 Misty Rainforest, 1 Clearwater Pathway // Murkwater Pathway, 1 Otawara, Soaring City
   ours (archetype): 4 Polluted Delta, 4 Prismatic Vista, 2 Underground Sea, 1 Undercity Sewers, 4 Island, 4 Swamp  [overlap with pro 47%, blind 58%]
   consider: Flooded Strand 43%, Marsh Flats 43%, Bloodstained Mire 43%, Misty Rainforest 29%
   notes: Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
@@ -486,7 +486,7 @@ tapped: pro 2 | ours 1 | limit 3
   need color W: 13 (Erode (W)) | pro 13 | ours 10
   need color U: 16 (Force of Will (1UU)) | pro 12 | ours 9
   pro lands: 1 Island, 2 Plains, 2 Tundra, 1 Karakas, 4 Wasteland, 1 Hedge Maze, 4 Urza's Saga, 3 Flooded Strand, 4 Misty Rainforest, 1 Meticulous Archive
-  ours (blind):    4 Flooded Strand, 4 Floodfarm Verge, 4 Polluted Delta, 4 Tundra, 3 Misty Rainforest, 1 Karakas, 1 Island
+  ours (blind):    4 Flooded Strand, 4 Polluted Delta, 4 Tundra, 3 Floodfarm Verge, 3 Misty Rainforest, 1 Karakas, 2 Island
   ours (archetype): 4 Flooded Strand, 4 Urza's Saga, 4 Wasteland, 3 Polluted Delta, 2 Misty Rainforest, 2 Tundra, 1 Karakas, 1 Meticulous Archive  [overlap with pro 74%, blind 43%]
   consider: Scalding Tarn 36%, Marsh Flats 21%
   notes: Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
