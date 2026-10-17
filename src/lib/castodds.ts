@@ -3,8 +3,9 @@
 //
 // Exact rules where they matter (fetch targets and thinning, Dryad Arbor's summoning sickness, enters-tapped
 // conditions, mana creatures, Badgermole Cub's extra mana and earthbend). Not modeled: mana rocks, ramp spells,
-// Treasures, cantrips, lands whose colors cost mana or a condition (counted as colorless), removal of your creatures
-// (shown as a second number with creature mana left out).
+// Treasures, cantrips, mana creatures with conditions or costs, lands whose colors cost mana or need a condition
+// (they count only for the mana they make for free, often none), removal of your creatures (shown as a second number
+// with creature mana left out).
 
 import type { LandInfo } from './lands';
 import { makeModel, type GCard, type Cost, type Enters } from './castsim';
@@ -41,13 +42,13 @@ export function spellCard(typeLine: string, cost: string, text: string, qty: num
   const mv = [...cost.matchAll(/\{([^}]+)\}/g)].reduce((s, m) => s + (/^\d+$/.test(m[1]) ? Number(m[1]) : /^X$/.test(m[1]) ? 0 : 1), 0);
   c.generic = Math.max(0, mv - c.pips.length);
   if (amp && /earthbend/i.test(x)) return { kind: 'amp', qty, cost: c, extra: BIT[amp[1]] };
-  // A plain mana ability that makes one mana: "{T}: Add {G}." / "{T}: Add {G} or {W}." / "any color".
+  // Only a plain, unconditional ability that makes one mana: "{T}: Add {G}." / "{T}: Add {G}, {W}, or {U}." / "{T}: Add
+  // one mana of any color." Anything else (restrictions, conditions, "for each", two mana, life costs) is left out.
   for (const line of x.split('\n')) {
-    const m = line.trim().match(/^\{T\}: Add (.+?)\.$/);
-    if (!m) continue;
-    if (/one mana of any color/i.test(m[1])) return { kind: 'dork', qty, cost: c, prod: maskOf('WUBRG') };
-    const syms = [...m[1].matchAll(/\{([WUBRGC])\}/g)].map(s => s[1]);
-    if (syms.length && !/\}\{/.test(m[1])) return { kind: 'dork', qty, cost: c, prod: syms.reduce((mm, s) => mm | BIT[s], 0) };
+    const l = line.trim();
+    if (/^\{T\}: Add one mana of any color\.$/.test(l)) return { kind: 'dork', qty, cost: c, prod: maskOf('WUBRG') };
+    const m = l.match(/^\{T\}: Add (\{[WUBRGC]\}(?:(?:,| or|, or) \{[WUBRGC]\})*)\.$/);
+    if (m) return { kind: 'dork', qty, cost: c, prod: [...m[1].matchAll(/\{([WUBRGC])\}/g)].reduce((mm, s) => mm | BIT[s[1]], 0) };
   }
   return { kind: 'blank', qty };
 }
@@ -74,6 +75,7 @@ export function runQuery(cards: GCard[], q: OddsQuery, samples: number, seed = 1
  * odds above (which count every game).
  */
 export function landDropChance(N: number, L: number, T: number, onDraw: boolean): number {
+  if (N < 7 + T + 1 || L <= 0) return 0;
   const lnf = [0]; for (let i = 1; i <= N; i++) lnf[i] = lnf[i - 1] + Math.log(i);
   const bin = (n: number, k: number) => (k < 0 || k > n || n < 0 ? 0 : Math.exp(lnf[n] - lnf[k] - lnf[n - k]));
   const S = N - L, draws = onDraw ? T : T - 1;
@@ -103,10 +105,33 @@ export function landDropChance(N: number, L: number, T: number, onDraw: boolean)
 }
 
 /** Exact if it fits the budget (states), otherwise sampled games with one-draw lookahead. */
-export function runOdds(cards: GCard[], q: OddsQuery, budget: number, samples: number): OddsResult & { exact: boolean } {
+export function runOdds(cards: GCard[], q: OddsQuery, budget: number, samples: number, timeLimitMs = Infinity): OddsResult & { exact: boolean; n?: number } {
   const m = makeModel(cards, q.X, q.t, q.onDraw, q.creatures);
   const e = m.exact(budget);
   if (e) return { p: e.p, se: 0, exact: true };
-  const s = m.sample(samples, 12345, 1);
-  return { p: s.p, se: s.se, exact: false };
+  const s = m.sample(samples, 12345, 1, timeLimitMs);
+  return { p: s.p, se: s.se, exact: false, n: s.n };
+}
+
+export type OddsSpell = { X: Cost; turn: number };
+export type OddsJob = { key: string; base: 'cur' | 'plan'; query: OddsQuery };
+/** The questions the Mana panel asks, in the order it asks them (your lands first), without duplicates. */
+export function oddsJobs(spells: OddsSpell[], creatureMana: boolean): OddsJob[] {
+  const jobs: OddsJob[] = [], seen = new Set<string>();
+  const add = (base: 'cur' | 'plan', X: Cost, t: number, onDraw: boolean, creatures: boolean) => {
+    if (t < 1) return;
+    const key = `${base}|${queryKey(X, t, onDraw, creatures)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    jobs.push({ key, base, query: { key, X, t, onDraw, creatures } });
+  };
+  const sorted = [...spells].sort((a, b) => a.turn - b.turn);
+  for (const base of ['cur', 'plan'] as const) {
+    for (const s of sorted) for (const d of [false, true]) add(base, s.X, s.turn, d, true);
+    if (creatureMana) {
+      for (const s of sorted) for (const d of [false, true]) add(base, s.X, s.turn, d, false);
+      for (const s of sorted) if (s.turn >= 2) for (const d of [false, true]) add(base, s.X, s.turn - 1, d, true);
+    }
+  }
+  return jobs;
 }

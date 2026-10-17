@@ -6,7 +6,7 @@ import { toast, useDb } from '../../state';
 import { findCard, loadText, type Db } from '../../lib/data';
 import * as ms from '../../lib/metascout';
 import { analyzeMana, archetypeSimilarity, buildPool, X_ASSUMED, type ArchRef, type DeckCard, type ManaReport, type PoolLand, type SimInput } from '../../lib/mana';
-import { queryKey, type OddsQuery } from '../../lib/castodds';
+import { oddsJobs, queryKey } from '../../lib/castodds';
 import { FORMAT_LABEL, type CardText, type Format, type Line } from '../../lib/types';
 
 const COLOR_NAME: Record<string, string> = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green', C: 'Colorless' };
@@ -180,107 +180,78 @@ function ManaReportView({ r, format, opts, setOpts, onCopy }: { r: ManaReport; f
 }
 
 declare const __ODDS_WORKER__: string;
-/** How many distinct questions the worker will answer (same de-duplication as useCastOdds). */
-function jobsFor(sim: SimInput): number {
-  const seen = new Set<string>();
-  const dorks = sim.creatureMana.length > 0;
-  for (const base of ['cur', 'plan']) for (const s of sim.spells) for (const d of [false, true]) {
-    seen.add(`${base}|${queryKey(s.X, s.turn, d, true)}`);
-    if (dorks) { seen.add(`${base}|${queryKey(s.X, s.turn, d, false)}`); if (s.turn >= 2) seen.add(`${base}|${queryKey(s.X, s.turn - 1, d, true)}`); }
-  }
-  return seen.size;
-}
-type Odds = { p: number; se: number; exact: boolean };
+type Odds = { p: number; se: number; exact: boolean; n?: number; error?: boolean };
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
+const ODDS = { budget: 15000, samples: 20000, timeLimitMs: 8000 };
 
 /** Runs the cast-odds questions in a web worker, one at a time, and returns the answers as they come in. */
 function useCastOdds(sim: SimInput) {
-  const [res, setRes] = useState<Record<string, Odds>>({});
-  const [failed, setFailed] = useState(false);
+  const jobs = useMemo(() => oddsJobs(sim.spells, sim.creatureMana.length > 0), [sim]);
+  const [state, setState] = useState<{ sim: SimInput; res: Record<string, Odds>; failed: boolean }>({ sim, res: {}, failed: false });
   useEffect(() => {
-    setRes({});
+    setState({ sim, res: {}, failed: false });
     let worker: Worker;
-    try { worker = new Worker(__ODDS_WORKER__); } catch { setFailed(true); return; }
-    const jobs: { key: string; cards: SimInput['current']; query: OddsQuery }[] = [];
-    const seen = new Set<string>();
-    const add = (base: 'cur' | 'plan', X: OddsQuery['X'], t: number, onDraw: boolean, creatures: boolean) => {
-      if (t < 1) return;
-      const key = `${base}|${queryKey(X, t, onDraw, creatures)}`;
-      if (seen.has(key)) return;
-      seen.add(key);
-      jobs.push({ key, cards: base === 'cur' ? sim.current : sim.plan, query: { key, X, t, onDraw, creatures } });
-    };
-    const dorks = sim.creatureMana.length > 0;
-    const spells = [...sim.spells].sort((a, b) => a.turn - b.turn);
-    // Your lands first (on curve, then without creatures, then a turn early), then the recommended lands.
-    for (const base of ['cur', 'plan'] as const) {
-      for (const s of spells) for (const d of [false, true]) add(base, s.X, s.turn, d, true);
-      if (dorks) {
-        for (const s of spells) for (const d of [false, true]) add(base, s.X, s.turn, d, false);
-        for (const s of spells) if (s.turn >= 2) for (const d of [false, true]) add(base, s.X, s.turn - 1, d, true);
-      }
-    }
+    try { worker = new Worker(__ODDS_WORKER__); } catch { setState({ sim, res: {}, failed: true }); return; }
     let i = 0;
-    const next = () => { if (i < jobs.length) { const j = jobs[i++]; worker.postMessage({ id: i - 1, cards: j.cards, query: j.query, budget: 15000, samples: 20000 }); } };
-    worker.onmessage = (e: MessageEvent<{ id: number; p: number; se: number; exact: boolean; error?: string }>) => {
+    const next = () => { if (i < jobs.length) { const j = jobs[i++]; worker.postMessage({ id: i - 1, cards: j.base === 'cur' ? sim.current : sim.plan, query: j.query, ...ODDS }); } };
+    worker.onmessage = (e: MessageEvent<{ id: number; p: number; se: number; exact: boolean; n?: number; error?: string }>) => {
       const j = jobs[e.data.id];
-      if (j && !e.data.error) setRes(r => ({ ...r, [j.key]: { p: e.data.p, se: e.data.se, exact: e.data.exact } }));
+      if (j) setState(st => st.sim !== sim ? st : { ...st, res: { ...st.res, [j.key]: e.data.error ? { p: NaN, se: 0, exact: false, error: true } : { p: e.data.p, se: e.data.se, exact: e.data.exact, n: e.data.n } } });
       next();
     };
-    worker.onerror = () => setFailed(true);
+    worker.onerror = () => { worker.terminate(); setState(st => st.sim !== sim ? st : { ...st, failed: true }); };
     next();
     return () => worker.terminate();
-  }, [sim]);
-  return { res, failed };
+  }, [sim, jobs]);
+  // Results from a previous deck/options never show against the current one.
+  const res = state.sim === sim ? state.res : {};
+  return { res, failed: state.sim === sim && state.failed, total: jobs.length };
 }
 
 function CastOdds({ sim }: { sim: SimInput }) {
-  const { res, failed } = useCastOdds(sim);
+  const { res, failed, total } = useCastOdds(sim);
   const [base, setBase] = useState<'cur' | 'plan'>('cur');
-  const [creatures, setCreatures] = useState(true);
   if (!sim.spells.length) return null;
   const dorks = sim.creatureMana.length > 0;
-  const withDorks = dorks && creatures;
   const get = (s: SimInput['spells'][number], t: number, onDraw: boolean, cr: boolean) => res[`${base}|${queryKey(s.X, t, onDraw, cr)}`];
-  const cell = (o: Odds | undefined, bar?: number) => !o ? <span className="muted">…</span>
-    : <span className={bar === undefined ? '' : o.p >= bar - 0.0005 ? 'ok-text' : 'bad-text'} title={o.exact ? 'Exact' : `From ${20000} shuffled games, ±${(o.se * 100).toFixed(1)}`}>{pct(o.p)}{!o.exact && <span className="muted small"> ±{(o.se * 100).toFixed(1)}</span>}</span>;
-  const total = jobsFor(sim), done = Object.keys(res).length;
+  const num = (o: Odds | undefined, bar?: number) => !o ? <span className="muted">…</span> : o.error ? <span className="muted">n/a</span>
+    : <span className={bar === undefined ? '' : o.p >= bar - 0.0005 ? 'ok-text' : 'bad-text'} title={o.exact ? 'Exact' : `From ${o.n ?? ODDS.samples} shuffled games, ±${(o.se * 100).toFixed(1)} points`}>{pct(o.p)}{!o.exact && <span className="muted small"> ±{(o.se * 100).toFixed(1)}</span>}</span>;
+  // With mana creatures: their number on top, and below it the number if they all die (lands only).
+  const cell = (s: SimInput['spells'][number], onDraw: boolean, bar: number) => (
+    <>{num(get(s, s.turn, onDraw, true), bar)}{dorks && <span className="mana-odds-alt muted small">{(() => { const o = get(s, s.turn, onDraw, false); return o && !o.error ? `${pct(o.p)} if they die` : '…'; })()}</span>}</>
+  );
+  const done = Object.keys(res).length;
   return (
     <section>
       <h3>Cast on curve</h3>
-      <p className="muted small">How often you can cast each card on its turn, counting every game: real fetches (what's left to find, thinning, Fabled Passage), lands that enter tapped, Dryad Arbor's summoning sickness{dorks ? `, and your mana creatures (${sim.creatureMana.join(', ')})` : ''}. The best sequencing is found by search. Green meets Frank Karsten's bar, adjusted to count the games where you miss land drops too.</p>
+      <p className="muted small">How often you can cast each card on its turn, counting every game: real fetches (what's left to find, thinning, Fabled Passage), lands that enter tapped, Dryad Arbor's summoning sickness{dorks ? `, and your mana creatures (${sim.creatureMana.join(', ')}); the smaller number is the same game if they all die` : ''}. The best sequencing is found by search. Green meets Frank Karsten's bar, adjusted to count the games where you miss land drops too.</p>
       <div className="mana-opts">
         <div className="segmented" role="group" aria-label="Mana base">
           <button className={base === 'cur' ? 'on' : ''} onClick={() => setBase('cur')}>Your lands</button>
           <button className={base === 'plan' ? 'on' : ''} onClick={() => setBase('plan')}>Recommended</button>
         </div>
-        {dorks && <div className="segmented" role="group" aria-label="Mana creatures">
-          <button className={creatures ? 'on' : ''} onClick={() => setCreatures(true)}>With mana creatures</button>
-          <button className={!creatures ? 'on' : ''} onClick={() => setCreatures(false)}>If they die</button>
-        </div>}
       </div>
-      {failed && <p className="form-error small">Couldn't start the calculation in this browser.</p>}
+      {failed && <p className="form-error small">Couldn't run the calculation in this browser.</p>}
       <div className="mana-table-wrap">
         <table className="mana-table mana-odds">
-          <thead><tr><th>Card</th><th className="num">Turn</th><th className="num">Play</th><th className="num">Draw</th>{withDorks && <th className="num">Turn early</th>}</tr></thead>
+          <thead><tr><th>Card</th><th className="num">Turn</th><th className="num">Play</th><th className="num">Draw</th>{dorks && <th className="num">Turn early</th>}</tr></thead>
           <tbody>
             {[...sim.spells].sort((a, b) => a.turn - b.turn || a.name.localeCompare(b.name)).map(s => {
               const bar = base === 'cur' ? { play: s.bar.play, draw: s.bar.draw } : { play: s.bar.planPlay, draw: s.bar.planDraw };
-              const early = withDorks && s.turn >= 2 ? [get(s, s.turn - 1, false, true), get(s, s.turn - 1, true, true)] : null;
               return (
                 <tr key={s.name}>
                   <td><span className="mana-target">{s.qty} {s.name} <Mana cost={s.cost} size={13} /></span><span className="muted small mana-why">bar {pct(bar.play)} / {pct(bar.draw)}</span></td>
                   <td className="num">{s.turn}</td>
-                  <td className="num">{cell(get(s, s.turn, false, withDorks), bar.play)}</td>
-                  <td className="num">{cell(get(s, s.turn, true, withDorks), bar.draw)}</td>
-                  {withDorks && <td className="num">{early ? <>{cell(early[0])}<span className="muted small"> / </span>{cell(early[1])}</> : <span className="muted">–</span>}</td>}
+                  <td className="num">{cell(s, false, bar.play)}</td>
+                  <td className="num">{cell(s, true, bar.draw)}</td>
+                  {dorks && <td className="num">{s.turn >= 2 ? <>{num(get(s, s.turn - 1, false, true))}<span className="mana-odds-alt muted small">{(() => { const o = get(s, s.turn - 1, true, true); return o && !o.error ? `${pct(o.p)} on the draw` : '…'; })()}</span></> : <span className="muted">–</span>}</td>}
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
-      {done < total && !failed && <Spinner label={`Working it out… ${Math.min(done, total)} of ${total}`} />}
+      {done < total && !failed && <Spinner label={`Working it out… ${done} of ${total}`} />}
     </section>
   );
 }

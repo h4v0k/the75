@@ -453,6 +453,9 @@ t('cast odds: deck cards as the model sees them', () => {
   const cub = mod.spellCard('Creature — Badger Mole', '{1}{G}', 'When this creature enters, earthbend 1. (Target land you control becomes a 0/0 creature with haste that\'s still a land. Put a +1/+1 counter on it.)\nWhenever you tap a creature for mana, add an additional {G}.', 4);
   assert.deepEqual(cub, { kind: 'amp', qty: 4, cost: { pips: [16], generic: 1 }, extra: 16 });
   assert.equal(mod.spellCard('Instant', '{G}', 'Add {G}{G}.', 4).kind, 'blank');
+  assert.equal(mod.spellCard('Creature — Elf', '{G}', '{T}: Add {G}, {W}, or {U}.', 4).prod, 16 | 1 | 2);
+  for (const x of ['{T}: Add {C}. Spend this mana only to cast creature spells.', '{T}: Add {G}. Activate only if you control a Forest.', '{T}: Add {G} for each Elf you control.', '{T}: Add {G}{G}.', '{T}, Pay 1 life: Add {G}.'])
+    assert.equal(mod.spellCard('Creature — Elf', '{G}', x, 4).kind, 'blank', x);
 });
 t('cast odds: land-drop odds agree with the solver (one-drop with all-untapped Forests = hitting the first land drop)', () => {
   for (const onDraw of [false, true]) {

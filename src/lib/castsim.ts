@@ -146,9 +146,11 @@ function castable(sources: Source[], spells: Cost[], nAmps: number, a0: number, 
 }
 
 // ---- The model ----------------------------------------------------------------------------------------------------
-// A state is one Int8Array: hand counts by class, library counts, bottomed counts, battlefield slot counts, and (only
+// A state is one Int16Array: hand counts by class, library counts, bottomed counts, battlefield slot counts, and (only
 // inside a main phase) how many of each slot can tap this turn and how many are summoning-sick creature lands.
 export type GoldfishResult = { p: number; states: number };
+/** Caches are cleared when they reach this size, to keep memory bounded (about a few hundred MB at most). */
+const CACHE_MAX = 400_000;
 export type SampleResult = { p: number; se: number; n: number };
 
 /**
@@ -162,7 +164,7 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
   const deck = cls.map(c => c.qty);
   const N = sum(deck);
   const isLand = cls.map(c => c.kind === 'land' || c.kind === 'fetch');
-  const ampExtra = cls.reduce((m, c) => (c.kind === 'amp' ? m | c.extra : m), 0) || G | ANY;
+  const ampExtra = cls.reduce((m, c) => (c.kind === 'amp' ? m | c.extra : m), 0) || (G | ANY);
   const MV = X.pips.length + X.generic;
 
   type Slot = { kind: 'land' | 'fetch' | 'dork' | 'amp'; c: number; mask: number; bent: boolean; creature: boolean };
@@ -182,12 +184,12 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
   const isLandSlot = slots.map(s => s.kind === 'land' || s.kind === 'fetch');
   const slotTypes = slots.map(s => (s.kind === 'land' ? (cls[s.c] as any).types || 0 : 0));
   const slotBasic = slots.map(s => s.kind === 'land' && !!(cls[s.c] as any).basic);
-  const landsOn = (w: Int8Array) => { let n = 0; for (let i = 0; i < SL; i++) if (isLandSlot[i]) n += w[F + i]; return n; };
-  const typesOn = (w: Int8Array) => { let m = 0; for (let i = 0; i < SL; i++) if (w[F + i]) m |= slotTypes[i]; return m; };
-  const basicsOn = (w: Int8Array) => { let n = 0; for (let i = 0; i < SL; i++) if (slotBasic[i]) n += w[F + i]; return n; };
-  const ampsOn = (w: Int8Array) => { let n = 0; for (let i = 0; i < SL; i++) if (slots[i].kind === 'amp') n += w[F + i]; return n; };
-  const typesIn = (w: Int8Array) => { let m = 0; for (let c = 0; c < K; c++) if (w[H + c] && cls[c].kind === 'land') m |= (cls[c] as any).types || 0; return m; };
-  const libSize = (w: Int8Array) => { let n = 0; for (let c = 0; c < K; c++) n += w[Lb + c]; return n; };
+  const landsOn = (w: Int16Array) => { let n = 0; for (let i = 0; i < SL; i++) if (isLandSlot[i]) n += w[F + i]; return n; };
+  const typesOn = (w: Int16Array) => { let m = 0; for (let i = 0; i < SL; i++) if (w[F + i]) m |= slotTypes[i]; return m; };
+  const basicsOn = (w: Int16Array) => { let n = 0; for (let i = 0; i < SL; i++) if (slotBasic[i]) n += w[F + i]; return n; };
+  const ampsOn = (w: Int16Array) => { let n = 0; for (let i = 0; i < SL; i++) if (slots[i].kind === 'amp') n += w[F + i]; return n; };
+  const typesIn = (w: Int16Array) => { let m = 0; for (let c = 0; c < K; c++) if (w[H + c] && cls[c].kind === 'land') m |= (cls[c] as any).types || 0; return m; };
+  const libSize = (w: Int16Array) => { let n = 0; for (let c = 0; c < K; c++) n += w[Lb + c]; return n; };
   const drawsOn = (k: number) => k > 1 || onDraw;
 
   // ---- Optimistic test: colors ignored, every draw is the best card left, every land untapped. If even that can't
@@ -229,7 +231,7 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
     }
     return false;
   };
-  const possible = (k: number, w: Int8Array, draws: number, pre = 0): boolean => {
+  const possible = (k: number, w: Int16Array, draws: number, pre = 0): boolean => {
     let N0 = 0, CR = 0, A = 0, hl = 0, hd = 0, ha = 0, ll = 0, ld = 0, la = 0;
     for (let i = 0; i < SL; i++) {
       const sl = slots[i], n = w[F + i];
@@ -248,6 +250,7 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
     const pk = ((((((((((k * 16 + f(N0)) * 16 + f(CR)) * 8 + Math.min(A, 7)) * 16 + f(hl)) * 16 + f(hd)) * 16 + f(ha)) * 16 + ll) * 16 + ld) * 16 + la) * 16 + f(draws)) * 8 + Math.min(pre, 7);
     const hit = possMemo.get(pk); if (hit !== undefined) return hit;
     const r = go(k, N0, CR, A, hl, hd, ha, ll, ld, la, draws, drawsOn(k), pre);
+    if (possMemo.size > CACHE_MAX) possMemo.clear();
     possMemo.set(pk, r);
     return r;
   };
@@ -257,9 +260,9 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
   type Analysis = { win: boolean; kinds: number[]; opts: { o: number[]; bend: number }[] };
   const anCache = new Map<string, Analysis>();
   const creatureCls = cls.filter(c => c.kind === 'amp' || c.kind === 'dork').map(c => c.id);
-  const anBuf = new Int8Array(3 * SL + creatureCls.length + 1);
+  const anBuf = new Int16Array(3 * SL + creatureCls.length + 1);
   const NOOPTS: Analysis = { win: false, kinds: [], opts: [{ o: [], bend: 0 }] };
-  const analyze = (w: Int8Array, last: boolean): Analysis => {
+  const analyze = (w: Int16Array, last: boolean): Analysis => {
     anBuf.set(w.subarray(F, SZ), 0);
     creatureCls.forEach((c, i) => (anBuf[3 * SL + i] = w[H + c]));
     anBuf[anBuf.length - 1] = last ? 1 : 0;
@@ -323,11 +326,12 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
       if (bestBend >= 0) res.opts.push({ o, bend: bestBend });
     }
     if (!res.opts.length) res.opts.push({ o: kinds.map(() => 0), bend: 0 });
+    if (anCache.size > CACHE_MAX) anCache.clear();
     anCache.set(ky, res);
     return res;
   };
   /** End-of-turn states (usable/sick cleared) after casting one of the affordable creature sets. */
-  const nextStates = (w: Int8Array, an: Analysis, out: Int8Array[]) => {
+  const nextStates = (w: Int16Array, an: Analysis, out: Int16Array[]) => {
     for (const { o, bend } of an.opts) {
       const n = w.slice(); n.fill(0, Us, SZ);
       for (let i = 0; i < o.length; i++) if (o[i]) { n[H + an.kinds[i]] -= o[i]; n[F + creatureSlot[an.kinds[i]]] += o[i]; }
@@ -338,7 +342,7 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
 
   // ---- Structural choices in a main phase: crack held fetches (or keep holding), play a land (or not), crack the new
   // fetch. Calls `visit` for every resulting layout; stops early if it returns true.
-  const enterLand = (w: Int8Array, c: number, opt: number, forceTapped: boolean, untapIf4: boolean): void => {
+  const enterLand = (w: Int16Array, c: number, opt: number, forceTapped: boolean, untapIf4: boolean): void => {
     const cc = cls[c] as Extract<Cls, { kind: 'land' }>;
     const others = landsOn(w);
     let untapped: boolean;
@@ -356,10 +360,10 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
     else if (untapped) w[Sk + si]++; // a creature land is summoning sick the turn it arrives (unless earthbent)
   };
   const targets = cls.map(f => f.kind !== 'fetch' ? [] : cls.filter(c => c.kind === 'land' && ((c.types || 0) & f.find.types) && (!f.find.basicOnly || c.basic)).map(c => c.id));
-  const shuffleIn = (w: Int8Array) => { for (let c = 0; c < K; c++) { w[Lb + c] += w[Bt + c]; w[Bt + c] = 0; } };
+  const shuffleIn = (w: Int16Array) => { for (let c = 0; c < K; c++) { w[Lb + c] += w[Bt + c]; w[Bt + c] = 0; } };
   // Crack one fetch of class f: find a target (from the library or the bottomed cards) or nothing; the search
   // shuffles the library, bottomed cards included.
-  const crackOne = (w: Int8Array, f: number, after: (w: Int8Array) => boolean): boolean => {
+  const crackOne = (w: Int16Array, f: number, after: (w: Int16Array) => boolean): boolean => {
     const fd = (cls[f] as Extract<Cls, { kind: 'fetch' }>).find;
     for (const c of targets[f]) for (const zone of [Lb, Bt]) {
       if (!w[zone + c]) continue;
@@ -374,17 +378,17 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
     const w2 = w.slice(); w2[F + fetchSlot[f]]--; shuffleIn(w2); // find nothing
     return after(w2);
   };
-  const crackN = (w: Int8Array, f: number, n: number, after: (w: Int8Array) => boolean): boolean =>
+  const crackN = (w: Int16Array, f: number, n: number, after: (w: Int16Array) => boolean): boolean =>
     n === 0 ? after(w) : crackOne(w, f, w2 => crackN(w2, f, n - 1, after));
   const fetchCls = cls.filter(c => c.kind === 'fetch').map(c => c.id);
   const early = fetchCls.filter(f => !(cls[f] as any).find.untapIf4), late = fetchCls.filter(f => (cls[f] as any).find.untapIf4);
-  const crackSome = (w: Int8Array, list: number[], i: number, after: (w: Int8Array) => boolean): boolean => {
+  const crackSome = (w: Int16Array, list: number[], i: number, after: (w: Int16Array) => boolean): boolean => {
     if (i === list.length) return after(w);
     const held = w[F + fetchSlot[list[i]]];
     for (let n = 0; n <= held; n++) if (crackN(w, list[i], n, w2 => crackSome(w2, list, i + 1, after))) return true;
     return false;
   };
-  const layouts = (s: Int8Array, visit: (w: Int8Array) => boolean): boolean => {
+  const layouts = (s: Int16Array, visit: (w: Int16Array) => boolean): boolean => {
     const w0 = s.slice();
     for (let i = 0; i < SL; i++) { const k = slots[i].kind; w0[Us + i] = k === 'land' || k === 'dork' ? s[F + i] : 0; w0[Sk + i] = 0; }
     return crackSome(w0, early, 0, w => {
@@ -412,8 +416,8 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
   // extra card never hurts).
   let states = 0;
   const memo = new Map<string, number>();
-  const keyOf = (k: number, d: number, s: Int8Array) => String.fromCharCode(k, Math.min(d, 20)) + String.fromCharCode.apply(null, s.subarray(1, KEYEND) as unknown as number[]);
-  const V = (k: number, s: Int8Array, d: number): number => {
+  const keyOf = (k: number, d: number, s: Int16Array) => String.fromCharCode(k, Math.min(d, 20)) + String.fromCharCode.apply(null, s.subarray(1, KEYEND) as unknown as number[]);
+  const V = (k: number, s: Int16Array, d: number): number => {
     if (k > t) return 0;
     const ky = keyOf(k, d, s);
     const hit = memo.get(ky); if (hit !== undefined) return hit;
@@ -433,11 +437,12 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
         v += (q / L) * main(k, n, d - 1);
       }
     } else v = main(k, s, d);
+    if (memo.size > CACHE_MAX) memo.clear(); // a cache, not a result: clearing only costs time
     memo.set(ky, v);
     return v;
   };
   // Win even if every remaining draw is a blank, and even if draws take the lands a fetch plan wants.
-  const sureWin = (k: number, s: Int8Array, draws: number): boolean => {
+  const sureWin = (k: number, s: Int16Array, draws: number): boolean => {
     const safe = s.slice();
     for (let c = 0; c < K; c++) safe[Lb + c] = Math.max(0, s[Lb + c] - draws);
     return V(k, safe, 0) >= 1;
@@ -446,8 +451,8 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
   // results are cached on a smaller key: hand, battlefield, and fetchable lands left (capped at fetches available).
   const isTarget = cls.map(c => fetchCls.some(f => targets[f].includes(c.id)));
   const mainMemo = new Map<string, number>();
-  const redBuf = new Int8Array(2 * K + SL + 2);
-  const main = (k: number, s: Int8Array, d: number): number => {
+  const redBuf = new Int16Array(2 * K + SL + 2);
+  const main = (k: number, s: Int16Array, d: number): number => {
     if (k >= t || d === 0) {
       let fetches = 0; for (const f of fetchCls) fetches += s[H + f] + s[F + fetchSlot[f]];
       redBuf[0] = k; redBuf[1] = k >= t ? 1 : 0;
@@ -456,15 +461,16 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
       const rk = String.fromCharCode.apply(null, redBuf as unknown as number[]);
       const hit = mainMemo.get(rk); if (hit !== undefined) return hit;
       const v = mainFull(k, s, d);
+      if (mainMemo.size > CACHE_MAX) mainMemo.clear();
       mainMemo.set(rk, v);
       return v;
     }
     return mainFull(k, s, d);
   };
-  const mainFull = (k: number, s: Int8Array, d: number): number => {
+  const mainFull = (k: number, s: Int16Array, d: number): number => {
     let best = 0;
     const last = k >= t;
-    const nexts: Int8Array[] = [];
+    const nexts: Int16Array[] = [];
     const won = layouts(s, w => {
       const an = analyze(w, last);
       if (an.win) return true;
@@ -495,10 +501,10 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
     return { keep: stage === 7 ? lands >= 2 && lands <= 5 : stage === 4 ? true : after >= 2 && after <= 4, bl, bs };
   };
   /** Best bottoming of a 7-card hand (class counts), judged by V(1, ·, d). */
-  const bestStart = (h7: ArrayLike<number>, bl: number, bs: number, d: number): { v: number; s: Int8Array } => {
-    let best = { v: -1, s: new Int8Array(SZ) };
+  const bestStart = (h7: ArrayLike<number>, bl: number, bs: number, d: number): { v: number; s: Int16Array } => {
+    let best = { v: -1, s: new Int16Array(SZ) };
     for (const xl of comp(bl, landIdx.map(i => h7[i]))) for (const xs of comp(bs, spellIdx.map(i => h7[i]))) {
-      const s = new Int8Array(SZ);
+      const s = new Int16Array(SZ);
       for (let c = 0; c < K; c++) { s[H + c] = h7[c]; s[Lb + c] = deck[c] - h7[c]; }
       landIdx.forEach((c, i) => { s[H + c] -= xl[i]; s[Bt + c] += xl[i]; });
       spellIdx.forEach((c, i) => { s[H + c] -= xs[i]; s[Bt + c] += xs[i]; });
@@ -507,7 +513,7 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
     }
     return best;
   };
-  const impossible = () => { const s = new Int8Array(SZ); for (let c = 0; c < K; c++) s[Lb + c] = deck[c]; return !possible(1, s, t, 7); };
+  const impossible = () => { const s = new Int16Array(SZ); for (let c = 0; c < K; c++) s[Lb + c] = deck[c]; return !possible(1, s, t, 7); };
 
   /** The exact answer: every shuffle, best play. `budget` caps the work (states); exceeding it returns null. */
   const exact = (budget = Infinity): GoldfishResult | null => {
@@ -536,14 +542,15 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
    * Play `n` shuffled games. Each move is chosen by the same search looking `depth` draws ahead (later draws treated
    * as blanks), ties broken by looking further. Returns the success rate and its standard error.
    */
-  const sample = (n: number, seed = 1, depth = 2): SampleResult => {
+  const sample = (n: number, seed = 1, depth = 2, timeLimitMs = Infinity): SampleResult => {
+    const started = Date.now();
     if (impossible()) return { p: 0, se: 0, n };
     let r = seed >>> 0 || 1;
     const rnd = () => { r ^= r << 13; r >>>= 0; r ^= r >>> 17; r ^= r << 5; r >>>= 0; return r / 4294967296; };
     const all: number[] = []; deck.forEach((q, c) => { for (let i = 0; i < q; i++) all.push(c); });
     const shuffle = (a: number[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const x = a[i]; a[i] = a[j]; a[j] = x; } return a; };
-    const choose = (k: number, all: Int8Array[]): Int8Array => {
-      const seen = new Set<string>(), cands: Int8Array[] = [];
+    const choose = (k: number, all: Int16Array[]): Int16Array => {
+      const seen = new Set<string>(), cands: Int16Array[] = [];
       for (const c of all) { const ck = keyOf(0, 0, c); if (!seen.has(ck)) { seen.add(ck); cands.push(c); } }
       if (cands.length === 1) return cands[0];
       let pool = cands.map((_, i) => i);
@@ -554,14 +561,17 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
       }
       return cands[pool[0]];
     };
-    const decisions = new Map<string, { won: boolean; next: Int8Array | null }>();
-    const startCache = new Map<string, Int8Array>();
-    let wins = 0;
+    const decisions = new Map<string, { won: boolean; next: Int16Array | null }>();
+    const startCache = new Map<string, Int16Array>();
+    let wins = 0, played = 0;
     for (let g = 0; g < n; g++) {
-      let order: number[] = [], s: Int8Array | null = null;
+      // Stop early on a time limit (checked every 200 games); the standard error then reflects the games played.
+      if (g % 200 === 0 && g >= 1000 && Date.now() - started > timeLimitMs) break;
+      played++;
+      let order: number[] = [], s: Int16Array | null = null;
       for (const stage of [7, 6, 5, 4]) {
         order = shuffle(all.slice());
-        const h7 = new Int8Array(K); for (let i = 0; i < 7; i++) h7[order[i]]++;
+        const h7 = new Int16Array(K); for (let i = 0; i < 7; i++) h7[order[i]]++;
         const m = mulligan(h7, stage);
         if (!m.keep) continue;
         const hk = stage + ':' + h7.join(',');
@@ -578,7 +588,7 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
         const sv = s[Lb]; s[Lb] = 0; const dk = keyOf(k, 99, s); s[Lb] = sv;
         let dec = decisions.get(dk);
         if (!dec) {
-          const cands: Int8Array[] = [];
+          const cands: Int16Array[] = [];
           const last = k >= t;
           const w = layouts(s, w => {
             const an = analyze(w, last);
@@ -587,6 +597,7 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
             return false;
           });
           dec = { won: w, next: w || last ? null : choose(k, cands) };
+          if (decisions.size > CACHE_MAX) decisions.clear();
           decisions.set(dk, dec);
         }
         won = dec.won;
@@ -599,8 +610,8 @@ export function makeModel(cards: GCard[], X: Cost, t: number, onDraw: boolean, c
       }
       if (won) wins++;
     }
-    const p = wins / n;
-    return { p, se: Math.sqrt(p * (1 - p) / n), n };
+    const p = wins / played;
+    return { p, se: Math.sqrt(p * (1 - p) / played), n: played };
   };
 
   return { exact, sample, classes: cls, hasCreatureMana };
