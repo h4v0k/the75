@@ -13,7 +13,7 @@ const MODEL = 'claude-sonnet-5-5';
 const RECOUNT_MODEL = 'claude-opus-5-5';
 const MAX_IMAGES = 4_500_000; // base64 characters across all images (~3.3 MB)
 
-const PROMPT = `The first image shows a Magic: The Gathering decklist as card pictures (for example the MTGO client's stack or grid view, an MTGGoldfish deck image, or a tournament site's visual list). Any further images are zoomed-in sections of that same first image, there only to make small card names readable: never count a card twice because it appears in the first image and a zoomed section.
+const PROMPT = `The first image shows a Magic: The Gathering decklist as card pictures. It may be a screenshot of the MTGO client's deck editor (grid or stack view, often with buttons like "Play Now", "Display", "Sort" and a header like "deckname (2): 60  Lands: 18  Creatures: 26  Other: 17" and "Sideboard: 15"), a deck-builder website, an MTGGoldfish deck image, or a tournament site's visual list. All of these are decklists: ignore the app's buttons and menus and read the cards. Any further images are zoomed-in sections of that same first image, there only to make small card names readable: never count a card twice because it appears in the first image and a zoomed section.
 
 Read the whole deck as "piles", in reading order: columns left to right, and top to bottom within a column.
 - Stacked layouts (cards overlap so only title bars show, like MTGO's stack view or MTGGoldfish images): a pile is one stack. Write "titles" with one entry for every copy you can see. Every copy shows its own title bar, and the front card shows its title bar and its full picture: list every title bar, front card included. A stack of four Solitude is ["Solitude", "Solitude", "Solitude", "Solitude"].
@@ -24,7 +24,7 @@ Read the whole deck as "piles", in reading order: columns left to right, and top
 
 Also report totals printed in the image exactly as shown (a number above each column, "Lands: 18", "60", "Sideboard: 15", or per-type counts like "Land 22 Creature 8"), and the deck name, player, event and format if shown. Never invent cards: if a title can't be read, say so in "unreadable".
 
-Set "image_problem" honestly: "too_small" or "blurry" if card names are too small or fuzzy to read with confidence, "cut_off" if part of the deck is outside the image, "not_a_decklist" if the image isn't a Magic decklist, otherwise "none".
+Set "image_problem" honestly, and only when it stops you reading the deck: "too_small" or "blurry" if card names are too small or fuzzy to read with confidence, "cut_off" if part of the deck is outside the image, "not_a_decklist" only if the image shows no Magic cards at all, otherwise "none". If you set one, say why in a short "image_problem_detail". Still read every card you can.
 
 Answer only by calling the decklist tool once, with the whole deck. Don't answer in text.`;
 
@@ -50,6 +50,7 @@ const TOOL = {
         },
       },
       image_problem: { type: 'string', enum: ['none', 'too_small', 'blurry', 'cut_off', 'not_a_decklist'] },
+      image_problem_detail: { type: 'string' },
       printed: {
         type: 'object',
         description: 'Totals printed in the image, exactly as shown. Leave out what is not shown.',
@@ -175,7 +176,7 @@ export async function readShotWithAI(env, body, fail) {
   const { main, side, columns } = countPiles(out.piles);
   const problem = ['too_small', 'blurry', 'cut_off', 'not_a_decklist'].includes(out.image_problem) ? out.image_problem : '';
   return {
-    image_problem: problem, columns,
+    image_problem: problem, image_problem_detail: problem ? str(out.image_problem_detail, 160) : '', columns,
     deck_name: str(out.deck_name, 80), player: str(out.player, 40), event: str(out.event, 120), format: str(out.format, 30).toLowerCase(),
     main, side,
     printed: { main_total: int(p.main_total), side_total: int(p.side_total), column_totals: Array.isArray(p.column_totals) ? p.column_totals.map(int).filter(v => v !== undefined).slice(0, 20) : [], type_totals: types },
