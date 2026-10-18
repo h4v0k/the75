@@ -331,7 +331,14 @@ export function DeckPage({ id }: { id: string }) {
             </div>
             {(() => {
               const a = approxSource(row.source);
-              return a && <p className="approx-note" role="note"><Icon name="info" size={14} /> <span><strong>{APPROX_LABEL}.</strong> {a.kind === 'player' ? 'Imported from a card-picture screenshot the75 can’t read, so this list was matched from MTGO’s tournament results instead.' : 'Imported from a card-picture screenshot the75 can’t read, so this is the closest archetype’s winningest list, not the list in the picture.'}</span></p>;
+              // Shown until the owner dismisses it. Dismissing keeps the link to the tournament list and drops the
+              // matching note we wrote into the description, unless they've since changed it.
+              const dismiss = () => {
+                const auto = /^(Matched to .+ in MTGO’s results|We couldn’t find this exact list)/.test(row.description || '');
+                patchRow({ source: `metascout:${a.listId}`, ...(auto ? { description: '' } : {}) });
+                toast('Got it. The note won’t show on this deck again.', 'ok');
+              };
+              return a && <div className="approx-note" role="note"><Icon name="info" size={14} /> <span className="grow"><strong>{APPROX_LABEL}.</strong> {a.kind === 'player' ? 'Imported from a card-picture screenshot the75 can’t read, so this list was matched from MTGO’s tournament results instead.' : 'Imported from a card-picture screenshot the75 can’t read, so this is the closest archetype’s winningest list, not the list in the picture.'}</span>{isOwner && <button type="button" className="btn small ghost approx-dismiss" onClick={dismiss}>Dismiss</button>}</div>;
             })()}
             {row.description && <p className="deck-desc">{row.description}</p>}
           </div>

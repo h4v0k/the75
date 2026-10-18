@@ -98,4 +98,6 @@ h2 + .panel, .page > h2 { margin-top: 0; }
 
 /* A deck approximated from a screenshot the75 couldn't read (card-picture layouts). */
 .approx-note { display: flex; gap: .5em; align-items: flex-start; margin: .75rem 0 0; padding: .6rem .75rem; border: 1px solid var(--warn); border-left-width: 4px; border-radius: 6px; background: var(--warn-soft); font-size: .92rem; line-height: 1.4; max-width: 60ch; }
+.approx-note .grow { flex: 1; }
+.approx-note .approx-dismiss { flex: none; align-self: center; }
 .approx-note svg { flex: none; margin-top: .15em; color: var(--warn); }
