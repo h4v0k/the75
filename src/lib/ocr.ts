@@ -92,12 +92,15 @@ export async function readScreenshot(file: Blob, onProgress?: (p: number) => voi
  *  coloured text stays dark, and pictures are blanked out so their rules text isn't read as cards. */
 async function prepareList(file: Blob, blank = true): Promise<HTMLCanvasElement> {
   const bmp = await createImageBitmap(file);
-  const scale = bmp.width < 1800 ? 1800 / bmp.width : bmp.width > 2600 ? 2600 / bmp.width : 1;
-  const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+  // Phone screenshots of a post (X in dark mode, say) are mostly app around a small decklist panel: cut down to
+  // the panel, so the dark app doesn't make us treat the list as dark mode and its text is enlarged properly.
+  const box = blank ? lightPanel(bmp) : { x: 0, y: 0, w: bmp.width, h: bmp.height };
+  const scale = box.w < 1800 ? 1800 / box.w : box.w > 2600 ? 2600 / box.w : 1;
+  const w = Math.round(box.w * scale), h = Math.round(box.h * scale);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d', { willReadFrequently: true })!;
   g.imageSmoothingQuality = 'high';
-  g.drawImage(bmp, 0, 0, w, h);
+  g.drawImage(bmp, box.x, box.y, box.w, box.h, 0, 0, w, h);
   bmp.close?.();
   const img = g.getImageData(0, 0, w, h), d = img.data;
   let dark = 0;
@@ -107,6 +110,37 @@ async function prepareList(file: Blob, blank = true): Promise<HTMLCanvasElement>
   if (blank) blankPictures(d, w, h);
   g.putImageData(img, 0, 0);
   return c;
+}
+
+/** The biggest light (white-background) panel in an image, or the whole image if there isn't a clear one. */
+function lightPanel(bmp: ImageBitmap): { x: number; y: number; w: number; h: number } {
+  const W = bmp.width, H = bmp.height, whole = { x: 0, y: 0, w: W, h: H };
+  const k = Math.min(1, 600 / W), w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(bmp, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data;
+  const light = (x: number, y: number) => { const i = (y * w + x) * 4; return Math.min(d[i], d[i + 1], d[i + 2]) > 200; };
+  const rows = Array.from({ length: h }, (_, y) => { let n = 0; for (let x = 0; x < w; x++) if (light(x, y)) n++; return n / w; });
+  const [y0, y1] = longestRun(rows, 0.5, 3);
+  if (y1 - y0 < h * 0.12) return whole;
+  const cols = Array.from({ length: w }, (_, x) => { let n = 0; for (let y = y0; y <= y1; y++) if (light(x, y)) n++; return n / (y1 - y0 + 1); });
+  const [x0, x1] = longestRun(cols, 0.3, 8);
+  if (x1 - x0 < w * 0.3) return whole;
+  // A light panel that's nearly the whole image: nothing to cut.
+  if ((y1 - y0) > h * 0.9 && (x1 - x0) > w * 0.9) return whole;
+  const pad = 4;
+  const X0 = Math.max(0, x0 - pad), Y0 = Math.max(0, y0 - pad), X1 = Math.min(w - 1, x1 + pad), Y1 = Math.min(h - 1, y1 + pad);
+  return { x: Math.floor(X0 / k), y: Math.floor(Y0 / k), w: Math.min(W, Math.ceil((X1 - X0 + 1) / k)), h: Math.min(H, Math.ceil((Y1 - Y0 + 1) / k)) };
+}
+/** The longest stretch of values above `min`, allowing short dips of up to `gap`. */
+function longestRun(v: number[], min: number, gap: number): [number, number] {
+  let best: [number, number] = [0, -1], start = -1, end = -1, miss = 0;
+  for (let i = 0; i <= v.length + gap; i++) {
+    if (i < v.length && v[i] > min) { if (start < 0) start = i; end = i; miss = 0; }
+    else if (start >= 0 && ++miss > gap) { if (end - start > best[1] - best[0]) best = [start, end]; start = -1; }
+  }
+  return best;
 }
 
 /** Whites out large blocks with little white in them: card pictures, avatars, buttons. Text is mostly white. */

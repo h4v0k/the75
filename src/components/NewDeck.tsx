@@ -67,6 +67,7 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
         const db = await loadDb();
         const r = await fromText(db, text);
         cards = r.entries; title = r.title || '';
+        if (!cards.length) { setErr('None of those cards matched. Check the list before creating the deck.'); return; }
         if (r.missing.length) toast(`Couldn’t find ${r.missing.length} card${r.missing.length === 1 ? '' : 's'}: ${r.missing.slice(0, 4).join(', ')}${r.missing.length > 4 ? '…' : ''}`, 'bad');
       }
       const d = await api.createDeck({ name: name.trim() || title || 'Untitled deck', format, cards, ...(approx ? { source: approx.source, description: approx.note } : {}) });
