@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { Link } from '../router';
 
-export const LEGAL_UPDATED = 'October 17, 2026';
+export const LEGAL_UPDATED = 'October 18, 2026';
 export const LEGAL_EMAIL = 'legal@the75.gg';
 const Mail = () => <a href={`mailto:${LEGAL_EMAIL}`}>{LEGAL_EMAIL}</a>;
 
@@ -40,6 +40,7 @@ export function PrivacyPage() {
         <li><b>Registration-sheet details</b> (first name, last name, Wizards Account), if you choose to save them. Used only to fill in your deck registration sheet; never shown to anyone else.</li>
         <li><b>Issue reports</b> you send, with the reply email you give (optional), the page you were on and your browser’s user-agent string.</li>
         <li><b>Imports</b>: if you import decks, our server sends the username or link you give us to the site you import from (Moxfield, Archidekt, MTGGoldfish, TappedOut, Scryfall or TCGplayer) to fetch the public lists.</li>
+        <li><b>Screenshot imports</b>: screenshots of text decklists are read on your device and never sent to us. Screenshots of card pictures (like MTGO’s stack view or MTGGoldfish deck images) are sent through our server to Anthropic to read the cards; we don’t store the image, only the decklist you choose to save. The card names read from a picture are also sent to MetaScout to find matching tournament lists.</li>
         <li><b>Event locator searches</b>: the ZIP code, city or location you search for. If you tap “use my location”, your browser asks your permission and shares your device location for that search only. We don’t store searches.</li>
       </ul>
       <h3>Collected automatically</h3>
@@ -58,6 +59,7 @@ export function PrivacyPage() {
         <li><b>Google</b>, if you choose Google sign-in; Google Fonts also serves the site’s fonts, so your browser asks Google for them.</li>
         <li><b>Scryfall</b> serves card images, and <b>MetaScout</b> (our tournament data, hosted on Supabase) serves meta and tournament information. Your browser loads these directly, so they see your IP address like any website you visit.</li>
         <li><b>Event locator</b>: the place you search for is sent from our server to Wizards of the Coast (event listings), Zippopotam.us, Open-Meteo and OpenStreetMap (to turn it into coordinates). Your IP address isn’t forwarded.</li>
+        <li><b>Anthropic</b> reads card-picture screenshots you choose to import (the image only, from our server; your IP address isn’t forwarded).</li>
         <li><b>Deck sites you import from</b> (listed above) receive the username or link you give us, from our server.</li>
         <li><b>TCGplayer</b> and other stores only when you click a buy link.</li>
       </ul>

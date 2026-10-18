@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { buildMessage, encodeHeader, sendMail, smtpDialog } from '../worker/mail.js';
 import { cborDecode, parseAuthData, derToRaw, coseToJwk } from '../worker/webauthn.js';
+import { readShotWithAI } from '../worker/shotai.js';
 
 const out = await build({ entryPoints: ['tests/unit-entry.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
 const mod = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
@@ -633,6 +634,30 @@ t('fireshoes-format screenshot: two columns, sections, header, totals', () => {
   // The image's totals (22 lands, 8 creatures, 10 planeswalkers…) pick out the list with no artifacts.
   assert.notEqual(a.source, 'approx:list:melee:385fb262');
   n++; console.log('ok goldfish card-picture image: closest real list');
+}
+{
+  // Card-picture reads by the vision model: the worker cleans what comes back, the page checks it against card data and printed totals.
+  const fail = (status, message) => { const e = new Error(message); e.status = status; throw e; };
+  const real = globalThis.fetch;
+  let sent;
+  globalThis.fetch = async (url, init) => { sent = JSON.parse(init.body); return new Response(JSON.stringify({ content: [{ type: 'tool_use', name: 'decklist', input: {
+    deck_name: 'hogaak', format: 'Legacy', main: [{ qty: 4, name: 'Bayou' }, { qty: 0, name: 'Nothing' }, { qty: 56, name: '  Swamp  ' }], side: [{ qty: 4, name: 'Thoughtseize' }],
+    printed: { main_total: 60, side_total: 15, type_totals: { Lands: 18 } }, unreadable: [] } }] }), { status: 200 }); };
+  try {
+    await assert.rejects(readShotWithAI({}, { image: 'AAAA', mediaType: 'image/jpeg' }, fail), /switched on/);
+    await assert.rejects(readShotWithAI({ ANTHROPIC_API_KEY: 'k' }, { image: 'not base64!', mediaType: 'image/jpeg' }, fail), /PNG, JPEG or WebP/);
+    const r = await readShotWithAI({ ANTHROPIC_API_KEY: 'k' }, { image: 'AAAA', mediaType: 'image/jpeg' }, fail);
+    assert.equal(sent.model, 'claude-haiku-5-5'); assert.equal(sent.tool_choice.name, 'decklist');
+    assert.deepEqual(r.main, [{ qty: 4, name: 'Bayou' }, { qty: 56, name: 'Swamp' }]);
+    assert.equal(r.format, 'legacy'); assert.deepEqual(r.printed.type_totals, { lands: 18 });
+  } finally { globalThis.fetch = real; }
+  const cards = ['Bayou', 'Swamp', 'Thoughtseize', 'Fatal Push'].map((n, i) => ({ i: 'o' + i, n, t: '' }));
+  const db = { cards, byName: new Map(cards.map(c => [norm(c.n), c])), byId: new Map() };
+  const ok = mod.checkAiRead(db, { main: [{ qty: 4, name: 'Bayou' }, { qty: 56, name: 'Swamp' }], side: [{ qty: 4, name: 'Thoughtseize' }, { qty: 11, name: 'Fatal Pusb' }], printed: { main_total: 60, side_total: 15, column_totals: [], type_totals: {} }, unreadable: [] });
+  assert.deepEqual(ok.problems, []); assert.equal(ok.side[1].name, 'Fatal Push');
+  const bad = mod.checkAiRead(db, { main: [{ qty: 4, name: 'Bayou' }, { qty: 50, name: 'Swamp' }, { qty: 2, name: 'Xyzzy Plugh' }], side: [], printed: { main_total: 60, column_totals: [], type_totals: {} }, unreadable: ['one card under the sideboard'] });
+  assert.equal(bad.problems.length, 3);
+  n++; console.log('ok card-picture read: vision response cleaned and checked');
 }
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');

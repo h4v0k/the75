@@ -96,7 +96,15 @@ export const importDeck = async (url: string) => (await call<{ deck: RemoteDeck 
 export const importProfile = async (site: string, user: string) => (await call<{ decks: ProfileDeck[] }>('GET', `/import/profile?site=${encodeURIComponent(site)}&user=${encodeURIComponent(user)}`)).decks;
 export const importSources = async () => (await call<{ sources: Record<string, string> }>('GET', '/import/sources')).sources;
 export const importSave = async (decks: DeckWrite[]) => (await call<{ ids: string[] }>('POST', '/import/save', { decks })).ids;
-export const importConfig = () => call<{ moxfield: boolean }>('GET', '/import/config');
+export const importConfig = () => call<{ moxfield: boolean; shotAI?: boolean }>('GET', '/import/config');
+export type ShotRead = {
+  deck_name: string; player: string; event: string; format: string;
+  main: { qty: number; name: string }[]; side: { qty: number; name: string }[];
+  printed: { main_total?: number; side_total?: number; column_totals: number[]; type_totals: Record<string, number> };
+  unreadable: string[];
+};
+/** A card-picture screenshot read by the vision model (signed in, 20 a day). */
+export const readShot = async (img: { image: string; mediaType: string }) => (await call<{ deck: ShotRead }>('POST', '/import/shot', img)).deck;
 
 /* toolbox: event locator (RCQs and Store Championships from Wizards' locator) */
 export type LocatorEvent = {

@@ -9,9 +9,7 @@ import { loadDb, type Db } from '../lib/data';
 import { bookmarklet, readGoldfishMessage, MSG_READY } from '../lib/goldfish';
 import { SITE_LABEL, buildItem, deckSummary, fileToText, mapFormat, type ImportItem } from '../lib/importers';
 import { FORMATS, FORMAT_LABEL, type Format } from '../lib/types';
-import { readListShot } from '../lib/ocr';
-import { approxText, approximate } from '../lib/shotlookup';
-import { UNSUPPORTED_SHOT, cardMatcher, parseDeckShot, shotCheck, shotSupported, shotToText } from '../lib/deckshot';
+import { readShotDeck } from '../lib/shotflow';
 
 type Tab = 'profile' | 'links' | 'files';
 const TABS: { value: Tab; label: string }[] = [{ value: 'profile', label: 'A profile' }, { value: 'links', label: 'Deck links' }, { value: 'files', label: 'Files' }];
@@ -110,24 +108,15 @@ export function ImportPage() {
         const key = `shot:${f.name}:${f.size}:${f.lastModified}`;
         if (f.size > 15_000_000) { built.push(stub({ key, origin: 'file', site: 'screenshot', label: f.name, status: 'error', message: 'That image is too big. Try a screenshot instead of a photo.' })); continue; }
         try {
-          const text = await readListShot(f, p => status?.(`Reading screenshot${shots > 1 ? ` ${shotNo} of ${shots}` : ''}… ${Math.round(p * 100)}%`));
-          const shot = parseDeckShot(text, cardMatcher(d));
-          if (!shotSupported(shot)) {
-            // Card-picture layout: read it again with the pictures in, then look the deck up from its header and card names.
-            status?.(`Looking up the deck${shots > 1 ? ` ${shotNo} of ${shots}` : ''}…`);
-            const pic = await readListShot(f, p => status?.(`Reading card names${shots > 1 ? ` ${shotNo} of ${shots}` : ''}… ${Math.round(p * 100)}%`), { keepPictures: true });
-            const ap = await approximate(d, pic, fallbackFormat()).catch(() => null);
-            if (!ap) { built.push(stub({ key, origin: 'file', site: 'screenshot', label: f.name, status: 'error', message: UNSUPPORTED_SHOT })); continue; }
-            const it = await buildItem(d, { key, origin: 'file', site: 'screenshot', label: f.name, source: ap.source, name: ap.name, format: ap.format, description: ap.detail, text: approxText(ap) }, fallbackFormat());
-            // Always looked at before it's saved: it's a best match, not what the picture says.
-            built.push(withExisting(it.status === 'ready' ? { ...it, message: ap.note, selected: false, approx: true } : it));
-            continue;
-          }
-          const description = [shot.player && `${shot.player}${shot.finish ? `, ${shot.finish} place` : ''}`, shot.event, shot.date].filter(Boolean).join(' · ');
-          const it = await buildItem(d, { key, origin: 'file', site: 'screenshot', label: f.name, name: shot.name || f.name.replace(/\.[a-z]+$/i, ''), format: shot.format, description, text: shotToText(shot) }, fallbackFormat());
-          const warn = [shotCheck(shot), shot.unread.length ? `Couldn’t read the count for ${shot.unread.slice(0, 3).join(', ')}` : ''].filter(Boolean).join('. ');
-          // Screenshots are read by OCR, so a list that doesn't add up waits for a look before it's ticked.
-          built.push(withExisting(warn && it.status === 'ready' ? { ...it, message: warn, selected: false } : it));
+          const tag = shots > 1 ? ` (${shotNo} of ${shots})` : '';
+          const r = await readShotDeck(d, f, fallbackFormat(), t => status?.(t + tag));
+          if (r.kind === 'unsupported') { built.push(stub({ key, origin: 'file', site: 'screenshot', label: f.name, status: 'error', message: r.message })); continue; }
+          const it = await buildItem(d, { key, origin: 'file', site: 'screenshot', label: f.name, name: r.name, format: r.format, description: r.description, text: r.text, ...(r.kind === 'ai' || r.kind === 'approx' ? { source: r.source } : {}) }, fallbackFormat());
+          if (it.status !== 'ready') { built.push(withExisting(it)); continue; }
+          // Anything that isn't a clean read waits for a look before it's ticked.
+          if (r.kind === 'approx') built.push(withExisting({ ...it, message: r.note, selected: false, approx: true }));
+          else if (r.warn) built.push(withExisting({ ...it, message: r.warn, selected: false }));
+          else built.push(withExisting(r.kind === 'ai' ? { ...it, message: 'Read from the card pictures; the totals check out.' } : it));
         } catch (e: any) { built.push(stub({ key, origin: 'file', site: 'screenshot', label: f.name, status: 'error', message: e.message })); }
         continue;
       }
@@ -402,7 +391,7 @@ function FilesForm({ onFiles, onPaste }: { onFiles: (f: File[], status?: (s: str
           <li><strong>MTGGoldfish:</strong> on each deck, use Download and pick the MTGO or Arena file.</li>
           <li><strong>MTGO:</strong> drop the .dek files saved from your deck folder.</li>
           <li><strong>Arena:</strong> Export copies a deck to your clipboard; paste it below.</li>
-          <li><strong>Screenshots:</strong> Fireshoes-format top 8 images from <a href="https://x.com/fireshoes" target="_blank" rel="noopener noreferrer">@fireshoes</a> on X (MTGO decklist pages) read best, with the player, event and format filled in. Screenshot his post straight from the X app, no cropping needed. Any screenshot of a text list works too. Card-picture images (stacks or grids of cards, like MTGGoldfish’s) can’t be read exactly, so they come in as a labelled approximation: the matching tournament list, or the closest one from recent results. Images are read on your device and never uploaded.</li>
+          <li><strong>Screenshots:</strong> Fireshoes-format top 8 images from <a href="https://x.com/fireshoes" target="_blank" rel="noopener noreferrer">@fireshoes</a> on X (MTGO decklist pages) read best, with the player, event and format filled in. Screenshot his post straight from the X app, no cropping needed. Any screenshot of a text list works too. Card-picture images (MTGO stack or grid views, MTGGoldfish deck images) are read by AI: up to 20 a day, the image is sent to Anthropic (Claude) to read and never stored here. Text lists are read on your device and never uploaded.</li>
           <li><strong>Archidekt, Deckstats, Scryfall:</strong> text and CSV exports both work. Archidekt profiles can also be imported in one go from <em>A profile</em>.</li>
         </ul>
         <p className="muted small">Each file becomes one deck named after the file. Text lists with set codes, like “4 Lightning Bolt (2X2) 117”, keep those exact printings.</p>
