@@ -14,5 +14,5 @@ export { sbGuidePdf } from '../src/lib/sbpdf';
 export { proxyPdf, jpegSize } from '../src/lib/proxypdf';
 export { spicyCards } from '../src/lib/archmatch';
 export { textProxyPdf, proxyFaces } from '../src/lib/textproxy';
-export { nameMatcher, parseDeckShot, shotToText, shotCheck, splitEntries, shotSupported, approximateShot, shotHeader, seenCards, approxSource, shotTypeTotals } from '../src/lib/deckshot';
+export { nameMatcher, parseDeckShot, shotToText, shotCheck, splitEntries, shotSupported, approximateShot, shotHeader, seenCards, approxSource, shotTypeTotals, eventListMatch } from '../src/lib/deckshot';
 export { checkAiRead, typeProblems } from '../src/lib/shotflow';

@@ -7,11 +7,12 @@ import * as api from './api';
 import { findCard, type Db } from './data';
 import { decodeImage, freeCanvas, readListShot } from './ocr';
 import { APPROX_LABEL, cardMatcher, parseDeckShot, shotCheck, shotSupported, shotToText, UNSUPPORTED_SHOT } from './deckshot';
-import { approxText, approximate } from './shotlookup';
+import { approxText, approximate, countsText, exactFromShot } from './shotlookup';
 import type { Format } from './types';
 
 export type ShotResult =
   | { kind: 'list'; text: string; name: string; format?: string; description: string; warn?: string }
+  | { kind: 'db'; text: string; name: string; format?: string; description: string; source: string; warn?: undefined }
   | { kind: 'ai'; text: string; name: string; format?: string; description: string; warn?: string; source: string }
   | { kind: 'approx'; text: string; name: string; format?: string; description: string; note: string; source: string; aiError?: string }
   | { kind: 'unsupported'; message: string };
@@ -174,7 +175,16 @@ export async function readShotDeck(db: Db, file: File, fallbackFormat: Format, s
   });
   if (!listWarn) return listResult();
 
-  // 2. Card pictures (or a text list that didn't add up): the vision model.
+  // 2. Card pictures from a known tournament: the header names an MTGO event, so take the published list from
+  //    the tournament database. Exact, free, and no image leaves the phone.
+  if (listWarn === 'unsupported') {
+    status('Looking up the tournament…');
+    const head = await readListShot(file, p => status(`Reading the header… ${Math.round(p * 100)}%`), { keepPictures: true, sparse: false }).catch(() => '');
+    const hit = head ? await exactFromShot(db, head) : null;
+    if (hit) return { kind: 'db', text: countsText(hit.main, hit.side), name: hit.name, format: hit.format, description: `${hit.player} · ${hit.record} · ${hit.event}`, source: `metascout:${hit.id}` };
+  }
+
+  // 3. Card pictures (or a text list that didn't add up): the vision model.
   let aiProblem = '';
   if (await aiAvailable()) {
     try {
@@ -218,7 +228,7 @@ export async function readShotDeck(db: Db, file: File, fallbackFormat: Format, s
   }
   if (listWarn !== 'unsupported') return listResult();
 
-  // 3. Deck approximation from tournament results.
+  // 4. Deck approximation from tournament results.
   status('Looking up the deck…');
   const pic = await readListShot(file, p => status(`Reading card names… ${Math.round(p * 100)}%`), { keepPictures: true });
   const ap = await approximate(db, pic, fallbackFormat).catch(() => null);

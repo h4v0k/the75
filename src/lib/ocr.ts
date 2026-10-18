@@ -219,7 +219,7 @@ function blankPictures(d: Uint8ClampedArray, w: number, h: number) {
 }
 
 /** OCR a decklist screenshot: the raw text, for parseDeckShot. */
-export async function readListShot(file: Blob, onProgress?: (p: number) => void, opts: { keepPictures?: boolean } = {}): Promise<string> {
+export async function readListShot(file: Blob, onProgress?: (p: number) => void, opts: { keepPictures?: boolean; sparse?: boolean } = {}): Promise<string> {
   // keepPictures: for card-picture layouts, where the names are printed on the pictures themselves.
   const [canvas, worker] = await Promise.all([prepareList(file, !opts.keepPictures), getWorker(onProgress)]);
   progressCb = onProgress;
@@ -228,7 +228,8 @@ export async function readListShot(file: Blob, onProgress?: (p: number) => void,
   try {
     await worker.setParameters({ tessedit_pageseg_mode: '4' });
     const { data } = await worker.recognize(canvas);
-    if (!opts.keepPictures) return String(data?.text || '');
+    // sparse: false is the quick read used for a picture layout's header (event number, player, record).
+    if (!opts.keepPictures || opts.sparse === false) return String(data?.text || '');
     await worker.setParameters({ tessedit_pageseg_mode: '11' });
     const sparse = await worker.recognize(canvas);
     return `${data?.text || ''}\n${sparse.data?.text || ''}`;

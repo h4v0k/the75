@@ -697,5 +697,24 @@ t('fireshoes-format screenshot: two columns, sections, header, totals', () => {
   assert.deepEqual(mod.typeProblems(tdb, L('4 Solitude, 2 Arid Mesa, 1 Erode'), L('3 Sanctum Prelate'), { land: 2, creature: 4, other: 1 }), []);
   n++; console.log('ok card-picture read: vision response cleaned and checked');
 }
+{
+  // A known tournament deck: the quick header read finds the event number and record, and the published list
+  // comes from the tournament database, no AI needed.
+  const fx = JSON.parse(readFileSync('tests/fixtures/pioneer-challenge-12854489.json', 'utf8'));
+  const head = readFileSync('tests/fixtures/card-stack-header-ocr.txt', 'utf8');
+  const real = fx.decks['mtgo:58670362'];
+  const deps = { match: mod.nameMatcher([...Object.keys(real.main), ...Object.keys(real.side)]), eventByNumber: async n => (n === '12854489' ? fx.event : null), eventDecks: async () => fx.standings,
+    deck: async id => fx.decks[id] || { id, ...fx.standings.find(s => s.id === id), ...fx.decoy } };
+  const hit = await mod.eventListMatch(head, deps);
+  assert.equal(hit?.id, 'mtgo:58670362'); assert.deepEqual(hit.main, real.main); assert.equal(hit.record, '7-2');
+  // Two players on the same record and no readable name or cards: not sure which deck, so no match.
+  const twins = fx.standings.map(s => (s.player === 'Arianne' ? { ...s, record: '7-2' } : s));
+  assert.equal(await mod.eventListMatch('JUND SACRIFICE\n1st at MTGO Pioneer Challenge 32 #12854489 — 7-2', { ...deps, eventDecks: async () => twins }), null);
+  // No event number: nothing to look up.
+  assert.equal(await mod.eventListMatch('Azorius Chant\nModern, $725', deps), null);
+  // Header below a phone's status bar and app chrome still counts.
+  assert.equal(mod.shotHeader('10:22\n<\nPost\nJESKAI BLINK by Sam_Lewin\n1st at MTGO Modern Challenge 16 #12856590 — 7-1\nMODERN').eventNo, '12856590');
+  n++; console.log('ok known tournament deck: published list from the database');
+}
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');
