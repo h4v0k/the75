@@ -208,34 +208,60 @@ async function goldfishArchetype(slug) {
 /** Reads one deck. Returns { site, id, url, source, name, format, description, text }. */
 /* ---------------- YouTube: the list in a video's description ---------------- */
 
-/** A video's title, channel and description. YouTube's own player endpoint first (what its web player calls),
- *  the watch page as a fallback. */
+/** A JSON string literal's value, from the text right after its opening quote. */
+const jsonStr = (raw) => { try { return JSON.parse(`"${raw}"`); } catch { return ''; } };
+const STR = '"((?:[^"\\\\]|\\\\.)*)"';
+
+/** Title, channel and description from a YouTube response or watch page, read from the raw text with targeted
+ *  searches. These blobs run to megabytes, and fully parsing one can use up a Worker's CPU time. Player
+ *  responses carry videoDetails.shortDescription; the "next" response and the page's ytInitialData carry an
+ *  attributedDescription { content }. */
+export function descriptionFrom(text) {
+  const t = String(text || '');
+  const get = (re) => { const m = t.match(re); return m ? jsonStr(m[1]) : ''; };
+  const description = get(new RegExp(`"shortDescription":${STR}`)) || get(new RegExp(`"attributedDescription":\\{"content":${STR}`));
+  if (!description) return null;
+  const title = get(new RegExp(`"videoDetails":\\{[^}]{0,400}?"title":${STR}`)) || get(new RegExp(`"videoPrimaryInfoRenderer":\\{"title":\\{"runs":\\[\\{"text":${STR}`));
+  const author = get(new RegExp(`"ownerChannelName":${STR}`)) || get(new RegExp(`"videoDetails":\\{[^}]{0,1500}?"author":${STR}`)) || get(new RegExp(`"videoOwnerRenderer":\\{[\\s\\S]{0,3000}?"title":\\{"runs":\\[\\{"text":${STR}`));
+  return { title, author, description };
+}
+
+/** A video's title, channel and description. YouTube answers servers unevenly (a bot check on one route often
+ *  isn't on another), so several routes are tried before giving up: the player endpoint as the web player and
+ *  as the embedded player, the "next" endpoint (the panel under the video), then the watch page. */
 async function youtubeVideo(id) {
-  const fail = () => { throw new ImportError('failed', 'YouTube didn’t answer. Try again in a minute.', 502); };
+  const api = async (path, client, extra = {}) => {
+    try {
+      const res = await fetch(`https://www.youtube.com/youtubei/v1/${path}?prettyPrint=false`, {
+        method: 'POST', signal: AbortSignal.timeout(10000),
+        headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
+        body: JSON.stringify({ videoId: id, context: { client: { hl: 'en', gl: 'US', ...client } }, ...extra }),
+      });
+      return res.ok ? (await res.text()).slice(0, MAX_BYTES) : '';
+    } catch { return ''; }
+  };
+  let gone = false;
+  const tries = [
+    () => api('player', { clientName: 'WEB', clientVersion: '2.20261001.00.00' }),
+    () => api('player', {}, { context: { client: { clientName: 'WEB_EMBEDDED_PLAYER', clientVersion: '1.20261001.00.00', hl: 'en', gl: 'US' }, thirdParty: { embedUrl: 'https://www.youtube.com/' } } }),
+    () => api('next', { clientName: 'WEB', clientVersion: '2.20261001.00.00' }),
+  ];
+  for (const t of tries) {
+    const text = await t();
+    const d = descriptionFrom(text);
+    if (d) return { title: clean(d.title), author: clean(d.author), description: d.description };
+    // Only a plain "this video doesn't exist" counts as gone; a bot check or sign-in prompt just means try elsewhere.
+    if (/"playabilityStatus":\{"status":"ERROR"/.test(text) && /"reason":"[^"]*(unavailable|does not exist|removed|private)/i.test(text)) gone = true;
+  }
   try {
-    const res = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
-      method: 'POST', signal: AbortSignal.timeout(12000),
-      headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
-      body: JSON.stringify({ videoId: id, context: { client: { clientName: 'WEB', clientVersion: '2.20261001.00.00', hl: 'en', gl: 'US' } } }),
-    });
+    const res = await fetch(`https://www.youtube.com/watch?v=${id}&hl=en`, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15', 'Accept-Language': 'en-US,en;q=0.9', Cookie: 'CONSENT=YES+1; SOCS=CAI' }, signal: AbortSignal.timeout(12000) });
     if (res.ok) {
-      const j = await res.json().catch(() => null);
-      const v = j?.videoDetails;
-      if (v?.shortDescription != null || v?.title) return { title: clean(v.title), author: clean(v.author), description: String(v.shortDescription || '') };
-      if (j?.playabilityStatus?.status && j.playabilityStatus.status !== 'OK') throw new ImportError('not_found', 'That YouTube video is private, removed or not available.', 404);
-    }
-  } catch (e) { if (e instanceof ImportError) throw e; }
-  let html = '';
-  try {
-    const res = await fetch(`https://www.youtube.com/watch?v=${id}&hl=en`, { headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9', Cookie: 'CONSENT=YES+1' }, signal: AbortSignal.timeout(12000) });
-    if (res.status === 404) throw new ImportError('not_found', 'That YouTube video doesn’t exist.', 404);
-    if (!res.ok) fail();
-    html = (await res.text()).slice(0, MAX_BYTES);
-  } catch (e) { if (e instanceof ImportError) throw e; fail(); }
-  const pick = (key) => { const m = html.match(new RegExp(`"${key}":"((?:[^"\\\\]|\\\\.)*)"`)); try { return m ? JSON.parse(`"${m[1]}"`) : ''; } catch { return ''; } };
-  const description = pick('shortDescription'), title = pick('title'), author = pick('author');
-  if (!description && !title) fail();
-  return { title: clean(title), author: clean(author), description };
+      const d = descriptionFrom((await res.text()).slice(0, MAX_BYTES));
+      if (d) return { title: clean(d.title), author: clean(d.author), description: d.description };
+    } else if (res.status === 404) gone = true;
+  } catch { /* fall through */ }
+  if (gone) throw new ImportError('not_found', 'That YouTube video doesn’t exist or has been made private.', 404);
+  throw new ImportError('blocked', 'YouTube didn’t let the75 read that video’s description. Open the video, copy the deck link from its description (Moxfield, MTGGoldfish…) and paste that instead.', 502);
 }
 
 /** A decklist written out in a video description: the "4 Card Name" lines, with Sideboard headings kept. */

@@ -290,6 +290,24 @@ await t('YouTube videos: the deck link or the list in the description', async ()
   // Nothing to import.
   routes.set('https://www.youtube.com/youtubei/v1/player', () => reply({ videoDetails: { title: 'Vlog', author: 'Ch', shortDescription: 'No list today' } }));
   await assert.rejects(fetchDeck('https://youtu.be/ddddddddddd', {}), e => e.code === 'not_found');
+  // A bot check on the player endpoint (what YouTube gives servers) isn't "private": the description comes from
+  // the "next" endpoint instead. Modelled on a real video whose description links an MTGGoldfish deck.
+  routes.set('https://www.youtube.com/youtubei/v1/player', () => reply({ playabilityStatus: { status: 'LOGIN_REQUIRED', reason: 'Sign in to confirm you’re not a bot' } }));
+  routes.set('https://www.youtube.com/youtubei/v1/next', () => reply({ contents: { twoColumnWatchNextResults: { results: { results: { contents: [
+    { videoPrimaryInfoRenderer: { title: { runs: [{ text: 'Vengeance is BEST Served Cold?! | Goryo’s Cryo | Modern Challenge' }] } } },
+    { videoSecondaryInfoRenderer: { owner: { videoOwnerRenderer: { title: { runs: [{ text: 'YungDingo' }] } } }, attributedDescription: { content: '00:00 Round 1\nDecklist: https://www.mtggoldfish.com/deck/77\nSleeves: code DINGO' } } },
+  ] } } } } }));
+  const bot = await fetchDeck('https://youtu.be/MjULx-gXjKU?is=54QYw9GzeXembn_L', {});
+  assert.deepEqual([bot.site, bot.source], ['mtggoldfish', 'mtggoldfish:77']);
+  assert.match(bot.description, /YungDingo · Vengeance is BEST Served Cold/);
+  // Every route blocked: say so, and how to get round it, rather than calling the video private.
+  routes.set('https://www.youtube.com/youtubei/v1/next', () => reply('', 403));
+  routes.set('https://www.youtube.com/watch?v=eeeeeeeeeee', () => reply('<html>bot check</html>', 200, 'text/html'));
+  await assert.rejects(fetchDeck('https://youtu.be/eeeeeeeeeee', {}), e => e.code === 'blocked' && /copy the deck link/.test(e.message));
+  // Watch page with the data embedded (ytInitialData) still works when the APIs are blocked.
+  routes.set('https://www.youtube.com/watch?v=fffffffffff', () => reply(`<html><script>var ytInitialData = ${JSON.stringify({ x: { videoSecondaryInfoRenderer: { attributedDescription: { content: 'List https://archidekt.com/decks/42/a' } } } })};</script></html>`, 200, 'text/html'));
+  assert.equal((await fetchDeck('https://youtu.be/fffffffffff', {})).source, 'archidekt:42');
+  routes.delete('https://www.youtube.com/youtubei/v1/next');
 });
 
 globalThis.fetch = realFetch;
