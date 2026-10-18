@@ -102,11 +102,20 @@ h2 + .panel, .page > h2 { margin-top: 0; }
 .approx-note .approx-dismiss { flex: none; align-self: center; }
 .approx-note svg { flex: none; margin-top: .15em; color: var(--warn); }
 
-/* New deck dialog: one box for lists and links, the other ways in kept small. */
-.new-deck-status { display: flex; align-items: center; gap: .45em; margin: -.25rem 0 .75rem; font-size: 14px; color: var(--muted, inherit); overflow-wrap: anywhere; }
-.new-deck-status svg { flex: none; color: var(--ok); }
-.new-deck-more { display: flex; flex-wrap: wrap; gap: .5rem; margin: .25rem 0 .75rem; }
-.new-deck-more .btn { flex: 1 1 12rem; justify-content: center; }
-.new-deck-help { margin: 0 0 4px; font-size: 14px; }
-.new-deck-help summary { cursor: pointer; padding: .35rem 0; min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: var(--accent); }
-.new-deck-help ul { margin: .25rem 0 .5rem; padding-left: 1.1rem; display: grid; gap: .35rem; }
+/* New deck dialog: one deck; "Start with" is a stack of choices, the chosen one opens its input underneath. */
+.nd-start { border: 0; padding: 0; margin: 4px 0 8px; display: grid; gap: 8px; min-width: 0; }
+.nd-start legend { font-weight: 600; font-size: 14px; margin-bottom: 6px; padding: 0; }
+.nd-option { border: 1px solid var(--line2); border-radius: var(--radius); background: var(--panel); }
+.nd-option.on { border-color: var(--accent); }
+.nd-choice { display: flex; gap: 12px; align-items: flex-start; padding: 12px; cursor: pointer; min-height: 44px; }
+.nd-choice input { margin-top: 3px; flex: none; width: 18px; height: 18px; accent-color: var(--accent); }
+.nd-choice b { display: block; }
+.nd-choice small { display: block; color: var(--muted, inherit); opacity: .85; margin-top: 2px; line-height: 1.35; }
+.nd-body { padding: 0 12px 12px; display: grid; gap: 8px; }
+.nd-body .field { margin: 0; }
+.nd-linkrow { display: flex; gap: 8px; }
+.nd-linkrow input { flex: 1; min-width: 0; }
+.nd-found, .nd-status { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.nd-found svg { flex: none; color: var(--ok); }
+.nd-list small { display: block; margin-top: 4px; }
+.nd-bulk { margin: 8px 0 0; }
