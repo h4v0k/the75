@@ -334,7 +334,10 @@ export function DeckPage({ id }: { id: string }) {
             {!isOwner && <button className={`btn ${row.liked ? 'liked' : ''}`} onClick={toggleLike} aria-pressed={!!row.liked}><Icon name="heart" />{row.liked ? 'Liked' : 'Like'}</button>}
             <a className="btn" href={me.url} target="_blank" rel="noopener noreferrer"><Icon name="cart" />Buy</a>
             <button className="btn" onClick={() => setModal({ kind: 'export' })}><Icon name="download" />Export</button>
-            <button className="btn" onClick={() => setModal({ kind: 'mana' })} title="How many lands, and which ones"><Icon name="bolt" />Mana</button>
+            {counts.main > 60
+              // Greyed out, but still tappable so phone users get the reason (a disabled button gives no feedback).
+              ? <button className="btn" aria-disabled="true" onClick={() => toast(`Mana suggestions are for 60-card decks. This one has ${counts.main} cards in the main deck.`, 'bad')} title="Mana suggestions are for 60-card decks"><Icon name="bolt" />Mana</button>
+              : <button className="btn" onClick={() => setModal({ kind: 'mana' })} title="How many lands, and which ones"><Icon name="bolt" />Mana</button>}
             <button className="btn" onClick={() => setModal({ kind: 'image' })} title="A picture of the deck to post or share"><Icon name="image" />Image</button>
             <button className="btn" onClick={() => setModal({ kind: 'reg' })} title="Wizards deck registration sheet, filled in"><Icon name="list" />Registration sheet</button>
             <Menu label={<Icon name="dots" />} className="btn" title="More">
@@ -458,7 +461,7 @@ export function DeckPage({ id }: { id: string }) {
       {modal?.kind === 'image' && <DeckImageModal lines={lines} deck={imgDeck} onClose={() => setModal(null)} />}
       {modal?.kind === 'reg' && <RegSheetModal lines={lines} deckName={row.name} designer={row.owner_profile?.username || ''} onClose={() => setModal(null)} />}
       {modal?.kind === 'proxies' && <ProxyModal lines={lines} deckName={row.name} onClose={() => setModal(null)} />}
-      {modal?.kind === 'mana' && <Suspense fallback={null}><ManaModal lines={lines} format={row.format} onClose={() => setModal(null)} /></Suspense>}
+      {modal?.kind === 'mana' && counts.main <= 60 && <Suspense fallback={null}><ManaModal lines={lines} format={row.format} onClose={() => setModal(null)} /></Suspense>}
       {modal?.kind === 'settings' && <SettingsModal deck={row} onClose={() => setModal(null)} onSave={patchRow} />}
       {modal?.kind === 'delete' && (
         <Modal title="Delete this deck?" onClose={() => setModal(null)} footer={<><button className="btn ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn danger" onClick={remove}>Delete deck</button></>}>
