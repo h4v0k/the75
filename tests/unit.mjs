@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { buildMessage, encodeHeader, sendMail, smtpDialog } from '../worker/mail.js';
 import { cborDecode, parseAuthData, derToRaw, coseToJwk } from '../worker/webauthn.js';
-import { readShotWithAI } from '../worker/shotai.js';
+import { readShotWithAI, splitUpload } from '../worker/shotai.js';
 
 const out = await build({ entryPoints: ['tests/unit-entry.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
 const mod = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
@@ -640,18 +640,23 @@ t('fireshoes-format screenshot: two columns, sections, header, totals', () => {
   const fail = (status, message) => { const e = new Error(message); e.status = status; throw e; };
   const real = globalThis.fetch;
   let sent;
-  globalThis.fetch = async (url, init) => { sent = JSON.parse(init.body); return new Response(JSON.stringify({ content: [{ type: 'tool_use', name: 'decklist', input: {
+  globalThis.fetch = async (url, init) => { sent = JSON.parse(init.body); if (sent.model === 'bad') return new Response(JSON.stringify({ error: { message: 'model: bad' } }), { status: 404 }); return new Response(JSON.stringify({ content: [{ type: 'tool_use', name: 'decklist', input: {
     deck_name: 'hogaak', format: 'Legacy', piles: [{ section: 'main', titles: ['Bayou', 'Bayou', 'Bayou', ' Bayou '] }, { section: 'main', titles: Array(56).fill('Swamp') }, { section: 'side', titles: ['Thoughtseize', 'Thoughtseize', '', 'Thoughtseize', 'Thoughtseize'] }],
     printed: { main_total: 60, side_total: 15, type_totals: { Lands: 18 } }, unreadable: [] } }] }), { status: 200 }); };
   try {
-    await assert.rejects(readShotWithAI({}, { image: 'AAAA', mediaType: 'image/jpeg' }, fail), /switched on/);
-    await assert.rejects(readShotWithAI({ ANTHROPIC_API_KEY: 'k' }, { image: 'not base64!', mediaType: 'image/jpeg' }, fail), /PNG, JPEG or WebP/);
-    const r = await readShotWithAI({ ANTHROPIC_API_KEY: 'k' }, { image: 'AAAA', mediaType: 'image/jpeg' }, fail);
+    // Upload format: a settings line, then base64 images, never JSON-parsed.
+    assert.deepEqual(splitUpload('{"mediaType":"image/jpeg"}\nAAAA\nBBBB\n'), { meta: { mediaType: 'image/jpeg' }, images: ['AAAA', 'BBBB'] });
+    assert.equal(splitUpload('nope\nAAAA').meta, null);
+    await assert.rejects(readShotWithAI({}, { images: ['AAAA'], mediaType: 'image/jpeg' }, fail), /switched on/);
+    await assert.rejects(readShotWithAI({ ANTHROPIC_API_KEY: 'k' }, { images: ['not base64!'], mediaType: 'image/jpeg' }, fail), /PNG, JPEG or WebP/);
+    // Admins see Anthropic's reason for a failure.
+    await assert.rejects(readShotWithAI({ ANTHROPIC_API_KEY: 'k', SHOT_MODEL: 'bad' }, { images: ['AAAA'], mediaType: 'image/jpeg', admin: true }, fail), /Anthropic 404: model: bad/);
+    const r = await readShotWithAI({ ANTHROPIC_API_KEY: 'k' }, { images: ['AAAA'], mediaType: 'image/jpeg' }, fail);
     assert.equal(sent.model, 'claude-opus-5-5'); assert.equal(sent.tool_choice.name, 'decklist');
     assert.deepEqual(r.main, [{ qty: 4, name: 'Bayou' }, { qty: 56, name: 'Swamp' }]);
     assert.deepEqual(r.side, [{ qty: 4, name: 'Thoughtseize' }]);
     // A recount carries the mismatches, and zoomed sections go along as extra images.
-    await readShotWithAI({ ANTHROPIC_API_KEY: 'k' }, { image: 'AAAA', tiles: ['BBBB', 'CCCC'], mediaType: 'image/jpeg', retry: { previous: { main: [] }, problems: ['Land: the image says 22, this read has 21'] } }, fail);
+    await readShotWithAI({ ANTHROPIC_API_KEY: 'k' }, { images: ['AAAA', 'BBBB', 'CCCC'], mediaType: 'image/jpeg', retry: { previous: { main: [] }, problems: ['Land: the image says 22, this read has 21'] } }, fail);
     assert.equal(sent.messages[0].content.filter(c => c.type === 'image').length, 3);
     assert.ok(sent.messages[0].content.at(-1).text.includes('the image says 22, this read has 21'));
     assert.equal(r.format, 'legacy'); assert.deepEqual(r.printed.type_totals, { land: 18 });

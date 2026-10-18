@@ -41,7 +41,7 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
       setApprox(r.kind === 'approx' ? { source: r.source, note: r.description } : r.kind === 'ai' ? { source: r.source, note: '' } : null);
       if (r.name && !name.trim()) setName(r.name);
       if (r.format && (FORMATS as readonly string[]).includes(r.format)) setFormat(r.format as Format);
-      if (r.kind === 'approx') toast('Unsupported screenshot format: filled in a deck approximation', 'bad');
+      if (r.kind === 'approx') toast(r.aiError ? `Card-picture reader: ${r.aiError} Filled in a deck approximation instead.` : 'Unsupported screenshot format: filled in a deck approximation', 'bad');
       else toast(r.warn || (r.kind === 'ai' ? 'Read from the card pictures. Check the list before creating the deck.' : 'Screenshot read. Check the list before creating the deck.'), r.warn ? 'bad' : 'ok');
     } catch (e: any) { setErr(e.message); }
     finally { setReading(''); if (shotInput.current) shotInput.current.value = ''; }
