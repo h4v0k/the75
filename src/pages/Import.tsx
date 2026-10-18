@@ -10,6 +10,7 @@ import { bookmarklet, readGoldfishMessage, MSG_READY } from '../lib/goldfish';
 import { SITE_LABEL, buildItem, deckSummary, fileToText, mapFormat, type ImportItem } from '../lib/importers';
 import { FORMATS, FORMAT_LABEL, type Format } from '../lib/types';
 import { readListShot } from '../lib/ocr';
+import { approxText, approximate } from '../lib/shotlookup';
 import { UNSUPPORTED_SHOT, cardMatcher, parseDeckShot, shotCheck, shotSupported, shotToText } from '../lib/deckshot';
 
 type Tab = 'profile' | 'links' | 'files';
@@ -111,7 +112,17 @@ export function ImportPage() {
         try {
           const text = await readListShot(f, p => status?.(`Reading screenshot${shots > 1 ? ` ${shotNo} of ${shots}` : ''}… ${Math.round(p * 100)}%`));
           const shot = parseDeckShot(text, cardMatcher(d));
-          if (!shotSupported(shot)) { built.push(stub({ key, origin: 'file', site: 'screenshot', label: f.name, status: 'error', message: UNSUPPORTED_SHOT })); continue; }
+          if (!shotSupported(shot)) {
+            // Card-picture layout: read it again with the pictures in, then look the deck up from its header and card names.
+            status?.(`Looking up the deck${shots > 1 ? ` ${shotNo} of ${shots}` : ''}…`);
+            const pic = await readListShot(f, p => status?.(`Reading card names${shots > 1 ? ` ${shotNo} of ${shots}` : ''}… ${Math.round(p * 100)}%`), { keepPictures: true });
+            const ap = await approximate(d, pic, fallbackFormat()).catch(() => null);
+            if (!ap) { built.push(stub({ key, origin: 'file', site: 'screenshot', label: f.name, status: 'error', message: UNSUPPORTED_SHOT })); continue; }
+            const it = await buildItem(d, { key, origin: 'file', site: 'screenshot', label: f.name, source: ap.source, name: ap.name, format: ap.format, description: ap.detail, text: approxText(ap) }, fallbackFormat());
+            // Always looked at before it's saved: it's a best match, not what the picture says.
+            built.push(withExisting(it.status === 'ready' ? { ...it, message: ap.note, selected: false, approx: true } : it));
+            continue;
+          }
           const description = [shot.player && `${shot.player}${shot.finish ? `, ${shot.finish} place` : ''}`, shot.event, shot.date].filter(Boolean).join(' · ');
           const it = await buildItem(d, { key, origin: 'file', site: 'screenshot', label: f.name, name: shot.name || f.name.replace(/\.[a-z]+$/i, ''), format: shot.format, description, text: shotToText(shot) }, fallbackFormat());
           const warn = [shotCheck(shot), shot.unread.length ? `Couldn’t read the count for ${shot.unread.slice(0, 3).join(', ')}` : ''].filter(Boolean).join('. ');
@@ -274,6 +285,7 @@ function ImportRow({ it, onChange, disabled }: { it: ImportItem; onChange: (p: P
           {it.status === 'done' && <><Tag tone="ok">Imported</Tag>{it.deckId && <Link to={`/decks/${it.deckId}`}>Open</Link>}</>}
           {it.existing && it.status === 'ready' && <><Tag tone="warn">Already imported</Tag><Link to={`/decks/${it.existing}`}>See it</Link></>}
           {it.missing.length > 0 && it.status === 'ready' && <span title={it.missing.join(', ')}><Tag tone="warn">{plural(it.missing.length, 'card')} not found</Tag> {it.missing.slice(0, 3).join(', ')}{it.missing.length > 3 ? '…' : ''}</span>}
+          {it.approx && it.status === 'ready' && <Tag tone="warn">Unsupported format · approximation</Tag>}
           {it.status === 'skip' && <Tag>Skipped</Tag>}
           {it.status === 'error' && <Tag tone="bad">Couldn’t import</Tag>}
           {it.message && <span className={it.status === 'error' ? 'form-error' : ''}>{it.message}</span>}

@@ -580,5 +580,29 @@ t('fireshoes-format screenshot: two columns, sections, header, totals', () => {
   assert.equal(mod.shotCheck({ ...slip, expectedMain: 60 }), 'Read 8 of 60 main deck cards from the screenshot; check the list');
   assert.equal(m('Xyzzy Plugh'), null);
 });
+{
+  // Card-picture layout: find the real list from the header's MTGO event number and the card names on the pictures.
+  const fx = JSON.parse(readFileSync('tests/fixtures/pioneer-challenge-12854489.json', 'utf8'));
+  const text = readFileSync('tests/fixtures/card-stack-ocr.txt', 'utf8');
+  const real = fx.decks['mtgo:58670362'];
+  const match = mod.nameMatcher([...Object.keys(real.main), ...Object.keys(real.side), 'Lightning Bolt', 'Monastery Swiftspear', 'Mountain', 'Plains', 'Island', 'Bloodghast', 'Blood Artist', 'Go for the Throat']);
+  const h = mod.shotHeader(text);
+  assert.deepEqual([h.eventNo, h.record, h.finish, h.deckName, h.format], ['12854489', '7-2', 1, 'Jund Sacrifice', 'pioneer']);
+  assert.ok(mod.seenCards(text, match).length >= 6);
+  const byId = id => fx.decks[id] || { id, ...fx.standings.find(s => s.id === id), ...fx.decoy };
+  const deps = { match, eventByNumber: async n => (n === '12854489' ? fx.event : null), eventDecks: async () => fx.standings, deck: async id => byId(id), archetypeList: async () => ({ archId: 207, archName: 'Rakdos Sacrifice', deckId: 'mtgo:58670362', event: 'Pioneer Challenge 32', finish: 'Top 8' }) };
+  const a = await mod.approximateShot(text, deps);
+  assert.equal(a.kind, 'player'); assert.equal(a.source, 'approx:metascout:mtgo:58670362');
+  assert.deepEqual(a.main, real.main); assert.deepEqual(a.side, real.side);
+  assert.ok(a.note.startsWith('Unsupported screenshot format · deck approximation. Matched to Pafru’s 7-2 list'));
+  assert.deepEqual(mod.approxSource(a.source), { kind: 'player', listId: 'mtgo:58670362' });
+  // No event number: the closest archetype's winningest list, labelled as such.
+  const b = await mod.approximateShot(text.replace(/#\s?12854489/, ''), deps);
+  assert.equal(b.kind, 'archetype'); assert.equal(b.source, 'approx:arch:207:mtgo:58670362');
+  assert.ok(b.note.includes('winningest Rakdos Sacrifice list'));
+  // Nothing to go on.
+  assert.equal(await mod.approximateShot('random words\nno header', { ...deps, archetypeList: async () => null }), null);
+  n++; console.log('ok card-picture screenshot: deck approximation from MetaScout');
+}
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');

@@ -8,6 +8,7 @@ import { loadDb } from '../lib/data';
 import { fromText } from '../lib/convert';
 import { FORMATS, FORMAT_LABEL, type Format } from '../lib/types';
 import { readListShot } from '../lib/ocr';
+import { approxText, approximate } from '../lib/shotlookup';
 import { UNSUPPORTED_SHOT, cardMatcher, parseDeckShot, shotCheck, shotSupported, shotToText } from '../lib/deckshot';
 
 export function NewDeckButton() {
@@ -28,6 +29,7 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [reading, setReading] = useState('');
+  const [approx, setApprox] = useState<{ source: string; note: string } | null>(null); // note: the detail line
   const shotInput = useRef<HTMLInputElement>(null);
   // A decklist screenshot (Fireshoes format or any clear list) fills in the list, name and format.
   const fromShot = async (file: File | undefined) => {
@@ -36,7 +38,18 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
     try {
       const [db, raw] = await Promise.all([loadDb(), readListShot(file, p => setReading(`Reading screenshot… ${Math.round(p * 100)}%`))]);
       const shot = parseDeckShot(raw, cardMatcher(db));
-      if (!shotSupported(shot)) { setErr(UNSUPPORTED_SHOT); return; }
+      if (!shotSupported(shot)) {
+        setReading('Looking up the deck…');
+        const pic = await readListShot(file, p => setReading(`Reading card names… ${Math.round(p * 100)}%`), { keepPictures: true });
+        const ap = await approximate(db, pic, format).catch(() => null);
+        if (!ap) { setErr(UNSUPPORTED_SHOT); return; }
+        setText(approxText(ap)); setApprox({ source: ap.source, note: ap.detail });
+        if (!name.trim()) setName(ap.name);
+        if (ap.format && (FORMATS as readonly string[]).includes(ap.format)) setFormat(ap.format as Format);
+        toast('Unsupported screenshot format: filled in a deck approximation', 'bad');
+        return;
+      }
+      setApprox(null);
       setText(shotToText(shot));
       if (shot.name && !name.trim()) setName(shot.name);
       if (shot.format && (FORMATS as readonly string[]).includes(shot.format)) setFormat(shot.format as Format);
@@ -56,7 +69,7 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
         cards = r.entries; title = r.title || '';
         if (r.missing.length) toast(`Couldn’t find ${r.missing.length} card${r.missing.length === 1 ? '' : 's'}: ${r.missing.slice(0, 4).join(', ')}${r.missing.length > 4 ? '…' : ''}`, 'bad');
       }
-      const d = await api.createDeck({ name: name.trim() || title || 'Untitled deck', format, cards });
+      const d = await api.createDeck({ name: name.trim() || title || 'Untitled deck', format, cards, ...(approx ? { source: approx.source, description: approx.note } : {}) });
       onClose();
       navigate(`/decks/${d.id}?edit=1`);
     } catch (e: any) { setErr(e.message); }
@@ -70,8 +83,9 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
           <select value={format} onChange={e => setFormat(e.target.value as Format)}>{FORMATS.map(f => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}</select>
         </label>
         <label className="field"><span>Paste a list (optional)</span>
-          <textarea rows={8} value={text} onChange={e => setText(e.target.value)} placeholder={'4 Lightning Bolt\n4 Ragavan, Nimble Pilferer\n...\n\nSideboard\n2 Surgical Extraction'} spellCheck={false} />
+          <textarea rows={8} value={text} onChange={e => { setText(e.target.value); if (!e.target.value.trim()) setApprox(null); }} placeholder={'4 Lightning Bolt\n4 Ragavan, Nimble Pilferer\n...\n\nSideboard\n2 Surgical Extraction'} spellCheck={false} />
         </label>
+        {approx && <p className="approx-note" role="status"><strong>Unsupported screenshot format · deck approximation.</strong> {approx.note}</p>}
         <div className="row-gap">
           <button type="button" className="btn" disabled={!!reading} onClick={() => shotInput.current?.click()}><Icon name="upload" />{reading || 'Read a screenshot'}</button>
           <input ref={shotInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => fromShot(e.target.files?.[0])} />
