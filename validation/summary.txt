@@ -1,15 +1,15 @@
 ## standard: 37 decks | land count: mean(ours-pro) 0.35, mean |diff| 0.78 | land overlap with pro (archetype mode) 80% vs archetype consensus 85% | blind: |diff| 1.73, overlap 60% | pro lists meeting Karsten targets 58% | our plans meeting targets 66% | basics avg pro 9.2, ours 8.4, blind 10.9, ours fewer than pro in 17/37
    exact vs Karsten: 385 cards | Karsten agrees with exact 94.0% | false pass 5 (avg 4.1 pts short) | false fail 18 (avg 2.2 pts over) | disagreement: gold/hybrid 7.8% of 51, mono 5.7% of 334 | meeting target: pro lands 79%, our plan 83% | on the draw +1.0 pts | illegal picks 0
-## pioneer: 37 decks | land count: mean(ours-pro) 0.08, mean |diff| 0.35 | land overlap with pro (archetype mode) 88% vs archetype consensus 93% | blind: |diff| 1.92, overlap 54% | pro lists meeting Karsten targets 73% | our plans meeting targets 76% | basics avg pro 4.3, ours 4.6, blind 6.4, ours fewer than pro in 12/37
-   exact vs Karsten: 389 cards | Karsten agrees with exact 97.7% | false pass 4 (avg 16.9 pts short) | false fail 5 (avg 1.4 pts over) | disagreement: gold/hybrid 10.4% of 48, mono 1.2% of 341 | meeting target: pro lands 86%, our plan 90% | on the draw +0.7 pts | illegal picks 0
-## modern: 40 decks | land count: mean(ours-pro) -0.30, mean |diff| 0.55 | land overlap with pro (archetype mode) 80% vs archetype consensus 83% | blind: |diff| 2.63, overlap 40% | pro lists meeting Karsten targets 72% | our plans meeting targets 81% | basics avg pro 3.0, ours 2.8, blind 4.6, ours fewer than pro in 19/40
-   exact vs Karsten: 378 cards | Karsten agrees with exact 93.1% | false pass 8 (avg 1.0 pts short) | false fail 18 (avg 3.3 pts over) | disagreement: gold/hybrid 11.9% of 42, mono 6.3% of 336 | meeting target: pro lands 88%, our plan 92% | on the draw +0.7 pts | illegal picks 0
-## legacy: 40 decks | land count: mean(ours-pro) 0.15, mean |diff| 0.95 | land overlap with pro (archetype mode) 79% vs archetype consensus 82% | blind: |diff| 2.90, overlap 41% | pro lists meeting Karsten targets 53% | our plans meeting targets 58% | basics avg pro 2.5, ours 3.1, blind 4.8, ours fewer than pro in 13/40
-   exact vs Karsten: 355 cards | Karsten agrees with exact 96.1% | false pass 5 (avg 1.2 pts short) | false fail 9 (avg 4.0 pts over) | disagreement: gold/hybrid 0.0% of 20, mono 4.2% of 335 | meeting target: pro lands 74%, our plan 74% | on the draw +1.1 pts | illegal picks 0
+## pioneer: 38 decks | land count: mean(ours-pro) 0.13, mean |diff| 0.39 | land overlap with pro (archetype mode) 88% vs archetype consensus 93% | blind: |diff| 1.87, overlap 54% | pro lists meeting Karsten targets 71% | our plans meeting targets 76% | basics avg pro 4.3, ours 4.4, blind 6.4, ours fewer than pro in 13/38
+   exact vs Karsten: 398 cards | Karsten agrees with exact 97.2% | false pass 4 (avg 16.9 pts short) | false fail 7 (avg 1.2 pts over) | disagreement: gold/hybrid 10.0% of 50, mono 1.7% of 348 | meeting target: pro lands 86%, our plan 90% | on the draw +0.7 pts | illegal picks 0
+## modern: 40 decks | land count: mean(ours-pro) -0.18, mean |diff| 0.57 | land overlap with pro (archetype mode) 81% vs archetype consensus 83% | blind: |diff| 2.77, overlap 42% | pro lists meeting Karsten targets 74% | our plans meeting targets 82% | basics avg pro 3.1, ours 3.1, blind 4.8, ours fewer than pro in 16/40
+   exact vs Karsten: 380 cards | Karsten agrees with exact 93.9% | false pass 8 (avg 1.0 pts short) | false fail 15 (avg 3.1 pts over) | disagreement: gold/hybrid 10.3% of 39, mono 5.6% of 341 | meeting target: pro lands 89%, our plan 92% | on the draw +0.7 pts | illegal picks 0
+## legacy: 40 decks | land count: mean(ours-pro) 0.23, mean |diff| 1.13 | land overlap with pro (archetype mode) 79% vs archetype consensus 82% | blind: |diff| 2.85, overlap 41% | pro lists meeting Karsten targets 53% | our plans meeting targets 60% | basics avg pro 2.5, ours 3.0, blind 4.8, ours fewer than pro in 15/40
+   exact vs Karsten: 355 cards | Karsten agrees with exact 95.5% | false pass 7 (avg 1.2 pts short) | false fail 9 (avg 4.0 pts over) | disagreement: gold/hybrid 0.0% of 20, mono 4.8% of 335 | meeting target: pro lands 74%, our plan 74% | on the draw +1.1 pts | illegal picks 0
 ## pauper: 40 decks | land count: mean(ours-pro) 0.68, mean |diff| 1.13 | land overlap with pro (archetype mode) 80% vs archetype consensus 86% | blind: |diff| 3.60, overlap 53% | pro lists meeting Karsten targets 27% | our plans meeting targets 29% | basics avg pro 8.3, ours 8.7, blind 11.1, ours fewer than pro in 12/40
    exact vs Karsten: 429 cards | Karsten agrees with exact 94.6% | false pass 8 (avg 2.7 pts short) | false fail 15 (avg 7.8 pts over) | disagreement: gold/hybrid 8.6% of 35, mono 5.1% of 394 | meeting target: pro lands 55%, our plan 53% | on the draw +1.4 pts | illegal picks 0
 
-ALL FORMATS: 1936 cards | Karsten agrees with exact 95.1% | false pass 30 (avg 4.1 pts short) | false fail 65 (avg 4.0 pts over) | disagreement: gold/hybrid 8.7% of 196, mono 4.5% of 1740 | meeting target: pro lands 76%, our plan 78% | on the draw +1.0 pts | illegal picks 0
+ALL FORMATS: 1947 cards | Karsten agrees with exact 95.1% | false pass 32 (avg 4.0 pts short) | false fail 64 (avg 3.9 pts over) | disagreement: gold/hybrid 8.2% of 195, mono 4.6% of 1752 | meeting target: pro lands 76%, our plan 78% | on the draw +1.0 pts | illegal picks 0
 
 FALSE PASS standard Dimir Midrange: Cryogen Relic {1}{U} exact 87.3% < 91%
 FALSE PASS standard Dimir Midrange: Boomerang Basics {U} exact 84.0% < 90%
@@ -28,6 +28,8 @@ FALSE PASS modern Black Eldrazi: Fatal Push {B} exact 89.8% < 90%
 FALSE PASS modern Black Eldrazi: Nethergoyf {B} exact 89.8% < 90%
 FALSE PASS modern Black Eldrazi: Thoughtseize {B} exact 89.8% < 90%
 FALSE PASS modern Black Eldrazi: Inquisition of Kozilek {B} exact 89.8% < 90%
+FALSE PASS legacy Dimir Tempo: Murktide Regent {1}{U}{U} exact 91.1% < 92%
+FALSE PASS legacy Golgari Cradle Control: Moonshadow {B} exact 88.1% < 90%
 FALSE PASS legacy Selesnya Cradle Control: Skyclave Apparition {1}{W}{W} exact 91.2% < 92%
 FALSE PASS legacy Blue Painter: Force of Will {3}{U}{U} exact 93.2% < 94%
 FALSE PASS legacy Blue Painter: Lórien Revealed {3}{U}{U} exact 93.2% < 94%

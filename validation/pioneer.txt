@@ -1,24 +1,23 @@
-## pioneer: 37 decks | land count: mean(ours-pro) 0.08, mean |diff| 0.35 | land overlap with pro (archetype mode) 88% vs archetype consensus 93% | blind: |diff| 1.92, overlap 54% | pro lists meeting Karsten targets 73% | our plans meeting targets 76% | basics avg pro 4.3, ours 4.6, blind 6.4, ours fewer than pro in 12/37
-basics: pro 2 | ours(arch) 1 | ours(blind) 3
+## pioneer: 38 decks | land count: mean(ours-pro) 0.13, mean |diff| 0.39 | land overlap with pro (archetype mode) 88% vs archetype consensus 93% | blind: |diff| 1.87, overlap 54% | pro lists meeting Karsten targets 71% | our plans meeting targets 76% | basics avg pro 4.3, ours 4.4, blind 6.4, ours fewer than pro in 13/38
+basics: pro 2 | ours(arch) 0 | ours(blind) 3
 
-### Jund Sacrifice (pioneer, 1st, 2026-10-15) — archetype match 92%
-lands: pro 22 | ours(arch) 22 [archetype -0.3] | formula 21.6 → recommend 22 | archetype avg 21.8 | avg MV 1.63, cheap draw/ramp Deadly Dispute
-tapped: pro 0 | ours 0.6 | limit 3
-  need color B: 13 (Thoughtseize (B)) | pro 20 | ours 17
-  need color R: 13 (Biotech Specialist (RG)) | pro 11.4 | ours 12.2
-  need color G: 13 (Biotech Specialist (RG)) | pro 14 | ours 13
-  need untapped B: 13 (Shambling Ghast (B)) | pro 20 | ours 17
+### Jund Sacrifice (pioneer, 1st, 2026-10-15) — archetype match 94%
+lands: pro 22 | ours(arch) 22 [archetype -0.2] | formula 21.6 → recommend 22 | archetype avg 22.0 | avg MV 1.63, cheap draw/ramp Deadly Dispute
+tapped: pro 0 | ours 0 | limit 3
+  need color B: 13 (Thoughtseize (B)) | pro 20 | ours 19
+  need color R: 13 (Biotech Specialist (RG)) | pro 11.4 | ours 13
+  need color G: 13 (Biotech Specialist (RG)) | pro 14 | ours 15
+  need untapped B: 13 (Shambling Ghast (B)) | pro 20 | ours 19
   need either B/R: 18 (Mayhem Devil (1BR)) | pro 22 | ours 22
-  need either R/G: 20 (Biotech Specialist (RG)) | pro 19.4 | ours 20.2
+  need either R/G: 20 (Biotech Specialist (RG)) | pro 19.4 | ours 21
   pro lands: 2 Swamp, 4 Starting Town, 4 Blooming Marsh, 4 Overgrown Tomb, 2 Blazemire Verge, 2 Stomping Ground, 4 Blackcleave Cliffs
   ours (blind):    4 Blackcleave Cliffs, 4 Blooming Marsh, 4 Copperline Gorge, 1 Blood Crypt, 1 Boseiju, Who Endures, 1 Overgrown Tomb, 1 Sokenzan, Crucible of Defiance, 1 Starting Town, 1 Stomping Ground, 1 Takenuma, Abandoned Mire, 1 Forest, 1 Mountain, 1 Swamp
-  ours (archetype): 4 Blackcleave Cliffs, 4 Blazemire Verge, 4 Blooming Marsh, 4 Overgrown Tomb, 4 Stomping Ground, 1 Cinder Glade, 1 Swamp  [overlap with pro 77%, blind 55%]
-  consider: Starting Town 25%
-  notes: Keeps at least 1 basic, including Swamp: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  ours (archetype): 4 Blackcleave Cliffs, 4 Blooming Marsh, 4 Overgrown Tomb, 4 Starting Town, 3 Blazemire Verge, 3 Stomping Ground  [overlap with pro 91%, blind 55%]
+  notes: Keeps at least 1 basic, including Swamp: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 basics: pro 4 | ours(arch) 3 | ours(blind) 5
 
-### Izzet Prowess (pioneer, 1st, 2026-10-11) — archetype match 95%
-lands: pro 19 | ours(arch) 19 [archetype] | formula 20.4 → recommend 20 | archetype avg 19.1 | avg MV 2.78, cheap draw/ramp Opt, Consider, Prismari Charm, Sleight of Hand
+### Izzet Prowess (pioneer, 1st, 2026-10-11) — archetype match 92%
+lands: pro 19 | ours(arch) 19 [archetype -0.1] | formula 20.4 → recommend 20 | archetype avg 19.0 | avg MV 2.78, cheap draw/ramp Opt, Consider, Prismari Charm, Sleight of Hand
 tapped: pro 0 | ours 0 | limit 3
   need color U: 17 (Get Out (UU)) | pro 18.1 | ours 18
   need color R: 12 (Fiery Impulse (R)) | pro 15 | ours 16
@@ -26,7 +25,7 @@ tapped: pro 0 | ours 0 | limit 3
   pro lands: 4 Island, 2 Shivan Reef, 4 Steam Vents, 3 Riverpyre Verge, 4 Spirebluff Canal, 2 Riverglide Pathway // Lavaglide Pathway
   ours (blind):    4 Riverglide Pathway // Lavaglide Pathway, 4 Riverpyre Verge, 4 Steam Vents, 2 Spirebluff Canal, 1 Otawara, Soaring City, 4 Island, 1 Mountain
   ours (archetype): 4 Spirebluff Canal, 4 Steam Vents, 3 Riverglide Pathway // Lavaglide Pathway, 3 Riverpyre Verge, 2 Shivan Reef, 3 Island  [overlap with pro 95%, blind 79%]
-  consider: Stormcarved Coast 25%
+  consider: Stormcarved Coast 40%
   notes: Keeps at least 3 basics, including Island: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics.
 basics: pro 3 | ours(arch) 4 | ours(blind) 4
 
@@ -52,8 +51,8 @@ tapped: pro 0 | ours 0 | limit 3
   pro lands: 2 Swamp, 3 Island, 4 Mutavault, 4 Watery Grave, 4 Gloomlake Verge, 4 Darkslick Shores, 1 Otawara, Soaring City, 1 Takenuma, Abandoned Mire, 1 Urborg, Tomb of Yawgmoth
   ours (blind):    4 Castle Locthwain, 4 Clearwater Pathway // Murkwater Pathway, 4 Darkslick Shores, 4 Gloomlake Verge, 1 Otawara, Soaring City, 1 Takenuma, Abandoned Mire, 1 Watery Grave, 2 Island, 2 Swamp
   ours (archetype): 4 Darkslick Shores, 4 Gloomlake Verge, 4 Mutavault, 4 Watery Grave, 1 Otawara, Soaring City, 1 Takenuma, Abandoned Mire, 4 Swamp, 2 Island  [overlap with pro 92%, blind 63%]
-  consider: Urborg, Tomb of Yawgmoth 42%
-  notes: Keeps at least 3 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  consider: Urborg, Tomb of Yawgmoth 43%
+  notes: Keeps at least 4 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 basics: pro 4 | ours(arch) 4 | ours(blind) 4
 
 ### Izzet Cauldron (pioneer, 1st, 2026-10-05) — archetype match 79%
@@ -67,24 +66,23 @@ tapped: pro 0 | ours 0 | limit 3
   ours (blind):    4 Riverglide Pathway // Lavaglide Pathway, 4 Riverpyre Verge, 4 Spirebluff Canal, 3 Fabled Passage, 1 Otawara, Soaring City, 1 Steam Vents, 3 Island, 1 Mountain
   ours (archetype): 4 Riverglide Pathway // Lavaglide Pathway, 4 Riverpyre Verge, 4 Spirebluff Canal, 4 Steam Vents, 1 Otawara, Soaring City, 3 Island, 1 Mountain  [overlap with pro 100%, blind 86%]
   notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Keeps at least 4 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
-basics: pro 2 | ours(arch) 1 | ours(blind) 4
+basics: pro 2 | ours(arch) 0 | ours(blind) 4
 
-### Izzet Creativity (pioneer, 1st, 2026-10-04) — archetype match 77%
-lands: pro 23 | ours(arch) 23 [archetype -0.4] (+1.6 MDFC) | formula 22.5 → recommend 21 | archetype avg 23.8 | avg MV 2.85, cheap draw/ramp Deduce, Volcanic Spite, Fires of Victory
-tapped: pro 2 | ours 2.5 | limit 4
-  need color U: 13 (Deduce (1U)) | pro 19.7 | ours 20.6
-  need color R: 19 (Indomitable Creativity (XRRR)) | pro 20.8 | ours 20.8
-  need either U/R: 19 (Prismari Command (1UR)) | pro 24.2 | ours 24.2
+### Izzet Creativity (pioneer, 1st, 2026-10-04) — archetype match 66%
+lands: pro 23 | ours(arch) 24 [archetype -0.7] (+1.6 MDFC) | formula 22.5 → recommend 21 | archetype avg 24.4 | avg MV 2.85, cheap draw/ramp Deduce, Volcanic Spite, Fires of Victory
+tapped: pro 2 | ours 5.5 | limit 4
+  need color U: 13 (Deduce (1U)) | pro 19.7 | ours 17.4
+  need color R: 19 (Indomitable Creativity (XRRR)) | pro 20.8 | ours 15.8
+  need either U/R: 20 (Prismari Command (1UR)) | pro 24.2 | ours 18.2
   pro lands: 2 Mountain, 4 Steam Vents, 2 Fountainport, 2 Riverpyre Verge, 4 Spirebluff Canal, 1 Thundering Falls, 2 Stormcarved Coast, 4 Riverglide Pathway // Lavaglide Pathway, 1 Otawara, Soaring City, 1 Sokenzan, Crucible of Defiance
   ours (blind):    4 Riverglide Pathway // Lavaglide Pathway, 4 Riverpyre Verge, 4 Spirebluff Canal, 3 Steam Vents, 1 Otawara, Soaring City, 1 Sokenzan, Crucible of Defiance, 3 Mountain, 1 Island
-  ours (archetype): 4 Riverglide Pathway // Lavaglide Pathway, 4 Spirebluff Canal, 4 Steam Vents, 3 Stormcarved Coast, 2 Fountainport, 2 Riverpyre Verge, 1 Otawara, Soaring City, 1 Sokenzan, Crucible of Defiance, 1 Thundering Falls, 1 Mountain  [overlap with pro 96%, blind 74%]
-  consider: Sunken Citadel 33%, Great Hall of the Biblioplex 33%, Mirrex 33%
-  notes: Your lands make no Forest mana and neither do Izzet Creativity lists, so Worldspine Wurm is treated as not cast for its mana cost. / Keeps at least 2 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics.
+  ours (archetype): 4 Riverglide Pathway // Lavaglide Pathway, 4 Spirebluff Canal, 4 Steam Vents, 4 Sunken Citadel, 3 Great Hall of the Biblioplex, 3 Stormcarved Coast, 2 Fountainport  [overlap with pro 70%, blind 74%]
+  notes: Your lands make no Forest mana and neither do Izzet Creativity lists, so Worldspine Wurm is treated as not cast for its mana cost. / Keeps at least 2 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
   1-of exceptions: Spell Pierce (U): 14 U sources
 basics: pro 3 | ours(arch) 3 | ours(blind) 4
 
-### Golgari Midrange (pioneer, 1st, 2026-10-02) — archetype match 85%
-lands: pro 25 | ours(arch) 25 [archetype 0.2] | formula 24.3 → recommend 24 | archetype avg 24.9 | avg MV 2.46, cheap draw/ramp none
+### Golgari Midrange (pioneer, 1st, 2026-10-02) — archetype match 84%
+lands: pro 25 | ours(arch) 25 [archetype 0.2] | formula 24.3 → recommend 24 | archetype avg 24.8 | avg MV 2.46, cheap draw/ramp none
 tapped: pro 2.3 | ours 2.3 | limit 3
   need color B: 16 (Sheoldred, the Apocalypse (2BB)) | pro 18.3 | ours 18.3
   need color G: 14 (Abrupt Decay (BG)) | pro 16 | ours 16
@@ -95,8 +93,8 @@ tapped: pro 2.3 | ours 2.3 | limit 3
   notes: Keeps at least 3 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
 basics: pro 3 | ours(arch) 3 | ours(blind) 4
 
-### Izzet Aggro (pioneer, 1st, 2026-10-01) — archetype match 90%
-lands: pro 19 | ours(arch) 19 [archetype -0.4] | formula 19 → recommend 19 | archetype avg 19.1 | avg MV 1.29, cheap draw/ramp Flow State, Sleight of Hand, Boomerang Basics
+### Izzet Aggro (pioneer, 1st, 2026-10-01) — archetype match 81%
+lands: pro 19 | ours(arch) 19 [archetype -0.7] | formula 19 → recommend 19 | archetype avg 19.3 | avg MV 1.29, cheap draw/ramp Flow State, Sleight of Hand, Boomerang Basics
 tapped: pro 0 | ours 0 | limit 3
   need color U: 12 (Sleight of Hand (U)) | pro 16 | ours 16
   need color R: 12 (Reckless Rage (R)) | pro 18 | ours 18
@@ -105,6 +103,7 @@ tapped: pro 0 | ours 0 | limit 3
   pro lands: 1 Island, 2 Mountain, 3 Shivan Reef, 4 Steam Vents, 3 Riverpyre Verge, 4 Spirebluff Canal, 2 Riverglide Pathway // Lavaglide Pathway
   ours (blind):    4 Riverglide Pathway // Lavaglide Pathway, 4 Riverpyre Verge, 4 Spirebluff Canal, 1 Otawara, Soaring City, 1 Sokenzan, Crucible of Defiance, 1 Steam Vents, 3 Island, 1 Mountain
   ours (archetype): 4 Spirebluff Canal, 4 Steam Vents, 3 Riverpyre Verge, 3 Shivan Reef, 2 Riverglide Pathway // Lavaglide Pathway, 2 Mountain, 1 Island  [overlap with pro 100%, blind 63%]
+  consider: Den of the Bugbear 30%
   notes: Keeps at least 3 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 basics: pro 4 | ours(arch) 4 | ours(blind) 4
 
@@ -121,7 +120,7 @@ tapped: pro 0.5 | ours 0.5 | limit 3
 basics: pro 6 | ours(arch) 2 | ours(blind) 4
 
 ### Boros Land Destruction (Kaheera) (pioneer, 1st, 2026-09-27) — archetype match 71%
-lands: pro 26 | ours(arch) 26 [archetype -0.2] | formula 22.1 → recommend 22 | archetype avg 26.6 | avg MV 2.5, cheap draw/ramp Price of Freedom, Cleansing Wildfire
+lands: pro 26 | ours(arch) 26 [archetype -0.2] | formula 22.1 → recommend 22 | archetype avg 26.5 | avg MV 2.5, cheap draw/ramp Price of Freedom, Cleansing Wildfire
 tapped: pro 5 | ours 5 | limit 4
   need color W: 17 (Day of Judgment (2WW)) | pro 8 | ours 9
   need color R: 19 (Avengers Disassembled (1RR)) | pro 10 | ours 13
@@ -145,7 +144,7 @@ tapped: pro 2 | ours 2 | limit 3
 basics: pro 2 | ours(arch) 3 | ours(blind) 4
 
 ### Mono-Red Aggro (pioneer, 1st, 2026-09-05) — archetype match 65%
-lands: pro 20 | ours(arch) 19 [archetype -1.7] | formula 18.9 → recommend 19 | archetype avg 21.0 | avg MV 1.27, cheap draw/ramp Flow State, Sleight of Hand, Boomerang Basics
+lands: pro 20 | ours(arch) 19 [archetype -1.7] | formula 18.9 → recommend 19 | archetype avg 21.1 | avg MV 1.27, cheap draw/ramp Flow State, Sleight of Hand, Boomerang Basics
 tapped: pro 1 | ours 1 | limit 3
   need color U: 12 (Sleight of Hand (U)) | pro 15.4 | ours 14.6
   need color R: 12 (Reckless Rage (R)) | pro 20 | ours 18
@@ -154,7 +153,7 @@ tapped: pro 1 | ours 1 | limit 3
   pro lands: 2 Mountain, 3 Shivan Reef, 4 Steam Vents, 4 Riverpyre Verge, 4 Spirebluff Canal, 1 Den of the Bugbear, 2 Riverglide Pathway // Lavaglide Pathway
   ours (blind):    4 Riverglide Pathway // Lavaglide Pathway, 4 Riverpyre Verge, 4 Spirebluff Canal, 1 Otawara, Soaring City, 1 Sokenzan, Crucible of Defiance, 1 Steam Vents, 3 Island, 1 Mountain
   ours (archetype): 4 Riverpyre Verge, 4 Spirebluff Canal, 4 Steam Vents, 3 Shivan Reef, 1 Den of the Bugbear, 2 Mountain, 1 Island  [overlap with pro 90%, blind 60%]
-  consider: Riverglide Pathway // Lavaglide Pathway 48%, Sokenzan, Crucible of Defiance 44%, Ramunap Ruins 43%, Mutavault 36%, Rockface Village 28%
+  consider: Riverglide Pathway // Lavaglide Pathway 49%, Sokenzan, Crucible of Defiance 43%, Ramunap Ruins 43%, Mutavault 35%, Rockface Village 28%
   notes: Keeps at least 7 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 basics: pro 2 | ours(arch) 2 | ours(blind) 3
 
@@ -175,7 +174,7 @@ tapped: pro 0 | ours 0 | limit 3
 basics: pro 3 | ours(arch) 4 | ours(blind) 5
 
 ### Izzet (pioneer, 2nd, 2026-10-02) — archetype match 87%
-lands: pro 19 | ours(arch) 19 [archetype -0.4] | formula 20.1 → recommend 20 | archetype avg 18.9 | avg MV 2.9, cheap draw/ramp Opt, Consider, Prismari Charm, Sleight of Hand, Traumatic Critique
+lands: pro 19 | ours(arch) 19 [archetype -0.4] | formula 20.1 → recommend 20 | archetype avg 19.0 | avg MV 2.9, cheap draw/ramp Opt, Consider, Prismari Charm, Sleight of Hand, Traumatic Critique
 tapped: pro 0 | ours 0 | limit 3
   need color U: 17 (Get Out (UU)) | pro 18 | ours 18.1
   need color R: 12 (Fiery Impulse (R)) | pro 16 | ours 15
@@ -199,8 +198,8 @@ tapped: pro 1 | ours 1 | limit 3
   notes: Keeps at least 2 basics, including Plain: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 basics: pro 3 | ours(arch) 2 | ours(blind) 6
 
-### Abzan Greasefang (pioneer, 2nd, 2026-09-27) — archetype match 92%
-lands: pro 22 | ours(arch) 23 [archetype] | formula 26 → recommend 26 | archetype avg 22.6 | avg MV 3.39, cheap draw/ramp none
+### Abzan Greasefang (pioneer, 2nd, 2026-09-27) — archetype match 93%
+lands: pro 22 | ours(arch) 23 [archetype] | formula 26 → recommend 26 | archetype avg 22.7 | avg MV 3.39, cheap draw/ramp none
 tapped: pro 2 | ours 1 | limit 4
   need color W: 13 (Professor of Symbology (1W)) | pro 11 | ours 12
   need color B: 13 (Thoughtseize (B)) | pro 13 | ours 15.3
@@ -210,7 +209,7 @@ tapped: pro 2 | ours 1 | limit 4
   pro lands: 1 Swamp, 1 Forest, 1 Plains, 1 Lush Portico, 4 Temple Garden, 3 Blooming Marsh, 1 Godless Shrine, 3 Darkbore Pathway // Slitherbore Pathway, 4 Concealed Courtyard, 1 Boseiju, Who Endures, 1 Underground Mortuary, 1 Takenuma, Abandoned Mire
   ours (blind):    4 Bleachbone Verge, 4 Blooming Marsh, 4 Hushwood Verge, 3 Overgrown Tomb, 1 Boseiju, Who Endures, 1 Godless Shrine, 1 Razorverge Thicket, 1 Starting Town, 1 Takenuma, Abandoned Mire, 4 Plains, 1 Forest, 1 Swamp
   ours (archetype): 4 Blooming Marsh, 4 Concealed Courtyard, 4 Temple Garden, 2 Darkbore Pathway // Slitherbore Pathway, 2 Godless Shrine, 2 Overgrown Tomb, 1 Boseiju, Who Endures, 1 Lush Portico, 1 Takenuma, Abandoned Mire, 1 Plains, 1 Swamp  [overlap with pro 86%, blind 41%]
-  consider: Brushland 32%
+  consider: Brushland 30%, Caves of Koilos 20%
   notes: Keeps at least 3 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
   1-of exceptions: The Sensational She-Hulk (3GWW): 17 G/W sources; Yathan Roadwatcher (1WBG): 20 W/B/G sources; Overlord of the Balemurk (3BB): 14 B sources
 basics: pro 2 | ours(arch) 2 | ours(blind) 3
@@ -229,6 +228,22 @@ tapped: pro 1 | ours 0.5 | limit 3
   ours (archetype): 4 Spirebluff Canal, 4 Steam Vents, 3 Great Hall of the Biblioplex, 3 Hallowed Fountain, 3 Riverglide Pathway // Lavaglide Pathway, 3 Riverpyre Verge, 1 Deserted Beach, 1 Island, 1 Plains  [overlap with pro 71%, blind 42%]
   consider: Sacred Foundry 44%, Sundown Pass 44%, Stormcarved Coast 44%
   notes: Keeps at least 2 basics, including Island: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+basics: pro 2 | ours(arch) 2 | ours(blind) 3
+
+### Jund Food (pioneer, 3rd, 2026-10-17) — archetype match 100%
+lands: pro 21 | ours(arch) 21 [archetype] | formula 20.8 → recommend 21 | archetype avg 21.0 | avg MV 1.82, cheap draw/ramp Gilded Goose, Deadly Dispute
+tapped: pro 0 | ours 0 | limit 3
+  need color B: 12 (Lively Dirge (1B)) | pro 17.7 | ours 16.6
+  need color R: 13 (Biotech Specialist (RG)) | pro 7.4 | ours 8.4
+  need color G: 13 (Biotech Specialist (RG)) | pro 11.7 | ours 11.7
+  need untapped B: 12 (Cauldron Familiar (B)) | pro 17.3 | ours 16.3
+  need untapped G: 12 (Gilded Goose (G)) | pro 11.7 | ours 11.7
+  need either B/G: 13 (Ygra, Eater of All (3BG)) | pro 19.9 | ours 18.9
+  need either R/G: 19 (Biotech Specialist (RG)) | pro 18.1 | ours 19.1
+  pro lands: 1 Swamp, 1 Forest, 3 Blood Crypt, 4 Blooming Marsh, 4 Overgrown Tomb, 2 Blazemire Verge, 1 Wastewood Verge, 1 Copperline Gorge, 1 Darkbore Pathway // Slitherbore Pathway, 2 Blackcleave Cliffs, 1 Urborg, Tomb of Yawgmoth
+  ours (blind):    4 Blackcleave Cliffs, 4 Blooming Marsh, 4 Copperline Gorge, 2 Starting Town, 1 Boseiju, Who Endures, 1 Sokenzan, Crucible of Defiance, 1 Stomping Ground, 1 Takenuma, Abandoned Mire, 1 Forest, 1 Mountain, 1 Swamp
+  ours (archetype): 4 Blooming Marsh, 4 Overgrown Tomb, 3 Blood Crypt, 2 Blackcleave Cliffs, 2 Blazemire Verge, 1 Copperline Gorge, 1 Darkbore Pathway // Slitherbore Pathway, 1 Urborg, Tomb of Yawgmoth, 1 Wastewood Verge, 1 Forest, 1 Mountain  [overlap with pro 95%, blind 43%]
+  notes: Keeps at least 2 basics, including Swamp and Forest: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 basics: pro 3 | ours(arch) 3 | ours(blind) 4
 
 ### Rakdos Sacrifice (pioneer, 3rd, 2026-10-01) — archetype match 95%
@@ -268,7 +283,7 @@ tapped: pro 12.3 | ours 10.8 | limit 6
   pro lands: 3 Island, 2 Plains, 1 Fountainport, 2 Field of Ruin, 3 Deserted Beach, 1 Castle Ardenvale, 2 Glacial Fortress, 2 Petrified Hamlet, 4 Hallowed Fountain, 4 Hengegate Pathway // Mistgate Pathway, 2 Irrigated Farmland, 3 Meticulous Archive, 3 Restless Anchorage, 2 Hall of Storm Giants, 1 Otawara, Soaring City, 1 Eiganjo, Seat of the Empire
   ours (blind):    4 Floodfarm Verge, 4 Hallowed Fountain, 4 Hengegate Pathway // Mistgate Pathway, 4 Seachrome Coast, 1 Eiganjo, Seat of the Empire, 1 Otawara, Soaring City, 1 Urborg, Tomb of Yawgmoth, 9 Plains, 5 Island
   ours (archetype): 4 Deserted Beach, 4 Hallowed Fountain, 4 Hengegate Pathway // Mistgate Pathway, 3 Glacial Fortress, 3 Meticulous Archive, 3 Restless Anchorage, 2 Hall of Storm Giants, 2 Petrified Hamlet, 1 Eiganjo, Seat of the Empire, 1 Fountainport, 1 Otawara, Soaring City, 5 Plains, 1 Island  [overlap with pro 81%, blind 42%]
-  consider: Field of Ruin 47%, Irrigated Farmland 47%, Castle Ardenvale 47%, Seachrome Coast 25%, Floodfarm Verge 22%
+  consider: Irrigated Farmland 47%, Field of Ruin 47%, Castle Ardenvale 47%, Seachrome Coast 25%, Floodfarm Verge 22%
   notes: Keeps at least 5 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics.
   1-of exceptions: Narset, Parter of Veils (1UU): 25 U sources
 basics: pro 3 | ours(arch) 1 | ours(blind) 4
@@ -280,8 +295,8 @@ tapped: pro 0 | ours 2 | limit 3
   need color B: 14 (Fatal Push (B)) | pro 18.3 | ours 19.3
   need either W/B: 19 (Greasefang, Okiba Boss (1WB)) | pro 20.3 | ours 20.3
   pro lands: 1 Swamp, 2 Plains, 4 Godless Shrine, 2 Bleachbone Verge, 4 Brightclimb Pathway // Grimclimb Pathway, 4 Concealed Courtyard, 4 The Mycosynth Gardens, 1 Takenuma, Abandoned Mire, 1 Urborg, Tomb of Yawgmoth
-  ours (blind):    4 Bleachbone Verge, 4 Brightclimb Pathway // Grimclimb Pathway, 4 Castle Ardenvale, 4 Castle Locthwain, 2 Concealed Courtyard, 1 Eiganjo, Seat of the Empire, 1 Takenuma, Abandoned Mire, 1 Urborg, Tomb of Yawgmoth, 3 Plains, 1 Swamp
-  ours (archetype): 4 Concealed Courtyard, 4 Godless Shrine, 4 The Mycosynth Gardens, 3 Brightclimb Pathway // Grimclimb Pathway, 2 Bleachbone Verge, 2 Shadowy Backstreet, 1 Eiganjo, Seat of the Empire, 1 Geier Reach Sanitarium, 1 Takenuma, Abandoned Mire, 1 Urborg, Tomb of Yawgmoth, 1 Swamp  [overlap with pro 87%, blind 57%]
+  ours (blind):    4 Bleachbone Verge, 4 Brightclimb Pathway // Grimclimb Pathway, 4 Castle Locthwain, 3 Castle Ardenvale, 3 Concealed Courtyard, 1 Eiganjo, Seat of the Empire, 1 Takenuma, Abandoned Mire, 1 Urborg, Tomb of Yawgmoth, 3 Plains, 1 Swamp
+  ours (archetype): 4 Concealed Courtyard, 4 Godless Shrine, 4 The Mycosynth Gardens, 3 Brightclimb Pathway // Grimclimb Pathway, 2 Bleachbone Verge, 2 Shadowy Backstreet, 1 Eiganjo, Seat of the Empire, 1 Geier Reach Sanitarium, 1 Takenuma, Abandoned Mire, 1 Urborg, Tomb of Yawgmoth, 1 Swamp  [overlap with pro 87%, blind 61%]
   notes: Keeps at least 2 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics.
 basics: pro 10 | ours(arch) 13 | ours(blind) 23
 
@@ -322,8 +337,8 @@ tapped: pro 0 | ours 0 | limit 3
   need untapped G: 12 (Elvish Mystic (G)) | pro 17 | ours 16
   need either B/G: 18 (Fiend Artisan (B/GB/G)) | pro 17.8 | ours 17.8
   pro lands: 2 Forest, 4 Breeding Pool, 1 Hushwood Verge, 4 Yavimaya Coast, 4 Botanical Sanctum, 2 Boseiju, Who Endures, 3 Nykthos, Shrine to Nyx
-  ours (blind):    4 Blooming Marsh, 4 Darkslick Shores, 4 Starting Town, 2 Barkchannel Pathway // Tidechannel Pathway, 1 Boseiju, Who Endures, 1 Clearwater Pathway // Murkwater Pathway, 1 Gloomlake Verge, 1 Hushwood Verge, 1 Forest, 1 Island, 1 Plains, 1 Swamp
-  ours (archetype): 4 Botanical Sanctum, 4 Breeding Pool, 4 Yavimaya Coast, 3 Nykthos, Shrine to Nyx, 2 Boseiju, Who Endures, 1 Hushwood Verge, 1 Forest, 1 Swamp  [overlap with pro 95%, blind 15%]
+  ours (blind):    4 Blooming Marsh, 4 Darkslick Shores, 4 Starting Town, 2 Barkchannel Pathway // Tidechannel Pathway, 1 Boseiju, Who Endures, 1 Clearwater Pathway // Murkwater Pathway, 1 Gloomlake Verge, 1 Wastewood Verge, 1 Forest, 1 Island, 1 Plains, 1 Swamp
+  ours (archetype): 4 Botanical Sanctum, 4 Breeding Pool, 4 Yavimaya Coast, 3 Nykthos, Shrine to Nyx, 2 Boseiju, Who Endures, 1 Hushwood Verge, 1 Forest, 1 Swamp  [overlap with pro 95%, blind 10%]
   notes: Keeps at least 2 basics, including Forest: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Mana creatures (Elvish Mystic, Llanowar Elves) count as half a source for spells costing 2 or more. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
   1-of exceptions: Keen-Eyed Curator (GG): 18 G sources; Atraxa, Grand Unifier (3GWUB): 7 W sources; Atraxa, Grand Unifier (3GWUB): 7 B sources; Atraxa, Grand Unifier (3GWUB): 16 G/W/U/B sources; Kinnan, Bonder Prodigy (GU): 19 G/U sources; The Unbeatable Squirrel Girl (1GGG): 17 G sources
 basics: pro 5 | ours(arch) 22 | ours(blind) 18
@@ -339,18 +354,19 @@ tapped: pro 0 | ours 0 | limit 3
   consider: Otawara, Soaring City 29%
   notes: Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
   1-of exceptions: Thassa's Oracle (UU): 19 U sources
-basics: pro 12 | ours(arch) 12 | ours(blind) 4
+basics: pro 12 | ours(arch) 9 | ours(blind) 4
 
-### Rakdos Aggro (pioneer, 5th, 2026-10-15) — archetype match 100%
-lands: pro 18 | ours(arch) 18 [archetype] | formula 20.9 → recommend 21 | archetype avg 18.0 | avg MV 1.57, cheap draw/ramp Ancestral Anger, Might of the Meek
+### Rakdos Aggro (pioneer, 5th, 2026-10-15) — archetype match 77%
+lands: pro 18 | ours(arch) 19 [archetype -0.1] | formula 20.9 → recommend 21 | archetype avg 18.6 | avg MV 1.57, cheap draw/ramp Ancestral Anger, Might of the Meek
 tapped: pro 1 | ours 1 | limit 3
-  need color B: 11 (Callous Sell-Sword (1B)) | pro 4 | ours 10
-  need color R: 12 (Leyline of Resonance (2RR)) | pro 18 | ours 12
-  need untapped R: 11 (Cacophony Scamp (R)) | pro 17 | ours 11
+  need color B: 11 (Callous Sell-Sword (1B)) | pro 4 | ours 11
+  need color R: 13 (Leyline of Resonance (2RR)) | pro 18 | ours 16
+  need untapped R: 12 (Cacophony Scamp (R)) | pro 17 | ours 15
   pro lands: 12 Mountain, 4 Blood Crypt, 1 Den of the Bugbear, 1 Sokenzan, Crucible of Defiance
   ours (blind):    4 Blackcleave Cliffs, 4 Blazemire Verge, 4 Blightstep Pathway // Searstep Pathway, 2 Blood Crypt, 1 Castle Locthwain, 1 Sokenzan, Crucible of Defiance, 1 Takenuma, Abandoned Mire, 3 Mountain, 1 Swamp
-  ours (archetype): 4 Blood Crypt, 1 Den of the Bugbear, 1 Sokenzan, Crucible of Defiance, 6 Mountain, 6 Swamp  [overlap with pro 67%, blind 33%]
-  notes: Keeps at least 12 basics, including Mountain: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
+  ours (archetype): 4 Blackcleave Cliffs, 4 Blood Crypt, 1 Den of the Bugbear, 1 Sokenzan, Crucible of Defiance, 6 Mountain, 3 Swamp  [overlap with pro 67%, blind 33%]
+  consider: Sulfurous Springs 33%, Blackcleave Cliffs 33%, Ramunap Ruins 33%
+  notes: Keeps at least 9 basics, including Mountain: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 basics: pro 14 | ours(arch) 14 | ours(blind) 18
 
 ### Mono-Green Big Mana (pioneer, 5th, 2026-10-11) — archetype match 100%
@@ -362,16 +378,17 @@ tapped: pro 9.5 | ours 9.5 | limit 3
   ours (blind):    2 Escape Tunnel, 1 Boseiju, Who Endures, 1 Fabled Passage, 1 Urborg, Tomb of Yawgmoth, 18 Forest
   ours (archetype): 4 Escape Tunnel, 4 Fabled Passage, 3 Ba Sing Se, 1 Demolition Field, 14 Forest  [overlap with pro 100%, blind 65%]
   notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
-basics: pro 15 | ours(arch) 17 | ours(blind) 17
+basics: pro 15 | ours(arch) 16 | ours(blind) 17
 
-### Mono-Black Midrange (pioneer, 5th, 2026-10-05) — archetype match 34%
-lands: pro 19 | ours(arch) 23 [formula] (+0.75 MDFC) | formula 23.3 → recommend 23 | archetype avg 22.2 | avg MV 1.98, cheap draw/ramp none
-tapped: pro 2.5 | ours 1 | limit 3
-  need color B: 20 (Bloodghast (BB)) | pro 20 | ours 23.3
-  need untapped B: 14 (Eyetwitch (B)) | pro 17 | ours 19
+### Mono-Black Midrange (pioneer, 5th, 2026-10-05) — archetype match 40%
+lands: pro 19 | ours(arch) 23 [formula] (+0.75 MDFC) | formula 23.3 → recommend 23 | archetype avg 21.7 | avg MV 1.98, cheap draw/ramp none
+tapped: pro 2.5 | ours 3.3 | limit 3
+  need color B: 20 (Bloodghast (BB)) | pro 20 | ours 24
+  need untapped B: 14 (Eyetwitch (B)) | pro 17 | ours 18
   pro lands: 15 Swamp, 1 Realm of Koh, 2 Hive of the Eye Tyrant, 1 Takenuma, Abandoned Mire
   ours (blind):    4 Castle Locthwain, 1 Takenuma, Abandoned Mire, 1 Urborg, Tomb of Yawgmoth, 17 Swamp
-  ours (archetype): 4 Castle Locthwain, 1 Takenuma, Abandoned Mire, 1 Urborg, Tomb of Yawgmoth, 17 Swamp  [overlap with pro 84%, blind 84%]
+  ours (archetype): 3 Castle Locthwain, 2 Hive of the Eye Tyrant, 1 Realm of Koh, 1 Takenuma, Abandoned Mire, 16 Swamp  [overlap with pro 100%, blind 84%]
+  consider: Mutavault 43%, Urborg, Tomb of Yawgmoth 43%, Field of Ruin 29%
   notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 basics: pro 2 | ours(arch) 2 | ours(blind) 5
 
@@ -384,8 +401,8 @@ tapped: pro 10 | ours 10 | limit 6
   need color G: 15 (Overlord of the Hauntwoods (3GG)) | pro 17 | ours 17
   need either G/U: 17 (Enigmatic Incarnation (2GU)) | pro 21.8 | ours 21.8
   pro lands: 1 Forest, 1 Plains, 4 Ketria Triome, 3 Temple Garden, 1 Zagoth Triome, 1 Hushwood Verge, 1 Raugrin Triome, 3 Sacred Foundry, 4 Sunpetal Grove, 1 Raffine's Tower, 1 Stomping Ground, 2 Hallowed Fountain, 2 Ziatora's Proving Ground
-  ours (blind):    4 Overgrown Tomb, 3 Multiversal Passage, 2 Hallowed Fountain, 2 Jetmir's Garden, 2 Ketria Triome, 2 Sacred Foundry, 2 Starting Town, 1 Raugrin Triome, 1 Spara's Headquarters, 1 Temple Garden, 1 Forest, 1 Island, 1 Mountain, 1 Plains, 1 Swamp
-  ours (archetype): 4 Ketria Triome, 4 Sunpetal Grove, 3 Sacred Foundry, 3 Temple Garden, 2 Hallowed Fountain, 2 Ziatora's Proving Ground, 1 Hushwood Verge, 1 Raffine's Tower, 1 Raugrin Triome, 1 Stomping Ground, 1 Zagoth Triome, 1 Forest, 1 Plains  [overlap with pro 100%, blind 40%]
+  ours (blind):    3 Multiversal Passage, 3 Overgrown Tomb, 3 Starting Town, 2 Jetmir's Garden, 2 Ketria Triome, 2 Raugrin Triome, 2 Sacred Foundry, 1 Boseiju, Who Endures, 1 Hallowed Fountain, 1 Temple Garden, 1 Forest, 1 Island, 1 Mountain, 1 Plains, 1 Swamp
+  ours (archetype): 4 Ketria Triome, 4 Sunpetal Grove, 3 Sacred Foundry, 3 Temple Garden, 2 Hallowed Fountain, 2 Ziatora's Proving Ground, 1 Hushwood Verge, 1 Raffine's Tower, 1 Raugrin Triome, 1 Stomping Ground, 1 Zagoth Triome, 1 Forest, 1 Plains  [overlap with pro 100%, blind 36%]
   notes: Domain: lands with basic land types (triomes, shocks) get extra weight. / Keeps at least 2 basics, including Plain and Forest: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap.
   1-of exceptions: Glasspool Mimic (2U): 12 U sources; Angel of Serenity (4WWW): 16 W sources; Pinnacle Starcage (1WW): 18 W sources; Summon: Leviathan (4UU): 13 U sources; Skyclave Apparition (1WW): 18 W sources; Atraxa, Grand Unifier (3GWUB): 9 B sources
 basics: pro 2 | ours(arch) 1 | ours(blind) 4
@@ -434,10 +451,10 @@ tapped: pro 10.5 | ours 7 | limit 4
   need either R/G: 13 (Vibrance (3R/GR/G)) | pro 11.9 | ours 11.9
   need either G/U: 13 (Wistfulness (3G/UG/U)) | pro 12.9 | ours 13.9
   pro lands: 1 Forest, 1 Mirrex, 4 Lotus Field, 2 Breeding Pool, 1 Echoing Deeps, 1 Ketria Triome, 1 Port of Karfell, 1 Meditation Pools, 1 Mystic Sanctuary, 4 Thespian's Stage, 1 Restless Vinestalk, 1 Surtland Frostpyre, 1 Bristling Backwoods, 1 Boseiju, Who Endures
-  ours (blind):    4 Botanical Sanctum, 4 Spirebluff Canal, 4 Stomping Ground, 3 Steam Vents, 2 Breeding Pool, 2 Copperline Gorge, 1 Boseiju, Who Endures, 1 Otawara, Soaring City, 1 Forest, 1 Island, 1 Mountain
+  ours (blind):    4 Botanical Sanctum, 4 Copperline Gorge, 4 Spirebluff Canal, 3 Steam Vents, 2 Breeding Pool, 2 Stomping Ground, 1 Boseiju, Who Endures, 1 Otawara, Soaring City, 1 Forest, 1 Island, 1 Mountain
   ours (archetype): 4 Lotus Field, 4 Thespian's Stage, 2 Boseiju, Who Endures, 2 Botanical Sanctum, 2 Breeding Pool, 1 Echoing Deeps, 1 Ketria Triome, 1 Meditation Pools, 1 Mirrex, 1 Otawara, Soaring City, 1 Port of Karfell, 1 Starting Town  [overlap with pro 76%, blind 19%]
   notes: Your deck cares about lands entering or lands in the graveyard, so fetch lands get extra weight. / Keeps at least 1 basic, including Forest: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Not every target can be met with this many lands. Cheaper colored cards, fewer colors or a few more dual lands would close the gap. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
-basics: pro 2 | ours(arch) 2 | ours(blind) 4
+basics: pro 2 | ours(arch) 2 | ours(blind) 5
 
 ### Boros Convoke (pioneer, 8th, 2026-10-15) — archetype match 100%
 lands: pro 21 | ours(arch) 21 [archetype] | formula 22.7 → recommend 23 | archetype avg 21.0 | avg MV 1.62, cheap draw/ramp none
@@ -447,8 +464,8 @@ tapped: pro 0 | ours 0 | limit 3
   need untapped W: 12 (Novice Inspector (W)) | pro 19 | ours 19
   need untapped R: 12 (Voldaren Epicure (R)) | pro 18 | ours 18
   pro lands: 1 Plains, 1 Mountain, 1 Shefet Dunes, 4 Sacred Foundry, 4 Battlefield Forge, 4 Inspiring Vantage, 4 Needleverge Pathway // Pillarverge Pathway, 1 Eiganjo, Seat of the Empire, 1 Sokenzan, Crucible of Defiance
-  ours (blind):    4 Sacred Foundry, 4 Sunbillow Verge, 3 Castle Ardenvale, 3 Needleverge Pathway // Pillarverge Pathway, 2 Cori Mountain Monastery, 1 Eiganjo, Seat of the Empire, 1 Sokenzan, Crucible of Defiance, 1 Urborg, Tomb of Yawgmoth, 3 Mountain, 1 Plains
-  ours (archetype): 4 Battlefield Forge, 4 Inspiring Vantage, 4 Needleverge Pathway // Pillarverge Pathway, 4 Sacred Foundry, 1 Eiganjo, Seat of the Empire, 1 Shefet Dunes, 1 Sokenzan, Crucible of Defiance, 1 Mountain, 1 Plains  [overlap with pro 100%, blind 52%]
+  ours (blind):    4 Needleverge Pathway // Pillarverge Pathway, 4 Sacred Foundry, 4 Sunbillow Verge, 3 Castle Ardenvale, 1 Eiganjo, Seat of the Empire, 1 Sokenzan, Crucible of Defiance, 1 Urborg, Tomb of Yawgmoth, 4 Mountain, 1 Plains
+  ours (archetype): 4 Battlefield Forge, 4 Inspiring Vantage, 4 Needleverge Pathway // Pillarverge Pathway, 4 Sacred Foundry, 1 Eiganjo, Seat of the Empire, 1 Shefet Dunes, 1 Sokenzan, Crucible of Defiance, 1 Mountain, 1 Plains  [overlap with pro 100%, blind 57%]
   notes: Keeps at least 2 basics, including one of each color: Path to Exile, Field of Ruin and Ghost Quarter only give you a basic if one is left in your library, and Blood Moon shuts off nonbasics. / Turn-one targets come from one-drop creatures and permanents, and only lands that can enter untapped count toward them. One-mana instants and sorceries rarely need casting on turn one, so they don't set one.
 basics: pro 3 | ours(arch) 4 | ours(blind) 4
 
