@@ -9,6 +9,42 @@ declare global { interface Window { Tesseract?: any } }
  *  used up new canvases silently come out black, so every canvas here is released as soon as it's read. */
 export const freeCanvas = (c: HTMLCanvasElement | null | undefined) => { if (c) { c.width = 0; c.height = 0; } };
 
+/** A decoded image ready to draw. `close` lets go of its memory. */
+export type Decoded = { src: CanvasImageSource; width: number; height: number; close: () => void };
+
+/** Whether a decoded image has any light in it (a 24×24 copy is enough to tell). */
+function hasLight(src: CanvasImageSource, width: number, height: number): boolean {
+  if (!width || !height) return false;
+  const c = document.createElement('canvas'); c.width = 24; c.height = 24;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(src, 0, 0, 24, 24);
+  const d = g.getImageData(0, 0, 24, 24).data; freeCanvas(c);
+  let top = 0; for (let i = 0; i < d.length; i += 4) top = Math.max(top, d[i], d[i + 1], d[i + 2]);
+  return top >= 12;
+}
+
+/** Decodes an image file. Safari's fast decoder (createImageBitmap) hands back an all-black picture for some
+ *  files, so a blank result is decoded again the way the page shows images (an <img>), which Safari handles for
+ *  every format it can display. Returns null if both come out blank. */
+export async function decodeImage(file: Blob): Promise<Decoded | null> {
+  try {
+    const bmp = await createImageBitmap(file);
+    if (hasLight(bmp, bmp.width, bmp.height)) return { src: bmp, width: bmp.width, height: bmp.height, close: () => bmp.close?.() };
+    bmp.close?.();
+  } catch { /* try the other way */ }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    if (hasLight(img, img.naturalWidth, img.naturalHeight)) return { src: img, width: img.naturalWidth, height: img.naturalHeight, close: () => URL.revokeObjectURL(url) };
+  } catch { /* undecodable */ }
+  URL.revokeObjectURL(url);
+  return null;
+}
+const BLANK = 'Your browser couldn’t open that image (it came out blank). Try saving it as a PNG or JPEG screenshot and import that.';
+async function mustDecode(file: Blob): Promise<Decoded> { const d = await decodeImage(file); if (!d) throw new Error(BLANK); return d; }
+
 const BASE = '/vendor/ocr';
 let loading: Promise<any> | null = null;
 
@@ -46,13 +82,13 @@ let progressCb: ((p: number) => void) | undefined;
 
 /** Bright text → black on white; the orange "you" row included. Returns the canvas and the y-centre of the orange row. */
 async function prepare(file: Blob): Promise<{ canvas: HTMLCanvasElement; orangeY: number | null }> {
-  const bmp = await createImageBitmap(file);
+  const bmp = await mustDecode(file);
   const scale = bmp.width < 1000 ? 1000 / bmp.width : bmp.width > 1600 ? 1600 / bmp.width : 1;
   const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d', { willReadFrequently: true })!;
-  g.drawImage(bmp, 0, 0, w, h);
-  bmp.close?.();
+  g.drawImage(bmp.src, 0, 0, w, h);
+  bmp.close();
   const img = g.getImageData(0, 0, w, h), d = img.data;
   const rowOrange = new Uint32Array(h);
   for (let y = 0; y < h; y++) {
@@ -95,7 +131,7 @@ export async function readScreenshot(file: Blob, onProgress?: (p: number) => voi
  *  Small images are enlarged (OCR misreads small text badly), each pixel becomes its darkest channel so
  *  coloured text stays dark, and pictures are blanked out so their rules text isn't read as cards. */
 async function prepareList(file: Blob, blank = true): Promise<HTMLCanvasElement> {
-  const bmp = await createImageBitmap(file);
+  const bmp = await mustDecode(file);
   // Phone screenshots of a post (X in dark mode, say) are mostly app around a small decklist panel: cut down to
   // the panel, so the dark app doesn't make us treat the list as dark mode and its text is enlarged properly.
   const box = blank ? lightPanel(bmp) : { x: 0, y: 0, w: bmp.width, h: bmp.height };
@@ -105,8 +141,8 @@ async function prepareList(file: Blob, blank = true): Promise<HTMLCanvasElement>
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d', { willReadFrequently: true })!;
   g.imageSmoothingQuality = 'high';
-  g.drawImage(bmp, box.x, box.y, box.w, box.h, 0, 0, w, h);
-  bmp.close?.();
+  g.drawImage(bmp.src, box.x, box.y, box.w, box.h, 0, 0, w, h);
+  bmp.close();
   const img = g.getImageData(0, 0, w, h), d = img.data;
   if (!blank) {
     for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
@@ -123,12 +159,12 @@ async function prepareList(file: Blob, blank = true): Promise<HTMLCanvasElement>
 }
 
 /** The biggest light (white-background) panel in an image, or the whole image if there isn't a clear one. */
-function lightPanel(bmp: ImageBitmap): { x: number; y: number; w: number; h: number } {
+function lightPanel(bmp: Decoded): { x: number; y: number; w: number; h: number } {
   const W = bmp.width, H = bmp.height, whole = { x: 0, y: 0, w: W, h: H };
   const k = Math.min(1, 600 / W), w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d', { willReadFrequently: true })!;
-  g.drawImage(bmp, 0, 0, w, h);
+  g.drawImage(bmp.src, 0, 0, w, h);
   const d = g.getImageData(0, 0, w, h).data;
   freeCanvas(c);
   const light = (x: number, y: number) => { const i = (y * w + x) * 4; return Math.min(d[i], d[i + 1], d[i + 2]) > 200; };

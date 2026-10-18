@@ -5,7 +5,7 @@
 // 3. If that's unavailable, over the day's limit, or the read doesn't hold up: a labelled deck approximation.
 import * as api from './api';
 import { findCard, type Db } from './data';
-import { freeCanvas, readListShot } from './ocr';
+import { decodeImage, freeCanvas, readListShot } from './ocr';
 import { APPROX_LABEL, cardMatcher, parseDeckShot, shotCheck, shotSupported, shotToText, UNSUPPORTED_SHOT } from './deckshot';
 import { approxText, approximate } from './shotlookup';
 import type { Format } from './types';
@@ -19,22 +19,32 @@ export type ShotResult =
 let aiOn: Promise<boolean> | null = null;
 const aiAvailable = () => (aiOn ||= api.importConfig().then(c => !!c.shotAI, () => false));
 
-class BlankImage extends Error { constructor() { super('Your browser couldn’t prepare that image (it came out blank, which phones do when they run low on memory). Reload the page and try again.'); } }
+/** Last resort when this browser can't draw the image: send the file itself, uncropped and unzoomed. */
+async function rawUpload(file: Blob): Promise<{ image: string; mediaType: string; tiles: string[]; pixels: number }> {
+  const type = (file.type || '').toLowerCase();
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(type) || file.size > 3_300_000) throw new BlankImage();
+  const url: string = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(new BlankImage()); r.readAsDataURL(file); });
+  // Pixel count unknown without decoding; pass the size check, the reader will say if it's too small.
+  return { image: url.slice(url.indexOf(',') + 1), mediaType: type, tiles: [], pixels: Number.MAX_SAFE_INTEGER };
+}
+
+class BlankImage extends Error { constructor() { super('Your browser couldn’t open that image (it came out blank). Try saving it as a PNG or JPEG screenshot and import that.'); } }
 
 /** The image cut down to the deck (dropping a phone's app bars around it) and sized for the vision model. */
-async function forUpload(file: Blob): Promise<{ image: string; mediaType: string; tiles: string[]; pixels: number }> {
-  const bmp = await createImageBitmap(file);
+export async function forUpload(file: Blob): Promise<{ image: string; mediaType: string; tiles: string[]; pixels: number }> {
+  const bmp = await decodeImage(file);
+  if (!bmp) return rawUpload(file);
   const W = bmp.width, H = bmp.height;
   // Find the busy part of the image: rows and columns that aren't nearly all black or all white app chrome.
   const k = Math.min(1, 500 / Math.max(W, H)), w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
   const probe = document.createElement('canvas'); probe.width = w; probe.height = h;
   const pg = probe.getContext('2d', { willReadFrequently: true })!;
-  pg.drawImage(bmp, 0, 0, w, h);
+  pg.drawImage(bmp.src, 0, 0, w, h);
   const d = pg.getImageData(0, 0, w, h).data;
   freeCanvas(probe);
   // A browser out of canvas memory hands back an all-black picture; don't send that off to be read.
   let peak = 0; for (let i = 0; i < d.length; i += 16) peak = Math.max(peak, d[i], d[i + 1], d[i + 2]);
-  if (peak < 12) { bmp.close?.(); throw new BlankImage(); }
+  if (peak < 12) { bmp.close(); return rawUpload(file); }
   const busy = (x: number, y: number) => { const i = (y * w + x) * 4, mx = Math.max(d[i], d[i + 1], d[i + 2]); return mx > 45; };
   const run = (v: number[], min: number) => {
     let best: [number, number] = [0, v.length - 1], s = -1, e = -1, miss = 0, bestLen = -1;
@@ -56,7 +66,7 @@ async function forUpload(file: Blob): Promise<{ image: string; mediaType: string
   const draw = (sx: number, sy: number, sw: number, sh: number, scale: number) => {
     const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * scale)); c.height = Math.max(1, Math.round(sh * scale));
     const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high';
-    g.drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    g.drawImage(bmp.src, sx, sy, sw, sh, 0, 0, c.width, c.height);
     // Same check on what's actually being sent: a tiny copy of it must have some light in it.
     const t = document.createElement('canvas'); t.width = 24; t.height = 24;
     const tg = t.getContext('2d', { willReadFrequently: true })!; tg.drawImage(c, 0, 0, 24, 24);
@@ -68,7 +78,9 @@ async function forUpload(file: Blob): Promise<{ image: string; mediaType: string
     return url.slice(url.indexOf(',') + 1);
   };
   const fit = (w: number, h: number) => Math.min(1, Math.sqrt(MP / (w * h)), 1568 / Math.max(w, h));
-  const image = draw(box.x, box.y, box.w, box.h, fit(box.w, box.h));
+  let image: string;
+  try { image = draw(box.x, box.y, box.w, box.h, fit(box.w, box.h)); }
+  catch (e) { bmp.close(); if (e instanceof BlankImage) return rawUpload(file); throw e; }
   const tiles: string[] = [];
   if (fit(box.w, box.h) < 0.97) {
     // Split along the long side into as many overlapping sections as it takes for each to be read near full size.
@@ -82,7 +94,7 @@ async function forUpload(file: Blob): Promise<{ image: string; mediaType: string
       tiles.push(draw(sx, sy, sw, sh, fit(sw, sh)));
     }
   }
-  bmp.close?.();
+  bmp.close();
   return { image, mediaType: 'image/jpeg', tiles, pixels: box.w * box.h };
 }
 
