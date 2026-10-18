@@ -3,6 +3,7 @@
 import { MIGRATIONS } from './schema.js';
 import { confirmEmail, mailOn, passwordChangedEmail, resetEmail, sendMail, validEmail } from './mail.js';
 import { ImportError, fetchDeck, listUserDecks, parseLink } from './importers.js';
+import { readShotWithAI } from './shotai.js';
 import { locatorApi } from './locator.js';
 import { AT, UP, b64urlDecode, b64urlEncode, cborDecode, checkClientData, coseToJwk, parseAuthData, rpIdHashOk, verifyAssertion } from './webauthn.js';
 
@@ -851,7 +852,25 @@ async function api(req, env, ctx, url) {
         await limit(env, `import-profile:${u.id}`, 30, 3600);
         return json({ decks: await listUserDecks(url.searchParams.get('site') || '', url.searchParams.get('user') || '', env) });
       }
-      if (p === '/api/import/config' && m === 'GET') return json({ moxfield: !!env.MOXFIELD_USER_AGENT });
+      if (p === '/api/import/config' && m === 'GET') return json({ moxfield: !!env.MOXFIELD_USER_AGENT, shotAI: !!env.ANTHROPIC_API_KEY });
+      if (p === '/api/import/shot' && m === 'POST') {
+        // Card-picture screenshots read by Claude. Images are bigger than other requests, so this reads its own body.
+        if (!/^application\/json\s*(;\s*charset=[^;]+)?$/i.test((req.headers.get('Content-Type') || '').trim())) fail(415, 'Send JSON');
+        if (Number(req.headers.get('Content-Length')) > 4_700_000) fail(413, 'That image is too big. Try a screenshot instead of a photo.');
+        const text = await req.text();
+        if (text.length > 4_700_000) fail(413, 'That image is too big. Try a screenshot instead of a photo.');
+        let b; try { b = JSON.parse(text); } catch { fail(400, 'Bad JSON'); }
+        if (!env.ANTHROPIC_API_KEY) fail(503, 'Reading card pictures isn’t switched on yet.');
+        // 20 a day per person, and a ceiling for the whole site so a burst can't run up the bill.
+        let mine;
+        try { mine = await limit(env, `shot-ai:${u.id}`, 20, 86400); }
+        catch (e) { if (e instanceof HttpError && e.status === 429) fail(429, 'You’ve used today’s 20 card-picture reads. Text screenshots and pasted lists still work.'); throw e; }
+        let all;
+        try { all = await limit(env, 'shot-ai:all', Number(env.SHOT_AI_DAILY) || 1500, 86400); }
+        catch (e) { await refund(env, mine); if (e instanceof HttpError && e.status === 429) fail(429, 'Card-picture reading is busy today. Try again tomorrow, or paste the list.'); throw e; }
+        try { return json({ deck: await readShotWithAI(env, b || {}, fail) }); }
+        catch (e) { await refund(env, mine); await refund(env, all); throw e; }
+      }
       if (p === '/api/import/sources' && m === 'GET') {
         const rows = await env.DB.prepare("SELECT id, source FROM decks WHERE owner = ? AND source != ''").bind(u.id).all();
         return json({ sources: Object.fromEntries(rows.results.map(r => [r.source, r.id])) });
