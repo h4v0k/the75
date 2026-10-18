@@ -402,7 +402,7 @@ function FilesForm({ onFiles, onPaste }: { onFiles: (f: File[], status?: (s: str
           <li><strong>MTGGoldfish:</strong> on each deck, use Download and pick the MTGO or Arena file.</li>
           <li><strong>MTGO:</strong> drop the .dek files saved from your deck folder.</li>
           <li><strong>Arena:</strong> Export copies a deck to your clipboard; paste it below.</li>
-          <li><strong>Screenshots:</strong> Fireshoes-format top 8 images from X (MTGO decklist pages) read best, with the player, event and format filled in. Any clear, uncropped screenshot of a text list works too. Card-picture layouts (stacks or grids of card images) aren’t supported yet. Images are read on your device and never uploaded.</li>
+          <li><strong>Screenshots:</strong> Fireshoes-format top 8 images from <a href="https://x.com/fireshoes" target="_blank" rel="noopener noreferrer">@fireshoes</a> on X (MTGO decklist pages) read best, with the player, event and format filled in. Any clear, uncropped screenshot of a text list works too. Card-picture layouts (stacks or grids of card images) aren’t supported yet. Images are read on your device and never uploaded.</li>
           <li><strong>Archidekt, Deckstats, Scryfall:</strong> text and CSV exports both work. Archidekt profiles can also be imported in one go from <em>A profile</em>.</li>
         </ul>
         <p className="muted small">Each file becomes one deck named after the file. Text lists with set codes, like “4 Lightning Bolt (2X2) 117”, keep those exact printings.</p>
