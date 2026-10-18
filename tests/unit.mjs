@@ -640,7 +640,7 @@ t('fireshoes-format screenshot: two columns, sections, header, totals', () => {
   const fail = (status, message) => { const e = new Error(message); e.status = status; throw e; };
   const real = globalThis.fetch;
   let sent;
-  globalThis.fetch = async (url, init) => { sent = JSON.parse(init.body); if (sent.model === 'bad') return new Response(JSON.stringify({ error: { message: 'model: bad' } }), { status: 404 }); return new Response(JSON.stringify({ content: [{ type: 'tool_use', name: 'decklist', input: {
+  globalThis.fetch = async (url, init) => { sent = JSON.parse(init.body); if (sent.model === 'bad') return new Response(JSON.stringify({ error: { message: 'model: bad' } }), { status: 404 }); if (sent.model === 'textjson') return new Response(JSON.stringify({ content: [{ type: 'text', text: 'Here it is: {"piles":[{"section":"main","titles":["Bayou","Bayou"]}]}' }] }), { status: 200 }); return new Response(JSON.stringify({ content: [{ type: 'tool_use', name: 'decklist', input: {
     deck_name: 'hogaak', format: 'Legacy', piles: [{ section: 'main', titles: ['Bayou', 'Bayou', 'Bayou', ' Bayou '] }, { section: 'main', titles: Array(56).fill('Swamp') }, { section: 'side', titles: ['Thoughtseize', 'Thoughtseize', '', 'Thoughtseize', 'Thoughtseize'] }],
     printed: { main_total: 60, side_total: 15, type_totals: { Lands: 18 } }, unreadable: [] } }] }), { status: 200 }); };
   try {
@@ -651,8 +651,10 @@ t('fireshoes-format screenshot: two columns, sections, header, totals', () => {
     await assert.rejects(readShotWithAI({ ANTHROPIC_API_KEY: 'k' }, { images: ['not base64!'], mediaType: 'image/jpeg' }, fail), /PNG, JPEG or WebP/);
     // Admins see Anthropic's reason for a failure.
     await assert.rejects(readShotWithAI({ ANTHROPIC_API_KEY: 'k', SHOT_MODEL: 'bad' }, { images: ['AAAA'], mediaType: 'image/jpeg', admin: true }, fail), /Anthropic 404: model: bad/);
+    // A plain JSON answer in text works too (some models won't be forced to call the tool).
+    assert.deepEqual((await readShotWithAI({ ANTHROPIC_API_KEY: 'k', SHOT_MODEL: 'textjson' }, { images: ['AAAA'], mediaType: 'image/jpeg' }, fail)).main, [{ qty: 2, name: 'Bayou' }]);
     const r = await readShotWithAI({ ANTHROPIC_API_KEY: 'k' }, { images: ['AAAA'], mediaType: 'image/jpeg' }, fail);
-    assert.equal(sent.model, 'claude-opus-5-5'); assert.equal(sent.tool_choice.name, 'decklist');
+    assert.equal(sent.model, 'claude-opus-5-5'); assert.equal(sent.tool_choice.type, 'auto');
     assert.deepEqual(r.main, [{ qty: 4, name: 'Bayou' }, { qty: 56, name: 'Swamp' }]);
     assert.deepEqual(r.side, [{ qty: 4, name: 'Thoughtseize' }]);
     // A recount carries the mismatches, and zoomed sections go along as extra images.

@@ -204,7 +204,7 @@ export function cardMatcher(db: { cards: { n: string; f?: string[]; k?: string }
   return dbMatcher.m;
 }
 
-export const UNSUPPORTED_SHOT = 'Unsupported screenshot format. the75 reads text decklists: Fireshoes-format posts, MTGO decklist pages, or any screenshot of “4 Card Name” lines. Card-picture layouts (stacks or grids of card images) can’t be read yet; paste the list or use the deck’s link instead.';
+export const UNSUPPORTED_SHOT = 'Unsupported screenshot format. the75 reads text decklists: Fireshoes-format posts, MTGO decklist pages, or any screenshot of “4 Card Name” lines. This one couldn’t be read; paste the list or use the deck’s link instead.';
 
 /** Whether what we read is really a decklist. Card-picture layouts give OCR mana costs and art to chew on,
  *  which turns into a handful of junk "cards"; those get one clear error instead of a broken deck. */

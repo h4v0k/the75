@@ -21,7 +21,7 @@ Read the whole deck as "piles". A pile is one stack or column of cards, or one c
 
 Also report totals printed in the image exactly as shown (a number above each column, "Lands: 18", "60", "Sideboard: 15", or per-type counts like "Land 22 Creature 8"), and the deck name, player, event and format if shown. Never invent cards: if a title can't be read, say so in "unreadable".
 
-Report with the decklist tool.`;
+Answer only by calling the decklist tool once, with the whole deck. Don't answer in text.`;
 
 const TOOL = {
   name: 'decklist',
@@ -99,7 +99,9 @@ export async function readShotWithAI(env, body, fail) {
 
   // The images are spliced into the request as text rather than through JSON.stringify, for the same CPU reason.
   const imageParts = images.map(d => `{"type":"image","source":{"type":"base64","media_type":"${mediaType}","data":"${d}"}}`).join(',');
-  const head = JSON.stringify({ model: env.SHOT_MODEL || MODEL, max_tokens: 6000, tools: [TOOL], tool_choice: { type: 'tool', name: 'decklist' } });
+  // Some models (Opus among them) refuse a forced tool_choice, so the model is asked to use the tool and a
+  // plain JSON answer in text is accepted too (see below).
+  const head = JSON.stringify({ model: env.SHOT_MODEL || MODEL, max_tokens: 8000, tools: [TOOL], tool_choice: { type: 'auto' } });
   const request = `${head.slice(0, -1)},"messages":[{"role":"user","content":[${imageParts},${JSON.stringify(content).slice(1, -1)}]}]}`;
   let res;
   try {
@@ -118,7 +120,13 @@ export async function readShotWithAI(env, body, fail) {
     fail(res.status === 429 || res.status === 529 ? 503 : 502, body?.admin && why ? `${msg} (Anthropic ${res.status}: ${why.slice(0, 200)})` : msg);
   }
   const data = await res.json().catch(() => null);
-  const out = data?.content?.find(c => c.type === 'tool_use' && c.name === 'decklist')?.input;
+  let out = data?.content?.find(c => c.type === 'tool_use' && c.name === 'decklist')?.input;
+  if (!out) {
+    // No tool call: take a JSON object with "piles" from the text, if there is one.
+    const t = (data?.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n');
+    const a = t.indexOf('{'), b = t.lastIndexOf('}');
+    if (a >= 0 && b > a) { try { const j = JSON.parse(t.slice(a, b + 1)); if (Array.isArray(j?.piles)) out = j; } catch { /* not JSON */ } }
+  }
   if (!out) fail(502, 'The card-picture reader didn’t return a decklist.');
   const p = out.printed && typeof out.printed === 'object' ? out.printed : {};
   const types = {};
