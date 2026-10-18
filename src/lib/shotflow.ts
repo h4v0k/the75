@@ -5,7 +5,7 @@
 // 3. If that's unavailable, over the day's limit, or the read doesn't hold up: a labelled deck approximation.
 import * as api from './api';
 import { findCard, type Db } from './data';
-import { readListShot } from './ocr';
+import { freeCanvas, readListShot } from './ocr';
 import { APPROX_LABEL, cardMatcher, parseDeckShot, shotCheck, shotSupported, shotToText, UNSUPPORTED_SHOT } from './deckshot';
 import { approxText, approximate } from './shotlookup';
 import type { Format } from './types';
@@ -19,6 +19,8 @@ export type ShotResult =
 let aiOn: Promise<boolean> | null = null;
 const aiAvailable = () => (aiOn ||= api.importConfig().then(c => !!c.shotAI, () => false));
 
+class BlankImage extends Error { constructor() { super('Your browser couldn’t prepare that image (it came out blank, which phones do when they run low on memory). Reload the page and try again.'); } }
+
 /** The image cut down to the deck (dropping a phone's app bars around it) and sized for the vision model. */
 async function forUpload(file: Blob): Promise<{ image: string; mediaType: string; tiles: string[]; pixels: number }> {
   const bmp = await createImageBitmap(file);
@@ -29,6 +31,10 @@ async function forUpload(file: Blob): Promise<{ image: string; mediaType: string
   const pg = probe.getContext('2d', { willReadFrequently: true })!;
   pg.drawImage(bmp, 0, 0, w, h);
   const d = pg.getImageData(0, 0, w, h).data;
+  freeCanvas(probe);
+  // A browser out of canvas memory hands back an all-black picture; don't send that off to be read.
+  let peak = 0; for (let i = 0; i < d.length; i += 16) peak = Math.max(peak, d[i], d[i + 1], d[i + 2]);
+  if (peak < 12) { bmp.close?.(); throw new BlankImage(); }
   const busy = (x: number, y: number) => { const i = (y * w + x) * 4, mx = Math.max(d[i], d[i + 1], d[i + 2]); return mx > 45; };
   const run = (v: number[], min: number) => {
     let best: [number, number] = [0, v.length - 1], s = -1, e = -1, miss = 0, bestLen = -1;
@@ -51,7 +57,14 @@ async function forUpload(file: Blob): Promise<{ image: string; mediaType: string
     const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * scale)); c.height = Math.max(1, Math.round(sh * scale));
     const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high';
     g.drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    // Same check on what's actually being sent: a tiny copy of it must have some light in it.
+    const t = document.createElement('canvas'); t.width = 24; t.height = 24;
+    const tg = t.getContext('2d', { willReadFrequently: true })!; tg.drawImage(c, 0, 0, 24, 24);
+    const td = tg.getImageData(0, 0, 24, 24).data; freeCanvas(t);
+    let top = 0; for (let i = 0; i < td.length; i += 4) top = Math.max(top, td[i], td[i + 1], td[i + 2]);
     const url = c.toDataURL('image/jpeg', 0.88);
+    freeCanvas(c);
+    if (top < 12) throw new BlankImage();
     return url.slice(url.indexOf(',') + 1);
   };
   const fit = (w: number, h: number) => Math.min(1, Math.sqrt(MP / (w * h)), 1568 / Math.max(w, h));
@@ -154,7 +167,9 @@ export async function readShotDeck(db: Db, file: File, fallbackFormat: Format, s
   if (await aiAvailable()) {
     try {
       status('Reading the card pictures…');
-      const up = await forUpload(file);
+      let up;
+      try { up = await forUpload(file); }
+      catch (e) { if (e instanceof BlankImage) return { kind: 'unsupported', message: e.message }; throw e; }
       // Too few pixels to read title bars: say so now, without spending a read.
       if (up.pixels < 300_000) return { kind: 'unsupported', message: QUALITY_MESSAGE.too_small };
       let r = await api.readShot(up);
