@@ -95,7 +95,7 @@ function ManaReportView({ r, format, opts, setOpts, onCopy, avail }: { r: ManaRe
           <span>lands{r.mdfcs.length ? ` + ${r.mdfcs.reduce((s, m) => s + m.qty, 0)} spell/land card${r.mdfcs.reduce((s, m) => s + m.qty, 0) === 1 ? '' : 's'}` : ''}</span>
         </div>
         <p className="mana-sub">
-          {delta === 0 ? `You have ${r.lands.current}: that's right.` : `You have ${r.lands.current}: ${delta > 0 ? `add ${delta}` : `cut ${-delta}`}.`}
+          {!r.lands.current ? 'No lands in your list yet: here is a mana base to start from.' : delta === 0 ? `You have ${r.lands.current}: that's right.` : `You have ${r.lands.current}: ${delta > 0 ? `add ${delta}` : `cut ${-delta}`}.`}
         </p>
         <p className="muted small">
           {r.lands.basis === 'archetype' && r.archetype
@@ -115,7 +115,7 @@ function ManaReportView({ r, format, opts, setOpts, onCopy, avail }: { r: ManaRe
         <h3>Color sources</h3>
         <div className="mana-table-wrap">
           <table className="mana-table">
-            <thead><tr><th>Target</th><th className="num">Need</th><th className="num">You</th><th className="num">Plan</th></tr></thead>
+            <thead><tr><th>Target</th><th className="num">Need</th>{r.lands.current > 0 && <th className="num">You</th>}<th className="num">Plan</th></tr></thead>
             <tbody>
               {r.requirements.map((q, i) => (
                 <tr key={i}>
@@ -124,7 +124,7 @@ function ManaReportView({ r, format, opts, setOpts, onCopy, avail }: { r: ManaRe
                     <span className="muted small mana-why">for {q.drivenBy}</span>
                   </td>
                   <td className="num"><b>{q.needed}</b></td>
-                  <td className={`num ${q.current >= q.needed - 0.01 ? 'ok-text' : 'bad-text'}`}>{q.current}</td>
+                  {r.lands.current > 0 && <td className={`num ${q.current >= q.needed - 0.01 ? 'ok-text' : 'bad-text'}`}>{q.current}</td>}
                   <td className={`num ${q.recommended >= q.needed - 0.01 ? 'ok-text' : 'bad-text'}`}>{q.recommended}</td>
                 </tr>
               ))}
@@ -132,10 +132,10 @@ function ManaReportView({ r, format, opts, setOpts, onCopy, avail }: { r: ManaRe
           </table>
         </div>
         {r.exceptions.length > 0 && <p className="muted small">One-ofs that would ask for more, not built around: {r.exceptions.join('; ')}.</p>}
-        <p className="muted small">Tapped lands: you {r.tapped.current}, plan {r.tapped.recommended}, comfortable limit about {r.tapped.limit} for this curve.</p>
+        <p className="muted small">Tapped lands: {r.lands.current > 0 ? `you ${r.tapped.current}, ` : ''}plan {r.tapped.recommended}, comfortable limit about {r.tapped.limit} for this curve.</p>
       </section>
 
-      <CastOdds sim={r.sim} />
+      <CastOdds sim={r.sim} hasLands={r.lands.current > 0} />
 
       <section>
         <div className="mana-section-head"><h3>Recommended lands</h3><button className="btn small" onClick={onCopy}><Icon name="copy" />Copy list</button></div>
@@ -145,7 +145,7 @@ function ManaReportView({ r, format, opts, setOpts, onCopy, avail }: { r: ManaRe
               <span className="mana-qty">{p.qty}</span>
               <span className="mana-pick">
                 <b>{p.name}</b>
-                {p.qty !== p.current && <span className={`mana-diff ${p.qty > p.current ? 'add' : 'cut'}`}>{p.current ? `${p.current} → ${p.qty}` : 'new'}</span>}
+                {r.lands.current > 0 && p.qty !== p.current && <span className={`mana-diff ${p.qty > p.current ? 'add' : 'cut'}`}>{p.current ? `${p.current} → ${p.qty}` : 'new'}</span>}
                 <span className="muted small">{p.reason || p.category}</span>
               </span>
             </li>
@@ -187,8 +187,9 @@ const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const ODDS = { budget: 15000, samples: 30000, timeLimitMs: 9000 };
 
 /** Runs the cast-odds questions in a web worker, one at a time, and returns the answers as they come in. */
-function useCastOdds(sim: SimInput) {
-  const jobs = useMemo(() => oddsJobs(sim.spells, sim.creatureMana.length > 0), [sim]);
+function useCastOdds(sim: SimInput, hasLands: boolean) {
+  // No lands in the list: only the recommended base is worth asking about.
+  const jobs = useMemo(() => oddsJobs(sim.spells, sim.creatureMana.length > 0).filter(j => hasLands || j.base === 'plan'), [sim, hasLands]);
   const [state, setState] = useState<{ sim: SimInput; res: Record<string, Odds>; failed: boolean }>({ sim, res: {}, failed: false });
   useEffect(() => {
     setState({ sim, res: {}, failed: false });
@@ -210,9 +211,10 @@ function useCastOdds(sim: SimInput) {
   return { res, failed: state.sim === sim && state.failed, total: jobs.length };
 }
 
-function CastOdds({ sim }: { sim: SimInput }) {
-  const { res, failed, total } = useCastOdds(sim);
-  const [base, setBase] = useState<'cur' | 'plan'>('cur');
+function CastOdds({ sim, hasLands }: { sim: SimInput; hasLands: boolean }) {
+  const { res, failed, total } = useCastOdds(sim, hasLands);
+  const [picked, setBase] = useState<'cur' | 'plan'>('cur');
+  const base = hasLands ? picked : 'plan';
   if (!sim.spells.length) return null;
   const dorks = sim.creatureMana.length > 0;
   const get = (s: SimInput['spells'][number], t: number, onDraw: boolean, cr: boolean) => res[`${base}|${queryKey(s.X, t, onDraw, cr)}`];
@@ -227,12 +229,12 @@ function CastOdds({ sim }: { sim: SimInput }) {
     <section>
       <h3>Cast on curve</h3>
       <p className="muted small">How often you can cast each card on its turn, counting every game: real fetches (what's left to find, thinning, Fabled Passage), lands that enter tapped, Dryad Arbor's summoning sickness{dorks ? `, and your mana creatures (${sim.creatureMana.join(', ')}); the smaller number is the same game if they all die` : ''}. The best sequencing is found by search. Green meets Frank Karsten's bar, adjusted to count the games where you miss land drops too.</p>
-      <div className="mana-opts">
+      {hasLands && <div className="mana-opts">
         <div className="segmented" role="group" aria-label="Mana base">
           <button className={base === 'cur' ? 'on' : ''} onClick={() => setBase('cur')}>Your lands</button>
           <button className={base === 'plan' ? 'on' : ''} onClick={() => setBase('plan')}>Recommended</button>
         </div>
-      </div>
+      </div>}
       {failed && <p className="form-error small">Couldn't run the calculation in this browser.</p>}
       <div className="mana-table-wrap">
         <table className="mana-table mana-odds">

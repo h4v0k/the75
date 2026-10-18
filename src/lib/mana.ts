@@ -296,7 +296,9 @@ function tapWeight(l: LandInfo, deckTypes: Set<string>, basics: number): number 
 export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], opts: Options, arch?: ArchRef): ManaReport {
   const notes: string[] = [];
   const main = deck.filter(d => d.qty > 0);
-  const N = main.reduce((s, d) => s + d.qty, 0);
+  // Every supported format is 60-card constructed: a short list (spells only, or still being built) is planned as the
+  // 60-card deck it will become, with the missing cards as lands to add.
+  const N = Math.max(60, main.reduce((s, d) => s + d.qty, 0));
   const lands = main.filter(d => isLandCard(d.card));
   const mdfcs = main.filter(d => isMdfcLand(d.card));
   const spells = main.filter(d => !isLandCard(d.card));

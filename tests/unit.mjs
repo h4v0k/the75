@@ -366,6 +366,15 @@ t('mana: the plan keeps basics (Path, Field of Ruin, Blood Moon) even when duals
     assert.ok(r.notes.some(n => /Keeps at least 4 basics, including one of each color/.test(n)), r.notes.join(' | '));
   }
 });
+t('mana: a list with no lands is planned as a 60-card deck', () => {
+  const spellsOnly = izzet.filter(x => !/\bLand\b/.test(x.card.t));
+  const r = analyzeMana(spellsOnly, 'modern', MODERN, { fetches: true, shocks: true });
+  const full = analyzeMana(izzet, 'modern', MODERN, { fetches: true, shocks: true });
+  assert.equal(r.deckSize, 60); assert.equal(r.lands.current, 0);
+  assert.equal(r.lands.recommended, full.lands.recommended);
+  assert.deepEqual(r.requirements.map(q => q.needed), full.requirements.map(q => q.needed));
+  assert.equal(r.picks.reduce((s, p) => s + p.qty, 0), r.lands.recommended);
+});
 t('mana: fetches are capped by what they can find', () => {
   const r = analyzeMana([...izzet.filter(x => !/\bLand\b/.test(x.card.t)), land('Scalding Tarn', 4), land('Bloodstained Mire', 4), land('Wooded Foothills', 4), land('Steam Vents', 1), land('Island', 5), land('Mountain', 4)], 'modern', MODERN, { fetches: true, shocks: true });
   const u = r.requirements.find(q => q.kind === 'color' && q.colors[0] === 'U');
