@@ -551,6 +551,13 @@ t('spicy picks only for close archetype matches, never basics', () => {
   assert.equal(mod.spicyCards({ ...arch, similarity: 0.4 }, lines).size, 0); // a brew
   assert.equal(mod.spicyCards(null, lines).size, 0);
 });
+t('phone screenshot of a fireshoes post (X dark mode, read after cropping to the panel)', () => {
+  const names = readFileSync('tests/fixtures/fireshoes-ocr.txt', 'utf8').split('\n').map(l => l.match(/^\d+ (.+?)(?: \d+ (.+))?$/)).filter(Boolean).flatMap(m => [m[1], m[2]]).filter(Boolean);
+  const d = mod.parseDeckShot(readFileSync('tests/fixtures/fireshoes-phone-ocr.txt', 'utf8'), mod.nameMatcher([...names, 'Ephemerate', 'Mountain', 'Plains']));
+  assert.equal(d.main.reduce((n, e) => n + e.qty, 0), 60);
+  assert.equal(d.side.reduce((n, e) => n + e.qty, 0), 15);
+  assert.equal(mod.shotSupported(d), true);
+});
 t('card-picture layouts are rejected as unsupported, text lists are not', () => {
   // Worst case: every card in the picture is in the matcher, so only the layout can give it away.
   const names = ['Fable of the Mirror-Breaker', 'Bloodtithe Harvester', 'Deadly Dispute', 'Fatal Push', "Witch's Oven", 'Mayhem Devil', 'Eyetwitch', 'Cauldron Familiar', 'The Sackville-Bagginses', 'Claim the Firstborn', "Scavenger's Talent", 'Blazemire Verge', 'Blightstep Pathway', 'Blackcleave Cliffs', 'Blood Crypt', 'Takenuma, Abandoned Mire', 'Sulfurous Springs', 'Sokenzan, Crucible of Defiance', 'Den of the Bugbear', 'Swamp', 'Thoughtseize', 'Ghost Vacuum', 'Go Blank', 'The Legend of Roku', 'Ruinous Waterbending', "Ozai's Cruelty", 'Firebending Lesson', 'Abandon Attachments', 'Decorum Dissertation'];

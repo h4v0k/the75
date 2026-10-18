@@ -214,7 +214,7 @@ export function shotSupported(d: DeckShot): boolean {
   const matched = all.filter(e => e.matched);
   const share = matched.length / all.length;
   const qty = matched.reduce((n, e) => n + e.qty, 0);
-  if (d.fireshoes) return share >= 0.6;
+  if (d.fireshoes) return share >= 0.6 && qty >= 20;
   return share >= 0.7 && qty >= 30 && matched.length >= 8;
 }
 
@@ -298,6 +298,7 @@ export async function approximateShot(text: string, deps: ApproxDeps, fallbackFo
     const names = new Set([...Object.keys(d.main), ...Object.keys(d.side)].map(squash));
     return seen.filter(n => names.has(squash(n))).length / seen.length;
   };
+  const full60 = (d: { main: Record<string, number> } | null | undefined) => !!d && Object.values(d.main || {}).reduce((n, q) => n + q, 0) >= 40;
   // 1. The player's own list from that event.
   if (h.eventNo) {
     const ev = await deps.eventByNumber(h.eventNo).catch(() => null);
@@ -313,7 +314,7 @@ export async function approximateShot(text: string, deps: ApproxDeps, fallbackFo
         if (!best || score > best.score) best = { d: full, score, ov, ps: h.player ? nameSim(h.player, full.player) : 0 };
       }
       // Trust it when the cards agree, or the player name reads clearly and the record matches.
-      if (best && (best.ov >= 0.5 || (best.ps >= 0.8 && (!h.record || best.d.record === h.record)))) {
+      if (best && full60(best.d) && (best.ov >= 0.5 || (best.ps >= 0.8 && (!h.record || best.d.record === h.record)))) {
         return {
           kind: 'player', main: best.d.main, side: best.d.side, format: ev.format,
           name: [h.deckName, best.d.player].filter(Boolean).join(' · ').slice(0, 80) || `${best.d.player} · ${ev.name}`,
@@ -328,7 +329,7 @@ export async function approximateShot(text: string, deps: ApproxDeps, fallbackFo
   if (format && seen.length >= 6) {
     const a = await deps.archetypeList(format, seen).catch(() => null);
     const full = a && await deps.deck(a.deckId).catch(() => null);
-    if (a && full) {
+    if (a && full && full60(full)) {
       return {
         kind: 'archetype', main: full.main, side: full.side, format,
         name: (h.deckName || a.archName).slice(0, 80),
