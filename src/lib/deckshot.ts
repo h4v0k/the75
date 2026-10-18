@@ -217,3 +217,125 @@ export function shotSupported(d: DeckShot): boolean {
   if (d.fireshoes) return share >= 0.6;
   return share >= 0.7 && qty >= 30 && matched.length >= 8;
 }
+
+/* ---------------- card-picture layouts: deck approximation ---------------- */
+// Stacks and grids of card pictures carry no counts, so they can't be read as a list. Their header usually
+// still says who played it and where ("JUND SACRIFICE by Pafru / 1st at MTGO Pioneer Challenge 32 #12854489
+// — 7-2"), and OCR can pick out some names from the cards' title bars. With those we find the actual list
+// in MetaScout's tournament results, or failing that the closest archetype's winningest list. Either way
+// it's an approximation of the picture, and it's labelled as one.
+
+/** Card names that show up somewhere in the OCR text (title bars of card pictures). */
+export function seenCards(text: string, match: NameMatcher): string[] {
+  const seen = new Set<string>();
+  for (const line of text.split(/\r?\n/)) {
+    const words = line.split(/[^A-Za-z',\-]+/).filter(Boolean);
+    for (let i = 0; i < words.length; i++) {
+      for (let k = Math.min(6, words.length - i); k >= 1; k--) {
+        const cand = words.slice(i, i + k).join(' ');
+        if (squash(cand).length < 5) continue;
+        const m = match(cand);
+        if (m && m.score >= 0.8) { seen.add(m.name); i += k - 1; break; }
+      }
+    }
+  }
+  return [...seen];
+}
+
+export type ShotHeader = { eventNo?: string; record?: string; finish?: number; player?: string; deckName?: string; format?: string };
+/** What a picture layout's header says: MTGO event number, record, finish, player and deck name. */
+export function shotHeader(text: string): ShotHeader {
+  const top = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 6).join('\n');
+  const h: ShotHeader = {};
+  h.eventNo = top.match(/#\s?(\d{6,10})\b/)?.[1];
+  h.record = top.match(/(?:^|[\s—–-])(\d{1,2})\s?-\s?(\d{1,2})(?:\s?-\s?(\d))?\s*$/m)?.slice(1).filter(Boolean).join('-');
+  const fin = top.match(/\b(\d{1,3})(?:st|nd|rd|th)\b/i)?.[1];
+  if (fin) h.finish = +fin;
+  const by = top.match(/^(.{3,40}?)\s+(?:by|ty|bv|hy|8y)\s+([A-Za-z0-9_.\-]{2,24})/im);
+  if (by) { h.deckName = title(by[1].replace(/[^A-Za-z0-9 '\-]/g, '').trim()); h.player = by[2]; }
+  h.format = FORMATS.find(f => new RegExp(`\\b${f}\\b`, 'i').test(top));
+  return h;
+}
+
+export type ApproxDeps = {
+  match: NameMatcher;
+  eventByNumber: (num: string) => Promise<{ id: string; name: string; format: string } | null>;
+  eventDecks: (eventId: string) => Promise<{ id: string; player: string; finish: number | null; record: string }[]>;
+  deck: (id: string) => Promise<{ id: string; player: string; record: string; main: Record<string, number>; side: Record<string, number> } | null>;
+  /** The closest archetype's winningest list for these cards, if there is a close one. */
+  archetypeList: (format: string, cards: string[]) => Promise<{ archId: number; archName: string; deckId: string; event: string; finish: string } | null>;
+};
+export type Approx = {
+  kind: 'player' | 'archetype';
+  main: Record<string, number>; side: Record<string, number>;
+  name: string; format?: string; source: string;
+  note: string;   // the label and the detail, for the import list
+  detail: string; // what we matched and how, kept as the deck's description
+  seen: number;  // card names read from the picture
+};
+export const APPROX_LABEL = 'Unsupported screenshot format · deck approximation';
+const withLabel = (detail: string) => ({ detail, note: `${APPROX_LABEL}. ${detail}` });
+/** The tournament list an approximated deck was built from, from its stored source. */
+export function approxSource(source: string | undefined): { kind: 'player' | 'archetype'; listId: string } | null {
+  const m = (source || '').match(/^approx:(metascout|arch:\d+):(.+)$/);
+  return m ? { kind: m[1] === 'metascout' ? 'player' : 'archetype', listId: m[2] } : null;
+}
+
+const nameSim = (a: string, b: string) => {
+  const x = squash(a), y = squash(b);
+  if (!x || !y) return 0;
+  if (x === y) return 1;
+  const m = Math.max(x.length, y.length);
+  return 1 - lev(x, y, m) / m;
+};
+
+/** A deck approximation for a card-picture screenshot, or null when there's nothing to go on. */
+export async function approximateShot(text: string, deps: ApproxDeps, fallbackFormat?: string): Promise<Approx | null> {
+  const h = shotHeader(text);
+  const seen = seenCards(text, deps.match);
+  const overlap = (d: { main: Record<string, number>; side: Record<string, number> }) => {
+    if (!seen.length) return 0;
+    const names = new Set([...Object.keys(d.main), ...Object.keys(d.side)].map(squash));
+    return seen.filter(n => names.has(squash(n))).length / seen.length;
+  };
+  // 1. The player's own list from that event.
+  if (h.eventNo) {
+    const ev = await deps.eventByNumber(h.eventNo).catch(() => null);
+    if (ev) {
+      const field = await deps.eventDecks(ev.id).catch(() => []);
+      const ranked = field.map(d => ({ d, s: (h.player ? 3 * nameSim(h.player, d.player) : 0) + (h.record && d.record === h.record ? 2 : 0) + (h.finish && d.finish === h.finish ? 0.5 : 0) }))
+        .sort((a, b) => b.s - a.s).slice(0, 4);
+      let best: { d: NonNullable<Awaited<ReturnType<ApproxDeps['deck']>>>; score: number; ov: number; ps: number } | null = null;
+      for (const { d, s } of ranked) {
+        const full = await deps.deck(d.id).catch(() => null);
+        if (!full) continue;
+        const ov = overlap(full), score = s + 4 * ov;
+        if (!best || score > best.score) best = { d: full, score, ov, ps: h.player ? nameSim(h.player, full.player) : 0 };
+      }
+      // Trust it when the cards agree, or the player name reads clearly and the record matches.
+      if (best && (best.ov >= 0.5 || (best.ps >= 0.8 && (!h.record || best.d.record === h.record)))) {
+        return {
+          kind: 'player', main: best.d.main, side: best.d.side, format: ev.format,
+          name: [h.deckName, best.d.player].filter(Boolean).join(' · ').slice(0, 80) || `${best.d.player} · ${ev.name}`,
+          source: `approx:metascout:${best.d.id}`, seen: seen.length,
+          ...withLabel(`Matched to ${best.d.player}’s ${best.d.record} list from ${ev.name} in MTGO’s results, using the event number${seen.length ? ` and ${seen.length} card names read from the picture` : ''}. Check it against your screenshot.`),
+        };
+      }
+    }
+  }
+  // 2. The closest archetype's winningest list.
+  const format = h.format || fallbackFormat;
+  if (format && seen.length >= 6) {
+    const a = await deps.archetypeList(format, seen).catch(() => null);
+    const full = a && await deps.deck(a.deckId).catch(() => null);
+    if (a && full) {
+      return {
+        kind: 'archetype', main: full.main, side: full.side, format,
+        name: (h.deckName || a.archName).slice(0, 80),
+        source: `approx:arch:${a.archId}:${full.id}`, seen: seen.length,
+        ...withLabel(`We couldn’t find this exact list, so this is the winningest ${a.archName} list (${a.finish} at ${a.event}), picked because ${seen.length} card names read from the picture match that archetype. Counts and flex slots will differ from your screenshot.`),
+      };
+    }
+  }
+  return null;
+}

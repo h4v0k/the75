@@ -123,6 +123,7 @@ export type ImportItem = {
   selected: boolean;
   existing?: string;      // id of the deck already imported from the same place
   deckId?: string;        // id after saving
+  approx?: boolean;       // a deck approximation of an unreadable screenshot
 };
 
 /** Short, stable hash of a list so the same exported file isn't imported twice. */

@@ -25,6 +25,7 @@ import { cardProblem, isLegal } from '../lib/legality';
 import { massEntry } from '../lib/tcgplayer';
 import { BOARD_LABEL, FORMAT_LABEL, type Board, type Card, type DeckEntry, type DeckRow, type Line } from '../lib/types';
 import { sourceLink } from '../lib/importers';
+import { APPROX_LABEL, approxSource } from '../lib/deckshot';
 
 const slim = (e: DeckEntry): DeckEntry => ({ o: e.o, p: e.p, q: e.q, b: e.b, n: e.n, ...(e.f ? { f: e.f } : {}) });
 const sameLine = (a: DeckEntry, b: DeckEntry) => a.o === b.o && a.p === b.p && a.b === b.b && (a.f || '') === (b.f || '');
@@ -324,9 +325,14 @@ export function DeckPage({ id }: { id: string }) {
               <span title={fmtDate(row.updated_at)}>Updated {ago(row.updated_at)}</span>
               <span className="stat"><Icon name="heart" size={13} />{row.like_count}</span>
               <span className="stat"><Icon name="eye" size={13} />{row.view_count}</span>
+              {(() => { const a = approxSource(row.source); return a && <Link to={`/lists/${encodeURIComponent(a.listId)}`} className="stat"><Icon name="link" size={13} />Source list</Link>; })()}
               {row.source?.startsWith('metascout:') && <Link to={`/lists/${encodeURIComponent(row.source.slice(10))}`} className="stat"><Icon name="link" size={13} />Tournament list</Link>}
               {(() => { const src = sourceLink(row.source); return src && <a href={src.url} target="_blank" rel="noopener noreferrer" className="stat"><Icon name="external" size={13} />From {src.site}</a>; })()}
             </div>
+            {(() => {
+              const a = approxSource(row.source);
+              return a && <p className="approx-note" role="note"><Icon name="info" size={14} /> <span><strong>{APPROX_LABEL}.</strong> {a.kind === 'player' ? 'Imported from a card-picture screenshot the75 can’t read, so this list was matched from MTGO’s tournament results instead.' : 'Imported from a card-picture screenshot the75 can’t read, so this is the closest archetype’s winningest list, not the list in the picture.'}</span></p>;
+            })()}
             {row.description && <p className="deck-desc">{row.description}</p>}
           </div>
           <div className="deck-actions">

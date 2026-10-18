@@ -63,6 +63,8 @@ export type TDeck = {
 };
 export type TEvent = { id: string; source: Source; format: Format; name: string; kind: string; date: string; players: number; url: string };
 const enc = (s: string) => encodeURIComponent(s);
+/** An MTGO event by the number MTGO gives it (the "#12854489" in a decklist image's header). */
+export const eventByNumber = async (num: string) => /^\d{6,10}$/.test(num) ? (await rest<TEvent[]>(`events?source=eq.mtgo&id=like.*${num}&select=id,source,format,name,kind,date,players,url&limit=2`))[0] || null : null;
 export const deck = async (id: string) => (await rest<TDeck[]>(`decks?id=eq.${enc(id)}&select=*`))[0] || null;
 export const event = async (id: string) => (await rest<TEvent[]>(`events?id=eq.${enc(id)}&select=*`))[0] || null;
 /** Standings for one event (no card lists, so big events stay light). Pages past PostgREST's 1000-row cap. */

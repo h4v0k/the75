@@ -90,7 +90,7 @@ export async function readScreenshot(file: Blob, onProgress?: (p: number) => voi
 /** Decklist screenshots (see deckshot.ts): dark text on white, two columns, often a card picture on the side.
  *  Small images are enlarged (OCR misreads small text badly), each pixel becomes its darkest channel so
  *  coloured text stays dark, and pictures are blanked out so their rules text isn't read as cards. */
-async function prepareList(file: Blob): Promise<HTMLCanvasElement> {
+async function prepareList(file: Blob, blank = true): Promise<HTMLCanvasElement> {
   const bmp = await createImageBitmap(file);
   const scale = bmp.width < 1800 ? 1800 / bmp.width : bmp.width > 2600 ? 2600 / bmp.width : 1;
   const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
@@ -104,7 +104,7 @@ async function prepareList(file: Blob): Promise<HTMLCanvasElement> {
   for (let i = 0; i < d.length; i += 4) { const v = Math.min(d[i], d[i + 1], d[i + 2]); d[i] = d[i + 1] = d[i + 2] = v; if (v < 110) dark++; }
   // Dark-mode screenshots: flip to dark text on light.
   if (dark > (w * h) / 2) for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 255 - d[i];
-  blankPictures(d, w, h);
+  if (blank) blankPictures(d, w, h);
   g.putImageData(img, 0, 0);
   return c;
 }
@@ -138,8 +138,9 @@ function blankPictures(d: Uint8ClampedArray, w: number, h: number) {
 }
 
 /** OCR a decklist screenshot: the raw text, for parseDeckShot. */
-export async function readListShot(file: Blob, onProgress?: (p: number) => void): Promise<string> {
-  const [canvas, worker] = await Promise.all([prepareList(file), getWorker(onProgress)]);
+export async function readListShot(file: Blob, onProgress?: (p: number) => void, opts: { keepPictures?: boolean } = {}): Promise<string> {
+  // keepPictures: for card-picture layouts, where the names are printed on the pictures themselves.
+  const [canvas, worker] = await Promise.all([prepareList(file, !opts.keepPictures), getWorker(onProgress)]);
   progressCb = onProgress;
   // Column-aware reading; a single block would run the card picture's text into the list.
   await worker.setParameters({ tessedit_pageseg_mode: '4' });
