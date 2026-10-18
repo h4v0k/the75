@@ -10,7 +10,7 @@ import { bookmarklet, readGoldfishMessage, MSG_READY } from '../lib/goldfish';
 import { SITE_LABEL, buildItem, deckSummary, fileToText, mapFormat, type ImportItem } from '../lib/importers';
 import { FORMATS, FORMAT_LABEL, type Format } from '../lib/types';
 import { readListShot } from '../lib/ocr';
-import { cardMatcher, parseDeckShot, shotCheck, shotToText } from '../lib/deckshot';
+import { UNSUPPORTED_SHOT, cardMatcher, parseDeckShot, shotCheck, shotSupported, shotToText } from '../lib/deckshot';
 
 type Tab = 'profile' | 'links' | 'files';
 const TABS: { value: Tab; label: string }[] = [{ value: 'profile', label: 'A profile' }, { value: 'links', label: 'Deck links' }, { value: 'files', label: 'Files' }];
@@ -111,7 +111,7 @@ export function ImportPage() {
         try {
           const text = await readListShot(f, p => status?.(`Reading screenshot${shots > 1 ? ` ${shotNo} of ${shots}` : ''}… ${Math.round(p * 100)}%`));
           const shot = parseDeckShot(text, cardMatcher(d));
-          if (!shot.main.length && !shot.side.length) { built.push(stub({ key, origin: 'file', site: 'screenshot', label: f.name, status: 'error', message: 'Couldn’t find a decklist in that image.' })); continue; }
+          if (!shotSupported(shot)) { built.push(stub({ key, origin: 'file', site: 'screenshot', label: f.name, status: 'error', message: UNSUPPORTED_SHOT })); continue; }
           const description = [shot.player && `${shot.player}${shot.finish ? `, ${shot.finish} place` : ''}`, shot.event, shot.date].filter(Boolean).join(' · ');
           const it = await buildItem(d, { key, origin: 'file', site: 'screenshot', label: f.name, name: shot.name || f.name.replace(/\.[a-z]+$/i, ''), format: shot.format, description, text: shotToText(shot) }, fallbackFormat());
           const warn = [shotCheck(shot), shot.unread.length ? `Couldn’t read the count for ${shot.unread.slice(0, 3).join(', ')}` : ''].filter(Boolean).join('. ');
@@ -390,7 +390,7 @@ function FilesForm({ onFiles, onPaste }: { onFiles: (f: File[], status?: (s: str
           <li><strong>MTGGoldfish:</strong> on each deck, use Download and pick the MTGO or Arena file.</li>
           <li><strong>MTGO:</strong> drop the .dek files saved from your deck folder.</li>
           <li><strong>Arena:</strong> Export copies a deck to your clipboard; paste it below.</li>
-          <li><strong>Screenshots:</strong> Fireshoes-format top 8 images from X (MTGO decklist pages) read best, with the player, event and format filled in. Any clear, uncropped screenshot of a list works too. Images are read on your device and never uploaded.</li>
+          <li><strong>Screenshots:</strong> Fireshoes-format top 8 images from X (MTGO decklist pages) read best, with the player, event and format filled in. Any clear, uncropped screenshot of a text list works too. Card-picture layouts (stacks or grids of card images) aren’t supported yet. Images are read on your device and never uploaded.</li>
           <li><strong>Archidekt, Deckstats, Scryfall:</strong> text and CSV exports both work. Archidekt profiles can also be imported in one go from <em>A profile</em>.</li>
         </ul>
         <p className="muted small">Each file becomes one deck named after the file. Text lists with set codes, like “4 Lightning Bolt (2X2) 117”, keep those exact printings.</p>

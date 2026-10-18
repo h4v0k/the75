@@ -8,7 +8,7 @@ import { loadDb } from '../lib/data';
 import { fromText } from '../lib/convert';
 import { FORMATS, FORMAT_LABEL, type Format } from '../lib/types';
 import { readListShot } from '../lib/ocr';
-import { cardMatcher, parseDeckShot, shotCheck, shotToText } from '../lib/deckshot';
+import { UNSUPPORTED_SHOT, cardMatcher, parseDeckShot, shotCheck, shotSupported, shotToText } from '../lib/deckshot';
 
 export function NewDeckButton() {
   const { user } = useAuth();
@@ -36,7 +36,7 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
     try {
       const [db, raw] = await Promise.all([loadDb(), readListShot(file, p => setReading(`Reading screenshot… ${Math.round(p * 100)}%`))]);
       const shot = parseDeckShot(raw, cardMatcher(db));
-      if (!shot.main.length && !shot.side.length) { setErr('Couldn’t find a decklist in that image.'); return; }
+      if (!shotSupported(shot)) { setErr(UNSUPPORTED_SHOT); return; }
       setText(shotToText(shot));
       if (shot.name && !name.trim()) setName(shot.name);
       if (shot.format && (FORMATS as readonly string[]).includes(shot.format)) setFormat(shot.format as Format);

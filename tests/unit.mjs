@@ -551,6 +551,15 @@ t('spicy picks only for close archetype matches, never basics', () => {
   assert.equal(mod.spicyCards({ ...arch, similarity: 0.4 }, lines).size, 0); // a brew
   assert.equal(mod.spicyCards(null, lines).size, 0);
 });
+t('card-picture layouts are rejected as unsupported, text lists are not', () => {
+  // Worst case: every card in the picture is in the matcher, so only the layout can give it away.
+  const names = ['Fable of the Mirror-Breaker', 'Bloodtithe Harvester', 'Deadly Dispute', 'Fatal Push', "Witch's Oven", 'Mayhem Devil', 'Eyetwitch', 'Cauldron Familiar', 'The Sackville-Bagginses', 'Claim the Firstborn', "Scavenger's Talent", 'Blazemire Verge', 'Blightstep Pathway', 'Blackcleave Cliffs', 'Blood Crypt', 'Takenuma, Abandoned Mire', 'Sulfurous Springs', 'Sokenzan, Crucible of Defiance', 'Den of the Bugbear', 'Swamp', 'Thoughtseize', 'Ghost Vacuum', 'Go Blank', 'The Legend of Roku', 'Ruinous Waterbending', "Ozai's Cruelty", 'Firebending Lesson', 'Abandon Attachments', 'Decorum Dissertation'];
+  const stack = mod.parseDeckShot(readFileSync('tests/fixtures/card-stack-ocr.txt', 'utf8'), mod.nameMatcher(names));
+  assert.equal(mod.shotSupported(stack), false);
+  assert.equal(mod.shotSupported(mod.parseDeckShot('', mod.nameMatcher(names))), false);
+  const list = Array.from({ length: 10 }, (_, i) => `4 ${names[i]}`).join('\n');
+  assert.equal(mod.shotSupported(mod.parseDeckShot(list, mod.nameMatcher(names))), true);
+});
 t('fireshoes-format screenshot: two columns, sections, header, totals', () => {
   const names = ['Ajani, Nacatl Pariah', 'Guide of Souls', 'Ocelot Pride', 'Quantum Riddler', 'Ragavan, Nimble Pilferer', 'Solitude', 'Starfield Shepherd', 'Voice of Victory', 'Goblin Bombardment', 'Consign to Memory', 'Ephemerate', 'Galvanic Discharge', 'Thraben Charm', 'Arena of Glory', 'Arid Mesa', 'Dalkovan Encampment', 'Elegant Parlor', 'Flooded Strand', 'Hallowed Fountain', 'Marsh Flats', 'Meticulous Archive', 'Mountain', 'Plains', 'Sacred Foundry', 'Scalding Tarn', 'Steam Vents', 'Teferi, Time Raveler', "Grafdigger's Cage", 'High Noon', 'March of Otherworldly Light', 'Obsidian Charmaw', 'Prismatic Ending', 'Spell Snare', 'Surgical Extraction', 'Wrath of the Skies', 'Galvanic Blast', 'Solidarity', 'Spell Pierce', 'Wrath of God', 'Ajani Goldmane'];
   const m = mod.nameMatcher(names);
@@ -562,6 +571,7 @@ t('fireshoes-format screenshot: two columns, sections, header, totals', () => {
   assert.ok(d.main.every(e => e.matched) && d.side.every(e => e.matched));
   assert.ok(d.main.some(e => e.name === 'Ephemerate' && e.qty === 3)); // "3 Ephemerate Planeswalker (1)" on one line
   assert.equal(mod.shotCheck(d), undefined);
+  assert.equal(mod.shotSupported(d), true);
   // OCR slips: a stray mark before a count, a missing space, one wrong letter, junk glued on after a name.
   assert.deepEqual(mod.splitEntries('‘4 Ocelot Pride 2Plains'), [{ qty: 4, text: 'Ocelot Pride' }, { qty: 2, text: 'Plains' }]);
   const slip = mod.parseDeckShot('Creature (8)\n4 Oce1ot Pride 4 Solitude Wen Asn Nawal\n\nSideboard (2)\n2 Spell Snere', m);

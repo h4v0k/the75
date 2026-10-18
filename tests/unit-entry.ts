@@ -14,4 +14,4 @@ export { sbGuidePdf } from '../src/lib/sbpdf';
 export { proxyPdf, jpegSize } from '../src/lib/proxypdf';
 export { spicyCards } from '../src/lib/archmatch';
 export { textProxyPdf, proxyFaces } from '../src/lib/textproxy';
-export { nameMatcher, parseDeckShot, shotToText, shotCheck, splitEntries } from '../src/lib/deckshot';
+export { nameMatcher, parseDeckShot, shotToText, shotCheck, splitEntries, shotSupported } from '../src/lib/deckshot';
