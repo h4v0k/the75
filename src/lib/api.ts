@@ -103,6 +103,7 @@ export type ShotRead = {
   printed: { main_total?: number; side_total?: number; column_totals: number[]; type_totals: Record<string, number> };
   unreadable: string[];
   image_problem?: '' | 'too_small' | 'blurry' | 'cut_off' | 'not_a_decklist';
+  image_problem_detail?: string;
   columns?: number[];
 };
 /** A card-picture screenshot read by the vision model (signed in, 20 a day). */

@@ -159,6 +159,8 @@ export async function readShotDeck(db: Db, file: File, fallbackFormat: Format, s
       if (up.pixels < 300_000) return { kind: 'unsupported', message: QUALITY_MESSAGE.too_small };
       let r = await api.readShot(up);
       let { main, side, problems } = checkAiRead(db, r);
+      // The reader waved the image off ("not a decklist", "too small"): the recount hears that it may be wrong.
+      if (r.image_problem) problems = [...problems, `the first read said the image was ${r.image_problem.replace(/_/g, ' ')}${r.image_problem_detail ? ` (“${r.image_problem_detail}”)` : ''}. It is a screenshot of a Magic decklist; read every card you can see`];
       // Doesn't add up: one recount, told exactly what's off. Keep whichever read fits the image better.
       if (problems.length) {
         status('Recounting the cards…');
@@ -168,9 +170,13 @@ export async function readShotDeck(db: Db, file: File, fallbackFormat: Format, s
           if (c2.main.length && c2.problems.length < problems.length) { r = r2; ({ main, side, problems } = c2); }
         } catch { /* keep the first read */ }
       }
-      // The reader says the picture is the problem and the read is thin or doesn't add up: explain that, plainly.
+      // The picture is the problem only if the reader says so and could barely read anything; otherwise the read
+      // comes in (unticked, with its problems listed) so a slip in the reader's judgement doesn't lose a good read.
       const cards = main.reduce((n, e) => n + e.qty, 0);
-      if (r.image_problem && (cards < 40 || problems.length)) return { kind: 'unsupported', message: QUALITY_MESSAGE[r.image_problem] };
+      if (r.image_problem && cards < (r.image_problem === 'not_a_decklist' ? 20 : 40)) {
+        return { kind: 'unsupported', message: `${QUALITY_MESSAGE[r.image_problem]}${r.image_problem_detail ? ` (The reader said: “${r.image_problem_detail}”)` : ''}` };
+      }
+      problems = problems.filter(p => !p.startsWith('the first read said the image was'));
       if (main.length && (!problems.length || listWarn === 'unsupported')) {
         const row = (e: { qty: number; name: string }) => `${e.qty} ${e.name}`;
         return {
