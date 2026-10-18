@@ -242,6 +242,23 @@ export function seenCards(text: string, match: NameMatcher): string[] {
   return [...seen];
 }
 
+/** How many times each card name shows up: in a card-picture stack, each copy shows its own title bar. */
+export function seenCounts(text: string, match: NameMatcher): Map<string, number> {
+  const n = new Map<string, number>();
+  for (const line of text.split(/\r?\n/)) for (const name of seenCards(line, match)) n.set(name, (n.get(name) || 0) + 1);
+  return n;
+}
+
+/** Card-type totals some deck images print (MTGGoldfish: "Land 22  Creature 8  Sorcery 11 …"). */
+export function shotTypeTotals(text: string): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const m of text.matchAll(/\b(lands?|creatures?|sorcer(?:y|ies)|instants?|planeswalkers?|artifacts?|enchantments?|battles?)\s+(\d{1,2})\b/gi)) {
+    const k = m[1].toLowerCase().replace(/ies$/, 'y').replace(/s$/, '');
+    if (!(k in out)) out[k] = +m[2];
+  }
+  return Object.keys(out).length >= 3 ? out : {};
+}
+
 export type ShotHeader = { eventNo?: string; record?: string; finish?: number; player?: string; deckName?: string; format?: string };
 /** What a picture layout's header says: MTGO event number, record, finish, player and deck name. */
 export function shotHeader(text: string): ShotHeader {
@@ -253,6 +270,12 @@ export function shotHeader(text: string): ShotHeader {
   if (fin) h.finish = +fin;
   const by = top.match(/^(.{3,40}?)\s+(?:by|ty|bv|hy|8y)\s+([A-Za-z0-9_.\-]{2,24})/im);
   if (by) { h.deckName = title(by[1].replace(/[^A-Za-z0-9 '\-]/g, '').trim()); h.player = by[2]; }
+  else {
+    // MTGGoldfish images: the deck name alone on the first line ("Azorius Chant"), format and price under it.
+    // Art behind the title can add junk in front, so take the Title Case words that end the line above the format.
+    const t = top.match(/((?:[A-Z][a-z'’]+|[0-9]c)(?: (?:[A-Z][a-z'’]+|of|the)){0,4})[^\S\n]*\n(?:[^\n]{0,15}\n){0,2}[^\n]*\b(?:[Ss]tandard|[Pp]ioneer|[Mm]odern|[Ll]egacy|[Vv]intage|[Pp]auper|[Pp]remodern)\b/);
+    if (t) h.deckName = t[1];
+  }
   h.format = FORMATS.find(f => new RegExp(`\\b${f}\\b`, 'i').test(top));
   return h;
 }
@@ -262,6 +285,11 @@ export type ApproxDeps = {
   eventByNumber: (num: string) => Promise<{ id: string; name: string; format: string } | null>;
   eventDecks: (eventId: string) => Promise<{ id: string; player: string; finish: number | null; record: string }[]>;
   deck: (id: string) => Promise<{ id: string; player: string; record: string; main: Record<string, number>; side: Record<string, number> } | null>;
+  /** Recent lists in a format holding the most of these cards (MetaScout's shot_candidates). */
+  searchLists?: (format: string, cards: string[]) => Promise<{ id: string; event_id: string; player: string; finish: number | null; record: string; main: Record<string, number>; side: Record<string, number>; hits: number }[]>;
+  /** The main type of a card as deck images group it: land, creature, planeswalker, instant, sorcery… */
+  typeOf?: (name: string) => string | undefined;
+  eventName?: (eventId: string) => Promise<string | undefined>;
   /** The closest archetype's winningest list for these cards, if there is a close one. */
   archetypeList: (format: string, cards: string[]) => Promise<{ archId: number; archName: string; deckId: string; event: string; finish: string } | null>;
 };
@@ -277,7 +305,7 @@ export const APPROX_LABEL = 'Unsupported screenshot format · deck approximation
 const withLabel = (detail: string) => ({ detail, note: `${APPROX_LABEL}. ${detail}` });
 /** The tournament list an approximated deck was built from, from its stored source. */
 export function approxSource(source: string | undefined): { kind: 'player' | 'archetype'; listId: string } | null {
-  const m = (source || '').match(/^approx:(metascout|arch:\d+):(.+)$/);
+  const m = (source || '').match(/^approx:(metascout|arch:\d+|list):(.+)$/);
   return m ? { kind: m[1] === 'metascout' ? 'player' : 'archetype', listId: m[2] } : null;
 }
 
@@ -314,7 +342,8 @@ export async function approximateShot(text: string, deps: ApproxDeps, fallbackFo
         if (!best || score > best.score) best = { d: full, score, ov, ps: h.player ? nameSim(h.player, full.player) : 0 };
       }
       // Trust it when the cards agree, or the player name reads clearly and the record matches.
-      if (best && full60(best.d) && (best.ov >= 0.5 || (best.ps >= 0.8 && (!h.record || best.d.record === h.record)))) {
+      const uniqueRecord = !!h.record && !!best && best.d.record === h.record && field.filter(d => d.record === h.record).length === 1;
+      if (best && full60(best.d) && (best.ov >= 0.5 || uniqueRecord || (best.ps >= 0.8 && (!h.record || best.d.record === h.record)))) {
         return {
           kind: 'player', main: best.d.main, side: best.d.side, format: ev.format,
           name: [h.deckName, best.d.player].filter(Boolean).join(' · ').slice(0, 80) || `${best.d.player} · ${ev.name}`,
@@ -324,8 +353,36 @@ export async function approximateShot(text: string, deps: ApproxDeps, fallbackFo
       }
     }
   }
-  // 2. The closest archetype's winningest list.
+  // 2. The closest real list from recent results: holds the most of the cards we could read, then matches the
+  //    image's type totals and copy counts best.
   const format = h.format || fallbackFormat;
+  if (format && seen.length >= 5 && deps.searchLists) {
+    const cands = (await deps.searchLists(format, seen).catch(() => [])).filter(full60);
+    const totals = shotTypeTotals(text), counts = seenCounts(text, deps.match);
+    const typeGap = (d: { main: Record<string, number>; side: Record<string, number> }) => {
+      if (!deps.typeOf || !Object.keys(totals).length) return 0;
+      const have: Record<string, number> = {};
+      for (const b of [d.main, d.side]) for (const [n, q] of Object.entries(b)) { const t = deps.typeOf(n); if (t) have[t] = (have[t] || 0) + q; }
+      return Object.keys(totals).reduce((g, k) => g + Math.abs((have[k] || 0) - totals[k]), 0);
+    };
+    const countGap = (d: { main: Record<string, number>; side: Record<string, number> }) => {
+      let g = 0;
+      for (const [n, c] of counts) { const q = (d.main[n] || 0) + (d.side[n] || 0); if (c > q) g += c - q; }
+      return g;
+    };
+    const scored = cands.map(d => ({ d, s: 10 * d.hits - typeGap(d) - 0.5 * countGap(d) - 0.01 * (d.finish || 64) })).sort((a, b) => b.s - a.s);
+    const best = scored[0]?.d;
+    if (best && best.hits / seen.length >= 0.7) {
+      const ev = (await deps.eventName?.(best.event_id).catch(() => undefined)) || 'a recent event';
+      return {
+        kind: 'archetype', main: best.main, side: best.side, format,
+        name: (h.deckName || `${best.player}'s list`).slice(0, 80),
+        source: `approx:list:${best.id}`, seen: seen.length,
+        ...withLabel(`We couldn’t find this exact list, so this is the closest one in recent results: ${best.player}’s ${best.record} list from ${ev}. It has ${best.hits} of the ${seen.length} cards we could read from the picture${Object.keys(totals).length ? ' and the closest card-type totals' : ''}. A few counts and flex slots may differ from your screenshot.`),
+      };
+    }
+  }
+  // 3. The closest archetype's winningest list.
   if (format && seen.length >= 6) {
     const a = await deps.archetypeList(format, seen).catch(() => null);
     const full = a && await deps.deck(a.deckId).catch(() => null);

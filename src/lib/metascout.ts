@@ -63,6 +63,14 @@ export type TDeck = {
 };
 export type TEvent = { id: string; source: Source; format: Format; name: string; kind: string; date: string; players: number; url: string };
 const enc = (s: string) => encodeURIComponent(s);
+/** Recent lists in a format that contain the most of these cards (an RPC on MetaScout, for screenshot import). */
+export async function shotCandidates(format: string, cards: string[]) {
+  let res: Response;
+  try { res = await fetch(BASE + 'rpc/shot_candidates', { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fmt: format, cards: cards.slice(0, 30), days: 60 }) }); }
+  catch { throw new Error('Can’t reach tournament data right now.'); }
+  if (!res.ok) throw new Error(`Tournament data isn’t available right now (${res.status}).`);
+  return res.json() as Promise<(Pick<TDeck, 'id' | 'event_id' | 'player' | 'finish' | 'record' | 'main' | 'side'> & { hits: number })[]>;
+}
 /** An MTGO event by the number MTGO gives it (the "#12854489" in a decklist image's header). */
 export const eventByNumber = async (num: string) => /^\d{6,10}$/.test(num) ? (await rest<TEvent[]>(`events?source=eq.mtgo&id=like.*${num}&select=id,source,format,name,kind,date,players,url&limit=2`))[0] || null : null;
 export const deck = async (id: string) => (await rest<TDeck[]>(`decks?id=eq.${enc(id)}&select=*`))[0] || null;

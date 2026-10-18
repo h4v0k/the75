@@ -35,6 +35,12 @@ export function approximate(db: Db, text: string, fallback?: Format): Promise<Ap
     eventDecks: ms.eventDecks,
     deck: ms.deck,
     archetypeList: (f, cards) => archetypeList(db, f, cards),
+    searchLists: ms.shotCandidates,
+    eventName: async id => (await ms.event(id))?.name,
+    typeOf: name => {
+      const t = findCard(db, name)?.t.split('//')[0] || '';
+      return ['Land', 'Creature', 'Planeswalker', 'Battle', 'Instant', 'Sorcery', 'Artifact', 'Enchantment'].find(k => new RegExp(`\\b${k}\\b`).test(t))?.toLowerCase();
+    },
   }, fallback);
 }
 

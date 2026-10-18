@@ -338,7 +338,7 @@ export function DeckPage({ id }: { id: string }) {
                 patchRow({ source: `metascout:${a.listId}`, ...(auto ? { description: '' } : {}) });
                 toast('Got it. The note won’t show on this deck again.', 'ok');
               };
-              return a && <div className="approx-note" role="note"><Icon name="info" size={14} /> <span className="grow"><strong>{APPROX_LABEL}.</strong> {a.kind === 'player' ? 'Imported from a card-picture screenshot the75 can’t read, so this list was matched from MTGO’s tournament results instead.' : 'Imported from a card-picture screenshot the75 can’t read, so this is the closest archetype’s winningest list, not the list in the picture.'}</span>{isOwner && <button type="button" className="btn small ghost approx-dismiss" onClick={dismiss}>Dismiss</button>}</div>;
+              return a && <div className="approx-note" role="note"><Icon name="info" size={14} /> <span className="grow"><strong>{APPROX_LABEL}.</strong> {a.kind === 'player' ? 'Imported from a card-picture screenshot the75 can’t read, so this list was matched from MTGO’s tournament results instead.' : 'Imported from a card-picture screenshot the75 can’t read, so this is the closest list from recent tournament results, not the list in the picture.'}</span>{isOwner && <button type="button" className="btn small ghost approx-dismiss" onClick={dismiss}>Dismiss</button>}</div>;
             })()}
             {row.description && <p className="deck-desc">{row.description}</p>}
           </div>
