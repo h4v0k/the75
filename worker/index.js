@@ -112,8 +112,10 @@ async function limit(env, key, max, windowSec, cost = 1) {
   return ids;
 }
 /** Takes back exactly the attempt(s) a limit() call recorded (its returned rowids), so only failures end up counting. */
-/** Card-picture reading: admins only while it's being checked; everyone signed in once SHOT_AI_PUBLIC is "1". */
-const shotAIFor = (env, u) => !!env.ANTHROPIC_API_KEY && !!u && (!!u.is_admin || env.SHOT_AI_PUBLIC === '1');
+/** Card-picture reading: everyone signed in. SHOT_AI_PUBLIC = "0" limits it to admins again. */
+const shotAIFor = (env, u) => !!env.ANTHROPIC_API_KEY && !!u && (!!u.is_admin || env.SHOT_AI_PUBLIC !== '0');
+/** Card-picture reads per person per day. */
+const SHOT_AI_PER_DAY = 10;
 const refund = (env, ids) => ids?.length
   ? env.DB.prepare(`DELETE FROM hits WHERE rowid IN (${ids.map(() => '?').join(',')})`).bind(...ids).run() : Promise.resolve();
 const publicUser = u => u && ({ id: u.id, username: u.username, bio: u.bio, avatar: u.avatar, created_at: u.created_at });
@@ -865,11 +867,11 @@ async function api(req, env, ctx, url) {
         if (!up.meta) fail(400, 'Bad upload');
         const b = { ...up.meta, images: up.images, admin: !!u.is_admin };
         if (!shotAIFor(env, u)) fail(503, 'Reading card pictures isn’t switched on yet.');
-        // 20 a day per person, and a ceiling for the whole site so a burst can't run up the bill.
+        // 10 a day per person, and a ceiling for the whole site so a burst can't run up the bill.
         let mine;
         // A recount of the same image (sent with `retry`) has its own allowance, so it doesn't use up a read.
-        try { mine = await limit(env, b?.retry ? `shot-ai-retry:${u.id}` : `shot-ai:${u.id}`, 20, 86400); }
-        catch (e) { if (e instanceof HttpError && e.status === 429) fail(429, 'You’ve used today’s 20 card-picture reads. Text screenshots and pasted lists still work.'); throw e; }
+        try { mine = await limit(env, b?.retry ? `shot-ai-retry:${u.id}` : `shot-ai:${u.id}`, SHOT_AI_PER_DAY, 86400); }
+        catch (e) { if (e instanceof HttpError && e.status === 429) fail(429, `You’ve used today’s ${SHOT_AI_PER_DAY} card-picture reads. Text screenshots and pasted lists still work.`); throw e; }
         let all;
         try { all = await limit(env, 'shot-ai:all', Number(env.SHOT_AI_DAILY) || 1500, 86400); }
         catch (e) { await refund(env, mine); if (e instanceof HttpError && e.status === 429) fail(429, 'Card-picture reading is busy today. Try again tomorrow, or paste the list.'); throw e; }
