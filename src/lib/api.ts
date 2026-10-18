@@ -106,7 +106,7 @@ export type ShotRead = {
   image_problem_detail?: string;
   columns?: number[];
 };
-/** A card-picture screenshot read by the vision model (signed in, 20 a day). */
+/** A card-picture screenshot read by the vision model (signed in, 10 a day). */
 export async function readShot(img: { image: string; mediaType: string; tiles?: string[]; retry?: { previous: unknown; problems: string[] } }): Promise<ShotRead> {
   // Plain text, not JSON: a settings line, then one base64 image per line (see worker/shotai.js).
   const body = [JSON.stringify({ mediaType: img.mediaType, retry: img.retry }), img.image, ...(img.tiles || [])].join('\n');
