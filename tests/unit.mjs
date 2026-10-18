@@ -641,15 +641,20 @@ t('fireshoes-format screenshot: two columns, sections, header, totals', () => {
   const real = globalThis.fetch;
   let sent;
   globalThis.fetch = async (url, init) => { sent = JSON.parse(init.body); return new Response(JSON.stringify({ content: [{ type: 'tool_use', name: 'decklist', input: {
-    deck_name: 'hogaak', format: 'Legacy', main: [{ qty: 4, name: 'Bayou' }, { qty: 0, name: 'Nothing' }, { qty: 56, name: '  Swamp  ' }], side: [{ qty: 4, name: 'Thoughtseize' }],
+    deck_name: 'hogaak', format: 'Legacy', piles: [{ section: 'main', titles: ['Bayou', 'Bayou', 'Bayou', ' Bayou '] }, { section: 'main', titles: Array(56).fill('Swamp') }, { section: 'side', titles: ['Thoughtseize', 'Thoughtseize', '', 'Thoughtseize', 'Thoughtseize'] }],
     printed: { main_total: 60, side_total: 15, type_totals: { Lands: 18 } }, unreadable: [] } }] }), { status: 200 }); };
   try {
     await assert.rejects(readShotWithAI({}, { image: 'AAAA', mediaType: 'image/jpeg' }, fail), /switched on/);
     await assert.rejects(readShotWithAI({ ANTHROPIC_API_KEY: 'k' }, { image: 'not base64!', mediaType: 'image/jpeg' }, fail), /PNG, JPEG or WebP/);
     const r = await readShotWithAI({ ANTHROPIC_API_KEY: 'k' }, { image: 'AAAA', mediaType: 'image/jpeg' }, fail);
-    assert.equal(sent.model, 'claude-haiku-5-5'); assert.equal(sent.tool_choice.name, 'decklist');
+    assert.equal(sent.model, 'claude-opus-5-5'); assert.equal(sent.tool_choice.name, 'decklist');
     assert.deepEqual(r.main, [{ qty: 4, name: 'Bayou' }, { qty: 56, name: 'Swamp' }]);
-    assert.equal(r.format, 'legacy'); assert.deepEqual(r.printed.type_totals, { lands: 18 });
+    assert.deepEqual(r.side, [{ qty: 4, name: 'Thoughtseize' }]);
+    // A recount carries the mismatches, and zoomed sections go along as extra images.
+    await readShotWithAI({ ANTHROPIC_API_KEY: 'k' }, { image: 'AAAA', tiles: ['BBBB', 'CCCC'], mediaType: 'image/jpeg', retry: { previous: { main: [] }, problems: ['Land: the image says 22, this read has 21'] } }, fail);
+    assert.equal(sent.messages[0].content.filter(c => c.type === 'image').length, 3);
+    assert.ok(sent.messages[0].content.at(-1).text.includes('the image says 22, this read has 21'));
+    assert.equal(r.format, 'legacy'); assert.deepEqual(r.printed.type_totals, { land: 18 });
   } finally { globalThis.fetch = real; }
   const cards = ['Bayou', 'Swamp', 'Thoughtseize', 'Fatal Push'].map((n, i) => ({ i: 'o' + i, n, t: '' }));
   const db = { cards, byName: new Map(cards.map(c => [norm(c.n), c])), byId: new Map() };
@@ -657,6 +662,24 @@ t('fireshoes-format screenshot: two columns, sections, header, totals', () => {
   assert.deepEqual(ok.problems, []); assert.equal(ok.side[1].name, 'Fatal Push');
   const bad = mod.checkAiRead(db, { main: [{ qty: 4, name: 'Bayou' }, { qty: 50, name: 'Swamp' }, { qty: 2, name: 'Xyzzy Plugh' }], side: [], printed: { main_total: 60, column_totals: [], type_totals: {} }, unreadable: ['one card under the sideboard'] });
   assert.equal(bad.problems.length, 3);
+  // The Azorius Chant image as first read (stacks of four read as three, Sanctum Prelate as Sorcerous Spyglass)
+  // must be caught by the image's own type totals; the true list must pass.
+  const T = { Land: 'Arid Mesa|Floodfarm Verge|Flooded Strand|Hallowed Fountain|Island|Meticulous Archive|Plains|Monumental Henge|Geier Reach Sanitarium|Mystic Gate|Otawara, Soaring City|Thundering Falls|Polluted Delta', Creature: 'Solitude|Sanctum Prelate|Kaheera, the Orphanguard', Sorcery: "Prismatic Ending|Wrath of the Skies|Day's Undoing|Supreme Verdict", Instant: "Orim's Chant|Sink into Stupor|Silence|Consult the Star Charts|Erode|Force of Negation|Consign to Memory|Mystical Dispute|Spell Snare", Planeswalker: 'Narset, Parter of Veils|Teferi, Time Raveler|The Theorist, Jace Beleren|Ashiok, Dream Render', Artifact: 'Sorcerous Spyglass' };
+  const tc = Object.entries(T).flatMap(([t, ns]) => ns.split('|').map((n, i) => ({ i: t + i, n, t: (t === 'Land' && /Island|Plains/.test(n) ? 'Basic ' : '') + t })));
+  const tdb = { cards: tc, byName: new Map(tc.map(c => [norm(c.n), c])), byId: new Map() };
+  const L = s => s.split(/, (?=\d)/).map(x => { const [q, ...n] = x.split(' '); return { qty: +q, name: n.join(' ') }; });
+  const printed = { land: 22, creature: 8, sorcery: 11, instant: 24, planeswalker: 10 };
+  const trueMain = L("4 Solitude, 4 Orim's Chant, 2 Prismatic Ending, 2 Sink into Stupor, 4 Silence, 3 Consult the Star Charts, 1 Erode, 3 Wrath of the Skies, 1 Force of Negation, 4 Day's Undoing, 4 Narset, Parter of Veils, 4 Teferi, Time Raveler, 3 Arid Mesa, 1 Floodfarm Verge, 4 Flooded Strand, 2 Hallowed Fountain, 2 Island, 2 Meticulous Archive, 2 Plains, 1 Monumental Henge, 1 Geier Reach Sanitarium, 1 Mystic Gate, 1 Otawara, Soaring City, 1 Thundering Falls, 1 Polluted Delta, 1 The Theorist, Jace Beleren, 1 Supreme Verdict");
+  const trueSide = L('3 Consign to Memory, 1 Erode, 4 Mystical Dispute, 3 Sanctum Prelate, 1 Spell Snare, 1 Ashiok, Dream Render, 1 Wrath of the Skies, 1 Kaheera, the Orphanguard');
+  assert.deepEqual(mod.typeProblems(tdb, trueMain, trueSide, printed), []);
+  const firstMain = trueMain.map(e => ({ ...e, qty: ["Orim's Chant", "Day's Undoing", 'Narset, Parter of Veils', 'Teferi, Time Raveler', 'Flooded Strand'].includes(e.name) ? 3 : e.name === 'Prismatic Ending' ? 3 : e.qty }));
+  const firstSide = trueSide.map(e => (e.name === 'Mystical Dispute' ? { ...e, qty: 3 } : e.name === 'Sanctum Prelate' ? { ...e, name: 'Sorcerous Spyglass' } : e));
+  const probs = mod.typeProblems(tdb, firstMain, firstSide, printed);
+  assert.ok(probs.includes('Land: the image says 22, this read has 21'), probs.join('; '));
+  assert.ok(probs.includes('Creature: the image says 8, this read has 5'), probs.join('; '));
+  assert.ok(probs.includes('Planeswalker: the image says 10, this read has 8'), probs.join('; '));
+  // MTGO counts only the main deck, and a land creature counts as both.
+  assert.deepEqual(mod.typeProblems(tdb, L('4 Solitude, 2 Arid Mesa, 1 Erode'), L('3 Sanctum Prelate'), { land: 2, creature: 4, other: 1 }), []);
   n++; console.log('ok card-picture read: vision response cleaned and checked');
 }
 console.log(`\n${n} unit checks passed`);

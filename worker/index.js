@@ -112,6 +112,8 @@ async function limit(env, key, max, windowSec, cost = 1) {
   return ids;
 }
 /** Takes back exactly the attempt(s) a limit() call recorded (its returned rowids), so only failures end up counting. */
+/** Card-picture reading: admins only while it's being checked; everyone signed in once SHOT_AI_PUBLIC is "1". */
+const shotAIFor = (env, u) => !!env.ANTHROPIC_API_KEY && !!u && (!!u.is_admin || env.SHOT_AI_PUBLIC === '1');
 const refund = (env, ids) => ids?.length
   ? env.DB.prepare(`DELETE FROM hits WHERE rowid IN (${ids.map(() => '?').join(',')})`).bind(...ids).run() : Promise.resolve();
 const publicUser = u => u && ({ id: u.id, username: u.username, bio: u.bio, avatar: u.avatar, created_at: u.created_at });
@@ -852,7 +854,7 @@ async function api(req, env, ctx, url) {
         await limit(env, `import-profile:${u.id}`, 30, 3600);
         return json({ decks: await listUserDecks(url.searchParams.get('site') || '', url.searchParams.get('user') || '', env) });
       }
-      if (p === '/api/import/config' && m === 'GET') return json({ moxfield: !!env.MOXFIELD_USER_AGENT, shotAI: !!env.ANTHROPIC_API_KEY });
+      if (p === '/api/import/config' && m === 'GET') return json({ moxfield: !!env.MOXFIELD_USER_AGENT, shotAI: shotAIFor(env, u) });
       if (p === '/api/import/shot' && m === 'POST') {
         // Card-picture screenshots read by Claude. Images are bigger than other requests, so this reads its own body.
         if (!/^application\/json\s*(;\s*charset=[^;]+)?$/i.test((req.headers.get('Content-Type') || '').trim())) fail(415, 'Send JSON');
@@ -860,10 +862,11 @@ async function api(req, env, ctx, url) {
         const text = await req.text();
         if (text.length > 4_700_000) fail(413, 'That image is too big. Try a screenshot instead of a photo.');
         let b; try { b = JSON.parse(text); } catch { fail(400, 'Bad JSON'); }
-        if (!env.ANTHROPIC_API_KEY) fail(503, 'Reading card pictures isn’t switched on yet.');
+        if (!shotAIFor(env, u)) fail(503, 'Reading card pictures isn’t switched on yet.');
         // 20 a day per person, and a ceiling for the whole site so a burst can't run up the bill.
         let mine;
-        try { mine = await limit(env, `shot-ai:${u.id}`, 20, 86400); }
+        // A recount of the same image (sent with `retry`) has its own allowance, so it doesn't use up a read.
+        try { mine = await limit(env, b?.retry ? `shot-ai-retry:${u.id}` : `shot-ai:${u.id}`, 20, 86400); }
         catch (e) { if (e instanceof HttpError && e.status === 429) fail(429, 'You’ve used today’s 20 card-picture reads. Text screenshots and pasted lists still work.'); throw e; }
         let all;
         try { all = await limit(env, 'shot-ai:all', Number(env.SHOT_AI_DAILY) || 1500, 86400); }
