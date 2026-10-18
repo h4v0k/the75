@@ -3,7 +3,7 @@
 import { MIGRATIONS } from './schema.js';
 import { confirmEmail, mailOn, passwordChangedEmail, resetEmail, sendMail, validEmail } from './mail.js';
 import { ImportError, fetchDeck, listUserDecks, parseLink } from './importers.js';
-import { readShotWithAI } from './shotai.js';
+import { readShotWithAI, splitUpload } from './shotai.js';
 import { locatorApi } from './locator.js';
 import { AT, UP, b64urlDecode, b64urlEncode, cborDecode, checkClientData, coseToJwk, parseAuthData, rpIdHashOk, verifyAssertion } from './webauthn.js';
 
@@ -856,12 +856,14 @@ async function api(req, env, ctx, url) {
       }
       if (p === '/api/import/config' && m === 'GET') return json({ moxfield: !!env.MOXFIELD_USER_AGENT, shotAI: shotAIFor(env, u) });
       if (p === '/api/import/shot' && m === 'POST') {
-        // Card-picture screenshots read by Claude. Images are bigger than other requests, so this reads its own body.
-        if (!/^application\/json\s*(;\s*charset=[^;]+)?$/i.test((req.headers.get('Content-Type') || '').trim())) fail(415, 'Send JSON');
+        // Card-picture screenshots read by Claude. The upload is plain text (settings line, then base64 images) so the
+        // image data is never JSON-parsed; the Origin check above still keeps other sites out.
         if (Number(req.headers.get('Content-Length')) > 4_700_000) fail(413, 'That image is too big. Try a screenshot instead of a photo.');
         const text = await req.text();
         if (text.length > 4_700_000) fail(413, 'That image is too big. Try a screenshot instead of a photo.');
-        let b; try { b = JSON.parse(text); } catch { fail(400, 'Bad JSON'); }
+        const up = splitUpload(text);
+        if (!up.meta) fail(400, 'Bad upload');
+        const b = { ...up.meta, images: up.images, admin: !!u.is_admin };
         if (!shotAIFor(env, u)) fail(503, 'Reading card pictures isn’t switched on yet.');
         // 20 a day per person, and a ceiling for the whole site so a burst can't run up the bill.
         let mine;
@@ -871,7 +873,7 @@ async function api(req, env, ctx, url) {
         let all;
         try { all = await limit(env, 'shot-ai:all', Number(env.SHOT_AI_DAILY) || 1500, 86400); }
         catch (e) { await refund(env, mine); if (e instanceof HttpError && e.status === 429) fail(429, 'Card-picture reading is busy today. Try again tomorrow, or paste the list.'); throw e; }
-        try { return json({ deck: await readShotWithAI(env, b || {}, fail) }); }
+        try { return json({ deck: await readShotWithAI(env, b, fail) }); }
         catch (e) { await refund(env, mine); await refund(env, all); throw e; }
       }
       if (p === '/api/import/sources' && m === 'GET') {

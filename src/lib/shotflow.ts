@@ -13,7 +13,7 @@ import type { Format } from './types';
 export type ShotResult =
   | { kind: 'list'; text: string; name: string; format?: string; description: string; warn?: string }
   | { kind: 'ai'; text: string; name: string; format?: string; description: string; warn?: string; source: string }
-  | { kind: 'approx'; text: string; name: string; format?: string; description: string; note: string; source: string }
+  | { kind: 'approx'; text: string; name: string; format?: string; description: string; note: string; source: string; aiError?: string }
   | { kind: 'unsupported'; message: string };
 
 let aiOn: Promise<boolean> | null = null;
@@ -173,8 +173,9 @@ export async function readShotDeck(db: Db, file: File, fallbackFormat: Format, s
   status('Looking up the deck…');
   const pic = await readListShot(file, p => status(`Reading card names… ${Math.round(p * 100)}%`), { keepPictures: true });
   const ap = await approximate(db, pic, fallbackFormat).catch(() => null);
-  if (ap) return { kind: 'approx', text: approxText(ap), name: ap.name, format: ap.format, description: ap.detail, note: ap.note, source: ap.source };
-  return { kind: 'unsupported', message: aiProblem && /today|busy/i.test(aiProblem) ? `${aiProblem} ${UNSUPPORTED_SHOT}` : UNSUPPORTED_SHOT };
+  // If the vision read failed, say so: falling back without a word hides what went wrong.
+  if (ap) return { kind: 'approx', text: approxText(ap), name: ap.name, format: ap.format, description: ap.detail, note: ap.note, source: ap.source, aiError: aiProblem || undefined };
+  return { kind: 'unsupported', message: aiProblem ? `Card-picture reader: ${aiProblem} ${UNSUPPORTED_SHOT}` : UNSUPPORTED_SHOT };
 }
 
 export { APPROX_LABEL };

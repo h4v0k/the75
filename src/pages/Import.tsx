@@ -114,7 +114,7 @@ export function ImportPage() {
           const it = await buildItem(d, { key, origin: 'file', site: 'screenshot', label: f.name, name: r.name, format: r.format, description: r.description, text: r.text, ...(r.kind === 'ai' || r.kind === 'approx' ? { source: r.source } : {}) }, fallbackFormat());
           if (it.status !== 'ready') { built.push(withExisting(it)); continue; }
           // Anything that isn't a clean read waits for a look before it's ticked.
-          if (r.kind === 'approx') built.push(withExisting({ ...it, message: r.note, selected: false, approx: true }));
+          if (r.kind === 'approx') built.push(withExisting({ ...it, message: r.aiError ? `Card-picture reader: ${r.aiError} ${r.note}` : r.note, selected: false, approx: true }));
           else if (r.warn) built.push(withExisting({ ...it, message: r.warn, selected: false }));
           else built.push(withExisting(r.kind === 'ai' ? { ...it, message: 'Read from the card pictures; the totals check out.' } : it));
         } catch (e: any) { built.push(stub({ key, origin: 'file', site: 'screenshot', label: f.name, status: 'error', message: e.message })); }

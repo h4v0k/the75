@@ -104,7 +104,16 @@ export type ShotRead = {
   unreadable: string[];
 };
 /** A card-picture screenshot read by the vision model (signed in, 20 a day). */
-export const readShot = async (img: { image: string; mediaType: string; tiles?: string[]; retry?: { previous: unknown; problems: string[] } }) => (await call<{ deck: ShotRead }>('POST', '/import/shot', img)).deck;
+export async function readShot(img: { image: string; mediaType: string; tiles?: string[]; retry?: { previous: unknown; problems: string[] } }): Promise<ShotRead> {
+  // Plain text, not JSON: a settings line, then one base64 image per line (see worker/shotai.js).
+  const body = [JSON.stringify({ mediaType: img.mediaType, retry: img.retry }), img.image, ...(img.tiles || [])].join('\n');
+  let res: Response;
+  try { res = await fetch('/api/import/shot', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'text/plain' }, body }); }
+  catch { throw new ApiError(0, 'Can’t reach the75 right now. Check your connection and try again.'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, data.error || (res.status === 503 ? 'The card-picture reader ran out of time on that image.' : `Something went wrong (${res.status})`), data);
+  return data.deck as ShotRead;
+}
 
 /* toolbox: event locator (RCQs and Store Championships from Wizards' locator) */
 export type LocatorEvent = {

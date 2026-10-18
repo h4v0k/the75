@@ -67,17 +67,28 @@ export function countPiles(piles) {
   return { main: out(tally.main), side: out(tally.side) };
 }
 
-/** Sends one image (plus zoomed sections) to Claude and returns the deck it read. Errors go through `fail`. */
+/** The upload is plain text, not JSON, so a megabyte of image data is never parsed or re-encoded (Workers on
+ *  the free plan get about 10 ms of CPU per request): a first line of JSON settings, then one base64 image per
+ *  line, the whole deck first and zoomed sections after. */
+export function splitUpload(text) {
+  const lines = String(text || '').split('\n');
+  let meta;
+  try { meta = JSON.parse(lines[0] || '{}'); } catch { meta = null; }
+  const images = lines.slice(1).map(l => l.trim()).filter(Boolean);
+  return { meta: meta && typeof meta === 'object' ? meta : null, images };
+}
+
+/** Sends one image (plus zoomed sections) to Claude and returns the deck it read. Errors go through `fail`.
+ *  `body` is { mediaType, retry?, images: [whole deck, ...zoomed sections] } (see splitUpload). */
 export async function readShotWithAI(env, body, fail) {
   if (!env.ANTHROPIC_API_KEY) fail(503, 'Reading card pictures isn’t switched on yet.');
-  const { image, mediaType } = body || {};
-  const tiles = Array.isArray(body?.tiles) ? body.tiles.slice(0, 4) : [];
+  const mediaType = body?.mediaType;
+  const images = Array.isArray(body?.images) ? body.images.slice(0, 5) : [];
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(mediaType)) fail(400, 'Send a PNG, JPEG or WebP image.');
-  if (!b64ok(image) || !tiles.every(b64ok)) fail(400, 'Send a PNG, JPEG or WebP image under 3 MB.');
-  if (image.length + tiles.reduce((n, t) => n + t.length, 0) > MAX_IMAGES) fail(413, 'That image is too big. Try a screenshot instead of a photo.');
+  if (!images.length || !images.every(b64ok)) fail(400, 'Send a PNG, JPEG or WebP image under 3 MB.');
+  if (images.reduce((n, t) => n + t.length, 0) > MAX_IMAGES) fail(413, 'That image is too big. Try a screenshot instead of a photo.');
 
-  const content = [image, ...tiles].map(data => ({ type: 'image', source: { type: 'base64', media_type: mediaType, data } }));
-  content.push({ type: 'text', text: PROMPT });
+  const content = [{ type: 'text', text: PROMPT }];
   // A recount: the page found the first read doesn't match the image's own totals.
   const retry = body?.retry && typeof body.retry === 'object' ? body.retry : null;
   if (retry) {
@@ -86,24 +97,25 @@ export async function readShotWithAI(env, body, fail) {
     content.push({ type: 'text', text: `A first read of this image was checked against the totals printed in it and doesn't match:\n- ${problems.join('\n- ')}\n\nThe first read was: ${previous}\n\nRecount the whole deck from the images, pile by pile, listing every title bar (front cards included). Fix the problems above; don't just adjust numbers to fit, read the cards again.` });
   }
 
+  // The images are spliced into the request as text rather than through JSON.stringify, for the same CPU reason.
+  const imageParts = images.map(d => `{"type":"image","source":{"type":"base64","media_type":"${mediaType}","data":"${d}"}}`).join(',');
+  const head = JSON.stringify({ model: env.SHOT_MODEL || MODEL, max_tokens: 6000, tools: [TOOL], tool_choice: { type: 'tool', name: 'decklist' } });
+  const request = `${head.slice(0, -1)},"messages":[{"role":"user","content":[${imageParts},${JSON.stringify(content).slice(1, -1)}]}]}`;
   let res;
   try {
     res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model: env.SHOT_MODEL || MODEL,
-        max_tokens: 6000,
-        tools: [TOOL],
-        tool_choice: { type: 'tool', name: 'decklist' },
-        messages: [{ role: 'user', content }],
-      }),
+      body: request,
     });
   } catch { fail(502, 'Couldn’t reach the card-picture reader. Try again in a moment.'); }
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
     console.error('shot ai', res.status, detail.slice(0, 500));
-    fail(res.status === 429 || res.status === 529 ? 503 : 502, 'The card-picture reader is busy. Try again in a moment.');
+    let why = ''; try { why = JSON.parse(detail)?.error?.message || ''; } catch { /* not JSON */ }
+    const msg = res.status === 429 || res.status === 529 ? 'The card-picture reader is busy. Try again in a moment.' : 'The card-picture reader couldn’t read that image.';
+    // Admins see Anthropic's own reason, so a bad key, model name or empty balance is obvious.
+    fail(res.status === 429 || res.status === 529 ? 503 : 502, body?.admin && why ? `${msg} (Anthropic ${res.status}: ${why.slice(0, 200)})` : msg);
   }
   const data = await res.json().catch(() => null);
   const out = data?.content?.find(c => c.type === 'tool_use' && c.name === 'decklist')?.input;
