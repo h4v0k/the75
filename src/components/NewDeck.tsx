@@ -45,23 +45,27 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
   const [name, setName] = useState('');
   const [format, setFormat] = useState<Format>(initialFormat || (() => { try { return (localStorage.getItem('t75:format') as Format) || 'modern'; } catch { return 'modern'; } }));
   const [mode, setMode] = useState<Mode>(initialText ? 'paste' : 'empty');
-  const [text, setText] = useState(initialText);   // the list, however it was found
+  // Each way in keeps its own list, so switching never carries a list over or throws a pasted one away.
+  const [texts, setTexts] = useState<Record<Mode, string>>({ empty: '', paste: initialText, link: '', shot: '' });
+  const [origins, setOrigins] = useState<Record<Mode, Origin | null>>({ empty: null, paste: null, link: null, shot: null });
+  const text = texts[mode], origin = origins[mode];
+  const setText = (v: string, m: Mode = mode) => setTexts(t => ({ ...t, [m]: v }));
+  const setOrigin = (o: Origin | null, m: Mode = mode) => setOrigins(x => ({ ...x, [m]: o }));
+  // Bumped whenever the user moves on, so a read that finishes late is ignored.
+  const req = useRef(0);
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [reading, setReading] = useState('');
-  const [origin, setOrigin] = useState<Origin | null>(null);
   const shotInput = useRef<HTMLInputElement>(null);
 
   const pick = (m: Mode) => {
     if (m === mode) return;
+    req.current++; setReading('');
     setMode(m); setErr('');
-    // Each way in starts clean, so a list found one way isn't carried into another.
-    if (m !== 'paste') setText('');
-    setOrigin(null);
   };
-  const fill = (list: string, o: Origin | null, deckName?: string, deckFormat?: string) => {
-    setText(list); setOrigin(o);
+  const fill = (m: Mode, list: string, o: Origin | null, deckName?: string, deckFormat?: string) => {
+    setText(list, m); setOrigin(o, m);
     if (deckName && !name.trim()) setName(deckName);
     const f = mapFormat(deckFormat);
     if (f && f !== 'other') setFormat(f);
@@ -71,30 +75,35 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
     const url = value.trim();
     if (!url) { setErr('Paste a deck or YouTube link first.'); return; }
     const site = siteOf(url);
-    setErr(''); setText(''); setOrigin(null);
+    const my = ++req.current;
+    setErr(''); setText('', 'link'); setOrigin(null, 'link');
     setReading(site === 'youtube' ? 'Reading the video description…' : `Reading the deck from ${SITE_LABEL[site] || 'that site'}…`);
     try {
       const d = await api.importDeck(url);
+      if (my !== req.current) return;
       if (mapFormat(d.format) === 'other') { setErr('That’s a Commander deck. the75 is for 60-card formats.'); return; }
-      fill(d.text, { source: d.source, note: d.description, label: SITE_LABEL[d.site] || 'that link', url: d.url }, d.name, d.format);
-    } catch (e: any) { setErr(e.message); }
-    finally { setReading(''); }
+      fill('link', d.text, { source: d.source, note: d.description, label: SITE_LABEL[d.site] || 'that link', url: /^https:\/\//.test(d.url) ? d.url : undefined }, d.name, d.format);
+    // Some site messages were written for Bulk import's file drop; here the way round is pasting the export.
+    } catch (e: any) { if (my === req.current) setErr(String(e.message).replace(/,?\s*and drop the file here(?: instead)?\.?/i, ', then paste it under Paste a list.')); }
+    finally { if (my === req.current) setReading(''); }
   };
 
   // A decklist screenshot fills in the list, name and format (read on the phone, from tournament results, or by AI).
   const fromShot = async (file: File | undefined) => {
     if (!file) return;
-    setReading('Reading screenshot…'); setErr(''); setText(''); setOrigin(null);
+    const my = ++req.current;
+    setReading('Reading screenshot…'); setErr(''); setText('', 'shot'); setOrigin(null, 'shot');
     try {
       const db = await loadDb();
-      const r = await readShotDeck(db, file, format, setReading);
+      const r = await readShotDeck(db, file, format, t => { if (my === req.current) setReading(t); });
+      if (my !== req.current) return;
       if (r.kind === 'unsupported') { setErr(r.message); return; }
       const label = r.kind === 'db' ? 'the MTGO event’s published list' : r.kind === 'ai' ? 'the card pictures' : r.kind === 'approx' ? 'a deck approximation' : 'the screenshot';
-      fill(r.text, { source: r.kind === 'list' ? '' : r.source, note: r.kind === 'db' || r.kind === 'approx' ? r.description : '', label }, r.name, r.format);
+      fill('shot', r.text, { source: r.kind === 'list' ? '' : r.source, note: r.kind === 'db' || r.kind === 'approx' ? r.description : '', label }, r.name, r.format);
       if (r.kind === 'approx' && r.aiError) setErr(`Card-picture reader: ${r.aiError} Showing a deck approximation instead.`);
       else if (r.kind !== 'approx' && r.warn) setErr(r.warn);
-    } catch (e: any) { setErr(e.message); }
-    finally { setReading(''); if (shotInput.current) shotInput.current.value = ''; }
+    } catch (e: any) { if (my === req.current) setErr(e.message); }
+    finally { if (my === req.current) setReading(''); if (shotInput.current) shotInput.current.value = ''; }
   };
 
   const create = async () => {
@@ -112,7 +121,7 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
         if (r.missing.length) toast(`Couldn’t find ${r.missing.length} card${r.missing.length === 1 ? '' : 's'}: ${r.missing.slice(0, 4).join(', ')}${r.missing.length > 4 ? '…' : ''}`, 'bad');
       }
       const keep = mode !== 'empty' && origin?.source;
-      const d = await api.createDeck({ name: name.trim() || title || 'Untitled deck', format, cards, ...(keep ? { source: origin!.source, ...(origin!.note ? { description: origin!.note.slice(0, 500) } : {}) } : {}) });
+      const d = await api.createDeck({ name: name.trim() || title || 'Untitled deck', format, cards, ...(keep ? { source: origin!.source.slice(0, 200), ...(origin!.note ? { description: origin!.note.slice(0, 500) } : {}) } : {}) });
       onClose();
       navigate(`/decks/${d.id}?edit=1`);
     } catch (e: any) { setErr(e.message); }
@@ -128,7 +137,15 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
   })();
   const listBox = (
     <label className="field nd-list"><span>The list</span>
-      <textarea rows={mode === 'paste' ? 8 : 7} value={text} onChange={e => setText(e.target.value)} spellCheck={false} autoCapitalize="off" autoCorrect="off"
+      <textarea rows={mode === 'paste' ? 8 : 7} value={text} spellCheck={false}
+        onChange={e => {
+          const v = e.target.value;
+          // A lone deck or YouTube link pasted as a "list": read it as the link it is.
+          if (mode === 'paste' && /^(?:https?:\/\/)?(?:www\.|m\.)?(?:moxfield\.com|archidekt\.com|mtggoldfish\.com|tappedout\.net|scryfall\.com|(?:infinite\.)?tcgplayer\.com|youtube\.com|youtu\.be)\/\S+$/i.test(v.trim())) {
+            setMode('link'); setLink(v.trim()); readLink(v.trim()); return;
+          }
+          setText(v);
+        }} autoCapitalize="off" autoCorrect="off"
         placeholder={mode === 'paste' ? '4 Lightning Bolt\n4 Ragavan, Nimble Pilferer\n…\n\nSideboard\n2 Surgical Extraction' : ''} />
       {counts && <small className="muted">{counts.main} main deck{counts.side ? ` · ${counts.side} sideboard` : ''}</small>}
     </label>
@@ -157,8 +174,9 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
               {mode === m.value && m.value === 'link' && (
                 <div className="nd-body">
                   <div className="nd-linkrow">
-                    <input type="url" inputMode="url" value={link} aria-label="Deck or YouTube link" placeholder="https://www.mtggoldfish.com/deck/…" autoCapitalize="off" autoCorrect="off" spellCheck={false}
-                      onChange={e => { setLink(e.target.value); setText(''); setOrigin(null); setErr(''); }}
+                    <input type="text" inputMode="url" enterKeyHint="go" value={link} aria-label="Deck or YouTube link" placeholder="https://www.mtggoldfish.com/deck/…" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+                      onChange={e => { req.current++; setReading(''); setLink(e.target.value); setText('', 'link'); setOrigin(null, 'link'); setErr(''); }}
+                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); readLink(); } }}
                       onPaste={e => { const v = e.clipboardData.getData('text').trim(); if (v) { e.preventDefault(); setLink(v); readLink(v); } }} />
                     <button type="button" className="btn" disabled={!!reading} onClick={() => readLink()}>Read</button>
                   </div>
