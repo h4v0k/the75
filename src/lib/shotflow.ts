@@ -20,7 +20,7 @@ let aiOn: Promise<boolean> | null = null;
 const aiAvailable = () => (aiOn ||= api.importConfig().then(c => !!c.shotAI, () => false));
 
 /** The image cut down to the deck (dropping a phone's app bars around it) and sized for the vision model. */
-async function forUpload(file: Blob): Promise<{ image: string; mediaType: string }> {
+async function forUpload(file: Blob): Promise<{ image: string; mediaType: string; tiles: string[] }> {
   const bmp = await createImageBitmap(file);
   const W = bmp.width, H = bmp.height;
   // Find the busy part of the image: rows and columns that aren't nearly all black or all white app chrome.
@@ -44,14 +44,33 @@ async function forUpload(file: Blob): Promise<{ image: string; mediaType: string
   const [x0, x1] = run(cols, 0.2);
   let box = { x: Math.floor(x0 / k), y: Math.floor(y0 / k), w: Math.ceil((x1 - x0 + 1) / k), h: Math.ceil((y1 - y0 + 1) / k) };
   if (box.w < W * 0.3 || box.h < H * 0.15) box = { x: 0, y: 0, w: W, h: H };
-  // The model reads images at up to about 1568 px on the long side, so there's no point sending more.
-  const s = Math.min(1, 1568 / Math.max(box.w, box.h));
-  const c = document.createElement('canvas'); c.width = Math.round(box.w * s); c.height = Math.round(box.h * s);
-  const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high';
-  g.drawImage(bmp, box.x, box.y, box.w, box.h, 0, 0, c.width, c.height);
+  // The model works on images of about 1.15 megapixels, shrinking anything bigger, so card titles in a whole-deck
+  // image get small. It gets the whole deck at that size, plus zoomed-in sections cut from the full-size image.
+  const MP = 1_150_000;
+  const draw = (sx: number, sy: number, sw: number, sh: number, scale: number) => {
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * scale)); c.height = Math.max(1, Math.round(sh * scale));
+    const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high';
+    g.drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    const url = c.toDataURL('image/jpeg', 0.88);
+    return url.slice(url.indexOf(',') + 1);
+  };
+  const fit = (w: number, h: number) => Math.min(1, Math.sqrt(MP / (w * h)), 1568 / Math.max(w, h));
+  const image = draw(box.x, box.y, box.w, box.h, fit(box.w, box.h));
+  const tiles: string[] = [];
+  if (fit(box.w, box.h) < 0.97) {
+    // Split along the long side into as many overlapping sections as it takes for each to be read near full size.
+    const across = box.w >= box.h;
+    const len = across ? box.w : box.h, other = across ? box.h : box.w;
+    const n = Math.min(4, Math.max(2, Math.ceil((len * other) / MP)));
+    const step = len / n, pad = Math.round(step * 0.08);
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, Math.round(i * step) - pad), b = Math.min(len, Math.round((i + 1) * step) + pad);
+      const [sx, sy, sw, sh] = across ? [box.x + a, box.y, b - a, box.h] : [box.x, box.y + a, box.w, b - a];
+      tiles.push(draw(sx, sy, sw, sh, fit(sw, sh)));
+    }
+  }
   bmp.close?.();
-  const url = c.toDataURL('image/jpeg', 0.9);
-  return { image: url.slice(url.indexOf(',') + 1), mediaType: 'image/jpeg' };
+  return { image, mediaType: 'image/jpeg', tiles };
 }
 
 /** Checks a vision read against our card data and the image's own totals. Names are fixed to real cards. */
@@ -76,7 +95,33 @@ export function checkAiRead(db: Db, r: api.ShotRead): { main: { qty: number; nam
   if (r.printed.main_total === undefined && (m < 60 || m > 80)) problems.push(`read ${m} main deck cards`);
   if (r.printed.side_total === undefined && sd > 15) problems.push(`read ${sd} sideboard cards`);
   if (r.unreadable.length) problems.push(`couldn’t read ${r.unreadable.slice(0, 3).join(', ')}`);
+  problems.push(...typeProblems(db, main, side, r.printed.type_totals));
   return { main, side, problems };
+}
+
+/** Compares a read with per-type totals printed in the image. Some sites count the sideboard in them
+ *  (MTGGoldfish), some don't (MTGO), so whichever fits better is used. A card with two types counts for both. */
+export function typeProblems(db: Db, main: { qty: number; name: string }[], side: { qty: number; name: string }[], printed: Record<string, number>): string[] {
+  const keys = Object.keys(printed || {}).map(k => k.toLowerCase().replace(/ies$/, 'y').replace(/s$/, ''));
+  if (keys.length < 2) return [];
+  const want: Record<string, number> = {};
+  for (const [k, v] of Object.entries(printed)) want[k.toLowerCase().replace(/ies$/, 'y').replace(/s$/, '')] = v;
+  const count = (lists: { qty: number; name: string }[][]) => {
+    const have: Record<string, number> = {};
+    for (const l of lists) for (const e of l) {
+      const t = (findCard(db, e.name)?.t || '').split('//')[0].toLowerCase();
+      if (!t) continue;
+      for (const k of keys) if (k !== 'other' && new RegExp(`\\b${k}\\b`).test(t)) have[k] = (have[k] || 0) + e.qty;
+      // MTGO's "Other": everything that isn't a land or a creature.
+      if (keys.includes('other') && !/\b(land|creature)\b/.test(t)) have.other = (have.other || 0) + e.qty;
+    }
+    return have;
+  };
+  const gap = (have: Record<string, number>) => keys.reduce((g, k) => g + Math.abs((have[k] || 0) - want[k]), 0);
+  const a = count([main]), b = count([main, side]);
+  const have = gap(a) <= gap(b) ? a : b;
+  const label = (k: string) => k.charAt(0).toUpperCase() + k.slice(1);
+  return keys.filter(k => (have[k] || 0) !== want[k]).map(k => `${label(k)}: the image says ${want[k]}, this read has ${have[k] || 0}`);
 }
 
 /** Reads one screenshot into a deck, trying each way in turn. `status` gets progress text. */
@@ -98,8 +143,18 @@ export async function readShotDeck(db: Db, file: File, fallbackFormat: Format, s
   if (await aiAvailable()) {
     try {
       status('Reading the card pictures…');
-      const r = await api.readShot(await forUpload(file));
-      const { main, side, problems } = checkAiRead(db, r);
+      const up = await forUpload(file);
+      let r = await api.readShot(up);
+      let { main, side, problems } = checkAiRead(db, r);
+      // Doesn't add up: one recount, told exactly what's off. Keep whichever read fits the image better.
+      if (problems.length) {
+        status('Recounting the cards…');
+        try {
+          const r2 = await api.readShot({ ...up, retry: { previous: { main: r.main, side: r.side }, problems } });
+          const c2 = checkAiRead(db, r2);
+          if (c2.main.length && c2.problems.length < problems.length) { r = r2; ({ main, side, problems } = c2); }
+        } catch { /* keep the first read */ }
+      }
       if (main.length && (!problems.length || listWarn === 'unsupported')) {
         const row = (e: { qty: number; name: string }) => `${e.qty} ${e.name}`;
         return {

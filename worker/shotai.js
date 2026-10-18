@@ -1,60 +1,91 @@
 // Reads decklists from card-picture screenshots (MTGO client stacks and grids, MTGGoldfish and other deck
 // images) with Claude's vision model. Text lists are still read on the phone; this is only for images whose
 // cards and counts are pictures. The image goes to Anthropic for the read and is never stored by the75.
+//
+// Counting stacks is where models slip (a stack of four read as three), so the model doesn't count: it lists
+// every copy it can see, one entry per title bar or per badge count, and we count. It also gets zoomed-in
+// sections of the image so small titles are legible. When the page finds the read doesn't match the totals
+// printed in the image, it asks once more with the specific mismatches (a recount).
 
-const MODEL = 'claude-haiku-5-5';
-const MAX_IMAGE = 4_500_000; // base64 characters (~3.3 MB image)
+// Accuracy over cost: the strongest vision model. SHOT_MODEL overrides it.
+const MODEL = 'claude-opus-5-5';
+const MAX_IMAGES = 4_500_000; // base64 characters across all images (~3.3 MB)
 
-const PROMPT = `This image shows a Magic: The Gathering decklist as card pictures (for example the MTGO client's stack or grid view, an MTGGoldfish deck image, or a tournament site's visual list). Read the whole deck.
+const PROMPT = `The first image shows a Magic: The Gathering decklist as card pictures (for example the MTGO client's stack or grid view, an MTGGoldfish deck image, or a tournament site's visual list). Any further images are zoomed-in sections of that same first image, there only to make small card names readable: never count a card twice because it appears in the first image and a zoomed section.
 
-How to count copies:
-- In stacked layouts every copy shows its own title bar, so count the title bars of the same card in a stack.
-- In grid layouts a badge on the card (like "4", "x4" or a number on a card-stack icon) gives the number of copies.
-- Some layouts print totals: a number above each column, "Lands: 18", "60", "Sideboard: 15", or per-type totals. Report those exactly as printed in "printed", and make your counts agree with them where you can.
+Read the whole deck as "piles". A pile is one stack or column of cards, or one card in a grid.
+- For each pile, write "titles": one entry for every physical copy you can see. In a stack, every copy shows its own title bar, and the front card shows its title bar and its full picture: list every title bar, front card included. A stack of four Solitude is ["Solitude", "Solitude", "Solitude", "Solitude"].
+- In a grid where one card picture carries a count badge (like "4", "x4" or a number on a card-stack icon), repeat its name that many times.
+- Go pile by pile, top to bottom, and read each title carefully from the zoomed images. Give the exact English card name. For double-faced cards give the front face.
+- "section" is "side" for the part labelled Sideboard or set apart on the right or bottom, otherwise "main".
 
-Rules:
-- Give each card's exact English name as printed on the card. For double-faced cards give the front face.
-- The sideboard is the part labelled "Sideboard" or set apart on the right or bottom. Everything else is the main deck.
-- Never invent cards. If a title is too small or hidden to read, add a short description to "unreadable" instead of guessing.
-- Also give the deck name, player, event and format if the image shows them.
+Also report totals printed in the image exactly as shown (a number above each column, "Lands: 18", "60", "Sideboard: 15", or per-type counts like "Land 22 Creature 8"), and the deck name, player, event and format if shown. Never invent cards: if a title can't be read, say so in "unreadable".
 
-Report the deck with the decklist tool.`;
+Report with the decklist tool.`;
 
 const TOOL = {
   name: 'decklist',
-  description: 'Report the decklist read from the image.',
+  description: 'Report the decklist read from the image, pile by pile.',
   input_schema: {
     type: 'object',
     properties: {
       deck_name: { type: 'string' }, player: { type: 'string' }, event: { type: 'string' }, format: { type: 'string' },
-      main: { type: 'array', items: { type: 'object', properties: { qty: { type: 'integer' }, name: { type: 'string' } }, required: ['qty', 'name'] } },
-      side: { type: 'array', items: { type: 'object', properties: { qty: { type: 'integer' }, name: { type: 'string' } }, required: ['qty', 'name'] } },
+      piles: {
+        type: 'array',
+        items: { type: 'object', properties: { section: { type: 'string', enum: ['main', 'side'] }, titles: { type: 'array', items: { type: 'string' } } }, required: ['section', 'titles'] },
+      },
       printed: {
         type: 'object',
         description: 'Totals printed in the image, exactly as shown. Leave out what is not shown.',
         properties: {
           main_total: { type: 'integer' }, side_total: { type: 'integer' },
           column_totals: { type: 'array', items: { type: 'integer' } },
-          type_totals: { type: 'object', additionalProperties: { type: 'integer' } },
+          type_totals: { type: 'object', additionalProperties: { type: 'integer' }, description: 'e.g. {"land": 22, "creature": 8}' },
         },
       },
       unreadable: { type: 'array', items: { type: 'string' } },
     },
-    required: ['main', 'side'],
+    required: ['piles'],
   },
 };
 
-const clean = (list) => (Array.isArray(list) ? list : [])
-  .map(e => ({ qty: Math.floor(Number(e?.qty)), name: String(e?.name || '').replace(/\s+/g, ' ').trim().slice(0, 141) }))
-  .filter(e => e.name && e.qty >= 1 && e.qty <= 60)
-  .slice(0, 120);
 const int = (v) => (Number.isInteger(v) && v >= 0 && v < 1000 ? v : undefined);
+const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+const b64ok = (s) => typeof s === 'string' && s.length > 0 && /^[A-Za-z0-9+/=]+$/.test(s);
 
-/** Sends one image to Claude and returns the deck it read. Throws { status, message } style errors via `fail`. */
-export async function readShotWithAI(env, { image, mediaType }, fail) {
+/** Piles of listed copies → counted main deck and sideboard. */
+export function countPiles(piles) {
+  const tally = { main: new Map(), side: new Map() };
+  for (const p of (Array.isArray(piles) ? piles : []).slice(0, 80)) {
+    const t = p?.section === 'side' ? tally.side : tally.main;
+    for (const raw of (Array.isArray(p?.titles) ? p.titles : []).slice(0, 60)) {
+      const name = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 141);
+      if (name) t.set(name, (t.get(name) || 0) + 1);
+    }
+  }
+  const out = (m) => [...m].map(([name, qty]) => ({ qty, name })).filter(e => e.qty <= 60).slice(0, 120);
+  return { main: out(tally.main), side: out(tally.side) };
+}
+
+/** Sends one image (plus zoomed sections) to Claude and returns the deck it read. Errors go through `fail`. */
+export async function readShotWithAI(env, body, fail) {
   if (!env.ANTHROPIC_API_KEY) fail(503, 'Reading card pictures isn’t switched on yet.');
-  if (typeof image !== 'string' || !image || image.length > MAX_IMAGE || !/^[A-Za-z0-9+/=]+$/.test(image)) fail(400, 'Send a PNG, JPEG or WebP image under 3 MB.');
+  const { image, mediaType } = body || {};
+  const tiles = Array.isArray(body?.tiles) ? body.tiles.slice(0, 4) : [];
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(mediaType)) fail(400, 'Send a PNG, JPEG or WebP image.');
+  if (!b64ok(image) || !tiles.every(b64ok)) fail(400, 'Send a PNG, JPEG or WebP image under 3 MB.');
+  if (image.length + tiles.reduce((n, t) => n + t.length, 0) > MAX_IMAGES) fail(413, 'That image is too big. Try a screenshot instead of a photo.');
+
+  const content = [image, ...tiles].map(data => ({ type: 'image', source: { type: 'base64', media_type: mediaType, data } }));
+  content.push({ type: 'text', text: PROMPT });
+  // A recount: the page found the first read doesn't match the image's own totals.
+  const retry = body?.retry && typeof body.retry === 'object' ? body.retry : null;
+  if (retry) {
+    const problems = (Array.isArray(retry.problems) ? retry.problems : []).map(s => str(s, 200)).filter(Boolean).slice(0, 12);
+    const previous = JSON.stringify(retry.previous ?? {}).slice(0, 8000);
+    content.push({ type: 'text', text: `A first read of this image was checked against the totals printed in it and doesn't match:\n- ${problems.join('\n- ')}\n\nThe first read was: ${previous}\n\nRecount the whole deck from the images, pile by pile, listing every title bar (front cards included). Fix the problems above; don't just adjust numbers to fit, read the cards again.` });
+  }
+
   let res;
   try {
     res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -62,13 +93,10 @@ export async function readShotWithAI(env, { image, mediaType }, fail) {
       headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({
         model: env.SHOT_MODEL || MODEL,
-        max_tokens: 3000,
+        max_tokens: 6000,
         tools: [TOOL],
         tool_choice: { type: 'tool', name: 'decklist' },
-        messages: [{ role: 'user', content: [
-          { type: 'image', source: { type: 'base64', media_type: mediaType, data: image } },
-          { type: 'text', text: PROMPT },
-        ] }],
+        messages: [{ role: 'user', content }],
       }),
     });
   } catch { fail(502, 'Couldn’t reach the card-picture reader. Try again in a moment.'); }
@@ -82,11 +110,11 @@ export async function readShotWithAI(env, { image, mediaType }, fail) {
   if (!out) fail(502, 'The card-picture reader didn’t return a decklist.');
   const p = out.printed && typeof out.printed === 'object' ? out.printed : {};
   const types = {};
-  if (p.type_totals && typeof p.type_totals === 'object') for (const [k, v] of Object.entries(p.type_totals).slice(0, 12)) if (int(v) !== undefined) types[String(k).toLowerCase().slice(0, 20)] = v;
-  const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+  if (p.type_totals && typeof p.type_totals === 'object') for (const [k, v] of Object.entries(p.type_totals).slice(0, 12)) if (int(v) !== undefined) types[String(k).toLowerCase().replace(/s$/, '').slice(0, 20)] = v;
+  const { main, side } = countPiles(out.piles);
   return {
     deck_name: str(out.deck_name, 80), player: str(out.player, 40), event: str(out.event, 120), format: str(out.format, 30).toLowerCase(),
-    main: clean(out.main), side: clean(out.side),
+    main, side,
     printed: { main_total: int(p.main_total), side_total: int(p.side_total), column_totals: Array.isArray(p.column_totals) ? p.column_totals.map(int).filter(v => v !== undefined).slice(0, 20) : [], type_totals: types },
     unreadable: (Array.isArray(out.unreadable) ? out.unreadable : []).map(s => str(s, 80)).filter(Boolean).slice(0, 20),
   };

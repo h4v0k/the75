@@ -104,7 +104,7 @@ export type ShotRead = {
   unreadable: string[];
 };
 /** A card-picture screenshot read by the vision model (signed in, 20 a day). */
-export const readShot = async (img: { image: string; mediaType: string }) => (await call<{ deck: ShotRead }>('POST', '/import/shot', img)).deck;
+export const readShot = async (img: { image: string; mediaType: string; tiles?: string[]; retry?: { previous: unknown; problems: string[] } }) => (await call<{ deck: ShotRead }>('POST', '/import/shot', img)).deck;
 
 /* toolbox: event locator (RCQs and Store Championships from Wizards' locator) */
 export type LocatorEvent = {
