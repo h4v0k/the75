@@ -9,10 +9,13 @@ import { loadDb, type Db } from '../lib/data';
 import { bookmarklet, readGoldfishMessage, MSG_READY } from '../lib/goldfish';
 import { SITE_LABEL, buildItem, deckSummary, fileToText, mapFormat, type ImportItem } from '../lib/importers';
 import { FORMATS, FORMAT_LABEL, type Format } from '../lib/types';
+import { readListShot } from '../lib/ocr';
+import { cardMatcher, parseDeckShot, shotCheck, shotToText } from '../lib/deckshot';
 
 type Tab = 'profile' | 'links' | 'files';
 const TABS: { value: Tab; label: string }[] = [{ value: 'profile', label: 'A profile' }, { value: 'links', label: 'Deck links' }, { value: 'files', label: 'Files' }];
-const FILE_TYPES = '.txt,.dek,.dec,.csv,.mwdeck,text/plain,text/csv';
+const FILE_TYPES = '.txt,.dek,.dec,.csv,.mwdeck,text/plain,text/csv,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp';
+const isImage = (f: File) => /^image\//.test(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name);
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const fallbackFormat = (): Format => { try { const f = localStorage.getItem('t75:format') as Format; return FORMATS.includes(f) ? f : 'modern'; } catch { return 'modern'; } };
 
@@ -95,10 +98,28 @@ export function ImportPage() {
     fetchAll(links.map(url => stub({ key: `link:${url}`, origin: 'link', site: siteOf(url), label: url, url })));
     return links.length;
   };
-  const loadFiles = async (files: File[]) => {
+  const loadFiles = async (files: File[], status?: (s: string) => void) => {
     const d = await db();
     const built: ImportItem[] = [];
+    const shots = files.filter(isImage).length;
+    let shotNo = 0;
     for (const f of files.slice(0, 300)) {
+      if (isImage(f)) {
+        shotNo++;
+        const key = `shot:${f.name}:${f.size}:${f.lastModified}`;
+        if (f.size > 15_000_000) { built.push(stub({ key, origin: 'file', site: 'screenshot', label: f.name, status: 'error', message: 'That image is too big. Try a screenshot instead of a photo.' })); continue; }
+        try {
+          const text = await readListShot(f, p => status?.(`Reading screenshot${shots > 1 ? ` ${shotNo} of ${shots}` : ''}… ${Math.round(p * 100)}%`));
+          const shot = parseDeckShot(text, cardMatcher(d));
+          if (!shot.main.length && !shot.side.length) { built.push(stub({ key, origin: 'file', site: 'screenshot', label: f.name, status: 'error', message: 'Couldn’t find a decklist in that image.' })); continue; }
+          const description = [shot.player && `${shot.player}${shot.finish ? `, ${shot.finish} place` : ''}`, shot.event, shot.date].filter(Boolean).join(' · ');
+          const it = await buildItem(d, { key, origin: 'file', site: 'screenshot', label: f.name, name: shot.name || f.name.replace(/\.[a-z]+$/i, ''), format: shot.format, description, text: shotToText(shot) }, fallbackFormat());
+          const warn = [shotCheck(shot), shot.unread.length ? `Couldn’t read the count for ${shot.unread.slice(0, 3).join(', ')}` : ''].filter(Boolean).join('. ');
+          // Screenshots are read by OCR, so a list that doesn't add up waits for a look before it's ticked.
+          built.push(withExisting(warn && it.status === 'ready' ? { ...it, message: warn, selected: false } : it));
+        } catch (e: any) { built.push(stub({ key, origin: 'file', site: 'screenshot', label: f.name, status: 'error', message: e.message })); }
+        continue;
+      }
       if (f.size > 2_000_000) { built.push(stub({ key: `file:${f.name}:${f.size}`, origin: 'file', site: 'file', label: f.name, status: 'error', message: 'That file is too big to be a decklist.' })); continue; }
       const { name, text } = fileToText(f.name, await f.text());
       built.push(withExisting(await buildItem(d, { key: `file:${f.name}:${f.size}:${f.lastModified}`, origin: 'file', site: 'file', label: f.name, name, text }, fallbackFormat())));
@@ -336,27 +357,27 @@ function LinksForm({ onLoad, moxfieldOn }: { onLoad: (text: string) => number; m
   );
 }
 
-function FilesForm({ onFiles, onPaste }: { onFiles: (f: File[]) => Promise<number>; onPaste: (text: string, name: string) => Promise<void> }) {
+function FilesForm({ onFiles, onPaste }: { onFiles: (f: File[], status?: (s: string) => void) => Promise<number>; onPaste: (text: string, name: string) => Promise<void> }) {
   const [over, setOver] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState('');
   const [paste, setPaste] = useState('');
   const [pasteName, setPasteName] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const take = async (list: FileList | null) => {
     const files = [...(list || [])];
     if (!files.length) return;
-    setBusy(true);
-    try { await onFiles(files); } catch (e: any) { toast(e.message, 'bad'); }
-    finally { setBusy(false); if (input.current) input.current.value = ''; }
+    setBusy(files.some(isImage) ? 'Reading screenshot…' : 'Reading files…');
+    try { await onFiles(files, setBusy); } catch (e: any) { toast(e.message, 'bad'); }
+    finally { setBusy(''); if (input.current) input.current.value = ''; }
   };
   const drop = (e: DragEvent) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files); };
   return (
     <div>
       <div className={`drop-zone ${over ? 'over' : ''}`} onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}>
-        {busy ? <Spinner label="Reading files…" /> : (
+        {busy ? <Spinner label={busy} /> : (
           <>
             <Icon name="upload" size={28} />
-            <p><strong>Drop decklist files here</strong>, as many as you like.</p>
+            <p><strong>Drop decklist files or screenshots here</strong>, as many as you like.</p>
             <button type="button" className="btn primary" onClick={() => input.current?.click()}>Choose files</button>
             <input ref={input} type="file" multiple accept={FILE_TYPES} hidden onChange={e => take(e.target.files)} />
           </>
@@ -369,6 +390,7 @@ function FilesForm({ onFiles, onPaste }: { onFiles: (f: File[]) => Promise<numbe
           <li><strong>MTGGoldfish:</strong> on each deck, use Download and pick the MTGO or Arena file.</li>
           <li><strong>MTGO:</strong> drop the .dek files saved from your deck folder.</li>
           <li><strong>Arena:</strong> Export copies a deck to your clipboard; paste it below.</li>
+          <li><strong>Screenshots:</strong> Fireshoes-format top 8 images from X (MTGO decklist pages) read best, with the player, event and format filled in. Any clear, uncropped screenshot of a list works too. Images are read on your device and never uploaded.</li>
           <li><strong>Archidekt, Deckstats, Scryfall:</strong> text and CSV exports both work. Archidekt profiles can also be imported in one go from <em>A profile</em>.</li>
         </ul>
         <p className="muted small">Each file becomes one deck named after the file. Text lists with set codes, like “4 Lightning Bolt (2X2) 117”, keep those exact printings.</p>
