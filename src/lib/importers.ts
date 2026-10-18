@@ -6,7 +6,7 @@ import { fromText } from './convert';
 import { printingsFor, type Db } from './data';
 
 export const SITE_LABEL: Record<string, string> = {
-  moxfield: 'Moxfield', archidekt: 'Archidekt', mtggoldfish: 'MTGGoldfish', tappedout: 'TappedOut', scryfall: 'Scryfall', tcgplayer: 'TCGplayer', file: 'File', screenshot: 'Screenshot',
+  moxfield: 'Moxfield', archidekt: 'Archidekt', mtggoldfish: 'MTGGoldfish', tappedout: 'TappedOut', scryfall: 'Scryfall', tcgplayer: 'TCGplayer', file: 'File', screenshot: 'Screenshot', youtube: 'YouTube',
 };
 
 /* ---------------- files ---------------- */
@@ -166,10 +166,10 @@ export const isFormat = (f: string): f is Format => (FORMATS as readonly string[
 
 /** The original deck page for an imported deck's source, when there is one to link to. */
 export function sourceLink(source: string | undefined): { site: string; url: string } | null {
-  const m = (source || '').match(/^(moxfield|archidekt|mtggoldfish|tappedout|tcgplayer):([A-Za-z0-9_-]{1,120})$/);
+  const m = (source || '').match(/^(moxfield|archidekt|mtggoldfish|tappedout|tcgplayer|youtube):([A-Za-z0-9_-]{1,120})$/);
   if (!m) return null;
   const id = m[2];
-  const url = { moxfield: `https://moxfield.com/decks/${id}`, archidekt: `https://archidekt.com/decks/${id}`, mtggoldfish: `https://www.mtggoldfish.com/deck/${id}`, tappedout: `https://tappedout.net/mtg-decks/${id}/`, tcgplayer: `https://infinite.tcgplayer.com/magic-the-gathering/deck/deck/${id}` }[m[1]]!;
+  const url = { moxfield: `https://moxfield.com/decks/${id}`, archidekt: `https://archidekt.com/decks/${id}`, mtggoldfish: `https://www.mtggoldfish.com/deck/${id}`, tappedout: `https://tappedout.net/mtg-decks/${id}/`, tcgplayer: `https://infinite.tcgplayer.com/magic-the-gathering/deck/deck/${id}`, youtube: `https://www.youtube.com/watch?v=${id}` }[m[1]]!;
   return { site: SITE_LABEL[m[1]], url };
 }
 

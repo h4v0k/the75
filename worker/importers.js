@@ -14,7 +14,7 @@ export class ImportError extends Error {
 }
 
 export const SITES = {
-  moxfield: 'Moxfield', archidekt: 'Archidekt', mtggoldfish: 'MTGGoldfish', tappedout: 'TappedOut', scryfall: 'Scryfall', tcgplayer: 'TCGplayer',
+  moxfield: 'Moxfield', archidekt: 'Archidekt', mtggoldfish: 'MTGGoldfish', tappedout: 'TappedOut', scryfall: 'Scryfall', tcgplayer: 'TCGplayer', youtube: 'YouTube',
 };
 
 /** A deck link to { site, id }, or null when it isn't a deck page on a site we read. */
@@ -32,12 +32,21 @@ export function parseLink(raw) {
   if (host === 'tappedout.net' && (m = path.match(/^\/mtg-decks\/([A-Za-z0-9_-]{1,120})\/?$/))) return { site: 'tappedout', id: m[1] };
   if (host === 'scryfall.com' && (m = path.match(/^\/@[A-Za-z0-9_-]+\/decks\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i))) return { site: 'scryfall', id: m[1].toLowerCase() };
   if ((host === 'tcgplayer.com' || host === 'infinite.tcgplayer.com') && (m = path.match(/\/magic-the-gathering\/deck\/[^/]+\/(\d{1,12})\/?$/))) return { site: 'tcgplayer', id: m[1] };
+  // YouTube videos: the decklist comes from the description (a deck link in it, or the list itself).
+  const vid = /^[A-Za-z0-9_-]{11}$/;
+  if (host === 'youtu.be' && vid.test(path.slice(1).split('/')[0])) return { site: 'youtube', id: path.slice(1).split('/')[0] };
+  if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com') {
+    const v = u.searchParams.get('v');
+    if (path === '/watch' && v && vid.test(v)) return { site: 'youtube', id: v };
+    if ((m = path.match(/^\/(?:shorts|live|embed)\/([A-Za-z0-9_-]{11})\/?$/))) return { site: 'youtube', id: m[1] };
+  }
   return null;
 }
 
 export const deckUrl = (site, id) => ({
   moxfield: `https://moxfield.com/decks/${id}`, archidekt: `https://archidekt.com/decks/${id}`, mtggoldfish: `https://www.mtggoldfish.com/deck/${id}`,
   tappedout: `https://tappedout.net/mtg-decks/${id}/`, scryfall: `https://scryfall.com/decks/${id}`, tcgplayer: `https://infinite.tcgplayer.com/magic-the-gathering/deck/x/${id}`,
+  youtube: `https://www.youtube.com/watch?v=${id}`,
 })[site];
 
 const bare = h => h.replace(/^www\./i, '').toLowerCase();
@@ -197,9 +206,76 @@ async function goldfishArchetype(slug) {
 }
 
 /** Reads one deck. Returns { site, id, url, source, name, format, description, text }. */
+/* ---------------- YouTube: the list in a video's description ---------------- */
+
+/** A video's title, channel and description. YouTube's own player endpoint first (what its web player calls),
+ *  the watch page as a fallback. */
+async function youtubeVideo(id) {
+  const fail = () => { throw new ImportError('failed', 'YouTube didn’t answer. Try again in a minute.', 502); };
+  try {
+    const res = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+      method: 'POST', signal: AbortSignal.timeout(12000),
+      headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
+      body: JSON.stringify({ videoId: id, context: { client: { clientName: 'WEB', clientVersion: '2.20261001.00.00', hl: 'en', gl: 'US' } } }),
+    });
+    if (res.ok) {
+      const j = await res.json().catch(() => null);
+      const v = j?.videoDetails;
+      if (v?.shortDescription != null || v?.title) return { title: clean(v.title), author: clean(v.author), description: String(v.shortDescription || '') };
+      if (j?.playabilityStatus?.status && j.playabilityStatus.status !== 'OK') throw new ImportError('not_found', 'That YouTube video is private, removed or not available.', 404);
+    }
+  } catch (e) { if (e instanceof ImportError) throw e; }
+  let html = '';
+  try {
+    const res = await fetch(`https://www.youtube.com/watch?v=${id}&hl=en`, { headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9', Cookie: 'CONSENT=YES+1' }, signal: AbortSignal.timeout(12000) });
+    if (res.status === 404) throw new ImportError('not_found', 'That YouTube video doesn’t exist.', 404);
+    if (!res.ok) fail();
+    html = (await res.text()).slice(0, MAX_BYTES);
+  } catch (e) { if (e instanceof ImportError) throw e; fail(); }
+  const pick = (key) => { const m = html.match(new RegExp(`"${key}":"((?:[^"\\\\]|\\\\.)*)"`)); try { return m ? JSON.parse(`"${m[1]}"`) : ''; } catch { return ''; } };
+  const description = pick('shortDescription'), title = pick('title'), author = pick('author');
+  if (!description && !title) fail();
+  return { title: clean(title), author: clean(author), description };
+}
+
+/** A decklist written out in a video description: the "4 Card Name" lines, with Sideboard headings kept. */
+export function listFromDescription(text) {
+  const out = []; let cards = 0;
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const l = raw.replace(/^[\s•*\-–—]+/, '').trim();
+    if (/^(sideboard|side board|sb)\b[:\s]*$/i.test(l) || /^sideboard\s*\(\d+\)\s*:?$/i.test(l)) { out.push('', 'Sideboard'); continue; }
+    if (/^(main ?deck|deck|maindeck)\b[:\s]*(\(\d+\))?\s*:?$/i.test(l)) { out.push('Deck'); continue; }
+    const m = l.match(/^(\d{1,2})\s*x?\s+([A-Za-z][^\n]{1,140})$/i);
+    if (m && !/https?:\/\//i.test(l) && !/^\d{1,2}:\d{2}/.test(l)) { out.push(`${m[1]} ${m[2].trim()}`); cards += +m[1]; }
+  }
+  return cards >= 40 ? out.join('\n') : '';
+}
+
+async function youtubeDeck(id, env) {
+  const v = await youtubeVideo(id);
+  const from = [v.author, v.title].filter(Boolean).join(' · ');
+  // 1. A deck link in the description (the creator's own list, usually the cleanest copy).
+  const links = [...new Set((v.description.match(/https?:\/\/[^\s)<>"']+/gi) || []).map(s => s.replace(/[.,;:!?]+$/, '')))];
+  const tried = [];
+  for (const url of links.slice(0, 20)) {
+    const p = parseLink(url);
+    if (!p || p.site === 'youtube') continue;
+    try {
+      const d = await fetchDeck(p, env);
+      return { ...d, name: d.name || v.title.slice(0, 80), description: `From ${from} (${deckUrl('youtube', id)}).`.slice(0, 500), via: { site: 'youtube', id, title: v.title, author: v.author } };
+    } catch (e) { tried.push(SITES[p.site]); }
+  }
+  // 2. The list itself, written out in the description.
+  const text = listFromDescription(v.description);
+  if (text) return { site: 'youtube', id, url: deckUrl('youtube', id), source: `youtube:${id}`, name: v.title.slice(0, 80), format: '', description: `From ${from}.`.slice(0, 500), text };
+  if (tried.length) throw new ImportError('blocked', `That video links its deck on ${[...new Set(tried)].join(' and ')}, but the75 couldn’t read it from there. Open the link and import it from that site.`, 502);
+  throw new ImportError('not_found', 'That video’s description has no decklist or deck link the75 can read.', 404);
+}
+
 export async function fetchDeck(link, env) {
   const p = typeof link === 'string' ? parseLink(link) : link && { ...link };
-  if (!p || !FETCHERS[p.site]) throw new ImportError('bad_link', 'That isn’t a deck link we can read. Deck pages from Moxfield, Archidekt, MTGGoldfish (decks or archetypes), TappedOut, Scryfall and TCGplayer work.');
+  if (p?.site === 'youtube') return youtubeDeck(p.id, env);
+  if (!p || !FETCHERS[p.site]) throw new ImportError('bad_link', 'That isn’t a deck link we can read. Deck pages from Moxfield, Archidekt, MTGGoldfish (decks or archetypes), TappedOut, Scryfall and TCGplayer work, and YouTube videos with the list in the description.');
   let archName = '';
   if (p.archetype) {
     const a = await goldfishArchetype(p.archetype);

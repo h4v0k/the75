@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { d1 } from './d1-shim.mjs';
 import worker from '../worker/index.js';
-import { parseLink, goldfishArchetypeDeck, goldfishSearchResults, moxfieldToText, archidektToText, scryfallCsvToText, tcgplayerToText, fetchDeck, listUserDecks } from '../worker/importers.js';
+import { parseLink, listFromDescription, goldfishArchetypeDeck, goldfishSearchResults, moxfieldToText, archidektToText, scryfallCsvToText, tcgplayerToText, fetchDeck, listUserDecks } from '../worker/importers.js';
 
 const out = await build({ entryPoints: ['tests/import-entry.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
 const lib = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
@@ -262,6 +262,34 @@ await t('import routes', async () => {
   assert.equal((await api('POST', '/api/import/save', { decks: Array.from({ length: 11 }, (_, i) => deck('D' + i, '')) })).status, 400);
   assert.equal((await api('POST', '/api/import/save', { decks: [{ ...deck('Bad', ''), format: 'commander' }] })).status, 400);
   assert.equal((await api('POST', '/api/import/save', { decks: [] })).status, 400);
+});
+
+await t('YouTube videos: the deck link or the list in the description', async () => {
+  for (const u of ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=30s', 'https://youtu.be/dQw4w9WgXcQ?si=abc', 'https://m.youtube.com/watch?v=dQw4w9WgXcQ', 'https://youtube.com/shorts/dQw4w9WgXcQ', 'youtube.com/live/dQw4w9WgXcQ'])
+    assert.deepEqual(parseLink(u), { site: 'youtube', id: 'dQw4w9WgXcQ' }, u);
+  assert.equal(parseLink('https://www.youtube.com/@aspiringspike'), null);
+  // A list written out in the description, with timestamps and links around it left out.
+  const desc = 'Today we play Burn!\n0:00 Intro\n12:34 Game 1\n\nDecklist:\n4 Lightning Bolt\n4x Fatal Push\n• 52 Mountain\n\nSideboard:\n2 Opt\n\nhttps://twitch.tv/x\n';
+  assert.equal(listFromDescription(desc), '4 Lightning Bolt\n4 Fatal Push\n52 Mountain\n\nSideboard\n2 Opt');
+  assert.equal(listFromDescription('4 Lightning Bolt\n2 games today'), '');
+  // Player endpoint gives the description; the list comes from it.
+  routes.set('https://www.youtube.com/youtubei/v1/player', () => reply({ videoDetails: { title: 'Burn to Mythic', author: 'Some Streamer', shortDescription: desc } }));
+  const v = await fetchDeck('https://youtu.be/aaaaaaaaaaa', {});
+  assert.deepEqual([v.site, v.source, v.name], ['youtube', 'youtube:aaaaaaaaaaa', 'Burn to Mythic']);
+  assert.match(v.text, /^4 Lightning Bolt\n4 Fatal Push\n52 Mountain\n\nSideboard\n2 Opt$/);
+  assert.match(v.description, /Some Streamer · Burn to Mythic/);
+  // A deck link in the description wins: that deck is imported, credited to the video.
+  routes.set('https://www.youtube.com/youtubei/v1/player', () => reply({ videoDetails: { title: 'Boros Energy guide', author: 'Pro', shortDescription: 'List: https://archidekt.com/decks/42/boros.\nSub!' } }));
+  const l = await fetchDeck('https://www.youtube.com/watch?v=bbbbbbbbbbb', {});
+  assert.deepEqual([l.site, l.source, l.name], ['archidekt', 'archidekt:42', 'Boros Energy']);
+  assert.match(l.description, /From Pro · Boros Energy guide \(https:\/\/www\.youtube\.com\/watch\?v=bbbbbbbbbbb\)/);
+  // Player endpoint refused: the watch page is read instead.
+  routes.set('https://www.youtube.com/youtubei/v1/player', () => reply('', 403));
+  routes.set('https://www.youtube.com/watch?v=ccccccccccc', () => reply(`<html><script>var x = {"videoDetails":{"title":"Watch page","author":"Ch","shortDescription":${JSON.stringify(desc)}}}</script></html>`, 200, 'text/html'));
+  assert.match((await fetchDeck('https://www.youtube.com/watch?v=ccccccccccc', {})).text, /52 Mountain/);
+  // Nothing to import.
+  routes.set('https://www.youtube.com/youtubei/v1/player', () => reply({ videoDetails: { title: 'Vlog', author: 'Ch', shortDescription: 'No list today' } }));
+  await assert.rejects(fetchDeck('https://youtu.be/ddddddddddd', {}), e => e.code === 'not_found');
 });
 
 globalThis.fetch = realFetch;

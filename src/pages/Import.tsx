@@ -349,11 +349,11 @@ function LinksForm({ onLoad, moxfieldOn }: { onLoad: (text: string) => number; m
   return (
     <form onSubmit={e => { e.preventDefault(); go(); }}>
       <label className="field"><span>Deck links, one per line</span>
-        <textarea rows={6} value={text} onChange={e => setText(e.target.value)} spellCheck={false} placeholder={'https://archidekt.com/decks/123456\nhttps://www.mtggoldfish.com/deck/6543210\nhttps://tappedout.net/mtg-decks/my-deck/'} />
+        <textarea rows={6} value={text} onChange={e => setText(e.target.value)} spellCheck={false} placeholder={'https://archidekt.com/decks/123456\nhttps://www.mtggoldfish.com/deck/6543210\nhttps://www.youtube.com/watch?v=…'} />
       </label>
       {err && <p className="form-error">{err}</p>}
       <div className="row-gap"><button className="btn primary">Read decks</button></div>
-      <p className="muted small">Works with Archidekt, MTGGoldfish (deck or archetype pages), TappedOut, Scryfall and TCGplayer{moxfieldOn ? ', and Moxfield' : ''} decks that are public. {moxfieldOn ? '' : 'For Moxfield, export the decks and use Files. '}If a site turns the75 away, export that deck from the site and drop the file in.</p>
+      <p className="muted small">Works with Archidekt, MTGGoldfish (deck or archetype pages), TappedOut, Scryfall and TCGplayer{moxfieldOn ? ', and Moxfield' : ''} decks that are public, and YouTube videos with the deck linked or listed in the description. {moxfieldOn ? '' : 'For Moxfield, export the decks and use Files. '}If a site turns the75 away, export that deck from the site and drop the file in.</p>
     </form>
   );
 }
