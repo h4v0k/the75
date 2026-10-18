@@ -611,5 +611,28 @@ t('fireshoes-format screenshot: two columns, sections, header, totals', () => {
   assert.equal(await mod.approximateShot('random words\nno header', { ...deps, archetypeList: async () => null }), null);
   n++; console.log('ok card-picture screenshot: deck approximation from MetaScout');
 }
+{
+  // MTGGoldfish card-picture image: no event number, so the closest real list from recent results, picked by
+  // the card names we could read and the image's card-type totals.
+  const fx = JSON.parse(readFileSync('tests/fixtures/goldfish-azorius-candidates.json', 'utf8'));
+  const text = readFileSync('tests/fixtures/goldfish-azorius-ocr.txt', 'utf8');
+  const all = [...new Set(fx.candidates.flatMap(c => [...Object.keys(c.main), ...Object.keys(c.side)]))];
+  const match = mod.nameMatcher([...all, 'Lightning Bolt', 'Counterspell', 'Mountain', 'Swamp', 'Silence the Believers']);
+  const type = new Map(Object.entries(fx.types).flatMap(([t, ns]) => ns.map(n => [n, t])));
+  const typeOf = n => type.get(n) || 'instant';
+  const h = mod.shotHeader(text);
+  assert.deepEqual([h.deckName, h.format, h.eventNo], ['Azorius Chant', 'modern', undefined]);
+  assert.deepEqual(mod.shotTypeTotals(text), { creature: 8, sorcery: 11, instant: 24, planeswalker: 10, land: 22 });
+  const deps = { match, typeOf, eventByNumber: async () => null, eventDecks: async () => [], deck: async () => null, archetypeList: async () => null,
+    searchLists: async () => fx.candidates, eventName: async () => 'Modern Challenge 64' };
+  const a = await mod.approximateShot(text, deps);
+  assert.equal(a.kind, 'archetype'); assert.equal(a.name, 'Azorius Chant');
+  assert.ok(a.source.startsWith('approx:list:'));
+  assert.ok(a.note.startsWith('Unsupported screenshot format · deck approximation. We couldn’t find this exact list, so this is the closest one in recent results'));
+  assert.deepEqual(mod.approxSource(a.source).kind, 'archetype');
+  // The image's totals (22 lands, 8 creatures, 10 planeswalkers…) pick out the list with no artifacts.
+  assert.notEqual(a.source, 'approx:list:melee:385fb262');
+  n++; console.log('ok goldfish card-picture image: closest real list');
+}
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');

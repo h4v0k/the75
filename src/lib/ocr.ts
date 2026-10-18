@@ -95,7 +95,8 @@ async function prepareList(file: Blob, blank = true): Promise<HTMLCanvasElement>
   // Phone screenshots of a post (X in dark mode, say) are mostly app around a small decklist panel: cut down to
   // the panel, so the dark app doesn't make us treat the list as dark mode and its text is enlarged properly.
   const box = blank ? lightPanel(bmp) : { x: 0, y: 0, w: bmp.width, h: bmp.height };
-  const scale = box.w < 1800 ? 1800 / box.w : box.w > 2600 ? 2600 / box.w : 1;
+  // Card-picture layouts: names are tiny title bars, so enlarge more and keep plain brightness (no inverting).
+  const scale = !blank ? Math.min(4000 / box.w, box.w < 1300 ? 2600 / box.w : 2) : box.w < 1800 ? 1800 / box.w : box.w > 2600 ? 2600 / box.w : 1;
   const w = Math.round(box.w * scale), h = Math.round(box.h * scale);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d', { willReadFrequently: true })!;
@@ -103,6 +104,11 @@ async function prepareList(file: Blob, blank = true): Promise<HTMLCanvasElement>
   g.drawImage(bmp, box.x, box.y, box.w, box.h, 0, 0, w, h);
   bmp.close?.();
   const img = g.getImageData(0, 0, w, h), d = img.data;
+  if (!blank) {
+    for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+    g.putImageData(img, 0, 0);
+    return c;
+  }
   let dark = 0;
   for (let i = 0; i < d.length; i += 4) { const v = Math.min(d[i], d[i + 1], d[i + 2]); d[i] = d[i + 1] = d[i + 2] = v; if (v < 110) dark++; }
   // Dark-mode screenshots: flip to dark text on light.
@@ -176,10 +182,14 @@ export async function readListShot(file: Blob, onProgress?: (p: number) => void,
   // keepPictures: for card-picture layouts, where the names are printed on the pictures themselves.
   const [canvas, worker] = await Promise.all([prepareList(file, !opts.keepPictures), getWorker(onProgress)]);
   progressCb = onProgress;
-  // Column-aware reading; a single block would run the card picture's text into the list.
+  // Column-aware reading for lists. Card pictures get a second, sparse-text pass too: their names are scattered
+  // title bars, and each pass catches names the other misses.
   await worker.setParameters({ tessedit_pageseg_mode: '4' });
   const { data } = await worker.recognize(canvas);
-  return String(data?.text || '');
+  if (!opts.keepPictures) return String(data?.text || '');
+  await worker.setParameters({ tessedit_pageseg_mode: '11' });
+  const sparse = await worker.recognize(canvas);
+  return `${data?.text || ''}\n${sparse.data?.text || ''}`;
 }
 
 /** Whether this deploy has the reader's files. */
