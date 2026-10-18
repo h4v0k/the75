@@ -5,6 +5,10 @@
 
 declare global { interface Window { Tesseract?: any } }
 
+/** Gives a canvas's memory back. iPhone Safari caps the total canvas memory a page may hold, and once that's
+ *  used up new canvases silently come out black, so every canvas here is released as soon as it's read. */
+export const freeCanvas = (c: HTMLCanvasElement | null | undefined) => { if (c) { c.width = 0; c.height = 0; } };
+
 const BASE = '/vendor/ocr';
 let loading: Promise<any> | null = null;
 
@@ -78,7 +82,7 @@ export async function readScreenshot(file: Blob, onProgress?: (p: number) => voi
   const [{ canvas, orangeY }, worker] = await Promise.all([prepare(file), getWorker(onProgress)]);
   progressCb = onProgress;
   await worker.setParameters({ tessedit_pageseg_mode: '6' });
-  const { data } = await worker.recognize(canvas);
+  const { data } = await worker.recognize(canvas).finally(() => freeCanvas(canvas));
   let meLine: string | null = null;
   if (orangeY !== null && Array.isArray(data?.lines)) {
     const hit = data.lines.find((l: any) => l.bbox && l.bbox.y0 - 6 <= orangeY && orangeY <= l.bbox.y1 + 6);
@@ -126,6 +130,7 @@ function lightPanel(bmp: ImageBitmap): { x: number; y: number; w: number; h: num
   const g = c.getContext('2d', { willReadFrequently: true })!;
   g.drawImage(bmp, 0, 0, w, h);
   const d = g.getImageData(0, 0, w, h).data;
+  freeCanvas(c);
   const light = (x: number, y: number) => { const i = (y * w + x) * 4; return Math.min(d[i], d[i + 1], d[i + 2]) > 200; };
   const rows = Array.from({ length: h }, (_, y) => { let n = 0; for (let x = 0; x < w; x++) if (light(x, y)) n++; return n / w; });
   const [y0, y1] = longestRun(rows, 0.5, 3);
@@ -184,12 +189,14 @@ export async function readListShot(file: Blob, onProgress?: (p: number) => void,
   progressCb = onProgress;
   // Column-aware reading for lists. Card pictures get a second, sparse-text pass too: their names are scattered
   // title bars, and each pass catches names the other misses.
-  await worker.setParameters({ tessedit_pageseg_mode: '4' });
-  const { data } = await worker.recognize(canvas);
-  if (!opts.keepPictures) return String(data?.text || '');
-  await worker.setParameters({ tessedit_pageseg_mode: '11' });
-  const sparse = await worker.recognize(canvas);
-  return `${data?.text || ''}\n${sparse.data?.text || ''}`;
+  try {
+    await worker.setParameters({ tessedit_pageseg_mode: '4' });
+    const { data } = await worker.recognize(canvas);
+    if (!opts.keepPictures) return String(data?.text || '');
+    await worker.setParameters({ tessedit_pageseg_mode: '11' });
+    const sparse = await worker.recognize(canvas);
+    return `${data?.text || ''}\n${sparse.data?.text || ''}`;
+  } finally { freeCanvas(canvas); }
 }
 
 /** Whether this deploy has the reader's files. */
