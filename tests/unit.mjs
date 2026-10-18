@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { buildMessage, encodeHeader, sendMail, smtpDialog } from '../worker/mail.js';
 import { cborDecode, parseAuthData, derToRaw, coseToJwk } from '../worker/webauthn.js';
-import { readShotWithAI, splitUpload } from '../worker/shotai.js';
+import { readShotWithAI, splitUpload, countPiles } from '../worker/shotai.js';
 
 const out = await build({ entryPoints: ['tests/unit-entry.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
 const mod = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
@@ -654,12 +654,13 @@ t('fireshoes-format screenshot: two columns, sections, header, totals', () => {
     // A plain JSON answer in text works too (some models won't be forced to call the tool).
     assert.deepEqual((await readShotWithAI({ ANTHROPIC_API_KEY: 'k', SHOT_MODEL: 'textjson' }, { images: ['AAAA'], mediaType: 'image/jpeg' }, fail)).main, [{ qty: 2, name: 'Bayou' }]);
     const r = await readShotWithAI({ ANTHROPIC_API_KEY: 'k' }, { images: ['AAAA'], mediaType: 'image/jpeg' }, fail);
-    assert.equal(sent.model, 'claude-opus-5-5'); assert.equal(sent.tool_choice.type, 'auto');
+    assert.equal(sent.model, 'claude-sonnet-5-5'); assert.equal(sent.tool_choice.type, 'auto');
     assert.deepEqual(r.main, [{ qty: 4, name: 'Bayou' }, { qty: 56, name: 'Swamp' }]);
     assert.deepEqual(r.side, [{ qty: 4, name: 'Thoughtseize' }]);
     // A recount carries the mismatches, and zoomed sections go along as extra images.
     await readShotWithAI({ ANTHROPIC_API_KEY: 'k' }, { images: ['AAAA', 'BBBB', 'CCCC'], mediaType: 'image/jpeg', retry: { previous: { main: [] }, problems: ['Land: the image says 22, this read has 21'] } }, fail);
     assert.equal(sent.messages[0].content.filter(c => c.type === 'image').length, 3);
+    assert.equal(sent.model, 'claude-opus-5-5'); // recounts use the stronger model
     assert.ok(sent.messages[0].content.at(-1).text.includes('the image says 22, this read has 21'));
     assert.equal(r.format, 'legacy'); assert.deepEqual(r.printed.type_totals, { land: 18 });
   } finally { globalThis.fetch = real; }
@@ -669,6 +670,13 @@ t('fireshoes-format screenshot: two columns, sections, header, totals', () => {
   assert.deepEqual(ok.problems, []); assert.equal(ok.side[1].name, 'Fatal Push');
   const bad = mod.checkAiRead(db, { main: [{ qty: 4, name: 'Bayou' }, { qty: 50, name: 'Swamp' }, { qty: 2, name: 'Xyzzy Plugh' }], side: [], printed: { main_total: 60, column_totals: [], type_totals: {} }, unreadable: ['one card under the sideboard'] });
   assert.equal(bad.problems.length, 3);
+  // MTGO grid view (count badges), answers given in other shapes, and per-column counts.
+  const grid = countPiles([{ section: 'main', column: 1, name: 'Badlands', copies: 4 }, { section: 'main', column: 1, name: 'Bayou', copies: 2 }, { section: 'main', column: 2, name: 'Dryad Arbor' }, { section: 'side', column: 3, name: 'Fatal Push', copies: 4 }]);
+  assert.deepEqual(grid, { main: [{ qty: 4, name: 'Badlands' }, { qty: 2, name: 'Bayou' }, { qty: 1, name: 'Dryad Arbor' }], side: [{ qty: 4, name: 'Fatal Push' }], columns: [6, 1, 4] });
+  assert.deepEqual(countPiles(JSON.stringify([{ section: 'main', titles: ['4 Badlands', 'Bayou x2', '3x Cabal Therapy', 'Swamp'] }])).main, [{ qty: 4, name: 'Badlands' }, { qty: 2, name: 'Bayou' }, { qty: 3, name: 'Cabal Therapy' }, { qty: 1, name: 'Swamp' }]);
+  const colRead = mod.checkAiRead(db, { main: [{ qty: 4, name: 'Bayou' }, { qty: 56, name: 'Swamp' }], side: [{ qty: 4, name: 'Thoughtseize' }, { qty: 11, name: 'Fatal Push' }], printed: { main_total: 60, side_total: 15, column_totals: [17, 43, 15], type_totals: {} }, unreadable: [], columns: [17, 42, 16] });
+  assert.deepEqual(colRead.problems, ['column 2: the image says 43, this read has 42', 'column 3: the image says 15, this read has 16']);
+
   // The Azorius Chant image as first read (stacks of four read as three, Sanctum Prelate as Sorcerous Spyglass)
   // must be caught by the image's own type totals; the true list must pass.
   const T = { Land: 'Arid Mesa|Floodfarm Verge|Flooded Strand|Hallowed Fountain|Island|Meticulous Archive|Plains|Monumental Henge|Geier Reach Sanitarium|Mystic Gate|Otawara, Soaring City|Thundering Falls|Polluted Delta', Creature: 'Solitude|Sanctum Prelate|Kaheera, the Orphanguard', Sorcery: "Prismatic Ending|Wrath of the Skies|Day's Undoing|Supreme Verdict", Instant: "Orim's Chant|Sink into Stupor|Silence|Consult the Star Charts|Erode|Force of Negation|Consign to Memory|Mystical Dispute|Spell Snare", Planeswalker: 'Narset, Parter of Veils|Teferi, Time Raveler|The Theorist, Jace Beleren|Ashiok, Dream Render', Artifact: 'Sorcerous Spyglass' };

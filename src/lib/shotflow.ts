@@ -20,7 +20,7 @@ let aiOn: Promise<boolean> | null = null;
 const aiAvailable = () => (aiOn ||= api.importConfig().then(c => !!c.shotAI, () => false));
 
 /** The image cut down to the deck (dropping a phone's app bars around it) and sized for the vision model. */
-async function forUpload(file: Blob): Promise<{ image: string; mediaType: string; tiles: string[] }> {
+async function forUpload(file: Blob): Promise<{ image: string; mediaType: string; tiles: string[]; pixels: number }> {
   const bmp = await createImageBitmap(file);
   const W = bmp.width, H = bmp.height;
   // Find the busy part of the image: rows and columns that aren't nearly all black or all white app chrome.
@@ -70,7 +70,7 @@ async function forUpload(file: Blob): Promise<{ image: string; mediaType: string
     }
   }
   bmp.close?.();
-  return { image, mediaType: 'image/jpeg', tiles };
+  return { image, mediaType: 'image/jpeg', tiles, pixels: box.w * box.h };
 }
 
 /** Checks a vision read against our card data and the image's own totals. Names are fixed to real cards. */
@@ -95,6 +95,9 @@ export function checkAiRead(db: Db, r: api.ShotRead): { main: { qty: number; nam
   if (r.printed.main_total === undefined && (m < 60 || m > 80)) problems.push(`read ${m} main deck cards`);
   if (r.printed.side_total === undefined && sd > 15) problems.push(`read ${sd} sideboard cards`);
   if (r.unreadable.length) problems.push(`couldn’t read ${r.unreadable.slice(0, 3).join(', ')}`);
+  // Numbers printed above columns (MTGO's stack view) check each column on its own.
+  const cols = r.columns || [], want = r.printed.column_totals || [];
+  if (want.length && cols.length === want.length) want.forEach((w, i) => { if (cols[i] !== w) problems.push(`column ${i + 1}: the image says ${w}, this read has ${cols[i]}`); });
   problems.push(...typeProblems(db, main, side, r.printed.type_totals));
   return { main, side, problems };
 }
@@ -124,6 +127,14 @@ export function typeProblems(db: Db, main: { qty: number; name: string }[], side
   return keys.filter(k => (have[k] || 0) !== want[k]).map(k => `${label(k)}: the image says ${want[k]}, this read has ${have[k] || 0}`);
 }
 
+/** What to tell someone when the picture itself is the problem. */
+export const QUALITY_MESSAGE: Record<string, string> = {
+  too_small: 'That image is too small to read the card names. Use a full-size screenshot, not a thumbnail or a picture saved from a chat app (those get shrunk).',
+  blurry: 'That image is too blurry to read the card names. Use a sharp, full-size screenshot rather than a photo of a screen or a compressed copy.',
+  cut_off: 'Part of the deck is cut off in that image. Screenshot the whole deck, sideboard included.',
+  not_a_decklist: 'That image doesn’t look like a Magic decklist.',
+};
+
 /** Reads one screenshot into a deck, trying each way in turn. `status` gets progress text. */
 export async function readShotDeck(db: Db, file: File, fallbackFormat: Format, status: (s: string) => void): Promise<ShotResult> {
   if (file.size > 15_000_000) return { kind: 'unsupported', message: 'That image is too big. Try a screenshot instead of a photo.' };
@@ -144,6 +155,8 @@ export async function readShotDeck(db: Db, file: File, fallbackFormat: Format, s
     try {
       status('Reading the card pictures…');
       const up = await forUpload(file);
+      // Too few pixels to read title bars: say so now, without spending a read.
+      if (up.pixels < 300_000) return { kind: 'unsupported', message: QUALITY_MESSAGE.too_small };
       let r = await api.readShot(up);
       let { main, side, problems } = checkAiRead(db, r);
       // Doesn't add up: one recount, told exactly what's off. Keep whichever read fits the image better.
@@ -155,6 +168,9 @@ export async function readShotDeck(db: Db, file: File, fallbackFormat: Format, s
           if (c2.main.length && c2.problems.length < problems.length) { r = r2; ({ main, side, problems } = c2); }
         } catch { /* keep the first read */ }
       }
+      // The reader says the picture is the problem and the read is thin or doesn't add up: explain that, plainly.
+      const cards = main.reduce((n, e) => n + e.qty, 0);
+      if (r.image_problem && (cards < 40 || problems.length)) return { kind: 'unsupported', message: QUALITY_MESSAGE[r.image_problem] };
       if (main.length && (!problems.length || listWarn === 'unsupported')) {
         const row = (e: { qty: number; name: string }) => `${e.qty} ${e.name}`;
         return {

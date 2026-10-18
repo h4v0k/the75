@@ -7,19 +7,24 @@
 // sections of the image so small titles are legible. When the page finds the read doesn't match the totals
 // printed in the image, it asks once more with the specific mismatches (a recount).
 
-// Accuracy over cost: the strongest vision model. SHOT_MODEL overrides it.
-const MODEL = 'claude-opus-5-5';
+// First reads use Sonnet (it matched Opus on our test images); a recount, which only happens when a read doesn't
+// match the image's own totals, uses Opus. SHOT_MODEL and SHOT_MODEL_RECOUNT override them.
+const MODEL = 'claude-sonnet-5-5';
+const RECOUNT_MODEL = 'claude-opus-5-5';
 const MAX_IMAGES = 4_500_000; // base64 characters across all images (~3.3 MB)
 
 const PROMPT = `The first image shows a Magic: The Gathering decklist as card pictures (for example the MTGO client's stack or grid view, an MTGGoldfish deck image, or a tournament site's visual list). Any further images are zoomed-in sections of that same first image, there only to make small card names readable: never count a card twice because it appears in the first image and a zoomed section.
 
-Read the whole deck as "piles". A pile is one stack or column of cards, or one card in a grid.
-- For each pile, write "titles": one entry for every physical copy you can see. In a stack, every copy shows its own title bar, and the front card shows its title bar and its full picture: list every title bar, front card included. A stack of four Solitude is ["Solitude", "Solitude", "Solitude", "Solitude"].
-- In a grid where one card picture carries a count badge (like "4", "x4" or a number on a card-stack icon), repeat its name that many times.
-- Go pile by pile, top to bottom, and read each title carefully from the zoomed images. Give the exact English card name. For double-faced cards give the front face.
+Read the whole deck as "piles", in reading order: columns left to right, and top to bottom within a column.
+- Stacked layouts (cards overlap so only title bars show, like MTGO's stack view or MTGGoldfish images): a pile is one stack. Write "titles" with one entry for every copy you can see. Every copy shows its own title bar, and the front card shows its title bar and its full picture: list every title bar, front card included. A stack of four Solitude is ["Solitude", "Solitude", "Solitude", "Solitude"].
+- Grid layouts (each card shown once with a count badge, like MTGO's grid view, where a small card-stack icon with a number such as "4" sits at the bottom left of the picture): a pile is one card. Write its "name" and "copies" (the badge number; 1 if there is no badge). Read every badge.
+- "column" is the 1-based number of the column the pile is in, counting from the left across the whole image, sideboard included, so piles can be checked against numbers printed above columns.
+- Read each title carefully, using the zoomed images. Give the exact English card name. For double-faced cards give the front face.
 - "section" is "side" for the part labelled Sideboard or set apart on the right or bottom, otherwise "main".
 
 Also report totals printed in the image exactly as shown (a number above each column, "Lands: 18", "60", "Sideboard: 15", or per-type counts like "Land 22 Creature 8"), and the deck name, player, event and format if shown. Never invent cards: if a title can't be read, say so in "unreadable".
+
+Set "image_problem" honestly: "too_small" or "blurry" if card names are too small or fuzzy to read with confidence, "cut_off" if part of the deck is outside the image, "not_a_decklist" if the image isn't a Magic decklist, otherwise "none".
 
 Answer only by calling the decklist tool once, with the whole deck. Don't answer in text.`;
 
@@ -32,8 +37,19 @@ const TOOL = {
       deck_name: { type: 'string' }, player: { type: 'string' }, event: { type: 'string' }, format: { type: 'string' },
       piles: {
         type: 'array',
-        items: { type: 'object', properties: { section: { type: 'string', enum: ['main', 'side'] }, titles: { type: 'array', items: { type: 'string' } } }, required: ['section', 'titles'] },
+        items: {
+          type: 'object',
+          properties: {
+            section: { type: 'string', enum: ['main', 'side'] },
+            column: { type: 'integer' },
+            titles: { type: 'array', items: { type: 'string' }, description: 'Stacked layouts: one entry per visible copy.' },
+            name: { type: 'string', description: 'Grid layouts: the card name.' },
+            copies: { type: 'integer', description: 'Grid layouts: the count badge.' },
+          },
+          required: ['section'],
+        },
       },
+      image_problem: { type: 'string', enum: ['none', 'too_small', 'blurry', 'cut_off', 'not_a_decklist'] },
       printed: {
         type: 'object',
         description: 'Totals printed in the image, exactly as shown. Leave out what is not shown.',
@@ -53,18 +69,42 @@ const int = (v) => (Number.isInteger(v) && v >= 0 && v < 1000 ? v : undefined);
 const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 const b64ok = (s) => typeof s === 'string' && s.length > 0 && /^[A-Za-z0-9+/=]+$/.test(s);
 
-/** Piles of listed copies → counted main deck and sideboard. */
+/** Models sometimes hand back an array as a JSON string; take either. */
+const asArray = (v) => {
+  if (Array.isArray(v)) return v;
+  if (typeof v === 'string') { try { const j = JSON.parse(v); return Array.isArray(j) ? j : []; } catch { return []; } }
+  return [];
+};
+/** "4 Badlands", "4x Badlands", "Badlands x4" → [4, "Badlands"]; a plain name is one copy. */
+function splitCount(raw) {
+  const s = String(raw || '').replace(/\s+/g, ' ').trim();
+  let m = s.match(/^(\d{1,2})\s*[x×]?\s+(.+)$/i);
+  if (m) return [+m[1], m[2]];
+  m = s.match(/^(.+?)\s*[x×]\s*(\d{1,2})$/i) || s.match(/^(.+?)\s*\((\d{1,2})\)$/);
+  if (m) return [+m[2], m[1]];
+  return [1, s];
+}
+
+/** Piles → counted main deck and sideboard, plus how many cards each column holds (for column totals). */
 export function countPiles(piles) {
   const tally = { main: new Map(), side: new Map() };
-  for (const p of (Array.isArray(piles) ? piles : []).slice(0, 80)) {
-    const t = p?.section === 'side' ? tally.side : tally.main;
-    for (const raw of (Array.isArray(p?.titles) ? p.titles : []).slice(0, 60)) {
-      const name = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 141);
-      if (name) t.set(name, (t.get(name) || 0) + 1);
-    }
+  const columns = new Map();
+  for (const p of asArray(piles).slice(0, 120)) {
+    if (!p || typeof p !== 'object') continue;
+    const t = p.section === 'side' ? tally.side : tally.main;
+    const add = (name, q) => {
+      name = String(name || '').trim().slice(0, 141);
+      if (!name || !(q >= 1)) return;
+      t.set(name, (t.get(name) || 0) + q);
+      if (Number.isInteger(p.column) && p.column >= 1 && p.column <= 30) columns.set(p.column, (columns.get(p.column) || 0) + q);
+    };
+    const titles = asArray(p.titles);
+    if (titles.length) for (const raw of titles.slice(0, 60)) { const [q, n] = splitCount(raw); add(n, Math.min(q, 60)); }
+    else if (p.name) add(p.name, Math.min(60, Math.max(1, Number.isInteger(p.copies) ? p.copies : 1)));
   }
   const out = (m) => [...m].map(([name, qty]) => ({ qty, name })).filter(e => e.qty <= 60).slice(0, 120);
-  return { main: out(tally.main), side: out(tally.side) };
+  const cols = [...columns].sort((a, b) => a[0] - b[0]).map(([, n]) => n);
+  return { main: out(tally.main), side: out(tally.side), columns: cols };
 }
 
 /** The upload is plain text, not JSON, so a megabyte of image data is never parsed or re-encoded (Workers on
@@ -101,7 +141,8 @@ export async function readShotWithAI(env, body, fail) {
   const imageParts = images.map(d => `{"type":"image","source":{"type":"base64","media_type":"${mediaType}","data":"${d}"}}`).join(',');
   // Some models (Opus among them) refuse a forced tool_choice, so the model is asked to use the tool and a
   // plain JSON answer in text is accepted too (see below).
-  const head = JSON.stringify({ model: env.SHOT_MODEL || MODEL, max_tokens: 8000, tools: [TOOL], tool_choice: { type: 'auto' } });
+  const model = retry ? (env.SHOT_MODEL_RECOUNT || RECOUNT_MODEL) : (env.SHOT_MODEL || MODEL);
+  const head = JSON.stringify({ model, max_tokens: 8000, tools: [TOOL], tool_choice: { type: 'auto' } });
   const request = `${head.slice(0, -1)},"messages":[{"role":"user","content":[${imageParts},${JSON.stringify(content).slice(1, -1)}]}]}`;
   let res;
   try {
@@ -125,14 +166,16 @@ export async function readShotWithAI(env, body, fail) {
     // No tool call: take a JSON object with "piles" from the text, if there is one.
     const t = (data?.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n');
     const a = t.indexOf('{'), b = t.lastIndexOf('}');
-    if (a >= 0 && b > a) { try { const j = JSON.parse(t.slice(a, b + 1)); if (Array.isArray(j?.piles)) out = j; } catch { /* not JSON */ } }
+    if (a >= 0 && b > a) { try { const j = JSON.parse(t.slice(a, b + 1)); if (asArray(j?.piles).length) out = j; } catch { /* not JSON */ } }
   }
   if (!out) fail(502, 'The card-picture reader didn’t return a decklist.');
   const p = out.printed && typeof out.printed === 'object' ? out.printed : {};
   const types = {};
   if (p.type_totals && typeof p.type_totals === 'object') for (const [k, v] of Object.entries(p.type_totals).slice(0, 12)) if (int(v) !== undefined) types[String(k).toLowerCase().replace(/s$/, '').slice(0, 20)] = v;
-  const { main, side } = countPiles(out.piles);
+  const { main, side, columns } = countPiles(out.piles);
+  const problem = ['too_small', 'blurry', 'cut_off', 'not_a_decklist'].includes(out.image_problem) ? out.image_problem : '';
   return {
+    image_problem: problem, columns,
     deck_name: str(out.deck_name, 80), player: str(out.player, 40), event: str(out.event, 120), format: str(out.format, 30).toLowerCase(),
     main, side,
     printed: { main_total: int(p.main_total), side_total: int(p.side_total), column_totals: Array.isArray(p.column_totals) ? p.column_totals.map(int).filter(v => v !== undefined).slice(0, 20) : [], type_totals: types },
