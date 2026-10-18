@@ -142,7 +142,7 @@ function TopBar() {
             <Menu className="account-btn" label={<><Avatar pid={user.avatar} name={user.username || user.email || '?'} /><span className="hide-sm">{user.username || 'Account'}</span><Icon name="chevron" size={14} /></>}>
               {user.username && <MenuItem icon="user" onClick={() => navigate(`/users/${user.username}`)}>Profile</MenuItem>}
               <MenuItem icon="folder" onClick={() => navigate('/my/decks')}>My decks</MenuItem>
-              <MenuItem icon="upload" onClick={() => navigate('/import')}>Import decks</MenuItem>
+              <MenuItem icon="upload" onClick={() => navigate('/import')}>Bulk import</MenuItem>
               <MenuItem icon="edit" onClick={() => navigate('/settings')}>Settings</MenuItem>
               {user.is_admin && <MenuItem icon="shield" onClick={() => navigate('/admin')}>Admin</MenuItem>}
               <MenuItem icon="back" onClick={async () => { await signOut(); navigate('/'); toast('Signed out'); }}>Sign out</MenuItem>

@@ -10,9 +10,10 @@ import { bookmarklet, readGoldfishMessage, MSG_READY } from '../lib/goldfish';
 import { SITE_LABEL, buildItem, deckSummary, fileToText, mapFormat, type ImportItem } from '../lib/importers';
 import { FORMATS, FORMAT_LABEL, type Format } from '../lib/types';
 import { readShotDeck } from '../lib/shotflow';
+import { NewDeckModal } from '../components/NewDeck';
 
 type Tab = 'profile' | 'links' | 'files';
-const TABS: { value: Tab; label: string }[] = [{ value: 'profile', label: 'A profile' }, { value: 'links', label: 'Deck links' }, { value: 'files', label: 'Files' }];
+const TABS: { value: Tab; label: string }[] = [{ value: 'profile', label: 'Whole profile' }, { value: 'links', label: 'Several links' }, { value: 'files', label: 'Files & screenshots' }];
 const FILE_TYPES = '.txt,.dek,.dec,.csv,.mwdeck,text/plain,text/csv,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp';
 const isImage = (f: File) => /^image\//.test(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name);
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -28,6 +29,7 @@ export function ImportPage() {
   const [moxfieldOn, setMoxfieldOn] = useState(false);
   const [makePublic, setMakePublic] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [single, setSingle] = useState(false);
   const dbRef = useRef<Promise<Db> | null>(null);
   const db = () => (dbRef.current ||= loadDb());
   const srcRef = useRef<Record<string, string>>({});
@@ -197,14 +199,16 @@ export function ImportPage() {
     return c;
   }, [items]);
 
-  if (!user) return <div className="wrap page"><Empty title="Sign in to bring your decks over" icon="upload"><Link to="/login?next=%2Fimport" className="btn primary">Sign in</Link></Empty></div>;
+  if (!user) return <div className="wrap page"><Empty title="Sign in to bulk import your decks" icon="upload"><Link to="/login?next=%2Fimport" className="btn primary">Sign in</Link></Empty></div>;
 
   const selectable = items.filter(i => i.status === 'ready');
   const allOn = selectable.length > 0 && selectable.every(i => i.selected);
   return (
     <div className="wrap page narrow-wide import-page">
-      <div className="page-head"><h1>Bring your decks</h1><Link to="/my/decks">My decks</Link></div>
-      <p className="muted import-lede">Move your 60-card decks here from Moxfield, Archidekt, MTGGoldfish, TappedOut, Scryfall, TCGplayer, MTGO or Arena. Exact printings and foils come along when the other site records them. You’ll see every deck before anything is saved.</p>
+      <div className="page-head"><h1>Bulk import</h1><Link to="/my/decks">My decks</Link></div>
+      <p className="muted import-lede">Bring many decks over at once: every public deck on your Archidekt, MTGGoldfish or Moxfield profile, a batch of deck links, or a stack of exported files and screenshots. Exact printings and foils come along when the other site records them. You’ll see every deck before anything is saved.</p>
+      <p className="import-single small">Only adding one deck? <button type="button" className="link-btn" onClick={() => setSingle(true)}>Use New deck</button> instead: paste a list, a link (including YouTube) or a screenshot.</p>
+      {single && <NewDeckModal onClose={() => setSingle(false)} />}
 
       <section className="panel">
         <Segmented label="Import from" value={tab} options={TABS} onChange={v => setQuery({ from: v === 'profile' ? null : v })} />

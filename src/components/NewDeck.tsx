@@ -1,13 +1,15 @@
-// "New deck": name it, pick a format, and optionally start from something: a pasted list, a deck link (Moxfield,
-// MTGGoldfish, Archidekt, TappedOut, Scryfall, TCGplayer), a YouTube video with the list in its description, or a
-// screenshot. One box takes lists and links; screenshots have their own button. Then it opens in the editor.
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+// "New deck": one deck, from wherever it is. Name it, pick a format, and choose how to start: empty, a pasted
+// list, a link (a deck page on another site, or a YouTube video with the list in its description), or a
+// screenshot. Whatever was found shows as an editable list before the deck is made. Moving many decks at once
+// is a different job, on the Bulk import page.
+import { useRef, useState, type MouseEvent } from 'react';
 import { Icon, Modal } from './ui';
 import { navigate } from '../router';
 import { toast, useAuth } from '../state';
 import * as api from '../lib/api';
 import { loadDb } from '../lib/data';
 import { fromText } from '../lib/convert';
+import { parseList } from '../lib/decklist';
 import { FORMATS, FORMAT_LABEL, type Format } from '../lib/types';
 import { readShotDeck } from '../lib/shotflow';
 import { SITE_LABEL, mapFormat } from '../lib/importers';
@@ -23,27 +25,41 @@ export function NewDeckButton() {
   );
 }
 
-/** The box holds a single link rather than a list. */
-const LINK = /^(?:https?:\/\/)?(?:www\.|m\.)?(?:moxfield\.com|archidekt\.com|mtggoldfish\.com|tappedout\.net|scryfall\.com|(?:infinite\.)?tcgplayer\.com|youtube\.com|youtu\.be)\/\S+$/i;
-const isLink = (s: string) => LINK.test(s.trim()) && !/\s/.test(s.trim());
+type Mode = 'empty' | 'paste' | 'link' | 'shot';
+const MODES: { value: Mode; title: string; hint: string }[] = [
+  { value: 'empty', title: 'Empty deck', hint: 'Add cards yourself in the editor.' },
+  { value: 'paste', title: 'Paste a list', hint: 'From Arena, MTGO, Moxfield or anywhere: “4 Lightning Bolt” lines.' },
+  { value: 'link', title: 'From a link', hint: 'A deck on Moxfield, MTGGoldfish, Archidekt, TappedOut, Scryfall or TCGplayer, or a YouTube video with the list in its description.' },
+  { value: 'shot', title: 'From a screenshot', hint: 'Fireshoes posts, MTGO decklist pages, the MTGO client and MTGGoldfish deck images.' },
+];
+
 const siteOf = (s: string) => {
   const h = s.toLowerCase();
-  return h.includes('youtu') ? 'youtube' : Object.keys(SITE_LABEL).find(k => h.includes(k)) || '';
+  return /youtu\.?be/.test(h) ? 'youtube' : Object.keys(SITE_LABEL).find(k => h.includes(k)) || '';
 };
 
 /** Where the list came from, kept on the deck (source link, note in the description). */
-type Origin = { source: string; note: string; label?: string; url?: string };
+type Origin = { source: string; note: string; label: string; url?: string };
 
 export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onClose: () => void; initialText?: string; initialFormat?: Format }) {
   const [name, setName] = useState('');
   const [format, setFormat] = useState<Format>(initialFormat || (() => { try { return (localStorage.getItem('t75:format') as Format) || 'modern'; } catch { return 'modern'; } }));
-  const [text, setText] = useState(initialText);
+  const [mode, setMode] = useState<Mode>(initialText ? 'paste' : 'empty');
+  const [text, setText] = useState(initialText);   // the list, however it was found
+  const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [reading, setReading] = useState('');
   const [origin, setOrigin] = useState<Origin | null>(null);
   const shotInput = useRef<HTMLInputElement>(null);
 
+  const pick = (m: Mode) => {
+    if (m === mode) return;
+    setMode(m); setErr('');
+    // Each way in starts clean, so a list found one way isn't carried into another.
+    if (m !== 'paste') setText('');
+    setOrigin(null);
+  };
   const fill = (list: string, o: Origin | null, deckName?: string, deckFormat?: string) => {
     setText(list); setOrigin(o);
     if (deckName && !name.trim()) setName(deckName);
@@ -51,93 +67,123 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
     if (f && f !== 'other') setFormat(f);
   };
 
-  // A pasted link is read right away: the box fills with the deck, and the deck remembers where it came from.
-  const lastLink = useRef('');
-  useEffect(() => {
-    const url = text.trim();
-    if (!isLink(url) || url === lastLink.current) return;
-    const t = setTimeout(async () => {
-      lastLink.current = url;
-      const site = siteOf(url);
-      setErr(''); setReading(site === 'youtube' ? 'Reading the video description…' : `Reading the deck from ${SITE_LABEL[site] || 'that site'}…`);
-      try {
-        const d = await api.importDeck(url);
-        if (mapFormat(d.format) === 'other') { setErr('That’s a Commander deck. the75 is for 60-card formats.'); return; }
-        fill(d.text, { source: d.source, note: d.description, label: SITE_LABEL[d.site] || 'the link', url: d.url }, d.name, d.format);
-        toast(site === 'youtube' ? 'Found the list from that video' : `Got the deck from ${SITE_LABEL[d.site] || 'that site'}`, 'ok');
-      } catch (e: any) { setErr(e.message); }
-      finally { setReading(''); }
-    }, 350);
-    return () => clearTimeout(t);
-  }, [text]);
+  const readLink = async (value = link) => {
+    const url = value.trim();
+    if (!url) { setErr('Paste a deck or YouTube link first.'); return; }
+    const site = siteOf(url);
+    setErr(''); setText(''); setOrigin(null);
+    setReading(site === 'youtube' ? 'Reading the video description…' : `Reading the deck from ${SITE_LABEL[site] || 'that site'}…`);
+    try {
+      const d = await api.importDeck(url);
+      if (mapFormat(d.format) === 'other') { setErr('That’s a Commander deck. the75 is for 60-card formats.'); return; }
+      fill(d.text, { source: d.source, note: d.description, label: SITE_LABEL[d.site] || 'that link', url: d.url }, d.name, d.format);
+    } catch (e: any) { setErr(e.message); }
+    finally { setReading(''); }
+  };
 
-  // A decklist screenshot (Fireshoes format, MTGO, MTGGoldfish…) fills in the list, name and format.
+  // A decklist screenshot fills in the list, name and format (read on the phone, from tournament results, or by AI).
   const fromShot = async (file: File | undefined) => {
     if (!file) return;
-    setReading('Reading screenshot…'); setErr('');
+    setReading('Reading screenshot…'); setErr(''); setText(''); setOrigin(null);
     try {
       const db = await loadDb();
       const r = await readShotDeck(db, file, format, setReading);
       if (r.kind === 'unsupported') { setErr(r.message); return; }
-      fill(r.text, r.kind === 'approx' ? { source: r.source, note: r.description } : r.kind === 'ai' || r.kind === 'db' ? { source: r.source, note: r.kind === 'db' ? r.description : '' } : null, r.name, r.format);
-      lastLink.current = '';
-      if (r.kind === 'approx') toast(r.aiError ? `Card-picture reader: ${r.aiError} Filled in a deck approximation instead.` : 'Unsupported screenshot format: filled in a deck approximation', 'bad');
-      else toast(r.warn || (r.kind === 'db' ? 'Found the published list for this MTGO event.' : r.kind === 'ai' ? 'Read from the card pictures. Check the list before creating the deck.' : 'Screenshot read. Check the list before creating the deck.'), r.warn ? 'bad' : 'ok');
+      const label = r.kind === 'db' ? 'the MTGO event’s published list' : r.kind === 'ai' ? 'the card pictures' : r.kind === 'approx' ? 'a deck approximation' : 'the screenshot';
+      fill(r.text, { source: r.kind === 'list' ? '' : r.source, note: r.kind === 'db' || r.kind === 'approx' ? r.description : '', label }, r.name, r.format);
+      if (r.kind === 'approx' && r.aiError) setErr(`Card-picture reader: ${r.aiError} Showing a deck approximation instead.`);
+      else if (r.kind !== 'approx' && r.warn) setErr(r.warn);
     } catch (e: any) { setErr(e.message); }
     finally { setReading(''); if (shotInput.current) shotInput.current.value = ''; }
   };
 
   const create = async () => {
-    if (isLink(text)) { setErr(reading ? 'Still reading that link…' : 'That link didn’t give a list yet. Check the link, or paste the list itself.'); return; }
+    if (mode === 'link' && !text.trim()) { setErr(reading ? 'Still reading that link…' : 'Read a link first, or choose another way to start.'); return; }
+    if (mode === 'shot' && !text.trim()) { setErr(reading ? 'Still reading that screenshot…' : 'Choose a screenshot first, or choose another way to start.'); return; }
     setBusy(true); setErr('');
     try {
       try { localStorage.setItem('t75:format', format); } catch {}
       let cards: api.DeckWrite['cards'] = [], title = '';
-      if (text.trim()) {
+      if (mode !== 'empty' && text.trim()) {
         const db = await loadDb();
         const r = await fromText(db, text);
         cards = r.entries; title = r.title || '';
         if (!cards.length) { setErr('None of those cards matched. Check the list before creating the deck.'); return; }
         if (r.missing.length) toast(`Couldn’t find ${r.missing.length} card${r.missing.length === 1 ? '' : 's'}: ${r.missing.slice(0, 4).join(', ')}${r.missing.length > 4 ? '…' : ''}`, 'bad');
       }
-      const d = await api.createDeck({ name: name.trim() || title || 'Untitled deck', format, cards, ...(origin ? { source: origin.source, ...(origin.note ? { description: origin.note.slice(0, 500) } : {}) } : {}) });
+      const keep = mode !== 'empty' && origin?.source;
+      const d = await api.createDeck({ name: name.trim() || title || 'Untitled deck', format, cards, ...(keep ? { source: origin!.source, ...(origin!.note ? { description: origin!.note.slice(0, 500) } : {}) } : {}) });
       onClose();
       navigate(`/decks/${d.id}?edit=1`);
     } catch (e: any) { setErr(e.message); }
     finally { setBusy(false); }
   };
 
-  const toImport = (e: MouseEvent) => { e.preventDefault(); onClose(); navigate('/import'); };
+  // How much was found, so a short read is obvious before the deck is made.
+  const counts = (() => {
+    if (!text.trim()) return null;
+    const lines = parseList(text).lines;
+    const n = (b: string) => lines.filter(l => l.board === b).reduce((s, l) => s + l.qty, 0);
+    return { main: n('main'), side: n('side') };
+  })();
+  const listBox = (
+    <label className="field nd-list"><span>The list</span>
+      <textarea rows={mode === 'paste' ? 8 : 7} value={text} onChange={e => setText(e.target.value)} spellCheck={false} autoCapitalize="off" autoCorrect="off"
+        placeholder={mode === 'paste' ? '4 Lightning Bolt\n4 Ragavan, Nimble Pilferer\n…\n\nSideboard\n2 Surgical Extraction' : ''} />
+      {counts && <small className="muted">{counts.main} main deck{counts.side ? ` · ${counts.side} sideboard` : ''}</small>}
+    </label>
+  );
+
+  // Progress and problems show inside the chosen option, next to what they're about.
+  const notes = <>{reading && <p className="nd-status" role="status"><span className="spinner small" aria-hidden="true" />{reading}</p>}{err && <p className="form-error">{err}</p>}</>;
+  const toBulk = (e: MouseEvent) => { e.preventDefault(); onClose(); navigate('/import'); };
   return (
     <Modal title="New deck" onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" onClick={create} disabled={busy || !!reading}>{busy ? 'Creating…' : 'Create deck'}</button></>}>
-      <form onSubmit={e => { e.preventDefault(); create(); }}>
+      <form onSubmit={e => { e.preventDefault(); if (mode === 'link' && !text.trim()) readLink(); else create(); }}>
         <label className="field"><span>Name</span><input value={name} onChange={e => setName(e.target.value)} maxLength={80} placeholder="e.g. Boros Energy" /></label>
         <label className="field"><span>Format</span>
           <select value={format} onChange={e => setFormat(e.target.value as Format)}>{FORMATS.map(f => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}</select>
         </label>
-        <label className="field"><span>Start from a list or a link (optional)</span>
-          <textarea rows={7} value={text} onChange={e => { setText(e.target.value); if (!e.target.value.trim()) setOrigin(null); }} spellCheck={false} autoCapitalize="off" autoCorrect="off"
-            placeholder={'A deck or YouTube link, or a list:\n\n4 Lightning Bolt\n4 Ragavan, Nimble Pilferer\nSideboard\n2 Surgical Extraction'} />
-        </label>
-        {reading && <p className="new-deck-status" role="status"><span className="spinner small" aria-hidden="true" />{reading}</p>}
-        {!reading && origin?.label && <p className="new-deck-status" role="status"><Icon name="check" size={14} />Got the list from {origin.url ? <a href={origin.url} target="_blank" rel="noopener noreferrer">{origin.label}</a> : origin.label}</p>}
-        {origin?.source.startsWith('approx:') && <p className="approx-note" role="status"><strong>Unsupported screenshot format · deck approximation.</strong> {origin.note}</p>}
-        {err && <p className="form-error">{err}</p>}
-        <div className="new-deck-more">
-          <button type="button" className="btn" disabled={!!reading} onClick={() => shotInput.current?.click()}><Icon name="upload" />From a screenshot</button>
-          <a href="/import" className="btn ghost" onClick={toImport}>Import all my decks</a>
-          <input ref={shotInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => fromShot(e.target.files?.[0])} />
-        </div>
-        <details className="new-deck-help">
-          <summary>What can I paste?</summary>
-          <ul>
-            <li><b>Lists</b> from Arena, MTGO, Moxfield or anywhere: “4 Lightning Bolt” lines. Set codes like “(MH3) 123” keep that exact printing.</li>
-            <li><b>Deck links</b> from Moxfield, MTGGoldfish (decks or archetypes), Archidekt, TappedOut, Scryfall or TCGplayer.</li>
-            <li><b>YouTube videos</b> with the deck linked or listed in the description.</li>
-            <li><b>Screenshots</b>: Fireshoes posts and MTGO decklist pages are read on your phone; MTGO client and MTGGoldfish card pictures are read by AI (10 a day).</li>
-          </ul>
-          <p className="muted small">Moving a whole collection from another site? <a href="/import" onClick={toImport}>Import all your decks at once</a>.</p>
-        </details>
+
+        <fieldset className="nd-start">
+          <legend>Start with</legend>
+          {MODES.map(m => (
+            <div key={m.value} className={`nd-option ${mode === m.value ? 'on' : ''}`}>
+              <label className="nd-choice">
+                <input type="radio" name="nd-start" value={m.value} checked={mode === m.value} onChange={() => pick(m.value)} />
+                <span><b>{m.title}</b><small>{m.hint}</small></span>
+              </label>
+              {mode === m.value && m.value === 'paste' && <div className="nd-body">{listBox}</div>}
+              {mode === m.value && m.value === 'link' && (
+                <div className="nd-body">
+                  <div className="nd-linkrow">
+                    <input type="url" inputMode="url" value={link} aria-label="Deck or YouTube link" placeholder="https://www.mtggoldfish.com/deck/…" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+                      onChange={e => { setLink(e.target.value); setText(''); setOrigin(null); setErr(''); }}
+                      onPaste={e => { const v = e.clipboardData.getData('text').trim(); if (v) { e.preventDefault(); setLink(v); readLink(v); } }} />
+                    <button type="button" className="btn" disabled={!!reading} onClick={() => readLink()}>Read</button>
+                  </div>
+                  {notes}
+                  {text && origin && <p className="nd-found"><Icon name="check" size={14} />Found the deck on {origin.url ? <a href={origin.url} target="_blank" rel="noopener noreferrer">{origin.label}</a> : origin.label}. Check it below.</p>}
+                  {text && listBox}
+                </div>
+              )}
+              {mode === m.value && m.value === 'shot' && (
+                <div className="nd-body">
+                  <button type="button" className="btn" disabled={!!reading} onClick={() => shotInput.current?.click()}><Icon name="upload" />{text ? 'Choose a different screenshot' : 'Choose a screenshot'}</button>
+                  <input ref={shotInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => fromShot(e.target.files?.[0])} />
+                  <p className="muted small">Text lists are read on your phone. Card-picture images (MTGO client, MTGGoldfish) are read by AI, 10 a day, unless the image names an MTGO event we have.</p>
+                  {notes}
+                  {text && origin && <p className="nd-found"><Icon name="check" size={14} />Read from {origin.label}. Check it below.</p>}
+                  {origin?.source.startsWith('approx:') && <p className="approx-note" role="status"><strong>Unsupported screenshot format · deck approximation.</strong> {origin.note}</p>}
+                  {text && listBox}
+                </div>
+              )}
+            </div>
+          ))}
+        </fieldset>
+
+        {mode !== 'link' && mode !== 'shot' && notes}
+        <p className="muted small nd-bulk">Moving lots of decks from another site at once? Use <a href="/import" onClick={toBulk}>Bulk import</a>.</p>
       </form>
     </Modal>
   );
