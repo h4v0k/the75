@@ -2,7 +2,7 @@
 // MetaScout's tournament results, and its archetypes when the exact list can't be found.
 import { findCard, type Db } from './data';
 import * as ms from './metascout';
-import { approximateShot, cardMatcher, type Approx } from './deckshot';
+import { approximateShot, cardMatcher, eventListMatch, type Approx, type EventList } from './deckshot';
 import type { Format } from './types';
 
 /** The archetype most of the readable card names belong to, and its winningest recent list. */
@@ -47,3 +47,12 @@ export function approximate(db: Db, text: string, fallback?: Format): Promise<Ap
 /** Plain list text for an approximation, in the importer's format. */
 export const approxText = (a: Approx) =>
   `Deck\n${Object.entries(a.main).map(([n, q]) => `${q} ${n}`).join('\n')}\n\nSideboard\n${Object.entries(a.side).map(([n, q]) => `${q} ${n}`).join('\n')}\n`;
+
+/** The tournament's own published list for a screenshot whose header names an MTGO event, or null. */
+export function exactFromShot(db: Db, text: string): Promise<EventList | null> {
+  return eventListMatch(text, { match: cardMatcher(db), eventByNumber: ms.eventByNumber, eventDecks: ms.eventDecks, deck: ms.deck }).catch(() => null);
+}
+
+/** Plain list text from main/side counts. */
+export const countsText = (main: Record<string, number>, side: Record<string, number>) =>
+  `Deck\n${Object.entries(main).map(([n, q]) => `${q} ${n}`).join('\n')}\n\nSideboard\n${Object.entries(side).map(([n, q]) => `${q} ${n}`).join('\n')}\n`;

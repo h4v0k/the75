@@ -111,12 +111,12 @@ export function ImportPage() {
           const tag = shots > 1 ? ` (${shotNo} of ${shots})` : '';
           const r = await readShotDeck(d, f, fallbackFormat(), t => status?.(t + tag));
           if (r.kind === 'unsupported') { built.push(stub({ key, origin: 'file', site: 'screenshot', label: f.name, status: 'error', message: r.message })); continue; }
-          const it = await buildItem(d, { key, origin: 'file', site: 'screenshot', label: f.name, name: r.name, format: r.format, description: r.description, text: r.text, ...(r.kind === 'ai' || r.kind === 'approx' ? { source: r.source } : {}) }, fallbackFormat());
+          const it = await buildItem(d, { key, origin: 'file', site: 'screenshot', label: f.name, name: r.name, format: r.format, description: r.description, text: r.text, ...(r.kind === 'ai' || r.kind === 'approx' || r.kind === 'db' ? { source: r.source } : {}) }, fallbackFormat());
           if (it.status !== 'ready') { built.push(withExisting(it)); continue; }
           // Anything that isn't a clean read waits for a look before it's ticked.
           if (r.kind === 'approx') built.push(withExisting({ ...it, message: r.aiError ? `Card-picture reader: ${r.aiError} ${r.note}` : r.note, selected: false, approx: true }));
           else if (r.warn) built.push(withExisting({ ...it, message: r.warn, selected: false }));
-          else built.push(withExisting(r.kind === 'ai' ? { ...it, message: 'Read from the card pictures; the totals check out.' } : it));
+          else built.push(withExisting(r.kind === 'ai' ? { ...it, message: 'Read from the card pictures; the totals check out.' } : r.kind === 'db' ? { ...it, message: 'The published list from this MTGO event, matched by the event number in the screenshot.' } : it));
         } catch (e: any) { built.push(stub({ key, origin: 'file', site: 'screenshot', label: f.name, status: 'error', message: e.message })); }
         continue;
       }
@@ -391,7 +391,7 @@ function FilesForm({ onFiles, onPaste }: { onFiles: (f: File[], status?: (s: str
           <li><strong>MTGGoldfish:</strong> on each deck, use Download and pick the MTGO or Arena file.</li>
           <li><strong>MTGO:</strong> drop the .dek files saved from your deck folder.</li>
           <li><strong>Arena:</strong> Export copies a deck to your clipboard; paste it below.</li>
-          <li><strong>Screenshots:</strong> Fireshoes-format top 8 images from <a href="https://x.com/fireshoes" target="_blank" rel="noopener noreferrer">@fireshoes</a> on X (MTGO decklist pages) read best, with the player, event and format filled in. Screenshot his post straight from the X app, no cropping needed. Any screenshot of a text list works too. Card-picture images (MTGO stack or grid views, MTGGoldfish deck images) are read by AI: up to 10 a day, the image is sent to Anthropic (Claude) to read and never stored here. Text lists are read on your device and never uploaded.</li>
+          <li><strong>Screenshots:</strong> Fireshoes-format top 8 images from <a href="https://x.com/fireshoes" target="_blank" rel="noopener noreferrer">@fireshoes</a> on X (MTGO decklist pages) read best, with the player, event and format filled in. Screenshot his post straight from the X app, no cropping needed. Any screenshot of a text list works too. Card-picture images that show an MTGO event number get the tournament’s published list, free. Other card-picture images (MTGO stack or grid views, MTGGoldfish deck images) are read by AI: up to 10 a day, the image is sent to Anthropic (Claude) to read and never stored here. Text lists are read on your device and never uploaded.</li>
           <li><strong>Archidekt, Deckstats, Scryfall:</strong> text and CSV exports both work. Archidekt profiles can also be imported in one go from <em>A profile</em>.</li>
         </ul>
         <p className="muted small">Each file becomes one deck named after the file. Text lists with set codes, like “4 Lightning Bolt (2X2) 117”, keep those exact printings.</p>

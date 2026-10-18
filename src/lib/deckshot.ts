@@ -262,7 +262,11 @@ export function shotTypeTotals(text: string): Record<string, number> {
 export type ShotHeader = { eventNo?: string; record?: string; finish?: number; player?: string; deckName?: string; format?: string };
 /** What a picture layout's header says: MTGO event number, record, finish, player and deck name. */
 export function shotHeader(text: string): ShotHeader {
-  const top = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 6).join('\n');
+  const all = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  // The header is usually first, but a phone screenshot has the status bar and app above it: start at the line
+  // with the MTGO event number ("… #12854489 — 7-2") if there is one, taking the line before it too (deck by player).
+  const at = all.findIndex(l => /#\s?\d{6,10}\b/.test(l));
+  const top = (at > 0 ? all.slice(at - 1, at + 5) : all.slice(0, 6)).join('\n');
   const h: ShotHeader = {};
   h.eventNo = top.match(/#\s?(\d{6,10})\b/)?.[1];
   h.record = top.match(/(?:^|[\s—–-])(\d{1,2})\s?-\s?(\d{1,2})(?:\s?-\s?(\d))?\s*$/m)?.slice(1).filter(Boolean).join('-');
@@ -318,40 +322,55 @@ const nameSim = (a: string, b: string) => {
 };
 
 /** A deck approximation for a card-picture screenshot, or null when there's nothing to go on. */
-export async function approximateShot(text: string, deps: ApproxDeps, fallbackFormat?: string): Promise<Approx | null> {
+export type EventList = { id: string; player: string; record: string; event: string; format: string; name: string; main: Record<string, number>; side: Record<string, number> };
+
+/** The published list for the deck in a screenshot, when its header names an MTGO event ("#12854489") and the
+ *  player in it can be told apart: by name, by a record no one else in that event has, or by the card names we
+ *  could read. This is the tournament's own list, so it's exact; null when we can't be sure which deck it is. */
+export async function eventListMatch(text: string, deps: Pick<ApproxDeps, 'match' | 'eventByNumber' | 'eventDecks' | 'deck'>): Promise<EventList | null> {
   const h = shotHeader(text);
+  if (!h.eventNo) return null;
   const seen = seenCards(text, deps.match);
   const overlap = (d: { main: Record<string, number>; side: Record<string, number> }) => {
     if (!seen.length) return 0;
     const names = new Set([...Object.keys(d.main), ...Object.keys(d.side)].map(squash));
     return seen.filter(n => names.has(squash(n))).length / seen.length;
   };
+  const ev = await deps.eventByNumber(h.eventNo).catch(() => null);
+  if (!ev) return null;
+  const field = await deps.eventDecks(ev.id).catch(() => []);
+  const ranked = field.map(d => ({ d, s: (h.player ? 3 * nameSim(h.player, d.player) : 0) + (h.record && d.record === h.record ? 2 : 0) + (h.finish && d.finish === h.finish ? 0.5 : 0) }))
+    .sort((a, b) => b.s - a.s).slice(0, 4);
+  let best: { d: NonNullable<Awaited<ReturnType<ApproxDeps['deck']>>>; ov: number; ps: number; score: number } | null = null;
+  for (const { d, s } of ranked) {
+    const full = await deps.deck(d.id).catch(() => null);
+    if (!full) continue;
+    const ov = overlap(full), score = s + 4 * ov;
+    if (!best || score > best.score) best = { d: full, score, ov, ps: h.player ? nameSim(h.player, full.player) : 0 };
+  }
+  if (!best || Object.values(best.d.main || {}).reduce((n, q) => n + q, 0) < 40) return null;
+  const uniqueRecord = !!h.record && best.d.record === h.record && field.filter(d => d.record === h.record).length === 1;
+  const sure = (seen.length >= 3 && best.ov >= 0.5) || uniqueRecord || (best.ps >= 0.8 && (!h.record || best.d.record === h.record));
+  if (!sure) return null;
+  return {
+    id: best.d.id, player: best.d.player, record: best.d.record, event: ev.name, format: ev.format,
+    name: [h.deckName, best.d.player].filter(Boolean).join(' · ').slice(0, 80) || `${best.d.player} · ${ev.name}`,
+    main: best.d.main, side: best.d.side,
+  };
+}
+
+export async function approximateShot(text: string, deps: ApproxDeps, fallbackFormat?: string): Promise<Approx | null> {
+  const h = shotHeader(text);
+  const seen = seenCards(text, deps.match);
   const full60 = (d: { main: Record<string, number> } | null | undefined) => !!d && Object.values(d.main || {}).reduce((n, q) => n + q, 0) >= 40;
   // 1. The player's own list from that event.
-  if (h.eventNo) {
-    const ev = await deps.eventByNumber(h.eventNo).catch(() => null);
-    if (ev) {
-      const field = await deps.eventDecks(ev.id).catch(() => []);
-      const ranked = field.map(d => ({ d, s: (h.player ? 3 * nameSim(h.player, d.player) : 0) + (h.record && d.record === h.record ? 2 : 0) + (h.finish && d.finish === h.finish ? 0.5 : 0) }))
-        .sort((a, b) => b.s - a.s).slice(0, 4);
-      let best: { d: NonNullable<Awaited<ReturnType<ApproxDeps['deck']>>>; score: number; ov: number; ps: number } | null = null;
-      for (const { d, s } of ranked) {
-        const full = await deps.deck(d.id).catch(() => null);
-        if (!full) continue;
-        const ov = overlap(full), score = s + 4 * ov;
-        if (!best || score > best.score) best = { d: full, score, ov, ps: h.player ? nameSim(h.player, full.player) : 0 };
-      }
-      // Trust it when the cards agree, or the player name reads clearly and the record matches.
-      const uniqueRecord = !!h.record && !!best && best.d.record === h.record && field.filter(d => d.record === h.record).length === 1;
-      if (best && full60(best.d) && (best.ov >= 0.5 || uniqueRecord || (best.ps >= 0.8 && (!h.record || best.d.record === h.record)))) {
-        return {
-          kind: 'player', main: best.d.main, side: best.d.side, format: ev.format,
-          name: [h.deckName, best.d.player].filter(Boolean).join(' · ').slice(0, 80) || `${best.d.player} · ${ev.name}`,
-          source: `approx:metascout:${best.d.id}`, seen: seen.length,
-          ...withLabel(`Matched to ${best.d.player}’s ${best.d.record} list from ${ev.name} in MTGO’s results, using the event number${seen.length ? ` and ${seen.length} card names read from the picture` : ''}. Check it against your screenshot.`),
-        };
-      }
-    }
+  const hit = await eventListMatch(text, deps);
+  if (hit) {
+    return {
+      kind: 'player', main: hit.main, side: hit.side, format: hit.format, name: hit.name,
+      source: `approx:metascout:${hit.id}`, seen: seen.length,
+      ...withLabel(`Matched to ${hit.player}’s ${hit.record} list from ${hit.event} in MTGO’s results, using the event number${seen.length ? ` and ${seen.length} card names read from the picture` : ''}. Check it against your screenshot.`),
+    };
   }
   // 2. The closest real list from recent results: holds the most of the cards we could read, then matches the
   //    image's type totals and copy counts best.
