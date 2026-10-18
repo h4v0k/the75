@@ -551,5 +551,24 @@ t('spicy picks only for close archetype matches, never basics', () => {
   assert.equal(mod.spicyCards({ ...arch, similarity: 0.4 }, lines).size, 0); // a brew
   assert.equal(mod.spicyCards(null, lines).size, 0);
 });
+t('fireshoes-format screenshot: two columns, sections, header, totals', () => {
+  const names = ['Ajani, Nacatl Pariah', 'Guide of Souls', 'Ocelot Pride', 'Quantum Riddler', 'Ragavan, Nimble Pilferer', 'Solitude', 'Starfield Shepherd', 'Voice of Victory', 'Goblin Bombardment', 'Consign to Memory', 'Ephemerate', 'Galvanic Discharge', 'Thraben Charm', 'Arena of Glory', 'Arid Mesa', 'Dalkovan Encampment', 'Elegant Parlor', 'Flooded Strand', 'Hallowed Fountain', 'Marsh Flats', 'Meticulous Archive', 'Mountain', 'Plains', 'Sacred Foundry', 'Scalding Tarn', 'Steam Vents', 'Teferi, Time Raveler', "Grafdigger's Cage", 'High Noon', 'March of Otherworldly Light', 'Obsidian Charmaw', 'Prismatic Ending', 'Spell Snare', 'Surgical Extraction', 'Wrath of the Skies', 'Galvanic Blast', 'Solidarity', 'Spell Pierce', 'Wrath of God', 'Ajani Goldmane'];
+  const m = mod.nameMatcher(names);
+  const d = mod.parseDeckShot(readFileSync('tests/fixtures/fireshoes-ocr.txt', 'utf8'), m);
+  assert.equal(d.fireshoes, true);
+  assert.deepEqual([d.player, d.finish, d.event, d.date, d.format], ['MAYODOMINARIA', '1st', 'Modern Showcase Challenge', '10/17/2026', 'modern']);
+  assert.equal(d.main.reduce((n, e) => n + e.qty, 0), 60);
+  assert.equal(d.side.reduce((n, e) => n + e.qty, 0), 15);
+  assert.ok(d.main.every(e => e.matched) && d.side.every(e => e.matched));
+  assert.ok(d.main.some(e => e.name === 'Ephemerate' && e.qty === 3)); // "3 Ephemerate Planeswalker (1)" on one line
+  assert.equal(mod.shotCheck(d), undefined);
+  // OCR slips: a stray mark before a count, a missing space, one wrong letter, junk glued on after a name.
+  assert.deepEqual(mod.splitEntries('‘4 Ocelot Pride 2Plains'), [{ qty: 4, text: 'Ocelot Pride' }, { qty: 2, text: 'Plains' }]);
+  const slip = mod.parseDeckShot('Creature (8)\n4 Oce1ot Pride 4 Solitude Wen Asn Nawal\n\nSideboard (2)\n2 Spell Snere', m);
+  assert.deepEqual(slip.main.map(e => e.name), ['Ocelot Pride', 'Solitude']);
+  assert.deepEqual(slip.side.map(e => e.name), ['Spell Snare']);
+  assert.equal(mod.shotCheck({ ...slip, expectedMain: 60 }), 'Read 8 of 60 main deck cards from the screenshot; check the list');
+  assert.equal(m('Xyzzy Plugh'), null);
+});
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');

@@ -6,7 +6,7 @@ import { fromText } from './convert';
 import { printingsFor, type Db } from './data';
 
 export const SITE_LABEL: Record<string, string> = {
-  moxfield: 'Moxfield', archidekt: 'Archidekt', mtggoldfish: 'MTGGoldfish', tappedout: 'TappedOut', scryfall: 'Scryfall', tcgplayer: 'TCGplayer', file: 'File',
+  moxfield: 'Moxfield', archidekt: 'Archidekt', mtggoldfish: 'MTGGoldfish', tappedout: 'TappedOut', scryfall: 'Scryfall', tcgplayer: 'TCGplayer', file: 'File', screenshot: 'Screenshot',
 };
 
 /* ---------------- files ---------------- */

@@ -77,6 +77,7 @@ export type OcrOut = { text: string; meLine: string | null };
 export async function readScreenshot(file: Blob, onProgress?: (p: number) => void): Promise<OcrOut> {
   const [{ canvas, orangeY }, worker] = await Promise.all([prepare(file), getWorker(onProgress)]);
   progressCb = onProgress;
+  await worker.setParameters({ tessedit_pageseg_mode: '6' });
   const { data } = await worker.recognize(canvas);
   let meLine: string | null = null;
   if (orangeY !== null && Array.isArray(data?.lines)) {
@@ -84,6 +85,66 @@ export async function readScreenshot(file: Blob, onProgress?: (p: number) => voi
     meLine = hit?.text?.trim() || null;
   }
   return { text: String(data?.text || ''), meLine };
+}
+
+/** Decklist screenshots (see deckshot.ts): dark text on white, two columns, often a card picture on the side.
+ *  Small images are enlarged (OCR misreads small text badly), each pixel becomes its darkest channel so
+ *  coloured text stays dark, and pictures are blanked out so their rules text isn't read as cards. */
+async function prepareList(file: Blob): Promise<HTMLCanvasElement> {
+  const bmp = await createImageBitmap(file);
+  const scale = bmp.width < 1800 ? 1800 / bmp.width : bmp.width > 2600 ? 2600 / bmp.width : 1;
+  const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(bmp, 0, 0, w, h);
+  bmp.close?.();
+  const img = g.getImageData(0, 0, w, h), d = img.data;
+  let dark = 0;
+  for (let i = 0; i < d.length; i += 4) { const v = Math.min(d[i], d[i + 1], d[i + 2]); d[i] = d[i + 1] = d[i + 2] = v; if (v < 110) dark++; }
+  // Dark-mode screenshots: flip to dark text on light.
+  if (dark > (w * h) / 2) for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 255 - d[i];
+  blankPictures(d, w, h);
+  g.putImageData(img, 0, 0);
+  return c;
+}
+
+/** Whites out large blocks with little white in them: card pictures, avatars, buttons. Text is mostly white. */
+function blankPictures(d: Uint8ClampedArray, w: number, h: number) {
+  const B = Math.max(12, Math.round(w / 90)), bw = Math.ceil(w / B), bh = Math.ceil(h / B);
+  const pic = new Uint8Array(bw * bh);
+  for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+    let tot = 0, white = 0;
+    for (let y = by * B; y < Math.min(h, by * B + B); y += 2) for (let x = bx * B; x < Math.min(w, bx * B + B); x += 2) { tot++; if (d[(y * w + x) * 4] > 215) white++; }
+    pic[by * bw + bx] = tot && white / tot < 0.45 ? 1 : 0;
+  }
+  const seen = new Uint8Array(bw * bh);
+  for (let s = 0; s < pic.length; s++) {
+    if (!pic[s] || seen[s]) continue;
+    const stack = [s]; seen[s] = 1;
+    let n = 0, x0 = bw, y0 = bh, x1 = 0, y1 = 0;
+    while (stack.length) {
+      const k = stack.pop()!, x = k % bw, y = (k / bw) | 0; n++;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        if (nx < 0 || ny < 0 || nx >= bw || ny >= bh) continue;
+        const j = ny * bw + nx;
+        if (pic[j] && !seen[j]) { seen[j] = 1; stack.push(j); }
+      }
+    }
+    if (n < 40) continue;
+    for (let y = y0 * B; y < Math.min(h, (y1 + 1) * B); y++) for (let x = x0 * B; x < Math.min(w, (x1 + 1) * B); x++) { const i = (y * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = 255; }
+  }
+}
+
+/** OCR a decklist screenshot: the raw text, for parseDeckShot. */
+export async function readListShot(file: Blob, onProgress?: (p: number) => void): Promise<string> {
+  const [canvas, worker] = await Promise.all([prepareList(file), getWorker(onProgress)]);
+  progressCb = onProgress;
+  // Column-aware reading; a single block would run the card picture's text into the list.
+  await worker.setParameters({ tessedit_pageseg_mode: '4' });
+  const { data } = await worker.recognize(canvas);
+  return String(data?.text || '');
 }
 
 /** Whether this deploy has the reader's files. */
