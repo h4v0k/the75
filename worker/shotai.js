@@ -20,6 +20,7 @@ Read the whole deck as "piles", in reading order: columns left to right, and top
 - Grid layouts (each card shown once with a count badge, like MTGO's grid view, where a small card-stack icon with a number such as "4" sits at the bottom left of the picture): a pile is one card. Write its "name" and "copies" (the badge number; 1 if there is no badge). Read every badge.
 - "column" is the 1-based number of the column the pile is in, counting from the left across the whole image, sideboard included, so piles can be checked against numbers printed above columns.
 - Read each title carefully, using the zoomed images. Give the exact English card name. For double-faced cards give the front face.
+- MTGO and other sites cut long names short on title bars ("The Theorist, Jace B..."). If a title is cut short, copy exactly what is shown, ending with "...", and don't fill in the rest; the site completes it from its card database. Only give a full name you can actually see, for example on the front card of the stack.
 - "section" is "side" for the part labelled Sideboard or set apart on the right or bottom, otherwise "main".
 
 Also report totals printed in the image exactly as shown (a number above each column, "Lands: 18", "60", "Sideboard: 15", or per-type counts like "Land 22 Creature 8"), and the deck name, player, event and format if shown. Never invent cards: if a title can't be read, say so in "unreadable".

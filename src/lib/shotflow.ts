@@ -4,7 +4,7 @@
 //    then checked against our card data and the totals printed in the image.
 // 3. If that's unavailable, over the day's limit, or the read doesn't hold up: a labelled deck approximation.
 import * as api from './api';
-import { findCard, type Db } from './data';
+import { findCard, norm, type Db } from './data';
 import { decodeImage, freeCanvas, readListShot } from './ocr';
 import { APPROX_LABEL, cardMatcher, parseDeckShot, shotCheck, shotSupported, shotToText, UNSUPPORTED_SHOT } from './deckshot';
 import { approxText, approximate, countsText, exactFromShot } from './shotlookup';
@@ -100,14 +100,43 @@ export async function forUpload(file: Blob): Promise<{ image: string; mediaType:
 }
 
 /** Checks a vision read against our card data and the image's own totals. Names are fixed to real cards. */
+/** The one card whose name begins with this text (for titles cut short, "The Theorist, Jace B..."), or ''. */
+export function byPrefix(db: Db, prefix: string): string {
+  const p = norm(prefix);
+  if (p.length < 6) return '';
+  const hits = new Set<string>();
+  for (const c of db.cards) {
+    if (norm(c.n).startsWith(p) || (c.f && c.k !== 'split' && norm(c.f[0]).startsWith(p))) { hits.add(c.n); if (hits.size > 1) return ''; }
+  }
+  return hits.size === 1 ? [...hits][0] : '';
+}
+
+/** A read card name to a real one: exact, then fuzzy, then (for names cut short, or a model's guess at the
+ *  hidden rest of one) the unique card starting with what was shown, shortening a word at a time. */
+export function resolveName(db: Db, raw: string, match = cardMatcher(db)): string {
+  const shown = raw.replace(/\s*(\.{2,}|…)\s*$/, '').trim();
+  const cut = shown !== raw.trim();
+  if (!cut) { const c = findCard(db, raw); if (c) return c.n; const m = match(raw)?.name; if (m) return m; }
+  const exact = byPrefix(db, shown);
+  if (exact) return exact;
+  // A guessed ending ("Raph & Mikey, Trouble in Tandem"): drop words from the end until one card fits.
+  const words = shown.split(/\s+/);
+  for (let k = words.length - 1; k >= 2; k--) {
+    const p = words.slice(0, k).join(' ');
+    if (norm(p).length < 10) break;
+    const hit = byPrefix(db, p);
+    if (hit) return hit;
+  }
+  return cut ? (match(shown)?.name || '') : '';
+}
+
 export function checkAiRead(db: Db, r: api.ShotRead): { main: { qty: number; name: string }[]; side: { qty: number; name: string }[]; problems: string[] } {
   const match = cardMatcher(db);
   const problems: string[] = [];
   const fix = (list: { qty: number; name: string }[]) => {
     const out = new Map<string, number>();
     for (const e of list) {
-      const c = findCard(db, e.name);
-      const name = c ? c.n : match(e.name)?.name;
+      const name = resolveName(db, e.name, match);
       if (!name) { problems.push(`couldn’t find “${e.name}”`); continue; }
       out.set(name, (out.get(name) || 0) + e.qty);
     }
@@ -120,7 +149,8 @@ export function checkAiRead(db: Db, r: api.ShotRead): { main: { qty: number; nam
   if (r.printed.side_total !== undefined && r.printed.side_total !== sd) problems.push(`read ${sd} sideboard cards, the image says ${r.printed.side_total}`);
   if (r.printed.main_total === undefined && (m < 60 || m > 80)) problems.push(`read ${m} main deck cards`);
   if (r.printed.side_total === undefined && sd > 15) problems.push(`read ${sd} sideboard cards`);
-  if (r.unreadable.length) problems.push(`couldn’t read ${r.unreadable.slice(0, 3).join(', ')}`);
+  const unread = r.unreadable.filter(u => !/truncat|cut (off|short)|\.\.\.|…/i.test(u));
+  if (unread.length) problems.push(`couldn’t read ${unread.slice(0, 3).join(', ')}`);
   // Numbers printed above columns (MTGO's stack view) check each column on its own.
   const cols = r.columns || [], want = r.printed.column_totals || [];
   if (want.length && cols.length === want.length) want.forEach((w, i) => { if (cols[i] !== w) problems.push(`column ${i + 1}: the image says ${w}, this read has ${cols[i]}`); });
