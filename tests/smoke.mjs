@@ -23,10 +23,20 @@ await step('signup', async () => {
 await step('new-deck', async () => {
   await page.getByRole('button', { name: /new deck/i }).first().click();
   await page.getByPlaceholder('e.g. Boros Energy').fill('Burn');
+  await page.getByRole('dialog').getByText('Paste a list', { exact: true }).click();
   await page.locator('textarea').fill('Deck\n4 Lightning Bolt (2X2) 117\n4 Fable of the Mirror-Breaker\n4 Fire // Ice\n20 Island\n10 Relentless Rats\n\nSideboard\n2 Lightning Bolt *F*\n1 Mystery Card');
   await page.getByRole('button', { name: 'Create deck' }).click();
   await page.waitForURL(/\/decks\/[A-Za-z0-9]+/);
   await page.getByText('Lightning Bolt').first().waitFor();
+});
+await step('mana', async () => {
+  // Mana: land count and color sources against the deck's own lands; no suggested land list.
+  await page.getByRole('button', { name: 'Mana', exact: true }).click();
+  const d = page.getByRole('dialog');
+  await d.getByText('Color sources').waitFor({ timeout: 20000 });
+  if (await d.getByText('Recommended lands').count()) throw new Error('mana panel still shows recommended lands');
+  if (await d.getByRole('button', { name: 'Recommended' }).count()) throw new Error('mana panel still offers the recommended base');
+  await page.keyboard.press('Escape');
 });
 await step('deck-legality', async () => {
   await page.getByText(/Too many copies/).waitFor();
@@ -64,6 +74,7 @@ await step('edit-as-text-unfoil', async () => {
 });
 await step('foil-without-set', async () => {
   await page.getByRole('button', { name: /new deck/i }).first().click();
+  await page.getByRole('dialog').getByText('Paste a list', { exact: true }).click();
   await page.locator('textarea').fill('4 Lightning Bolt *F*\n56 Island');
   await page.getByRole('button', { name: 'Create deck' }).click();
   await page.waitForURL(/\/decks\/[A-Za-z0-9]+/);
