@@ -716,5 +716,24 @@ t('fireshoes-format screenshot: two columns, sections, header, totals', () => {
   assert.equal(mod.shotHeader('10:22\n<\nPost\nJESKAI BLINK by Sam_Lewin\n1st at MTGO Modern Challenge 16 #12856590 — 7-1\nMODERN').eventNo, '12856590');
   n++; console.log('ok known tournament deck: published list from the database');
 }
+{
+  // MTGO cuts long names short on title bars; a model may also guess the hidden rest. Both resolve to the one
+  // real card starting with what was shown; an ambiguous start resolves to nothing rather than a guess.
+  const names = ['The Theorist, Jace Beleren', 'Atraxa, Grand Unifier', "Atraxa, Praetors' Voice", 'Indomitable Creativity', 'Raph & Mikey, Troublemakers', 'Change the Equation', 'Fable of the Mirror-Breaker // Reflection of Kiki-Jiki', 'Lightning Bolt'];
+  const cs = names.map((n, i) => ({ i: 'o' + i, n, t: 'Instant', k: n.includes('//') ? 'transform' : 'normal', f: n.includes('//') ? n.split(' // ') : undefined }));
+  const db = { cards: cs, byName: new Map(cs.map(c => [norm(c.n), c])), byId: new Map() };
+  assert.equal(mod.resolveName(db, 'The Theorist, Jace B...'), 'The Theorist, Jace Beleren');
+  assert.equal(mod.resolveName(db, 'Atraxa, Grand U…'), 'Atraxa, Grand Unifier');
+  assert.equal(mod.resolveName(db, 'Atraxa, ...'), '');
+  assert.equal(mod.resolveName(db, 'Indomitable Cr...'), 'Indomitable Creativity');
+  assert.equal(mod.resolveName(db, 'Fable of the Mirror-...'), 'Fable of the Mirror-Breaker // Reflection of Kiki-Jiki');
+  assert.equal(mod.resolveName(db, 'Raph & Mikey, Trouble in Tandem'), 'Raph & Mikey, Troublemakers');
+  assert.equal(mod.resolveName(db, 'Lightning Bolt'), 'Lightning Bolt');
+  assert.equal(mod.resolveName(db, 'Totally Made Up Card'), '');
+  const read = mod.checkAiRead(db, { main: [{ qty: 2, name: 'The Theorist, Jace B...' }, { qty: 4, name: 'Indomitable Cr...' }], side: [{ qty: 2, name: 'Change the Equati...' }], printed: { column_totals: [], type_totals: {} }, unreadable: ["Full name of 'The Theorist, Jace B...' (truncated)"] });
+  assert.deepEqual(read.main.map(e => e.name), ['The Theorist, Jace Beleren', 'Indomitable Creativity']);
+  assert.ok(!read.problems.some(p => /couldn’t (find|read)/.test(p)), read.problems.join('; '));
+  n++; console.log('ok card-picture read: names cut short or guessed resolve to the real card');
+}
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');
