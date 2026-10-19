@@ -351,7 +351,7 @@ export function DeckPage({ id }: { id: string }) {
             {counts.main > 60
               // Greyed out, but still tappable so phone users get the reason (a disabled button gives no feedback).
               ? <button className="btn" aria-disabled="true" onClick={() => toast(`Mana suggestions are for 60-card decks. This one has ${counts.main} cards in the main deck.`, 'bad')} title="Mana suggestions are for 60-card decks"><Icon name="bolt" />Mana</button>
-              : <button className="btn" onClick={() => setModal({ kind: 'mana' })} title="How many lands, and which ones"><Icon name="bolt" />Mana</button>}
+              : <button className="btn" onClick={() => setModal({ kind: 'mana' })} title="How many lands, and the color sources you need"><Icon name="bolt" />Mana</button>}
             <button className="btn" onClick={() => setModal({ kind: 'image' })} title="A picture of the deck to post or share"><Icon name="image" />Image</button>
             <button className="btn" onClick={() => setModal({ kind: 'reg' })} title="Wizards deck registration sheet, filled in"><Icon name="list" />Registration sheet</button>
             <Menu label={<Icon name="dots" />} className="btn" title="More">
