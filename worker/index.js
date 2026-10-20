@@ -1130,6 +1130,30 @@ async function cachedXml(req, ctx, build) {
   return res;
 }
 const sitemap = (req, env, ctx) => cachedXml(req, ctx, () => buildSitemap(env));
+
+/**
+ * The MetaScout sitemaps, kept in D1: rebuilt when the copy is older than 6 hours, and when a rebuild fails the
+ * last good copy is served instead, so search engines never see an error because MetaScout was slow.
+ */
+const STORED_XML = { '/sitemap-meta.xml': metaSitemap, '/sitemap-events.xml': eventsSitemap };
+const XML_HEADERS = { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' };
+async function storedXml(env, key, { maxAge = 6 * 3600e3 } = {}) {
+  await migrate(env.DB);
+  const row = await env.DB.prepare('SELECT body, updated_at FROM seo_cache WHERE key = ?').bind(key).first();
+  if (row && Date.now() - Date.parse(row.updated_at) < maxAge) return new Response(row.body, { headers: XML_HEADERS });
+  try {
+    const body = await (await STORED_XML[key]()).text();
+    await env.DB.prepare('INSERT INTO seo_cache (key, body, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at')
+      .bind(key, body, new Date().toISOString()).run();
+    return new Response(body, { headers: XML_HEADERS });
+  } catch (e) {
+    if (!row) throw e;
+    console.error('sitemap rebuild, serving the stored copy', key, e);
+    return new Response(row.body, { headers: XML_HEADERS });
+  }
+}
+/** From the every-2-minutes cron: keeps the stored sitemaps fresh, so a request rarely has to wait on MetaScout. */
+const refreshSitemaps = env => Promise.all(Object.keys(STORED_XML).map(k => storedXml(env, k).catch(e => console.error('sitemap refresh', k, e))));
 async function buildSitemap(env) {
   await migrate(env.DB);
   const rows = await env.DB.prepare('SELECT id, updated_at FROM decks WHERE is_public = 1 ORDER BY updated_at DESC, id DESC LIMIT 5000').all();
@@ -1166,7 +1190,7 @@ export default {
         try { return await sitemap(req, env, ctx); } catch (e) { console.error(e); return json({ error: 'Something went wrong on our end. Try again.' }, 500); }
       }
       if (req.method === 'GET' && (url.pathname === '/sitemap-meta.xml' || url.pathname === '/sitemap-events.xml')) {
-        try { return await cachedXml(req, ctx, url.pathname === '/sitemap-meta.xml' ? metaSitemap : eventsSitemap); }
+        try { return await cachedXml(req, ctx, () => storedXml(env, url.pathname)); }
         catch (e) { console.error(e); return new Response('Unavailable', { status: 503, headers: { 'Retry-After': '600' } }); }
       }
       if (req.method === 'GET' && url.pathname.startsWith('/embed/')) {
@@ -1196,9 +1220,12 @@ export default {
     }
   },
   // Crons (wrangler.jsonc "triggers"), told apart by their schedule. Every other one (*/2): copies the day's prices
-  // into the price history a few files per run. Mondays 06:00 UTC: the weekly meta reports.
+  // into the price history a few files per run, and rebuilds the stored sitemaps when they're 6 hours old. Mondays 06:00 UTC: the weekly meta reports.
   async scheduled(event, env, ctx) {
     if (event.cron === REPORTS_CRON) ctx.waitUntil(migrate(env.DB).then(() => publishReports(env)).then(n => console.log(`meta reports written: ${n}`)).catch(e => console.error('meta reports', e)));
-    else ctx.waitUntil(snapshotPrices(env).catch(e => console.error('price snapshot', e)));
+    else {
+      ctx.waitUntil(snapshotPrices(env).catch(e => console.error('price snapshot', e)));
+      ctx.waitUntil(refreshSitemaps(env));
+    }
   },
 };
