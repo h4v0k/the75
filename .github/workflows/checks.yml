@@ -22,5 +22,10 @@ jobs:
         run: node --experimental-sqlite --no-warnings tests/import.test.mjs
       - name: Event locator tests
         run: node tests/locator.test.mjs
+      - name: Comprehensive Rules download (live, informational)
+        continue-on-error: true
+        env:
+          RULES_OUT: /tmp/cr
+        run: node scripts/rules.mjs && grep -q '"rules"' /tmp/cr/rules.json
       - name: Card data builder (sample file)
         run: node scripts/cards.mjs --file tests/fixtures/bulk-sample.json --rulings tests/fixtures/rulings-sample.json && node scripts/rules.mjs --file tests/fixtures/cr-sample.txt && node build.mjs

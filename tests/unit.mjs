@@ -808,6 +808,9 @@ t('comprehensive rules: parse the Wizards text file', () => {
   assert.throws(() => parseRules('just some text'), /not the Comprehensive Rules/);
   assert.equal(findTxtLink('<a href="https://media.wizards.com/2025/downloads/MagicCompRules%2020251114.txt">TXT</a>'), 'https://media.wizards.com/2025/downloads/MagicCompRules%2020251114.txt');
   assert.equal(findTxtLink('<a href="/rules.pdf">PDF</a>'), null);
+  // Wizards' file names have a space, and the page may only link the PDF and Word files.
+  assert.equal(findTxtLink('<a href="https://media.wizards.com/2026/downloads/MagicCompRules 20260619.txt">TXT</a>'), 'https://media.wizards.com/2026/downloads/MagicCompRules%2020260619.txt');
+  assert.equal(findTxtLink('{"url":"https:\\/\\/media.wizards.com\\/2026\\/downloads\\/MagicCompRules 20260619.pdf"} <a href="https://media.wizards.com/x/logo.png">'), 'https://media.wizards.com/2026/downloads/MagicCompRules%2020260619.txt');
 });
 t('comprehensive rules: link references and search', () => {
   const parts = mod.linkRefs('See rule 702.21a and rules 613 and 101. Not 2.5 or 100 cards.');

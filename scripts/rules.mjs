@@ -11,9 +11,12 @@
 // Wizards instead.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 
-const OUT = 'data-build';
-const UA = { 'User-Agent': 'the75/1.0 (deck builder; https://the75.gg)' };
+const OUT = process.env.RULES_OUT || 'data-build';
+// Wizards' CDN turns away some bot user agents, so this looks like a browser and still names the site.
+const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; the75/1.0; +https://the75.gg)', Accept: 'text/html,text/plain,*/*' };
 const RULES_PAGE = 'https://magic.wizards.com/en/rules';
+// Used when the rules page can't be read. Update it when a new version comes out; the build log says which file it used.
+const LAST_KNOWN = 'https://media.wizards.com/2026/downloads/MagicCompRules%2020260619.txt';
 
 /** Bytes → text: UTF-8 normally, Windows-1252 for the older files that use it. */
 export function decode(buf) {
@@ -22,10 +25,17 @@ export function decode(buf) {
   return t.replace(/^﻿/, '');
 }
 
-/** The link to the current .txt on the rules page, or null. */
+/**
+ * The current .txt's URL from the rules page HTML, or null. The file names have a space in them
+ * ("MagicCompRules 20260619.txt"), and the page may only link the PDF and Word files, which share the .txt's
+ * name, so those are turned into the .txt link.
+ */
 export function findTxtLink(html) {
-  const m = html.match(/https:\/\/media\.wizards\.com\/[^"'\s<>]+?\.txt/i);
-  return m ? m[0].replace(/&amp;/g, '&') : null;
+  const text = html.replace(/\\\//g, '/').replace(/&amp;/g, '&');
+  const links = [...text.matchAll(/https?:\/\/media\.wizards\.com\/[^"'<>]+?\.(txt|pdf|docx)\b/gi)].map(m => m[0]);
+  const pick = links.find(l => /\.txt$/i.test(l)) || links.find(l => /MagicCompRules/i.test(l))?.replace(/\.(pdf|docx)$/i, '.txt');
+  if (!pick) return null;
+  try { return encodeURI(decodeURI(pick)); } catch { return encodeURI(pick); }
 }
 
 /** Parses the Comprehensive Rules text. Throws if it doesn't look like the rules. */
@@ -81,16 +91,28 @@ export function keywordIndex(doc) {
 async function download() {
   const i = process.argv.indexOf('--file');
   if (i > 0) return { text: decode(await readFile(process.argv[i + 1])), source: '' };
-  let url = process.env.CR_URL;
-  if (!url) {
-    const page = await fetch(RULES_PAGE, { headers: UA });
-    if (!page.ok) throw new Error(`rules page: ${page.status}`);
-    url = findTxtLink(await page.text());
-    if (!url) throw new Error('no .txt link on the rules page');
+  const urls = [];
+  if (process.env.CR_URL) urls.push(process.env.CR_URL);
+  else {
+    try {
+      const page = await fetch(RULES_PAGE, { headers: UA });
+      if (!page.ok) throw new Error(`HTTP ${page.status}`);
+      const found = findTxtLink(await page.text());
+      if (!found) throw new Error('no rules file link on it');
+      urls.push(found);
+    } catch (e) { console.warn(`rules: couldn't read ${RULES_PAGE} (${e.message}), trying the last known file`); }
+    if (!urls.includes(LAST_KNOWN)) urls.push(LAST_KNOWN);
   }
-  const res = await fetch(url, { headers: UA });
-  if (!res.ok) throw new Error(`rules download: ${res.status}`);
-  return { text: decode(new Uint8Array(await res.arrayBuffer())), source: url };
+  const errors = [];
+  for (const url of urls) {
+    console.log('rules: downloading ' + url);
+    try {
+      const res = await fetch(url, { headers: UA });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return { text: decode(new Uint8Array(await res.arrayBuffer())), source: url };
+    } catch (e) { errors.push(`${url}: ${e.message}`); }
+  }
+  throw new Error(errors.join('; '));
 }
 
 export async function run() {
