@@ -2,6 +2,8 @@ name: Policy probe
 on:
   push:
     branches: [policy-probe]
+permissions:
+  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -19,7 +21,10 @@ jobs:
             curl -sSL -A "$UA" "$u" -o "$(basename "$u" | sed 's/%20/ /g')" || true
           done
           ls -la
-      - uses: actions/upload-artifact@v4
-        with:
-          name: policy
-          path: out
+      - uses: actions/checkout@v4
+        with: { path: repo }
+      - name: Commit what was fetched
+        run: |
+          mkdir -p repo/probe-out && cp -r out/. repo/probe-out/ && cd repo
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add probe-out && git commit -qm "probe output" && git push
