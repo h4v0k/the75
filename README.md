@@ -18,6 +18,8 @@ Live at the Worker named `the75` on Cloudflare, deployed from this repo on every
 
 The app draws its pages in the browser, so on its own every URL would look the same to a crawler. The Worker fixes that for the pages people search for (`worker/seo.js`): the metagame (`/meta?format=`), archetypes, events and tournament lists get a real title, description, canonical link and breadcrumb JSON-LD, plus a plain HTML version of the page inside `#root` that React replaces as soon as it starts. The data comes from MetaScout's public tables, cached at the edge for 10 minutes; if MetaScout is down the normal app page is served. Missing archetypes, events and lists answer 404. Tool and list pages (`/decks`, `/cards`, `/events`, `/formats`, `/tools/*`) get a fixed title and description, and public decks get theirs from D1.
 
+Card pages (`/cards/<oracle id>`) are pre-rendered from small per-card files the build writes (`scripts/seo-cards.mjs`, into `dist/data/seo/`): name, cost, type, rules text, legality, cheapest price and the tournament archetypes that play the card, read from MetaScout once per build (the build still succeeds without it). The cards tournament decks play go in a fourth sitemap, `/sitemap-cards.xml`, a static file from the same step.
+
 Three sitemaps, all listed in `robots.txt`: `/sitemap.xml` (site pages and public decks), `/sitemap-meta.xml` (format meta pages and every archetype with 2+ results in 60 days) and `/sitemap-events.xml` (events from the last 120 days and Top 8 lists from the last 60). Each is cached at the edge for an hour.
 
 ## Weekly meta reports

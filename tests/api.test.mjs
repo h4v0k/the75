@@ -363,6 +363,46 @@ await t('meta, archetype, event and list pages are pre-rendered for search engin
     assert.equal((await get('/meta/archetype/7')).html, shell);
   } finally { globalThis.fetch = realFetch; }
 });
+await t('card pages: build-time data from tournament lists, pre-rendered for search engines', async () => {
+  const { buildCardSeo } = await import('../scripts/seo-cards.mjs');
+  const cards = [
+    { i: '4457ed35-7c10-48c8-9776-456485fdf070', n: 'Lightning Bolt', m: '{R}', t: 'Instant', l: 'nnlllll', k: 'normal', d: 'aaaa1111-0000-0000-0000-000000000002' },
+    { i: 'bbbb0000-1111-2222-3333-444455556666', n: 'Fable of the Mirror-Breaker // Reflection of Kiki-Jiki', m: '{2}{R}', t: 'Enchantment — Saga // Enchantment Creature — Goblin Shaman', l: 'lllllll', k: 'transform', f: ['Fable of the Mirror-Breaker', 'Reflection of Kiki-Jiki'], d: 'bbbb2222-0000-0000-0000-000000000001' },
+  ];
+  const text = { '4457ed35-7c10-48c8-9776-456485fdf070': { x: 'Lightning Bolt deals 3 damage to any target.' }, 'bbbb0000-1111-2222-3333-444455556666': { faces: [{ n: 'Fable of the Mirror-Breaker', x: 'Saga.' }, { n: 'Reflection of Kiki-Jiki', x: 'Copy.' }] } };
+  const prints = { '4457ed35-7c10-48c8-9776-456485fdf070': [{ u: 1.5, uf: 9.99 }, { u: 0.75 }] };
+  const archetypes = [
+    { id: 5, name: 'Boros <Burn>', format: 'modern', share: 0.061, count: 80, main: [{ card: 'Lightning Bolt', incl: 1, avg: 4 }], side: [{ card: 'Lightning Bolt', incl: 0.1, avg: 1 }] },
+    { id: 6, name: 'Rakdos Midrange', format: 'pioneer', share: 0.09, count: 50, main: [{ card: 'Fable of the Mirror-Breaker', incl: 0.95, avg: 3.6 }], side: [] },
+    { id: 7, name: 'One-off', format: 'modern', share: 0.001, count: 1, main: [{ card: 'Lightning Bolt', incl: 1, avg: 4 }], side: [] },
+  ];
+  const { shards, played } = buildCardSeo(cards, text, prints, archetypes);
+  const bolt = shards['44']['4457ed35-7c10-48c8-9776-456485fdf070'];
+  assert.equal(bolt.u, 0.75);
+  assert.deepEqual(bolt.use, [{ a: 5, n: 'Boros <Burn>', f: 'modern', s: 0.061, i: 1, v: 4, b: 'main' }], 'one entry per archetype, main board wins, 1-deck archetypes skipped');
+  assert.equal(shards.bb['bbbb0000-1111-2222-3333-444455556666'].use[0].n, 'Rakdos Midrange', 'front-face names match double-faced cards');
+  assert.match(shards.bb['bbbb0000-1111-2222-3333-444455556666'].x, /^Fable of the Mirror-Breaker: Saga\.\nReflection/);
+  assert.equal(played.length, 2);
+
+  const shell = '<!doctype html><html><head><title>the75</title><meta name="description" content="x"></head><body><div id="root"></div></body></html>';
+  const e2 = { ...env, ASSETS: { fetch: r => {
+    const path = new URL(r.url).pathname;
+    const m = path.match(/^\/data\/seo\/(\w\w)\.json$/);
+    if (m) return shards[m[1]] ? new Response(JSON.stringify(shards[m[1]]), { headers: { 'Content-Type': 'application/json' } }) : new Response(shell, { headers: { 'Content-Type': 'text/html' } });
+    return new Response(shell, { headers: { 'Content-Type': 'text/html' } });
+  } } };
+  const get = async p => { const r = await worker.fetch(new Request(ORIGIN + p), e2, ctx); return { status: r.status, text: await r.text() }; };
+  const r = await get('/cards/4457ed35-7c10-48c8-9776-456485fdf070');
+  assert.equal(r.status, 200);
+  assert.match(r.text, /<title>Lightning Bolt: price, legality and the decks that play it · the75<\/title>/);
+  assert.match(r.text, /<meta name="description" content="Lightning Bolt \{R\}, Instant\. Legal in Modern, Legacy, Vintage, Pauper, Premodern\. From \$0\.75\. Played in Boros &lt;Burn&gt; \(Modern\)\.">/);
+  assert.match(r.text, /<li><a href="\/meta\/archetype\/5">Boros &lt;Burn&gt;<\/a> \(Modern, 6\.1% of the meta\): 4 in the main deck of 100% of lists<\/li>/);
+  assert.match(r.text, /<li>Standard: Not legal<\/li>/);
+  assert.match(r.text, /canonical" href="https:\/\/the75\.gg\/cards\/4457ed35-7c10-48c8-9776-456485fdf070"/);
+  assert.equal((await get('/cards/44000000-0000-0000-0000-000000000000')).status, 404);
+  // A shard that isn't there (an id from an older card file): the plain app page.
+  assert.equal((await get('/cards/00000000-0000-0000-0000-000000000000')).text, shell);
+});
 await t('weekly meta reports: written once a week, served as pages, JSON, RSS and in the sitemap', async () => {
   const shell = '<!doctype html><html><head><title>the75</title><meta name="description" content="x"></head><body><div id="root"></div></body></html>';
   const e2 = { ...env, ASSETS: { fetch: () => new Response(shell, { headers: { 'Content-Type': 'text/html' } }) } };

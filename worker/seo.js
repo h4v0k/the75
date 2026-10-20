@@ -197,6 +197,53 @@ ${cta('Copy this list to the75: price it, tune the mana and print a registration
   return shellPage(req, env, { title, desc, path, body, jsonld: crumbs([['the75', '/'], ...(ev ? [[ev.name, `/events/${enc(ev.id)}`]] : []), [`${d.player}'s ${name}`, path]]) });
 }
 
+// Card pages read the per-card files scripts/seo-cards.mjs writes at build time (served from this deploy's assets), so
+// they cost one small file read and no outside call. Each file holds about 1/256 of the cards; kept per instance.
+const FORMAT_ORDER = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'];
+const LEGAL = { l: 'Legal', b: 'Banned', r: 'Restricted', n: 'Not legal' };
+const seoShards = new Map();
+async function cardSeo(req, env, id) {
+  const k = id.slice(0, 2);
+  if (!seoShards.has(k)) {
+    const p = (async () => {
+      const r = await env.ASSETS.fetch(new Request(new URL(`/data/seo/${k}.json`, req.url)));
+      if (!r.ok || !(r.headers.get('Content-Type') || '').includes('json')) throw new Error(`no card file ${k} (${r.status})`);
+      return r.json();
+    })();
+    seoShards.set(k, p);
+    p.catch(() => seoShards.delete(k));
+  }
+  return (await seoShards.get(k))[id] || null;
+}
+
+async function cardPage(req, env, id) {
+  const c = await cardSeo(req, env, id);
+  if (!c) return notFound(req, env, 'Card not found');
+  const path = `/cards/${id}`;
+  const legal = FORMAT_ORDER.map((f, i) => [f, c.l?.[i] || 'n']);
+  const legalIn = legal.filter(([, v]) => v === 'l' || v === 'r').map(([f]) => fmt(f));
+  const use = c.use || [];
+  const price = c.u != null ? `$${c.u.toFixed(2)}` : '';
+  const title = `${c.n}: price, legality and the decks that play it · the75`;
+  const desc = [`${c.n}${c.m ? ` ${c.m}` : ''}, ${c.t}.`,
+    legalIn.length ? `Legal in ${legalIn.join(', ')}.` : 'Not legal in any constructed format the75 covers.',
+    price ? `From ${price}.` : '',
+    use.length ? `Played in ${use.slice(0, 3).map(u => `${u.n} (${fmt(u.f)})`).join(', ')}.` : ''].filter(Boolean).join(' ');
+  const image = /^[0-9a-f]{8}-/.test(c.d || '') ? `https://cards.scryfall.io/normal/front/${c.d[0]}/${c.d[1]}/${c.d}.jpg` : undefined;
+  const body = `<div class="wrap page seo">
+<p><a href="/cards">&larr; Card search</a></p>
+<h1>${esc(c.n)}</h1>
+<p>${c.m ? `${esc(c.m)} · ` : ''}${esc(c.t)}${price ? ` · from ${esc(price)}` : ''}</p>
+${c.x ? c.x.split('\n').map(l => `<p>${esc(l)}</p>`).join('\n') : ''}
+<h2>Format legality</h2>
+<ul>${legal.map(([f, v]) => `<li>${esc(fmt(f))}: ${LEGAL[v] || LEGAL.n}</li>`).join('')}</ul>
+${use.length ? `<h2>Tournament decks playing ${esc(c.n)}</h2>
+<ul>${use.map(u => `<li><a href="/meta/archetype/${u.a}">${esc(u.n)}</a> (${esc(fmt(u.f))}, ${pct(u.s)} of the meta): ${u.v} ${u.b === 'side' ? 'in the sideboard' : 'in the main deck'} of ${Math.round(u.i * 100)}% of lists</li>`).join('')}</ul>` : ''}
+${cta(`Add ${c.n} to a deck on the75`)}
+</div>`;
+  return shellPage(req, env, { title, desc, image, path, body, cache: 'public, max-age=3600', jsonld: crumbs([['the75', '/'], ['Cards', '/cards'], [c.n, path]]) });
+}
+
 // App pages with no data of their own still get a real title and description.
 const STATIC = {
   '/decks': ['Magic: The Gathering decks · the75', 'Browse Standard, Pioneer, Modern, Legacy, Vintage, Pauper and Premodern decks built on the75, with prices, legality and exact printings.'],
@@ -220,6 +267,7 @@ export async function seoPage(req, env, url) {
     if ((m = p.match(/^\/meta\/archetype\/(\d{1,9})$/))) return await archetypePage(req, env, +m[1]);
     if ((m = p.match(/^\/events\/([^/]{1,200})$/))) return await eventPage(req, env, decodeURIComponent(m[1]));
     if ((m = p.match(/^\/lists\/([^/]{1,200})$/))) return await listPage(req, env, decodeURIComponent(m[1]));
+    if ((m = p.match(/^\/cards\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/))) return await cardPage(req, env, m[1]);
     if (STATIC[p]) return await shellPage(req, env, { title: STATIC[p][0], desc: STATIC[p][1], path: p, cache: 'public, max-age=3600' });
   } catch (e) {
     // MetaScout down or a bad id: the plain app page still works, it just isn't pre-rendered.
