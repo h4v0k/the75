@@ -398,7 +398,7 @@ await t('weekly meta reports: written once a week, served as pages, JSON, RSS an
     assert.match((await get('/reports/pauper/feed.xml')).text, /<title>the75 Pauper meta reports<\/title>/);
     // The Monday cron doesn't write a second report for the same week.
     const before = calls;
-    await worker.scheduled({}, env, ctx); await flush();
+    await worker.scheduled({ cron: '0 6 * * 1' }, env, ctx); await flush();
     assert.equal(env.DB._db.prepare('SELECT COUNT(*) AS n FROM meta_reports').get().n, 1);
     assert.ok(calls > before, 'the cron still tries the formats without a report');
     const sm = await (await worker.fetch(new Request(ORIGIN + '/sitemap.xml'), env, ctx)).text();

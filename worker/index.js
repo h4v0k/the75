@@ -11,6 +11,7 @@ import { AT, UP, b64urlDecode, b64urlEncode, cborDecode, checkClientData, coseTo
 
 const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'];
 const SESSION_DAYS = 60;
+const REPORTS_CRON = '0 6 * * 1'; // Mondays 06:00 UTC: the weekly meta reports (worker/reports.js)
 const COOKIE = 't75s';
 const now = () => new Date().toISOString();
 
@@ -1142,9 +1143,9 @@ async function cardImage(req, url) {
 }
 
 export default {
-  // The weekly cron in wrangler.jsonc: this week's meta reports.
+  // Crons in wrangler.jsonc, told apart by their schedule (keep each in sync with its entry there).
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(migrate(env.DB).then(() => publishReports(env)).then(n => console.log(`meta reports written: ${n}`)));
+    if (event.cron === REPORTS_CRON) ctx.waitUntil(migrate(env.DB).then(() => publishReports(env)).then(n => console.log(`meta reports written: ${n}`)));
   },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
