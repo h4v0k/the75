@@ -4,6 +4,7 @@ import { Empty, ErrorBox, Icon, Spinner, useDebounced } from '../components/ui';
 import { setQuery, useRoute } from '../router';
 import * as api from '../lib/api';
 import { useAuth } from '../state';
+import { TournamentWithCard } from '../components/TournamentWithCard';
 import { FORMATS, FORMAT_LABEL, type DeckRow, type Format } from '../lib/types';
 
 const PER = 24;
@@ -44,6 +45,8 @@ export function Browse() {
         </div>}
         {card && <button className="chip" onClick={() => setQuery({ card: null, page: null })}>With {card} <Icon name="x" size={12} /></button>}
       </div>
+      {card && <TournamentWithCard card={card} format={format} />}
+      {card && <h2 className="twc-community">Community decks</h2>}
       {error ? <ErrorBox error={error} onRetry={() => setN(x => x + 1)} /> : !res ? <Spinner /> : res.decks.length ? (
         <>
           <DeckGrid decks={res.decks} />
@@ -55,7 +58,7 @@ export function Browse() {
             </div>
           )}
         </>
-      ) : <Empty title="No decks match" icon="search"><p>Try a different name or filter.</p></Empty>}
+      ) : <Empty title={card ? `No community decks with ${card} yet` : 'No decks match'} icon="search"><p>{card ? 'Decks people save on the75 show up here.' : 'Try a different name or filter.'}</p></Empty>}
     </div>
   );
 }
