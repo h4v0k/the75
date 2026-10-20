@@ -71,6 +71,19 @@ export async function shotCandidates(format: string, cards: string[]) {
   if (!res.ok) throw new Error(`Tournament data isn’t available right now (${res.status}).`);
   return res.json() as Promise<(Pick<TDeck, 'id' | 'event_id' | 'player' | 'finish' | 'record' | 'main' | 'side'> & { hits: number })[]>;
 }
+/** Tournament lists from the last 60 days in a format that play a card (main or sideboard), best finishes first (at most 25). */
+export async function decksWithCard(format: Format, card: string) {
+  const rows = await shotCandidates(format, [card]).catch(() => []);
+  if (!rows.length) return [];
+  const ids = rows.map(r => r.id);
+  const extra = new Map((await rest<Pick<TDeck, 'id' | 'archetype_id' | 'deck_name' | 'source' | 'date'>[]>(`decks?id=in.(${ids.map(i => enc(`"${i.replace(/"/g, '')}"`)).join(',')})&select=id,archetype_id,deck_name,source,date`).catch(() => [])).map(d => [d.id, d]));
+  const archs = await archetypesById(rows.map(r => extra.get(r.id)?.archetype_id).filter((x): x is number => x != null)).catch(() => new Map());
+  return rows.map(r => {
+    const x = extra.get(r.id);
+    const a = x?.archetype_id != null ? archs.get(x.archetype_id) : undefined;
+    return { id: r.id, player: r.player, finish: r.finish, record: r.record, date: x?.date || '', source: x?.source, archId: x?.archetype_id ?? null, archName: a?.name || x?.deck_name || '', colors: a?.colors || '', main: r.main?.[card] || 0, side: r.side?.[card] || 0 };
+  });
+}
 /** An MTGO event by the number MTGO gives it (the "#12854489" in a decklist image's header). */
 export const eventByNumber = async (num: string) => /^\d{6,10}$/.test(num) ? (await rest<TEvent[]>(`events?source=eq.mtgo&id=like.*${num}&select=id,source,format,name,kind,date,players,url&limit=2`))[0] || null : null;
 export const deck = async (id: string) => (await rest<TDeck[]>(`decks?id=eq.${enc(id)}&select=*`))[0] || null;
