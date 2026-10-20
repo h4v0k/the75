@@ -8,6 +8,7 @@ import { locatorApi } from './locator.js';
 import { CSP, META_FORMATS, SITE, esc, eventsSitemap, metaSitemap, seoPage, shellPage } from './seo.js';
 import { getReport, listReports, publishReports, reportsRoute } from './reports.js';
 import { priceHistory, snapshotPrices } from './prices.js';
+import { embedRoute } from './embed.js';
 import { AT, UP, b64urlDecode, b64urlEncode, cborDecode, checkClientData, coseToJwk, parseAuthData, rpIdHashOk, verifyAssertion } from './webauthn.js';
 
 const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'];
@@ -1098,13 +1099,22 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 async function deckPage(req, env, url, id) {
   try {
     await migrate(env.DB);
-    const d = await env.DB.prepare('SELECT d.name, d.format, d.description, d.cover, d.card_count, d.side_count, u.username FROM decks d JOIN users u ON u.id = d.owner WHERE d.id = ? AND d.is_public = 1').bind(id).first();
+    const d = await env.DB.prepare('SELECT d.name, d.format, d.description, d.cover, d.card_count, d.side_count, d.cards, u.username FROM decks d JOIN users u ON u.id = d.owner WHERE d.id = ? AND d.is_public = 1').bind(id).first();
     if (!d) return env.ASSETS.fetch(req);
     const title = `${d.name} · ${cap(d.format)} deck on the75`;
     const desc = [`${d.card_count}-card ${d.format} deck with a ${d.side_count}-card sideboard by ${d.username}.`, (d.description || '').trim().slice(0, 150)].filter(Boolean).join(' ');
     const art = /^[0-9a-f]{8}-/.test(d.cover || '') ? `https://cards.scryfall.io/art_crop/front/${d.cover[0]}/${d.cover[1]}/${d.cover}.jpg` : null;
+    // The list as plain HTML for search engines, until the app replaces it.
+    let cards = [];
+    try { cards = JSON.parse(d.cards || '[]'); } catch {}
+    const board = b => { const by = new Map(); for (const c of cards) if (c.b === b && c.n) by.set(c.n, (by.get(c.n) || 0) + (c.q || 0)); return [...by].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])); };
+    const list = rows => `<ul>${rows.map(([n, q]) => `<li>${q} ${esc(n)}</li>`).join('')}</ul>`;
+    const main = board('main'), side = board('side');
+    const body = `<div class="wrap page seo"><h1>${esc(d.name)}</h1><p>${esc(cap(d.format))} deck by <a href="/users/${encodeURIComponent(d.username)}">${esc(d.username)}</a></p>`
+      + (d.description ? `<p>${esc(d.description.trim().slice(0, 500))}</p>` : '')
+      + (main.length ? `<h2>Main deck (${d.card_count})</h2>${list(main)}` : '') + (side.length ? `<h2>Sideboard (${d.side_count})</h2>${list(side)}` : '') + '</div>';
     // Short cache, since the deck can go private or change.
-    return await shellPage(req, env, { title, desc, image: art, path: `/decks/${id}` });
+    return await shellPage(req, env, { title, desc, image: art, path: `/decks/${id}`, body });
   } catch (e) { console.error(e); return env.ASSETS.fetch(req); }
 }
 
@@ -1158,6 +1168,11 @@ export default {
       if (req.method === 'GET' && (url.pathname === '/sitemap-meta.xml' || url.pathname === '/sitemap-events.xml')) {
         try { return await cachedXml(req, ctx, url.pathname === '/sitemap-meta.xml' ? metaSitemap : eventsSitemap); }
         catch (e) { console.error(e); return new Response('Unavailable', { status: 503, headers: { 'Retry-After': '600' } }); }
+      }
+      if (req.method === 'GET' && url.pathname.startsWith('/embed/')) {
+        try { await migrate(env.DB); const page = await embedRoute(req, env, url); if (page) return page; }
+        catch (e) { console.error(e); return new Response('Unavailable', { status: 503, headers: { 'Retry-After': '60' } }); }
+        return new Response('Not found', { status: 404 });
       }
       if (req.method === 'GET' && (m = url.pathname.match(/^\/decks\/([A-Za-z0-9]{6,16})\/?$/))) return deckPage(req, env, url, m[1]);
       if (req.method === 'GET' && (url.pathname === '/reports' || url.pathname.startsWith('/reports/'))) {

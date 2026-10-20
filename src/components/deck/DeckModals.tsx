@@ -119,7 +119,7 @@ export function ImportModal({ onClose, onApply, defaultMode, initialText = '', t
   );
 }
 
-export function ExportModal({ lines, name, onClose }: { lines: Line[]; name: string; onClose: () => void }) {
+export function ExportModal({ lines, name, embedId, onClose }: { lines: Line[]; name: string; embedId?: string; onClose: () => void }) {
   const [style, setStyle] = useState<ExportStyle>('arena');
   const [maybe, setMaybe] = useState(false);
   const text = useMemo(() => exportList(lines, style, { maybe, name }), [lines, style, maybe, name]);
@@ -149,6 +149,7 @@ export function ExportModal({ lines, name, onClose }: { lines: Line[]; name: str
       <p className="muted small">{HINT[style]}</p>
       <textarea className="list-input" rows={16} readOnly value={text} aria-label="Exported list" onFocus={e => e.currentTarget.select()} />
       {lines.some(l => l.b === 'maybe') && <label className="check-row"><input type="checkbox" checked={maybe} onChange={e => setMaybe(e.target.checked)} /> Include “Considering” cards</label>}
+      {embedId && <EmbedCode id={embedId} name={name} />}
     </Modal>
   );
 }
@@ -168,5 +169,19 @@ export function SettingsModal({ deck, onClose, onSave }: { deck: DeckRow; onClos
       <label className="field"><span>Short description</span><textarea rows={3} maxLength={500} value={description} onChange={e => setDescription(e.target.value)} /></label>
       <label className="check-row"><input type="checkbox" checked={isPublic} onChange={e => setPublic(e.target.checked)} /> Public: anyone can find and view this deck</label>
     </Modal>
+  );
+}
+
+/** Public decks: HTML to show the list on a blog or forum (worker/embed.js), with a plain link under it. */
+function EmbedCode({ id, name }: { id: string; name: string }) {
+  const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const code = `<iframe src="https://the75.gg/embed/decks/${id}" width="100%" height="560" style="border:0;border-radius:8px" title="${esc(name)} on the75" loading="lazy"></iframe>\n<p><a href="https://the75.gg/decks/${id}">${esc(name)} on the75</a></p>`;
+  return (
+    <div className="embed-code">
+      <h3>Embed on a website</h3>
+      <p className="muted small">Paste this into a blog post or forum that allows HTML. It shows the list and links back here. Add <code>?theme=light</code> to the address for light pages.</p>
+      <textarea className="list-input" rows={4} readOnly value={code} aria-label="Embed code" onFocus={e => e.currentTarget.select()} />
+      <button className="btn" onClick={async () => toast((await copyText(code)) ? 'Copied' : 'Couldn’t copy', 'ok')}><Icon name="copy" />Copy embed code</button>
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 User-agent: *
 Disallow: /api/
+Disallow: /embed/
 Sitemap: https://the75.gg/sitemap.xml
 Sitemap: https://the75.gg/sitemap-meta.xml
 Sitemap: https://the75.gg/sitemap-events.xml

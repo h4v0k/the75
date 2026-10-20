@@ -22,6 +22,10 @@ Card pages (`/cards/<oracle id>`) are pre-rendered from small per-card files the
 
 Three sitemaps, all listed in `robots.txt`: `/sitemap.xml` (site pages and public decks), `/sitemap-meta.xml` (format meta pages and every archetype with 2+ results in 60 days) and `/sitemap-events.xml` (events from the last 120 days and Top 8 lists from the last 60). Each is cached at the edge for an hour.
 
+## Embeds
+
+Public decks and the metagame can be shown on other sites: `/embed/decks/<id>` and `/embed/meta/<format>` (`worker/embed.js`) are small standalone pages with no scripts, framable by any site (`frame-ancestors *`), with every link opening the75 in a new tab tagged `utm_source=embed`. `?theme=light` suits light pages. A private or deleted deck shows a short "private" note. The deck page's Export window gives public decks a copy-paste snippet: the iframe plus a plain link under it. `/embed/` is kept out of search results (`robots.txt`).
+
 ## Weekly meta reports
 
 Every Monday at 06:00 UTC (the cron in `wrangler.jsonc`) the Worker writes one report per format from MetaScout's snapshots into D1 (`meta_reports`, `worker/reports.js`): the last seven days' top decks, risers and fallers, new archetypes, new cards, spicy tech, the biggest events and their winners, and a short plain-English summary. If the cron hasn't run, the first visit to `/reports` that week writes any missing ones. Each report has a permanent page at `/reports/<format>/<Monday's date>` (`/reports/<format>/latest` is the newest), pre-rendered for search engines and drawn by the app (`src/pages/Reports.tsx`). RSS: `/reports/feed.xml` for all formats and `/reports/<format>/feed.xml` for one, for feed readers, Discord webhooks and social scheduling tools. Dated reports are in `/sitemap.xml`.

@@ -363,6 +363,36 @@ await t('meta, archetype, event and list pages are pre-rendered for search engin
     assert.equal((await get('/meta/archetype/7')).html, shell);
   } finally { globalThis.fetch = realFetch; }
 });
+await t('embeds: public decks and the metagame, framable anywhere, private decks hidden', async () => {
+  const c = client('10.7.0.1');
+  await c('POST', '/api/auth/signup', { email: 'emb@x.com', username: 'embedder', password: 'longenough' });
+  const d = (await c('POST', '/api/decks', { name: 'Bolt <Tribal>', format: 'modern', is_public: true, cards: [{ o: O1, p: P1, q: 4, b: 'main', n: 'Lightning Bolt' }, { o: O1, p: '', q: 2, b: 'side', n: 'Lightning Bolt' }] })).data;
+  let r = await worker.fetch(new Request(ORIGIN + '/embed/decks/' + d.id), env, ctx);
+  const html = await r.text();
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('Content-Security-Policy'), /frame-ancestors \*/);
+  assert.match(r.headers.get('Content-Security-Policy'), /default-src 'none'/);
+  assert.equal(r.headers.get('X-Frame-Options'), null);
+  assert.match(html, /<h1><a href="https:\/\/the75\.gg\/decks\/\w+\?utm_source=embed&utm_medium=iframe&utm_campaign=deck" target="_blank" rel="noopener">Bolt &lt;Tribal&gt;<\/a><\/h1>/);
+  assert.match(html, /<h2>Sideboard<\/h2><div class="cols"><ul><li><span class="q">2<\/span> Lightning Bolt<\/li>/);
+  assert.doesNotMatch(html, /<script/);
+  assert.match(await (await worker.fetch(new Request(ORIGIN + `/embed/decks/${d.id}?theme=light`), env, ctx)).text(), /--bg:#fbfaf7/);
+  // The deck page itself carries the list for search engines.
+  const e2 = { ...env, ASSETS: { fetch: () => new Response('<html><head><title>the75</title></head><body><div id="root"></div></body></html>', { headers: { 'Content-Type': 'text/html' } }) } };
+  assert.match(await (await worker.fetch(new Request(ORIGIN + '/decks/' + d.id), e2, ctx)).text(), /<div id="root"><div class="wrap page seo"><h1>Bolt &lt;Tribal&gt;<\/h1>[\s\S]*<h2>Main deck \(4\)<\/h2><ul><li>4 Lightning Bolt<\/li><\/ul>/);
+  await c('PATCH', `/api/decks/${d.id}`, { is_public: false });
+  r = await worker.fetch(new Request(ORIGIN + '/embed/decks/' + d.id), env, ctx);
+  assert.equal(r.status, 404); assert.doesNotMatch(await r.text(), /Tribal/);
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/embed/nope'), env, ctx)).status, 404);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify([{ data: { windows: { 30: { all: { decks: 900, events: 40, archetypes: [{ id: 7, name: 'Red <Deck>', share: 0.12, delta: 0 }, { id: null, name: 'Other', share: 0.06, delta: 0 }] } } } }, updated_at: '2026-10-19' }]), { headers: { 'Content-Type': 'application/json' } });
+  try {
+    const m = await (await worker.fetch(new Request(ORIGIN + '/embed/meta/pauper'), env, ctx)).text();
+    assert.match(m, /<i style="width:100\.0%"><\/i><span>1\. <a href="https:\/\/the75\.gg\/meta\/archetype\/7\?utm_source=embed[^"]*" target="_blank" rel="noopener">Red &lt;Deck&gt;<\/a><\/span><span>12\.0%<\/span>/);
+    assert.match(m, /<span>2\. Other<\/span>/);
+    assert.equal((await worker.fetch(new Request(ORIGIN + '/embed/meta/vintage'), env, ctx)).status, 404);
+  } finally { globalThis.fetch = realFetch; }
+});
 await t('card pages: build-time data from tournament lists, pre-rendered for search engines', async () => {
   const { buildCardSeo } = await import('../scripts/seo-cards.mjs');
   const cards = [
