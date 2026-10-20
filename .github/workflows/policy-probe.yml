@@ -1,0 +1,25 @@
+name: Policy probe
+on:
+  push:
+    branches: [policy-probe]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch the WPN rules documents
+        run: |
+          mkdir -p out && cd out
+          UA='Mozilla/5.0 (compatible; the75/1.0; +https://the75.gg)'
+          for p in https://wpn.wizards.com/en/rules-documents https://magic.wizards.com/en/rules; do
+            curl -sSL -A "$UA" "$p" -o "page-$(echo $p | md5sum | cut -c1-6).html" || true
+          done
+          cat page-*.html | sed 's#\\/#/#g' | grep -oiE 'https?://[^"<> ]+\.(pdf|txt|docx)' | sort -u > links.txt || true
+          cat links.txt
+          grep -iE 'MTR|IPG|JAR|Tournament|Infraction|Judging' links.txt | while read -r u; do
+            curl -sSL -A "$UA" "$u" -o "$(basename "$u" | sed 's/%20/ /g')" || true
+          done
+          ls -la
+      - uses: actions/upload-artifact@v4
+        with:
+          name: policy
+          path: out
