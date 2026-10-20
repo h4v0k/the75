@@ -12,8 +12,9 @@ export const META_FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'pauper'
 const LABEL = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper', premodern: 'Premodern' };
 const fmt = f => LABEL[f] || f;
 const SOURCE = { mtgo: 'MTGO', melee: 'paper', topdeck: 'paper' };
-// Keep in sync with CSP in worker/index.js and public/_headers (this file builds pages, so it needs the same policy).
-const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' %CSP_SCRIPT_HASH%; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cards.scryfall.io https://svgs.scryfall.io; connect-src 'self' https://lahrijpkftuyfbkartqs.supabase.co; frame-ancestors 'none'; base-uri 'none'; object-src 'self' blob:; form-action 'self'";
+// Keep in sync with public/_headers (this file builds pages, so it needs the same policy). static.cloudflareinsights.com
+// and cloudflareinsights.com are Cloudflare Web Analytics' beacon, which Cloudflare adds to pages when it's turned on.
+const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' %CSP_SCRIPT_HASH% https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cards.scryfall.io https://svgs.scryfall.io; connect-src 'self' https://lahrijpkftuyfbkartqs.supabase.co https://cloudflareinsights.com; frame-ancestors 'none'; base-uri 'none'; object-src 'self' blob:; form-action 'self'";
 export { CSP };
 
 export const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
