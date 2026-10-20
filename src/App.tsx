@@ -32,6 +32,10 @@ const AdminPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.Adm
 const ForgotPage = lazy(() => import('./pages/Account').then(m => ({ default: m.ForgotPage })));
 const ResetPage = lazy(() => import('./pages/Account').then(m => ({ default: m.ResetPage })));
 const Top8Page = lazy(() => import('./pages/Top8').then(m => ({ default: m.Top8Page })));
+const OcelotPage = lazy(() => import('./pages/Ocelot').then(m => ({ default: m.OcelotPage })));
+const GuessDeckPage = lazy(() => import('./pages/GuessDeck').then(m => ({ default: m.GuessDeckPage })));
+const CutTablePage = lazy(() => import('./pages/CutTable').then(m => ({ default: m.CutTablePage })));
+const LifeCounterPage = lazy(() => import('./pages/LifeCounter').then(m => ({ default: m.LifeCounterPage })));
 const EventLocatorPage = lazy(() => import('./pages/EventLocator').then(m => ({ default: m.EventLocatorPage })));
 const VerifyEmailPage = lazy(() => import('./pages/Account').then(m => ({ default: m.VerifyEmailPage })));
 
@@ -84,6 +88,10 @@ const ROUTES: [string, (p: Record<string, string>) => ReactElement][] = [
   ['/admin', () => <AdminPage />],
   ['/tools/top8', () => <Top8Page />],
   ['/tools/events', () => <EventLocatorPage />],
+  ['/tools/ocelot', () => <OcelotPage />],
+  ['/tools/guess', () => <GuessDeckPage />],
+  ['/tools/rounds', () => <CutTablePage />],
+  ['/tools/life', () => <LifeCounterPage />],
 ];
 
 function Shell() {
@@ -137,6 +145,10 @@ function TopBar() {
           <Menu className="icon-btn toolbox-btn" title="Toolbox" label={<Icon name="toolbox" size={18} />}>
             <MenuItem icon="trophy" onClick={() => navigate('/tools/top8')}>Top 8 draw calculator</MenuItem>
             <MenuItem icon="pin" onClick={() => navigate('/tools/events')}>Event locator</MenuItem>
+            <MenuItem icon="table" onClick={() => navigate('/tools/rounds')}>Rounds and cut table</MenuItem>
+            <MenuItem icon="target" onClick={() => navigate('/tools/guess')}>Guess the deck</MenuItem>
+            <MenuItem icon="heart" onClick={() => navigate('/tools/life')}>Life counter</MenuItem>
+            <MenuItem icon="paw" onClick={() => navigate('/tools/ocelot')}>Ocelot Pride calculator</MenuItem>
           </Menu>
           {user ? (
             <Menu className="account-btn" label={<><Avatar pid={user.avatar} name={user.username || user.email || '?'} /><span className="hide-sm">{user.username || 'Account'}</span><Icon name="chevron" size={14} /></>}>

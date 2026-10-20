@@ -5,6 +5,7 @@ import { confirmEmail, mailOn, passwordChangedEmail, resetEmail, sendMail, valid
 import { ImportError, fetchDeck, listUserDecks, parseLink } from './importers.js';
 import { readShotWithAI, splitUpload } from './shotai.js';
 import { locatorApi } from './locator.js';
+import { priceHistory, snapshotPrices } from './prices.js';
 import { AT, UP, b64urlDecode, b64urlEncode, cborDecode, checkClientData, coseToJwk, parseAuthData, rpIdHashOk, verifyAssertion } from './webauthn.js';
 
 const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'];
@@ -1171,6 +1172,9 @@ export default {
       return env.ASSETS.fetch(req);
     }
     if (url.pathname.startsWith('/api/img/')) return cardImage(req, url);
+    if (url.pathname.startsWith('/api/prices/')) {
+      try { return await priceHistory(req, env, ctx, url); } catch (e) { console.error(e); return json({ error: 'Price history isn’t available right now.' }, 500); }
+    }
     try { return await api(req, env, ctx, url); }
     catch (e) {
       // retry_after mirrors the Retry-After header in the body, since the app reads error bodies, not headers.
@@ -1178,5 +1182,9 @@ export default {
       console.error(e);
       return json({ error: 'Something went wrong on our end. Try again.' }, 500);
     }
+  },
+  // Cron (wrangler.jsonc "triggers"): copies the day's prices into the price history a few files per run.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(snapshotPrices(env).catch(e => console.error('price snapshot', e)));
   },
 };

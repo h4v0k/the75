@@ -96,6 +96,16 @@ export async function findPrinting(oid: string, pid: string): Promise<Printing |
   return (await printingsOf(oid)).find(p => p.id === pid);
 }
 
+/** One official ruling: [published date, 'w' (Wizards) or 's' (Scryfall), text]. */
+export type Ruling = [string, 'w' | 's', string];
+const rshards = new Map<string, Promise<Record<string, Ruling[]>>>();
+/** A card's rulings, oldest first (empty when there are none). */
+export async function rulingsOf(oid: string): Promise<Ruling[]> {
+  const k = oid.slice(0, 2);
+  if (!rshards.has(k)) rshards.set(k, getJson<Record<string, Ruling[]>>(`r/${k}.json`).catch(e => { rshards.delete(k); throw e; }));
+  return (await rshards.get(k)!)[oid] || [];
+}
+
 /* ---------------- images ---------------- */
 export type ImgSize = 'small' | 'normal' | 'large' | 'art_crop' | 'png';
 export function imgUrl(pid: string | undefined, size: ImgSize = 'normal', back = false): string {

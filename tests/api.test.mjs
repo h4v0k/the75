@@ -829,4 +829,30 @@ await t('download my data, sign out everywhere, and deletion leaves nothing behi
   for (const tbl of ['decks WHERE owner', 'matches WHERE user_id', 'follows WHERE follower', 'follows WHERE followee', 'sessions WHERE user_id', 'reports WHERE user_id']) assert.equal(left(`SELECT COUNT(*) AS n FROM ${tbl} = ?`), 0, tbl);
   assert.equal(env.DB._db.prepare("SELECT COUNT(*) AS n FROM reports WHERE message = 'Something broke on export'").get().n, 1);
 });
+await t('price history: cron copies the day\'s card files, then the API returns one printing\'s prices', async () => {
+  const OID = '4457ed35-7c10-48c8-9776-456485fdf070', PID = 'aaaa1111-0000-0000-0000-000000000001';
+  let price = 1.25;
+  const files = () => ({
+    '/data/manifest.json': { v: 'abc', updated: day },
+    '/data/v/abc/p/44.json': { [OID]: [{ id: PID, u: price, uf: 4, t: 0.02 }, { id: 'bbbb2222-0000-0000-0000-000000000009', s: 'x' }] },
+  });
+  let day = '2026-10-19';
+  const assets = { fetch: req => { const f = files()[new URL(req.url).pathname]; return f ? new Response(JSON.stringify(f), { headers: { 'Content-Type': 'application/json' } }) : new Response('<html>', { headers: { 'Content-Type': 'text/html' } }); } };
+  const e = { ...env, ASSETS: assets, PRICES: d1() };
+  const run = async () => { const w = []; await worker.scheduled({}, e, { waitUntil: p => w.push(p) }); await Promise.all(w); };
+  for (let i = 0; i < 64; i++) await run();
+  assert.equal(e.PRICES._db.prepare('SELECT next FROM price_progress WHERE day = ?').get(day).next, 256);
+  await run(); // nothing left to do for this day
+  day = '2026-10-20'; price = 1.5;
+  for (let i = 0; i < 64; i++) await run();
+  const c = client('9.9.9.9', e);
+  const r = await c('GET', `/api/prices/${OID}/${PID}`);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data.points, [['2026-10-19', 1.25, 4, 0.02], ['2026-10-20', 1.5, 4, 0.02]]);
+  assert.equal(r.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.deepEqual((await c('GET', `/api/prices/${OID}/bbbb2222-0000-0000-0000-000000000009`)).data.points, []);
+  assert.equal((await c('GET', '/api/prices/nope/x')).status, 404);
+  // Without the price database the page still works, just with no history.
+  assert.deepEqual((await client('9.9.9.8')('GET', `/api/prices/${OID}/${PID}`)).data.points, []);
+});
 console.log(`\n${n} API checks passed`);

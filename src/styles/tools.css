@@ -1,0 +1,89 @@
+/* Toolbox → Ocelot Pride calculator, Guess the deck, Rounds and cut table (they share the Top 8 page's cards) */
+.tl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 14px; margin-bottom: 8px; }
+.tl-stepper { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.tl-stepper > div { display: flex; gap: 6px; align-items: center; }
+.tl-stepper input { width: 3.6em; text-align: center; font-variant-numeric: tabular-nums; min-height: 34px; }
+.tl-top0 { margin-top: 0; margin-bottom: 10px; }
+.tl-h2-gap { margin-top: 16px !important; }
+.tl-h3 { font-size: 14px; margin: 14px 0 6px; }
+.tl-row { margin-top: 12px; }
+.tl-formats { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.t8-table.tl-table { min-width: 0; }
+.t8-table.tl-table td, .t8-table.tl-table th { padding: 4px 6px 4px 0; }
+.tl-table th { white-space: normal; vertical-align: bottom; overflow-wrap: normal !important; }
+.tl-table td { white-space: nowrap; }
+.tl-table td.wrap { white-space: normal; }
+.tl-table tr.tl-in td { background: var(--ok-soft); }
+.tl-table tr.tl-bubble td { background: var(--warn-soft); }
+.tl-chips { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.tl-chips li { display: inline-flex; align-items: center; gap: 4px; background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
+.tl-seen { margin-top: 10px; }
+.tl-seen .icon-btn { width: 22px; height: 22px; min-height: 22px; }
+.tl-guess-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.tl-guess-head h2 { margin: 0 0 4px !important; }
+.tl-prob { white-space: nowrap; font-size: 22px; font-variant-numeric: tabular-nums; }
+.tl-best { border-color: var(--accent); }
+.tl-expect summary { cursor: pointer; font-weight: 600; font-size: 14px; margin-top: 8px; }
+.tl-expect-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 18px; }
+.tl-cards { list-style: none; padding: 0; margin: 0; font-size: 13px; line-height: 1.7; }
+
+/* Toolbox → Life counter */
+.lc { max-width: 640px; display: flex; flex-direction: column; gap: 10px; padding-top: 12px; padding-bottom: 12px; }
+.lc-player { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.lc-player.flipped { transform: rotate(180deg); }
+.lc-player.dead { border-color: var(--bad); }
+.lc-name { align-self: center; font-weight: 700; font-size: 15px; }
+.lc-counter { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: 8px; }
+.lc-tap { border: 1px solid var(--line2); background: var(--panel2); color: var(--text); border-radius: var(--radius-sm); min-height: 96px; cursor: pointer; display: flex; align-items: center; justify-content: center; touch-action: manipulation; }
+.lc-tap:active { background: var(--hover); }
+.lc-value { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 6.5ch; }
+.lc-value b { font-size: 64px; line-height: 1; font-variant-numeric: tabular-nums; }
+.lc-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.lc-five { display: flex; gap: 4px; margin-top: 6px; }
+.lc-counter.warn .lc-value b { color: var(--bad); }
+.lc-small-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lc-counter.small .lc-tap { min-height: 44px; }
+.lc-counter.small .lc-value b { font-size: 26px; }
+.lc-dead { margin: 0; text-align: center; color: var(--bad); font-weight: 600; font-size: 13px; }
+.lc-mid { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; }
+.lc-turn, .lc-storm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lc-turn b, .lc-storm b { font-size: 22px; min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
+.lc-hint { font-size: 12px; flex-basis: 100%; }
+.lc-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.lc-log { margin: 0; padding: 8px 12px 8px 28px; max-height: 220px; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: 13px; line-height: 1.6; }
+@media (max-width: 420px) {
+  .lc-value b { font-size: 52px; }
+  .lc-tap { min-height: 80px; }
+}
+
+/* Rulings on card pages and card popups (collapsed until opened) */
+.rulings { margin: 10px 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); }
+.rulings summary { cursor: pointer; padding: 8px 12px; font-weight: 600; font-size: 14px; }
+.rulings[open] summary { border-bottom: 1px solid var(--line); }
+.rulings ul { list-style: none; margin: 0; padding: 4px 12px 10px; max-height: 360px; overflow-y: auto; }
+.rulings li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.rulings li:last-child { border-bottom: 0; }
+.rulings li .rules-text p { margin: 0 0 2px; }
+.rulings > p, .rulings > .spinner-wrap { padding: 4px 12px 10px; margin: 0; }
+
+/* Card page → price history (one series; colors from the site's tokens) */
+.price-history { margin: 24px 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; min-width: 0; }
+.ph-head { margin-bottom: 4px; flex-wrap: wrap; gap: 8px; }
+.ph-head h2 { margin: 0; }
+.ph-stat { margin: 4px 0 8px; font-size: 14px; }
+.ph-stat b { font-size: 20px; margin-right: 6px; font-variant-numeric: tabular-nums; }
+.ph-plot { position: relative; }
+.ph-plot svg { display: block; touch-action: pan-y; }
+.ph-grid { stroke: var(--line); stroke-width: 1; }
+.ph-axis { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.ph-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ph-cross { stroke: var(--line2); stroke-width: 1; }
+.ph-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
+.ph-tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--line2); border-radius: var(--radius-sm); padding: 4px 8px; font-size: 12px; display: flex; flex-direction: column; align-items: center; pointer-events: none; white-space: nowrap; }
+.ph-tip b { font-size: 13px; color: var(--text); }
+.ph-tip span { color: var(--muted); }
+.ph-table summary { cursor: pointer; font-size: 13px; color: var(--muted); margin-top: 8px; }
+.ph-table table { border-collapse: collapse; margin-top: 6px; font-size: 13px; }
+.ph-table td, .ph-table th { padding: 2px 14px 2px 0; text-align: left; font-variant-numeric: tabular-nums; }
+.ph-table tbody { display: block; max-height: 220px; overflow-y: auto; }
+.bad-text { color: var(--bad); }
