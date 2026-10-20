@@ -49,6 +49,21 @@ Every deck page has a **Mana** button (anyone viewing the deck can open it; it o
 
 Every deck page has a **Registration sheet** button that fills in the DCI deck registration sheet (same layout, US Letter): name and Wizards Account from Settings (private, only returned to the account owner), deck name, designer, every card and both totals. Event, location and card order are remembered in the browser. It builds a real one-page PDF (`src/lib/dcipdf.ts`, no libraries) so it prints at true size with no browser margins. The on-screen preview is `src/components/deck/RegSheet.tsx` and `src/styles/regsheet.css`.
 
+## Toolbox
+
+The toolbox menu (top bar) holds small player tools, each a page under `/tools/` with its math in a pure, unit-tested file in `src/lib/`:
+
+- **Top 8 draw calculator** (`/tools/top8`, `top8.ts`) and **Event locator** (`/tools/events`).
+- **Rounds and cut table** (`/tools/rounds`, `swisscut.ts`): recommended Swiss rounds (MTR Appendix E) and which records make the cut, optionally with safe last-round draws.
+- **Guess the deck** (`/tools/guess`, `guessdeck.ts`): cards seen → likely archetypes, ranked by meta share times how often each archetype's recent lists play those cards (MetaScout data), with the cards to expect next.
+- **Life counter** (`/tools/life`): life, poison and energy for two players, a storm count, history and undo, kept in the browser.
+- **Ocelot Pride calculator** (`/tools/ocelot`, `ocelot.ts`): end-step tokens trigger by trigger, with ascend, the city's blessing and token doublers.
+
+## Rulings and price history
+
+- **Rulings**: `scripts/cards.mjs` also downloads Scryfall's rulings file and writes `r/<xx>.json` next to the printings. Card pages and card popups show them in a collapsed section that loads on first open.
+- **Price history**: a cron trigger (`wrangler.jsonc`, every 2 minutes) runs `worker/prices.js`, which copies the day's shipped prices (`p/<xx>.json`) into a separate D1 database, `the75-prices` (binding `PRICES`), four files per run until all 256 are done. Daily rows are kept for 90 days, then one per week. `GET /api/prices/<oracle id>/<printing id>` serves a printing's history to the chart on the card page. History starts the day this is deployed.
+
 ## Google sign-in (optional)
 
 Email and password sign-in works out of the box. To add "Continue with Google", create an OAuth client (Web application) in Google Cloud with the redirect URI `https://<your domain>/api/auth/google/callback`, then add two Worker secrets in Cloudflare (Workers → the75 → Settings → Variables and Secrets): `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.

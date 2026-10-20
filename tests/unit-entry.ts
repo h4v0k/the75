@@ -16,3 +16,6 @@ export { spicyCards } from '../src/lib/archmatch';
 export { textProxyPdf, proxyFaces } from '../src/lib/textproxy';
 export { nameMatcher, parseDeckShot, shotToText, shotCheck, splitEntries, shotSupported, approximateShot, shotHeader, seenCards, approxSource, shotTypeTotals, eventListMatch } from '../src/lib/deckshot';
 export { checkAiRead, typeProblems, resolveName } from '../src/lib/shotflow';
+export { ocelot, permanentsShort } from '../src/lib/ocelot';
+export { guessDeck } from '../src/lib/guessdeck';
+export { cutTable } from '../src/lib/swisscut';

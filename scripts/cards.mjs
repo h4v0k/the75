@@ -2,12 +2,14 @@
 //
 //   node scripts/cards.mjs                 download from Scryfall and write data-build/
 //   node scripts/cards.mjs --file x.json   use a local copy of the bulk file instead
+//                          --rulings r.json  and of the rulings file (otherwise rulings are left empty)
 //
 // Output (data-build/, copied into dist/data/<version>/ by build.mjs):
 //   core.json        one row per card (oracle): name, cost, type, colors, legality, default printing
 //   text.json        rules text, power/toughness, loyalty and faces, loaded only when needed
 //   sets.json        set code -> name, type, date, icon
 //   p/<xx>.json      every printing, grouped by the first two hex digits of the card's oracle id
+//   r/<xx>.json      official rulings (Wizards and Scryfall), grouped the same way; every shard exists, even if empty
 //   meta.json        when the data was made and how big it is
 import { createReadStream, existsSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
@@ -176,6 +178,37 @@ async function openBulk() {
   return { stream, updated: meta.updated_at };
 }
 
+/** Scryfall's rulings bulk file as a stream, or null with --file and no --rulings. */
+async function openRulings() {
+  const i = process.argv.indexOf('--rulings');
+  if (i > 0) { const f = process.argv[i + 1]; const st = createReadStream(f); return f.endsWith('.gz') ? st.pipe(createGunzip()) : st; }
+  if (process.argv.includes('--file')) return null;
+  const list = await fetch('https://api.scryfall.com/bulk-data', { headers: UA });
+  if (!list.ok) throw new Error(`Scryfall bulk-data lookup failed (${list.status})`);
+  const meta = (await list.json()).data?.find(d => d.type === 'rulings');
+  const uri = meta?.jsonl_download_uri || meta?.download_uri;
+  if (!uri) throw new Error('Scryfall has no rulings bulk file');
+  const res = await fetch(uri, { headers: UA });
+  if (!res.ok) throw new Error(`rulings download failed: ${res.status}`);
+  let stream = Readable.fromWeb(res.body);
+  if (/\.gz$/.test(new URL(uri).pathname) && res.headers.get('content-encoding') !== 'gzip') stream = stream.pipe(createGunzip());
+  return stream;
+}
+
+/** Rulings for the cards we keep: oracle id → [published date, 'w' (Wizards) or 's' (Scryfall), text], oldest first. */
+async function loadRulings(keepIds) {
+  const src = await openRulings();
+  const out = new Map();
+  if (!src) return out;
+  for await (const r of cardsFrom(src)) {
+    if (!r?.oracle_id || !keepIds.has(r.oracle_id) || !r.comment) continue;
+    if (!out.has(r.oracle_id)) out.set(r.oracle_id, []);
+    out.get(r.oracle_id).push([r.published_at || '', r.source === 'wotc' ? 'w' : 's', r.comment]);
+  }
+  for (const list of out.values()) list.sort((a, b) => a[0].localeCompare(b[0]));
+  return out;
+}
+
 async function loadSets() {
   if (process.argv.includes('--file')) return null;
   const res = await fetch('https://api.scryfall.com/sets', { headers: UA });
@@ -225,6 +258,13 @@ export async function run() {
   }
   for (const [k, v] of shards) await writeFile(`${OUT}/p/${k}.json`, JSON.stringify(v));
 
+  // Rulings are a nice-to-have: if Scryfall's file can't be read, ship empty shards rather than fail the build.
+  const rulings = await loadRulings(new Set(core.keys())).catch(e => { console.warn('rulings: ' + e.message); return new Map(); });
+  await mkdir(`${OUT}/r`, { recursive: true });
+  const rshards = new Map(Array.from({ length: 256 }, (_, i) => [i.toString(16).padStart(2, '0'), {}]));
+  for (const [oid, list] of rulings) rshards.get(oid.slice(0, 2))[oid] = list;
+  for (const [k, v] of rshards) await writeFile(`${OUT}/r/${k}.json`, JSON.stringify(v));
+
   const all = await loadSets().catch(e => { console.warn('sets: ' + e.message); return null; });
   const sets = {};
   for (const [code, s] of usedSets) {
@@ -233,7 +273,7 @@ export async function run() {
   }
   await writeFile(`${OUT}/sets.json`, JSON.stringify(sets));
   const printCount = [...prints.values()].reduce((n, l) => n + l.length, 0);
-  const meta = { updated, built: new Date().toISOString(), cards: rows.length, printings: printCount, sets: usedSets.size, formats: FORMATS };
+  const meta = { updated, built: new Date().toISOString(), cards: rows.length, printings: printCount, sets: usedSets.size, rulings: [...rulings.values()].reduce((n, l) => n + l.length, 0), formats: FORMATS };
   await writeFile(`${OUT}/meta.json`, JSON.stringify(meta));
   console.log(`cards: ${rows.length} cards, ${printCount} printings, ${usedSets.size} sets from ${seen} rows in ${((Date.now() - t0) / 1000).toFixed(0)}s`);
 }
