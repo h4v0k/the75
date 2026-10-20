@@ -8,7 +8,8 @@ import { usePrintings } from '../../hooks';
 import { cardText, loadDb } from '../../lib/data';
 import { finishOf, legality, LEGAL_LABEL, linePrice, money } from '../../lib/cards';
 import { copyLimit } from '../../lib/legality';
-import { exportList, type ExportStyle } from '../../lib/decklist';
+import { EXPORT_FILE, exportList, type ExportStyle } from '../../lib/decklist';
+import { Rulings } from '../Rulings';
 import { fromText, type ImportEntry } from '../../lib/convert';
 import { buyUrl } from '../../lib/tcgplayer';
 import { BOARD_LABEL, FINISH_LABEL, FORMATS, FORMAT_LABEL, type Board, type CardText, type DeckEntry, type DeckRow, type Finish, type Format, type Line } from '../../lib/types';
@@ -38,6 +39,7 @@ export function CardModal({ line, format, editable, isCover, onClose, onChange, 
         <div className="card-modal-info">
           {c && <div className="face-line"><span className="face-type">{c.t}</span><Mana cost={c.m} /></div>}
           {tx?.faces ? tx.faces.map((fc, i) => <div key={i} className="card-face"><b>{fc.n}</b> <Mana cost={fc.m} size={13} /><RulesText text={fc.x} /></div>) : <RulesText text={tx?.x} />}
+          {c && <Rulings oid={c.i} />}
           {c && <p className="muted small">{FORMAT_LABEL[format]}: <b className={legality(c, format) === 'l' ? 'ok-text' : 'bad-text'}>{LEGAL_LABEL[legality(c, format)]}</b>{max !== 4 && max !== Infinity ? ` · up to ${max}` : max === Infinity ? ' · any number' : ''}</p>}
           {editable && (
             <div className="card-modal-edit">
@@ -120,12 +122,12 @@ export function ImportModal({ onClose, onApply, defaultMode, initialText = '', t
 export function ExportModal({ lines, name, onClose }: { lines: Line[]; name: string; onClose: () => void }) {
   const [style, setStyle] = useState<ExportStyle>('arena');
   const [maybe, setMaybe] = useState(false);
-  const text = useMemo(() => exportList(lines, style, { maybe }), [lines, style, maybe]);
+  const text = useMemo(() => exportList(lines, style, { maybe, name }), [lines, style, maybe, name]);
   const download = () => {
-    const blob = new Blob([text], { type: 'text/plain' });
+    const blob = new Blob([text], { type: EXPORT_FILE[style].type });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${name.replace(/[^\w\- ]+/g, '').trim() || 'deck'}.txt`;
+    a.download = `${name.replace(/[^\w\- ]+/g, '').trim() || 'deck'}.${EXPORT_FILE[style].ext}`;
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   const HINT: Record<ExportStyle, string> = {
@@ -133,10 +135,17 @@ export function ExportModal({ lines, name, onClose }: { lines: Line[]; name: str
     mtgo: 'Save as a .txt file and import it in MTGO, or paste into most deck sites.',
     moxfield: 'With set codes, numbers and *F* for foils, for Moxfield, Archidekt and similar sites.',
     plain: 'A simple list with a “Sideboard” heading.',
+    csv: 'A spreadsheet: count, name, set, collector number, finish, board and price.',
+    tcgplayer: 'Paste into TCGplayer’s Mass Entry to buy the deck (set codes keep your printings).',
+    cockatrice: 'A .cod file for Cockatrice: open it from the deck editor.',
+    forge: 'A .dck file for Forge: put it in Forge’s decks/constructed folder.',
   };
   return (
-    <Modal title="Export" onClose={onClose} wide footer={<><button className="btn" onClick={download}><Icon name="download" />Download .txt</button><button className="btn primary" onClick={async () => toast((await copyText(text)) ? 'Copied' : 'Couldn’t copy', 'ok')}><Icon name="copy" />Copy</button></>}>
-      <Segmented label="Format" value={style} onChange={setStyle} options={[{ value: 'arena', label: 'Arena' }, { value: 'mtgo', label: 'MTGO' }, { value: 'moxfield', label: 'With printings' }, { value: 'plain', label: 'Plain' }]} />
+    <Modal title="Export" onClose={onClose} wide footer={<><button className="btn" onClick={download}><Icon name="download" />Download .{EXPORT_FILE[style].ext}</button><button className="btn primary" onClick={async () => toast((await copyText(text)) ? 'Copied' : 'Couldn’t copy', 'ok')}><Icon name="copy" />Copy</button></>}>
+      <label className="field"><span>Format</span><select value={style} onChange={e => setStyle(e.target.value as ExportStyle)}>
+        <option value="arena">MTG Arena</option><option value="mtgo">MTGO (.txt)</option><option value="moxfield">With printings (Moxfield, Archidekt)</option><option value="plain">Plain text</option>
+        <option value="csv">Spreadsheet (.csv)</option><option value="tcgplayer">TCGplayer Mass Entry</option><option value="cockatrice">Cockatrice (.cod)</option><option value="forge">Forge (.dck)</option>
+      </select></label>
       <p className="muted small">{HINT[style]}</p>
       <textarea className="list-input" rows={16} readOnly value={text} aria-label="Exported list" onFocus={e => e.currentTarget.select()} />
       {lines.some(l => l.b === 'maybe') && <label className="check-row"><input type="checkbox" checked={maybe} onChange={e => setMaybe(e.target.checked)} /> Include “Considering” cards</label>}
