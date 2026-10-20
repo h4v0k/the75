@@ -20,6 +20,10 @@ The app draws its pages in the browser, so on its own every URL would look the s
 
 Three sitemaps, all listed in `robots.txt`: `/sitemap.xml` (site pages and public decks), `/sitemap-meta.xml` (format meta pages and every archetype with 2+ results in 60 days) and `/sitemap-events.xml` (events from the last 120 days and Top 8 lists from the last 60). Each is cached at the edge for an hour.
 
+## Weekly meta reports
+
+Every Monday at 06:00 UTC (the cron in `wrangler.jsonc`) the Worker writes one report per format from MetaScout's snapshots into D1 (`meta_reports`, `worker/reports.js`): the last seven days' top decks, risers and fallers, new archetypes, new cards, spicy tech, the biggest events and their winners, and a short plain-English summary. If the cron hasn't run, the first visit to `/reports` that week writes any missing ones. Each report has a permanent page at `/reports/<format>/<Monday's date>` (`/reports/<format>/latest` is the newest), pre-rendered for search engines and drawn by the app (`src/pages/Reports.tsx`). RSS: `/reports/feed.xml` for all formats and `/reports/<format>/feed.xml` for one, for feed readers, Discord webhooks and social scheduling tools. Dated reports are in `/sitemap.xml`.
+
 ## Importing decks from other sites
 
 `/import` moves a player's decks in from other deck builders, three ways, and shows every deck for review before saving (Commander decks are skipped, formats are taken from the other site or guessed from card legality, and decks already imported from the same place are flagged):
