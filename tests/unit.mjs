@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { buildMessage, encodeHeader, sendMail, smtpDialog } from '../worker/mail.js';
 import { cborDecode, parseAuthData, derToRaw, coseToJwk } from '../worker/webauthn.js';
 import { readShotWithAI, splitUpload, countPiles } from '../worker/shotai.js';
+import { parseRules, keywordIndex, findTxtLink, decode } from '../scripts/rules.mjs';
 
 const out = await build({ entryPoints: ['tests/unit-entry.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
 const mod = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
@@ -792,6 +793,35 @@ t('rounds and cut: 64 players, 6 rounds, top 8', () => {
   const ids = mod.cutTable(64, 6, 8, true);
   assert.equal(ids[0].wins, 5); assert.equal(ids[0].draws, 1); assert.equal(ids[0].players, 2); assert.equal(ids[0].status, 'in');
   assert.equal(ids[1].wins, 5); assert.equal(ids[1].losses, 1); assert.equal(ids[1].players, 5);
+});
+t('comprehensive rules: parse the Wizards text file', () => {
+  const doc = parseRules(decode(readFileSync('tests/fixtures/cr-sample.txt')), 'src', { min: 1 });
+  assert.equal(doc.effective, 'November 14, 2025');
+  assert.deepEqual(doc.sections.map(s => s[0]), ['1', '7']);
+  assert.deepEqual(doc.chapters.map(c => c[0]), ['100', '701', '702']);
+  assert.deepEqual(doc.rules.map(r => r[0]), ['100.1', '100.1a', '100.2', '701.3', '701.3a', '702.21', '702.21a']);
+  // Examples are kept apart from the rule, and a wrapped example line joins the one before it.
+  assert.deepEqual(doc.rules[2][2], ['A player with a sample deck plays it.', 'A second example\nthat spans two lines.']);
+  assert.equal(doc.rules[0].length, 2);
+  assert.deepEqual(doc.glossary.map(g => g[0]), ['Attach', 'Ward']);
+  assert.deepEqual(keywordIndex(doc), { attach: '701.3', ward: '702.21' });
+  assert.throws(() => parseRules('just some text'), /not the Comprehensive Rules/);
+  assert.equal(findTxtLink('<a href="https://media.wizards.com/2025/downloads/MagicCompRules%2020251114.txt">TXT</a>'), 'https://media.wizards.com/2025/downloads/MagicCompRules%2020251114.txt');
+  assert.equal(findTxtLink('<a href="/rules.pdf">PDF</a>'), null);
+});
+t('comprehensive rules: link references and search', () => {
+  const parts = mod.linkRefs('See rule 702.21a and rules 613 and 101. Not 2.5 or 100 cards.');
+  assert.deepEqual(parts.filter(p => typeof p !== 'string').map(p => p.ref), ['702.21a', '613']);
+  assert.equal(parts.map(p => typeof p === 'string' ? p : p.text).join(''), 'See rule 702.21a and rules 613 and 101. Not 2.5 or 100 cards.');
+  assert.equal(mod.chapterOf('702.21a'), '702'); assert.equal(mod.parentOf('702.21a'), '702.21');
+  const doc = parseRules(readFileSync('tests/fixtures/cr-sample.txt', 'utf8'), '', { min: 1 });
+  assert.deepEqual(mod.searchRules(doc, '702.21').map(h => h.n), ['702.21', '702.21a']);
+  assert.deepEqual(mod.searchRules(doc, '701').map(h => h.kind + h.n), ['chapter701']);
+  const w = mod.searchRules(doc, 'ward');
+  assert.equal(w[0].kind, 'term'); assert.equal(w[0].term, 'Ward');
+  assert.ok(w.some(h => h.kind === 'rule' && h.n === '702.21a'));
+  assert.deepEqual(mod.searchRules(doc, 'two players').filter(h => h.kind === 'rule').map(h => h.n), ['100.1a', '100.1']);
+  assert.deepEqual(mod.searchRules(doc, ''), []);
 });
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');

@@ -74,6 +74,10 @@ The toolbox menu (top bar) holds small player tools, each a page under `/tools/`
 - **Rulings**: `scripts/cards.mjs` also downloads Scryfall's rulings file and writes `r/<xx>.json` next to the printings. Card pages and card popups show them in a collapsed section that loads on first open.
 - **Price history**: a cron trigger (`wrangler.jsonc`, every 2 minutes) runs `worker/prices.js`, which copies the day's shipped prices (`p/<xx>.json`) into a separate D1 database, `the75-prices` (binding `PRICES`), four files per run until all 256 are done. Daily rows are kept for 90 days, then one per week. `GET /api/prices/<oracle id>/<printing id>` serves a printing's history to the chart on the card page. History starts the day this is deployed.
 
+## Comprehensive Rules
+
+`scripts/rules.mjs` runs in the build. It finds the current plain-text Comprehensive Rules on magic.wizards.com/en/rules and downloads it (`--file cr.txt` or `CR_URL=…` use another copy). It writes `rules.json` (contents, rules with their examples, glossary) and `rules-kw.json` (keyword and keyword-action names to rule numbers). `/rules` shows the contents and search, `/rules/<number>` shows that rule's chapter with every rule reference linked, and `/rules/glossary` shows the glossary. Every page names the effective date and links the official text. Card pages link their keywords to the rules. If the download fails the build still passes, and `/rules` links to Wizards instead. Each deploy picks up a new rules update.
+
 ## Google sign-in (optional)
 
 Email and password sign-in works out of the box. To add "Continue with Google", create an OAuth client (Web application) in Google Cloud with the redirect URI `https://<your domain>/api/auth/google/callback`, then add two Worker secrets in Cloudflare (Workers → the75 → Settings → Variables and Secrets): `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CardImg, Empty, ErrorBox, Icon, Mana, Modal, RulesText, Spinner, Tag, useDebounced } from '../components/ui';
 import { Link, navigate, setQuery, useRoute } from '../router';
 import { Rulings } from '../components/Rulings';
+import { RuleKeywords } from '../components/RuleKeywords';
 import { PriceHistory } from '../components/PriceHistory';
 import { toast, useAuth, useDb } from '../state';
 import { usePrintings } from '../hooks';
@@ -145,6 +146,7 @@ export function CardPage({ id }: { id: string }) {
               {(f.p != null || f.y != null || f.df != null) && <div className="face-stats">{f.p != null && <b>{f.p}/{f.h}</b>}{f.y != null && <b>Loyalty {f.y}</b>}{f.df != null && <b>Defense {f.df}</b>}</div>}
             </section>
           ))}
+          <RuleKeywords kw={tx?.kw} />
           <Rulings oid={card.i} />
           <div className="legal-grid">
             {FORMATS.map(f => { const s = legality(card, f); return <div key={f} className={`legal-cell ${s}`}><span>{FORMAT_LABEL[f]}</span><b>{LEGAL_LABEL[s]}</b></div>; })}
