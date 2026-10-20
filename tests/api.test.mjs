@@ -393,6 +393,106 @@ await t('embeds: public decks and the metagame, framable anywhere, private decks
     assert.equal((await worker.fetch(new Request(ORIGIN + '/embed/meta/vintage'), env, ctx)).status, 404);
   } finally { globalThis.fetch = realFetch; }
 });
+await t('card pages: build-time data from tournament lists, pre-rendered for search engines', async () => {
+  const { buildCardSeo } = await import('../scripts/seo-cards.mjs');
+  const cards = [
+    { i: '4457ed35-7c10-48c8-9776-456485fdf070', n: 'Lightning Bolt', m: '{R}', t: 'Instant', l: 'nnlllll', k: 'normal', d: 'aaaa1111-0000-0000-0000-000000000002' },
+    { i: 'bbbb0000-1111-2222-3333-444455556666', n: 'Fable of the Mirror-Breaker // Reflection of Kiki-Jiki', m: '{2}{R}', t: 'Enchantment — Saga // Enchantment Creature — Goblin Shaman', l: 'lllllll', k: 'transform', f: ['Fable of the Mirror-Breaker', 'Reflection of Kiki-Jiki'], d: 'bbbb2222-0000-0000-0000-000000000001' },
+  ];
+  const text = { '4457ed35-7c10-48c8-9776-456485fdf070': { x: 'Lightning Bolt deals 3 damage to any target.' }, 'bbbb0000-1111-2222-3333-444455556666': { faces: [{ n: 'Fable of the Mirror-Breaker', x: 'Saga.' }, { n: 'Reflection of Kiki-Jiki', x: 'Copy.' }] } };
+  const prints = { '4457ed35-7c10-48c8-9776-456485fdf070': [{ u: 1.5, uf: 9.99 }, { u: 0.75 }] };
+  const archetypes = [
+    { id: 5, name: 'Boros <Burn>', format: 'modern', share: 0.061, count: 80, main: [{ card: 'Lightning Bolt', incl: 1, avg: 4 }], side: [{ card: 'Lightning Bolt', incl: 0.1, avg: 1 }] },
+    { id: 6, name: 'Rakdos Midrange', format: 'pioneer', share: 0.09, count: 50, main: [{ card: 'Fable of the Mirror-Breaker', incl: 0.95, avg: 3.6 }], side: [] },
+    { id: 7, name: 'One-off', format: 'modern', share: 0.001, count: 1, main: [{ card: 'Lightning Bolt', incl: 1, avg: 4 }], side: [] },
+  ];
+  const { shards, played } = buildCardSeo(cards, text, prints, archetypes);
+  const bolt = shards['44']['4457ed35-7c10-48c8-9776-456485fdf070'];
+  assert.equal(bolt.u, 0.75);
+  assert.deepEqual(bolt.use, [{ a: 5, n: 'Boros <Burn>', f: 'modern', s: 0.061, i: 1, v: 4, b: 'main' }], 'one entry per archetype, main board wins, 1-deck archetypes skipped');
+  assert.equal(shards.bb['bbbb0000-1111-2222-3333-444455556666'].use[0].n, 'Rakdos Midrange', 'front-face names match double-faced cards');
+  assert.match(shards.bb['bbbb0000-1111-2222-3333-444455556666'].x, /^Fable of the Mirror-Breaker: Saga\.\nReflection/);
+  assert.equal(played.length, 2);
+
+  const shell = '<!doctype html><html><head><title>the75</title><meta name="description" content="x"></head><body><div id="root"></div></body></html>';
+  const e2 = { ...env, ASSETS: { fetch: r => {
+    const path = new URL(r.url).pathname;
+    const m = path.match(/^\/data\/seo\/(\w\w)\.json$/);
+    if (m) return shards[m[1]] ? new Response(JSON.stringify(shards[m[1]]), { headers: { 'Content-Type': 'application/json' } }) : new Response(shell, { headers: { 'Content-Type': 'text/html' } });
+    return new Response(shell, { headers: { 'Content-Type': 'text/html' } });
+  } } };
+  const get = async p => { const r = await worker.fetch(new Request(ORIGIN + p), e2, ctx); return { status: r.status, text: await r.text() }; };
+  const r = await get('/cards/4457ed35-7c10-48c8-9776-456485fdf070');
+  assert.equal(r.status, 200);
+  assert.match(r.text, /<title>Lightning Bolt: price, legality and the decks that play it · the75<\/title>/);
+  assert.match(r.text, /<meta name="description" content="Lightning Bolt \{R\}, Instant\. Legal in Modern, Legacy, Vintage, Pauper, Premodern\. From \$0\.75\. Played in Boros &lt;Burn&gt; \(Modern\)\.">/);
+  assert.match(r.text, /<li><a href="\/meta\/archetype\/5">Boros &lt;Burn&gt;<\/a> \(Modern, 6\.1% of the meta\): 4 in the main deck of 100% of lists<\/li>/);
+  assert.match(r.text, /<li>Standard: Not legal<\/li>/);
+  assert.match(r.text, /canonical" href="https:\/\/the75\.gg\/cards\/4457ed35-7c10-48c8-9776-456485fdf070"/);
+  assert.equal((await get('/cards/44000000-0000-0000-0000-000000000000')).status, 404);
+  // A shard that isn't there (an id from an older card file): the plain app page.
+  assert.equal((await get('/cards/00000000-0000-0000-0000-000000000000')).text, shell);
+});
+await t('weekly meta reports: written once a week, served as pages, JSON, RSS and in the sitemap', async () => {
+  const shell = '<!doctype html><html><head><title>the75</title><meta name="description" content="x"></head><body><div id="root"></div></body></html>';
+  const e2 = { ...env, ASSETS: { fetch: () => new Response(shell, { headers: { 'Content-Type': 'text/html' } }) } };
+  const today = new Date().toISOString().slice(0, 10);
+  const snaps = {
+    'meta:pauper': { windows: { 7: { all: { decks: 1200, events: 30, archetypes: [
+      { id: 7, name: 'Mono-Red Kuldotha', colors: 'R', count: 140, share: 0.117, prevShare: 0.1, delta: 0.017, top8: 12, wins: 3 },
+      { id: 8, name: 'Elves', colors: 'G', count: 60, share: 0.05, prevShare: 0.08, delta: -0.03, top8: 2, wins: 0 },
+      { id: 9, name: 'Faeries', colors: 'UB', count: 50, share: 0.042, prevShare: 0.01, delta: 0.032, top8: 4, wins: 1 }] } } } },
+    'breakouts:pauper': { newArchetypes: [{ id: 11, name: 'Golgari <Gardens>', colors: 'BG', firstSeen: today, count: 3, bestFinish: 5, deckId: 'mtgo:5' }], rising: [], spicy: [], newCards: [{ card: 'Some Card', firstSeen: today, decks: 4, top8: 1, archetypes: ['Elves'] }] },
+    'top:pauper': { events: [{ id: 'mtgo:p9', name: 'Pauper Challenge 64', date: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10), source: 'mtgo', players: 130, url: '', decks: [{ id: 'mtgo:9', player: 'zed', finish: 1, record: '8-1', archId: 9, archName: 'Faeries' }] }], leagues: [] },
+  };
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async (u, init) => {
+    const s = String(u);
+    if (!s.includes('supabase.co/rest/v1/')) return realFetch(u, init);
+    calls++;
+    const key = decodeURIComponent((s.match(/key=eq\.([^&]+)/) || [])[1] || '');
+    return new Response(JSON.stringify(snaps[key] ? [{ data: snaps[key], updated_at: new Date().toISOString() }] : []), { headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    const get = async p => { const r = await worker.fetch(new Request(ORIGIN + p), e2, ctx); return { status: r.status, text: await r.text(), headers: r.headers }; };
+    // The first visit of the week writes the missing reports (only Pauper has data here).
+    let r = await get('/reports');
+    assert.equal(r.status, 200);
+    assert.match(r.text, /<title>Weekly Magic meta reports · the75<\/title>/);
+    assert.match(r.text, /application\/rss\+xml/);
+    assert.match(r.text, /Mono-Red Kuldotha was the most played Pauper deck this week at 11\.7% of 1,200 decks\. Faeries climbed the most, \+3\.2 points to 4\.2%\. zed won Pauper Challenge 64 \(130 players\) with Faeries\. New on the scene: Golgari &lt;Gardens&gt;\./);
+    const rows = env.DB._db.prepare('SELECT format, week FROM meta_reports').all();
+    assert.equal(rows.length, 1); assert.equal(rows[0].format, 'pauper');
+    const week = rows[0].week;
+    assert.equal(new Date(week + 'T00:00:00Z').getUTCDay(), 1, 'weeks start on Monday');
+    r = await get(`/reports/pauper/${week}`);
+    assert.match(r.text, /<title>Pauper meta report: [A-Z][a-z]{2} \d+ to [A-Z][a-z]{2} \d+, \d{4} · the75<\/title>/);
+    assert.match(r.text, /<link rel="canonical" href="https:\/\/the75\.gg\/reports\/pauper\/\d{4}-\d{2}-\d{2}">/);
+    assert.match(r.text, /"@type":"Article"/);
+    assert.match(r.text, /<h2>Falling<\/h2><ul><li><a href="\/meta\/archetype\/8">Elves<\/a>: 5\.0% \(-3\.0\)/);
+    assert.equal(r.headers.get('Cache-Control'), 'public, max-age=86400');
+    // "latest" points search engines at the dated page.
+    assert.match((await get('/reports/pauper/latest')).text, new RegExp(`canonical" href="https://the75\\.gg/reports/pauper/${week}"`));
+    assert.equal((await get('/reports/pauper/2001-01-01')).status, 404);
+    assert.equal((await get('/reports/nope')).text, shell);
+    const api = client('10.9.0.1');
+    assert.equal((await api('GET', '/api/reports')).data.reports[0].week, week);
+    assert.equal((await api('GET', '/api/reports/pauper/latest')).data.report.top[0].name, 'Mono-Red Kuldotha');
+    assert.equal((await api('GET', '/api/reports/modern/latest')).status, 404);
+    const feed = await get('/reports/feed.xml');
+    assert.equal(feed.headers.get('Content-Type'), 'application/rss+xml; charset=utf-8');
+    assert.match(feed.text, new RegExp(`<item><title>Pauper meta report: [^<]+</title><link>https://the75\\.gg/reports/pauper/${week}</link>`));
+    assert.match((await get('/reports/pauper/feed.xml')).text, /<title>the75 Pauper meta reports<\/title>/);
+    // The Monday cron doesn't write a second report for the same week.
+    const before = calls;
+    await worker.scheduled({ cron: '0 6 * * 1' }, env, ctx); await flush();
+    assert.equal(env.DB._db.prepare('SELECT COUNT(*) AS n FROM meta_reports').get().n, 1);
+    assert.ok(calls > before, 'the cron still tries the formats without a report');
+    const sm = await (await worker.fetch(new Request(ORIGIN + '/sitemap.xml'), env, ctx)).text();
+    assert.match(sm, /\/reports<\/loc>/);
+  } finally { globalThis.fetch = realFetch; }
+});
 /* ---------------- passkeys, against a software authenticator ---------------- */
 const enc = new TextEncoder();
 const b64u = bytes => Buffer.from(bytes).toString('base64url');

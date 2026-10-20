@@ -134,3 +134,17 @@ export const listMatches = async (deckId: string) => (await call<{ matches: Matc
 export const addMatch = async (deckId: string, m: MatchWrite) => (await call<{ match: Match }>('POST', `/decks/${deckId}/matches`, m)).match;
 export const updateMatch = async (id: string, m: MatchWrite) => (await call<{ match: Match }>('PATCH', `/matches/${id}`, m)).match;
 export const deleteMatch = (id: string) => call('DELETE', `/matches/${id}`, {});
+
+/* weekly meta reports (worker/reports.js) */
+export type ReportArch = { id: number | null; name: string; colors?: string; share: number; delta: number; count?: number; top8?: number; wins?: number };
+export type MetaReport = {
+  format: Format; week: string; from: string; to: string; generated_at: string; decks: number; events_count: number; summary: string;
+  top: ReportArch[]; risers: ReportArch[]; fallers: ReportArch[];
+  newArchetypes: { id: number; name: string; count: number; bestFinish: number; deckId: string }[];
+  newCards: { card: string; decks: number; top8: number; archetypes: string[] }[];
+  spicy: { card: string; archId: number; archName: string; deckId: string; player: string; finish: number; event: string }[];
+  events: { id: string; name: string; date: string; source: string; players: number; winner: { id: string; player: string; archId: number | null; archName: string } | null }[];
+};
+export type ReportSummary = { format: Format; week: string; from: string; to: string; title: string; summary: string; generated_at: string };
+export const metaReports = async (format?: Format) => (await call<{ reports: ReportSummary[] }>('GET', `/reports${format ? `?format=${format}` : ''}`)).reports;
+export const metaReport = async (format: string, week: string) => (await call<{ report: MetaReport }>('GET', `/reports/${encodeURIComponent(format)}/${encodeURIComponent(week)}`)).report;
