@@ -31,7 +31,7 @@ function useFormat(): [Format, (f: Format) => void] {
   return [f, (next: Format) => { setPref('metaFormat', next); setQuery({ format: next }); }];
 }
 
-function FormatTabs({ value, onChange }: { value: Format; onChange: (f: Format) => void }) {
+export function FormatTabs({ value, onChange }: { value: Format; onChange: (f: Format) => void }) {
   return (
     <div className="tabs-scroll" role="tablist" aria-label="Format">
       <div className="tabs">
@@ -51,12 +51,12 @@ function CardName({ name, db }: { name: string; db: Db | null }) {
   return <button type="button" className="card-name link-btn" data-preview={c?.d || undefined} onClick={() => openCardPreview({ name, card: c })}>{name}</button>;
 }
 
-function TableWrap({ children }: { children: ReactNode }) {
+export function TableWrap({ children }: { children: ReactNode }) {
   return <div className="tbl-wrap"><table className="data-table">{children}</table></div>;
 }
 
 /** Stock-ticker style change: ▲ +1.2 pp in green, ▼ −0.8 pp in red (percentage points vs the period before). */
-function Delta({ value }: { value: number | null | undefined }) {
+export function Delta({ value }: { value: number | null | undefined }) {
   if (value == null || !isFinite(value)) return <span className="trend flat">—</span>;
   const pts = value * 100;
   if (Math.abs(pts) < 0.05) return <span className="trend flat" aria-label="no change">▶ 0.0 pp</span>;
@@ -139,6 +139,7 @@ export function MetaPage() {
         {m.data && <span className="meta-stats">Updated {ago(m.data.updated_at)}</span>}
       </div>
       <FormatTabs value={format} onChange={setFormat} />
+      <p className="small"><Link to={`/reports/${format}/latest`}>This week's {FORMAT_LABEL[format]} meta report &rarr;</Link></p>
       <div className="filters">
         <Segmented label="Time window" value={win} onChange={v => setQuery({ window: v === '30' ? null : v })}
           options={[{ value: '7', label: 'Last 7 days' }, { value: '30', label: 'Last 30 days' }]} />

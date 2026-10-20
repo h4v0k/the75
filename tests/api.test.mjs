@@ -363,6 +363,66 @@ await t('meta, archetype, event and list pages are pre-rendered for search engin
     assert.equal((await get('/meta/archetype/7')).html, shell);
   } finally { globalThis.fetch = realFetch; }
 });
+await t('weekly meta reports: written once a week, served as pages, JSON, RSS and in the sitemap', async () => {
+  const shell = '<!doctype html><html><head><title>the75</title><meta name="description" content="x"></head><body><div id="root"></div></body></html>';
+  const e2 = { ...env, ASSETS: { fetch: () => new Response(shell, { headers: { 'Content-Type': 'text/html' } }) } };
+  const today = new Date().toISOString().slice(0, 10);
+  const snaps = {
+    'meta:pauper': { windows: { 7: { all: { decks: 1200, events: 30, archetypes: [
+      { id: 7, name: 'Mono-Red Kuldotha', colors: 'R', count: 140, share: 0.117, prevShare: 0.1, delta: 0.017, top8: 12, wins: 3 },
+      { id: 8, name: 'Elves', colors: 'G', count: 60, share: 0.05, prevShare: 0.08, delta: -0.03, top8: 2, wins: 0 },
+      { id: 9, name: 'Faeries', colors: 'UB', count: 50, share: 0.042, prevShare: 0.01, delta: 0.032, top8: 4, wins: 1 }] } } } },
+    'breakouts:pauper': { newArchetypes: [{ id: 11, name: 'Golgari <Gardens>', colors: 'BG', firstSeen: today, count: 3, bestFinish: 5, deckId: 'mtgo:5' }], rising: [], spicy: [], newCards: [{ card: 'Some Card', firstSeen: today, decks: 4, top8: 1, archetypes: ['Elves'] }] },
+    'top:pauper': { events: [{ id: 'mtgo:p9', name: 'Pauper Challenge 64', date: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10), source: 'mtgo', players: 130, url: '', decks: [{ id: 'mtgo:9', player: 'zed', finish: 1, record: '8-1', archId: 9, archName: 'Faeries' }] }], leagues: [] },
+  };
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async (u, init) => {
+    const s = String(u);
+    if (!s.includes('supabase.co/rest/v1/')) return realFetch(u, init);
+    calls++;
+    const key = decodeURIComponent((s.match(/key=eq\.([^&]+)/) || [])[1] || '');
+    return new Response(JSON.stringify(snaps[key] ? [{ data: snaps[key], updated_at: new Date().toISOString() }] : []), { headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    const get = async p => { const r = await worker.fetch(new Request(ORIGIN + p), e2, ctx); return { status: r.status, text: await r.text(), headers: r.headers }; };
+    // The first visit of the week writes the missing reports (only Pauper has data here).
+    let r = await get('/reports');
+    assert.equal(r.status, 200);
+    assert.match(r.text, /<title>Weekly Magic meta reports · the75<\/title>/);
+    assert.match(r.text, /application\/rss\+xml/);
+    assert.match(r.text, /Mono-Red Kuldotha was the most played Pauper deck this week at 11\.7% of 1,200 decks\. Faeries climbed the most, \+3\.2 points to 4\.2%\. zed won Pauper Challenge 64 \(130 players\) with Faeries\. New on the scene: Golgari &lt;Gardens&gt;\./);
+    const rows = env.DB._db.prepare('SELECT format, week FROM meta_reports').all();
+    assert.equal(rows.length, 1); assert.equal(rows[0].format, 'pauper');
+    const week = rows[0].week;
+    assert.equal(new Date(week + 'T00:00:00Z').getUTCDay(), 1, 'weeks start on Monday');
+    r = await get(`/reports/pauper/${week}`);
+    assert.match(r.text, /<title>Pauper meta report: [A-Z][a-z]{2} \d+ to [A-Z][a-z]{2} \d+, \d{4} · the75<\/title>/);
+    assert.match(r.text, /<link rel="canonical" href="https:\/\/the75\.gg\/reports\/pauper\/\d{4}-\d{2}-\d{2}">/);
+    assert.match(r.text, /"@type":"Article"/);
+    assert.match(r.text, /<h2>Falling<\/h2><ul><li><a href="\/meta\/archetype\/8">Elves<\/a>: 5\.0% \(-3\.0\)/);
+    assert.equal(r.headers.get('Cache-Control'), 'public, max-age=86400');
+    // "latest" points search engines at the dated page.
+    assert.match((await get('/reports/pauper/latest')).text, new RegExp(`canonical" href="https://the75\\.gg/reports/pauper/${week}"`));
+    assert.equal((await get('/reports/pauper/2001-01-01')).status, 404);
+    assert.equal((await get('/reports/nope')).text, shell);
+    const api = client('10.9.0.1');
+    assert.equal((await api('GET', '/api/reports')).data.reports[0].week, week);
+    assert.equal((await api('GET', '/api/reports/pauper/latest')).data.report.top[0].name, 'Mono-Red Kuldotha');
+    assert.equal((await api('GET', '/api/reports/modern/latest')).status, 404);
+    const feed = await get('/reports/feed.xml');
+    assert.equal(feed.headers.get('Content-Type'), 'application/rss+xml; charset=utf-8');
+    assert.match(feed.text, new RegExp(`<item><title>Pauper meta report: [^<]+</title><link>https://the75\\.gg/reports/pauper/${week}</link>`));
+    assert.match((await get('/reports/pauper/feed.xml')).text, /<title>the75 Pauper meta reports<\/title>/);
+    // The Monday cron doesn't write a second report for the same week.
+    const before = calls;
+    await worker.scheduled({ cron: '0 6 * * 1' }, env, ctx); await flush();
+    assert.equal(env.DB._db.prepare('SELECT COUNT(*) AS n FROM meta_reports').get().n, 1);
+    assert.ok(calls > before, 'the cron still tries the formats without a report');
+    const sm = await (await worker.fetch(new Request(ORIGIN + '/sitemap.xml'), env, ctx)).text();
+    assert.match(sm, /\/reports<\/loc>/);
+  } finally { globalThis.fetch = realFetch; }
+});
 /* ---------------- passkeys, against a software authenticator ---------------- */
 const enc = new TextEncoder();
 const b64u = bytes => Buffer.from(bytes).toString('base64url');

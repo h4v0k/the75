@@ -37,10 +37,10 @@ const snapshot = async key => (await msGet(`snapshots?key=eq.${enc(key)}&select=
 /* ---------------- the page shell ---------------- */
 
 /**
- * The app's index.html with this page's title, description, share image, canonical link and JSON-LD, and `body` as the
- * pre-rendered content of #root. Security headers are set here because _headers doesn't apply to Worker-built responses.
+ * The app's index.html with this page's title, description, share image, canonical link and JSON-LD (plus `head`, trusted
+ * HTML for <head>), and `body` as the pre-rendered content of #root. Security headers are set here because _headers doesn't apply to Worker-built responses.
  */
-export async function shellPage(req, env, { title, desc, image, path, jsonld, body, status = 200, cache = 'public, max-age=300' }) {
+export async function shellPage(req, env, { title, desc, image, path, jsonld, head: extra = '', body, status = 200, cache = 'public, max-age=300' }) {
   const res = await env.ASSETS.fetch(new Request(new URL('/', req.url)));
   if (!res.ok) return env.ASSETS.fetch(req);
   // Replacer functions, so "$&" and friends in names stay literal.
@@ -60,7 +60,7 @@ export async function shellPage(req, env, { title, desc, image, path, jsonld, bo
     html = set(html, /(<meta property="og:image" content=")[^"]*(")/, image);
     html = set(html, /(<meta name="twitter:image" content=")[^"]*(")/, image);
   }
-  let head = '';
+  let head = extra ? extra + '\n' : '';
   if (path) head += `<link rel="canonical" href="${esc(SITE + path)}">\n<meta property="og:url" content="${esc(SITE + path)}">\n`;
   // JSON-LD is data, not script: browsers never run it, so the CSP doesn't need to allow it. "<" is escaped so no
   // name can close the tag.

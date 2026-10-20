@@ -160,4 +160,12 @@ export const MIGRATIONS = [
    ALTER TABLE users ADD COLUMN hide_spicy INTEGER NOT NULL DEFAULT 0`,
   // Admins can choose to see everyone's private decks (Settings → Admin).
   `ALTER TABLE users ADD COLUMN admin_private INTEGER NOT NULL DEFAULT 0`,
+  // Weekly meta reports (worker/reports.js): one per format per week, the report itself as JSON.
+  `CREATE TABLE meta_reports (
+     format TEXT NOT NULL,
+     week TEXT NOT NULL,
+     data TEXT NOT NULL,
+     created_at TEXT NOT NULL,
+     PRIMARY KEY (format, week)
+   )`,
 ];
