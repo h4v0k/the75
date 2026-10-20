@@ -39,6 +39,7 @@ const LifeCounterPage = lazy(() => import('./pages/LifeCounter').then(m => ({ de
 const RulesPage = lazy(() => import('./pages/Rules').then(m => ({ default: m.RulesPage })));
 const RulePage = lazy(() => import('./pages/Rules').then(m => ({ default: m.RulePage })));
 const GlossaryPage = lazy(() => import('./pages/Rules').then(m => ({ default: m.GlossaryPage })));
+const JudgePage = lazy(() => import('./pages/Judge').then(m => ({ default: m.JudgePage })));
 const EventLocatorPage = lazy(() => import('./pages/EventLocator').then(m => ({ default: m.EventLocatorPage })));
 const ReportsPage = lazy(() => import('./pages/Reports').then(m => ({ default: m.ReportsPage })));
 const ReportPage = lazy(() => import('./pages/Reports').then(m => ({ default: m.ReportPage })));
@@ -100,6 +101,7 @@ const ROUTES: [string, (p: Record<string, string>) => ReactElement][] = [
   ['/tools/guess', () => <GuessDeckPage />],
   ['/tools/rounds', () => <CutTablePage />],
   ['/tools/life', () => <LifeCounterPage />],
+  ['/judge/:id', p => <JudgePage id={p.id} />],
   ['/rules', () => <RulesPage />],
   ['/rules/glossary', () => <GlossaryPage />],
   ['/rules/:ref', p => <RulePage key={p.ref.slice(0, 3)} rule={p.ref} />],

@@ -89,6 +89,20 @@ export const reports = async () => (await call<{ reports: Report[] }>('GET', '/a
 export const setReport = (id: number, status: 'new' | 'done' | 'ignored') => call('PATCH', `/admin/reports/${id}`, { status });
 export const adminStats = () => call<{ users: number; decks: number; public_decks: number; comments: number; open_reports: number; recent_users: { username: string | null; email: string; created_at: string }[] }>('GET', '/admin/stats');
 
+/* judge review of the rules assistant's test sets (worker/judgeset.js) */
+export type JudgeVerdict = '' | 'correct' | 'fix' | 'wrong' | 'unsure';
+export type JudgeQuestion = { id: number; area: string; cards: string; question: string; answer: string; rules: string[] };
+export type JudgeAnswer = { qid: number; verdict: JudgeVerdict; corrected: string; notes: string; updated_at?: string };
+export type JudgeReview = { review: { name: string; notes: string; submitted_at: string | null }; set: { id: number; title: string; effective: string; questions: JudgeQuestion[] }; answers: JudgeAnswer[] };
+const judgePath = (id: string) => `/judge/${encodeURIComponent(id)}`;
+export const judgeReview = (id: string) => call<JudgeReview>('GET', judgePath(id));
+export const saveJudgeAnswer = (id: string, a: JudgeAnswer) => call<{ ok: true }>('PUT', `${judgePath(id)}/answers/${a.qid}`, { verdict: a.verdict, corrected: a.corrected, notes: a.notes });
+export const updateJudgeReview = (id: string, patch: { notes?: string; submitted?: boolean }) => call<{ notes: string; submitted_at: string | null }>('PATCH', judgePath(id), patch);
+export type JudgeLink = { id: string; name: string; set_id: number; created_at: string; submitted_at: string | null; answered: number; correct: number; total: number };
+export const judgeLinks = async () => (await call<{ reviews: JudgeLink[] }>('GET', '/admin/judge')).reviews;
+export const createJudgeLink = (name: string) => call<{ id: string }>('POST', '/admin/judge', { name });
+export const deleteJudgeLink = (id: string) => call<{ ok: true }>('DELETE', `/admin/judge/${encodeURIComponent(id)}`);
+
 /* moving decks in from other deck builders */
 export type RemoteDeck = { site: string; id: string; url: string; source: string; name: string; format: string; description: string; text: string };
 export type ProfileDeck = { site: string; id: string; url: string; name: string; format: string; updated: string; cards: number | null };

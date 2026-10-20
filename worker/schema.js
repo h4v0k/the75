@@ -174,4 +174,22 @@ export const MIGRATIONS = [
      body TEXT NOT NULL,
      updated_at TEXT NOT NULL
    )`,
+  // Judge reviews of the rules assistant's test sets (worker/judgeset.js): one private link per reviewer, one row per answer.
+  `CREATE TABLE judge_reviews (
+     id TEXT PRIMARY KEY,
+     name TEXT NOT NULL DEFAULT '',
+     set_id INTEGER NOT NULL,
+     notes TEXT NOT NULL DEFAULT '',
+     created_at TEXT NOT NULL,
+     submitted_at TEXT
+   );
+   CREATE TABLE judge_answers (
+     review_id TEXT NOT NULL REFERENCES judge_reviews(id) ON DELETE CASCADE,
+     qid INTEGER NOT NULL,
+     verdict TEXT NOT NULL DEFAULT '',
+     corrected TEXT NOT NULL DEFAULT '',
+     notes TEXT NOT NULL DEFAULT '',
+     updated_at TEXT NOT NULL,
+     PRIMARY KEY (review_id, qid)
+   )`,
 ];
