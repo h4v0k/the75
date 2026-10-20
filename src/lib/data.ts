@@ -45,23 +45,30 @@ export type Db = {
 /** Lowercase, no accents, straight quotes, single spaces: how names are compared. */
 export const norm = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[’‘`]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
 
+/** Every name a decklist might use for a card, normalized: the full name, its slash spellings, and the front
+ *  face of a multi-face card. Rooms and other split cards count too: lists from Arena and tournament sites often
+ *  give a Room by its first door alone ("Defiled Crypt" for Defiled Crypt // Cadaver Lab). */
+export function nameIndex(cards: Card[]): Map<string, Card> {
+  const byName = new Map<string, Card>();
+  for (const c of cards) {
+    const keys = [c.n, c.n.replace(/ \/\/ /g, '/'), c.n.replace(/ \/\/ /g, ' / ')];
+    if (c.f) keys.push(c.f[0]);
+    if (c.f && c.k === 'split' && c.f.length === 2) keys.push(`${c.f[0]}/${c.f[1]}`);
+    for (const k of keys) { const n = norm(k); if (!byName.has(n)) byName.set(n, c); }
+  }
+  // A front face that's also its own card name (rare) keeps the card of that exact name.
+  for (const c of cards) byName.set(norm(c.n), c);
+  return byName;
+}
+
 let dbP: Promise<Db> | null = null;
 let dbNow: Db | null = null;
 export const dbReady = () => dbNow;
 export function loadDb(): Promise<Db> {
   if (!dbP) dbP = (async () => {
     const [cards, sets, meta] = await Promise.all([getJson<Card[]>('core.json'), getJson<Record<string, SetInfo>>('sets.json'), getJson<Db['meta']>('meta.json')]);
-    const byId = new Map<string, Card>(), byName = new Map<string, Card>();
-    for (const c of cards) {
-      byId.set(c.i, c);
-      const keys = [c.n, c.n.replace(/ \/\/ /g, '/'), c.n.replace(/ \/\/ /g, ' / ')];
-      // Decklists usually name double-faced cards by the front face only.
-      if (c.f && c.k !== 'split') keys.push(c.f[0]);
-      else if (c.f && c.k === 'split' && c.f.length === 2) keys.push(`${c.f[0]}/${c.f[1]}`);
-      for (const k of keys) { const n = norm(k); if (!byName.has(n)) byName.set(n, c); }
-    }
-    // A front face that's also its own card name (rare) keeps the card of that exact name.
-    for (const c of cards) byName.set(norm(c.n), c);
+    const byId = new Map<string, Card>(cards.map(c => [c.i, c]));
+    const byName = nameIndex(cards);
     dbNow = { cards, byId, byName, sets, meta };
     return dbNow;
   })().catch(e => { dbP = null; throw e; });

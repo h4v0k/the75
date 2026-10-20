@@ -826,5 +826,25 @@ t('comprehensive rules: link references and search', () => {
   assert.deepEqual(mod.searchRules(doc, 'two players').filter(h => h.kind === 'rule').map(h => h.n), ['100.1a', '100.1']);
   assert.deepEqual(mod.searchRules(doc, ''), []);
 });
+t('decklist names find rooms, split, adventure and double-faced cards', () => {
+  const cards = [
+    { i: 'r', n: 'Defiled Crypt // Cadaver Lab', f: ['Defiled Crypt', 'Cadaver Lab'], k: 'split', t: 'Enchantment — Room // Enchantment — Room' },
+    { i: 's', n: 'Fire // Ice', f: ['Fire', 'Ice'], k: 'split', t: 'Instant // Instant' },
+    { i: 'a', n: 'Bonecrusher Giant // Stomp', f: ['Bonecrusher Giant', 'Stomp'], k: 'adventure', t: 'Creature — Giant // Instant — Adventure' },
+    { i: 'd', n: 'Delver of Secrets // Insectile Aberration', f: ['Delver of Secrets', 'Insectile Aberration'], k: 'transform', t: 'Creature' },
+  ];
+  const db = { cards, byName: mod.nameIndex(cards), byId: new Map() };
+  const id = name => mod.findCard(db, name)?.i;
+  assert.equal(id('Defiled Crypt'), 'r');
+  assert.equal(id('Defiled Crypt // Cadaver Lab'), 'r');
+  assert.equal(id('Defiled Crypt/Cadaver Lab'), 'r');
+  assert.equal(id('Fire/Ice'), 's'); assert.equal(id('Fire'), 's');
+  assert.equal(id('Bonecrusher Giant'), 'a'); assert.equal(id('delver of secrets'), 'd');
+  assert.equal(id('Cadaver Lab'), undefined);
+  // A card whose own name is another card's front face keeps its own name.
+  const both = [{ i: 'x', n: 'Ice // Fire', f: ['Ice', 'Fire'], k: 'split', t: '' }, { i: 'y', n: 'Ice', t: '' }];
+  assert.equal(mod.findCard({ cards: both, byName: mod.nameIndex(both), byId: new Map() }, 'Ice').i, 'y');
+});
+
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');
