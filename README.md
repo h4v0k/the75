@@ -14,6 +14,12 @@ Live at the Worker named `the75` on Cloudflare, deployed from this repo on every
 | Tournament results | Read straight from MetaScout's public data (`src/lib/metascout.ts`) |
 | Daily refresh | `.github/workflows/daily-cards.yml` pushes a date stamp each morning so Cloudflare rebuilds with fresh prices |
 
+## Search engines and link previews
+
+The app draws its pages in the browser, so on its own every URL would look the same to a crawler. The Worker fixes that for the pages people search for (`worker/seo.js`): the metagame (`/meta?format=`), archetypes, events and tournament lists get a real title, description, canonical link and breadcrumb JSON-LD, plus a plain HTML version of the page inside `#root` that React replaces as soon as it starts. The data comes from MetaScout's public tables, cached at the edge for 10 minutes; if MetaScout is down the normal app page is served. Missing archetypes, events and lists answer 404. Tool and list pages (`/decks`, `/cards`, `/events`, `/formats`, `/tools/*`) get a fixed title and description, and public decks get theirs from D1.
+
+Three sitemaps, all listed in `robots.txt`: `/sitemap.xml` (site pages and public decks), `/sitemap-meta.xml` (format meta pages and every archetype with 2+ results in 60 days) and `/sitemap-events.xml` (events from the last 120 days and Top 8 lists from the last 60). Each is cached at the edge for an hour.
+
 ## Importing decks from other sites
 
 `/import` moves a player's decks in from other deck builders, three ways, and shows every deck for review before saving (Commander decks are skipped, formats are taken from the other site or guessed from card legality, and decks already imported from the same place are flagged):

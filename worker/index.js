@@ -5,6 +5,7 @@ import { confirmEmail, mailOn, passwordChangedEmail, resetEmail, sendMail, valid
 import { ImportError, fetchDeck, listUserDecks, parseLink } from './importers.js';
 import { readShotWithAI, splitUpload } from './shotai.js';
 import { locatorApi } from './locator.js';
+import { CSP, SITE, esc, eventsSitemap, metaSitemap, seoPage, shellPage } from './seo.js';
 import { priceHistory, snapshotPrices } from './prices.js';
 import { AT, UP, b64urlDecode, b64urlEncode, cborDecode, checkClientData, coseToJwk, parseAuthData, rpIdHashOk, verifyAssertion } from './webauthn.js';
 
@@ -12,9 +13,6 @@ const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper',
 const SESSION_DAYS = 60;
 const COOKIE = 't75s';
 const now = () => new Date().toISOString();
-// Keep in sync with the Content-Security-Policy line in public/_headers (identical except %CSP_SCRIPT_HASH%, filled in at runtime).
-// _headers rules don't apply to responses the Worker builds itself, so the deck preview page sets these explicitly.
-const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' %CSP_SCRIPT_HASH%; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cards.scryfall.io https://svgs.scryfall.io; connect-src 'self' https://lahrijpkftuyfbkartqs.supabase.co; frame-ancestors 'none'; base-uri 'none'; object-src 'self' blob:; form-action 'self'";
 
 /* ---------------- helpers ---------------- */
 // `extra` adds fields to the error's JSON body (e.g. {reauth: true}).
@@ -1081,8 +1079,7 @@ async function api(req, env, ctx, url) {
 }
 
 /* ---------------- link previews and sitemap ---------------- */
-const SITE = 'https://the75.gg';
-const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+// Pages for the tournament data (meta, archetypes, events, lists) are in seo.js.
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** The app's index.html with this public deck's title, description and cover art in the share tags; the plain page for anything else. */
@@ -1091,54 +1088,30 @@ async function deckPage(req, env, url, id) {
     await migrate(env.DB);
     const d = await env.DB.prepare('SELECT d.name, d.format, d.description, d.cover, d.card_count, d.side_count, u.username FROM decks d JOIN users u ON u.id = d.owner WHERE d.id = ? AND d.is_public = 1').bind(id).first();
     if (!d) return env.ASSETS.fetch(req);
-    const res = await env.ASSETS.fetch(new Request(new URL('/', req.url)));
-    if (!res.ok) return env.ASSETS.fetch(req);
     const title = `${d.name} · ${cap(d.format)} deck on the75`;
     const desc = [`${d.card_count}-card ${d.format} deck with a ${d.side_count}-card sideboard by ${d.username}.`, (d.description || '').trim().slice(0, 150)].filter(Boolean).join(' ');
     const art = /^[0-9a-f]{8}-/.test(d.cover || '') ? `https://cards.scryfall.io/art_crop/front/${d.cover[0]}/${d.cover[1]}/${d.cover}.jpg` : null;
-    // Replacer functions, so "$&" and friends in a deck name stay literal.
-    const set = (html, re, v) => html.replace(re, (_, a, b) => a + esc(v) + b);
-    let html = await res.text();
-    html = set(html, /(<title>)[^<]*(<\/title>)/, title);
-    html = set(html, /(<meta property="og:title" content=")[^"]*(")/, title);
-    html = set(html, /(<meta name="twitter:title" content=")[^"]*(")/, title);
-    html = set(html, /(<meta property="og:description" content=")[^"]*(")/, desc);
-    html = set(html, /(<meta name="twitter:description" content=")[^"]*(")/, desc);
-    if (art) {
-      html = set(html, /(<meta property="og:image" content=")[^"]*(")/, art);
-      html = set(html, /(<meta name="twitter:image" content=")[^"]*(")/, art);
-    }
-    const headers = new Headers(res.headers);
-    for (const h of ['Content-Length', 'ETag', 'Content-Encoding']) headers.delete(h);
-    headers.set('Cache-Control', 'public, max-age=300'); // short, since the deck can go private or change
-    // The page's single inline <script> is allowed by hash; with none, nothing inline is allowed.
-    const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
-    let hash = '';
-    if (inline.length === 1) hash = `'sha256-${btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inline[0][1]))))) }'`;
-    headers.set('Content-Security-Policy', CSP.replace(' %CSP_SCRIPT_HASH%', hash ? ' ' + hash : ''));
-    headers.set('X-Content-Type-Options', 'nosniff');
-    headers.set('X-Frame-Options', 'DENY');
-    headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-    headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-    headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
-    return new Response(html, { status: 200, headers });
+    // Short cache, since the deck can go private or change.
+    return await shellPage(req, env, { title, desc, image: art, path: `/decks/${id}` });
   } catch (e) { console.error(e); return env.ASSETS.fetch(req); }
 }
 
-async function sitemap(req, env, ctx) {
+/** A sitemap from `build`, kept at the edge for an hour. */
+async function cachedXml(req, ctx, build) {
   const edge = typeof caches !== 'undefined' ? caches.default : null;
   const u = new URL(req.url);
   const key = new Request(u.origin + u.pathname); // no query string, so ?x=1 can't bypass or fill the cache
   const hit = edge && await edge.match(key);
   if (hit) return hit;
-  const res = await buildSitemap(env);
+  const res = await build();
   if (edge) { const p = edge.put(key, res.clone()).catch(e => console.error(e)); ctx?.waitUntil?.(p); }
   return res;
 }
+const sitemap = (req, env, ctx) => cachedXml(req, ctx, () => buildSitemap(env));
 async function buildSitemap(env) {
   await migrate(env.DB);
   const rows = await env.DB.prepare('SELECT id, updated_at FROM decks WHERE is_public = 1 ORDER BY updated_at DESC, id DESC LIMIT 5000').all();
-  const urls = ['/', '/decks', '/cards', '/meta', '/events', '/formats'].map(p => `<url><loc>${SITE}${p}</loc></url>`)
+  const urls = ['/', '/decks', '/cards', '/meta', '/events', '/formats', '/tools/top8', '/tools/events', '/tools/ocelot', '/tools/guess', '/tools/rounds', '/tools/life'].map(p => `<url><loc>${SITE}${p}</loc></url>`)
     .concat(rows.results.map(d => `<url><loc>${SITE}/decks/${esc(d.id)}</loc><lastmod>${esc(String(d.updated_at).slice(0, 10))}</lastmod></url>`));
   return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`,
     { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
@@ -1168,7 +1141,12 @@ export default {
       if (req.method === 'GET' && url.pathname === '/sitemap.xml') {
         try { return await sitemap(req, env, ctx); } catch (e) { console.error(e); return json({ error: 'Something went wrong on our end. Try again.' }, 500); }
       }
+      if (req.method === 'GET' && (url.pathname === '/sitemap-meta.xml' || url.pathname === '/sitemap-events.xml')) {
+        try { return await cachedXml(req, ctx, url.pathname === '/sitemap-meta.xml' ? metaSitemap : eventsSitemap); }
+        catch (e) { console.error(e); return new Response('Unavailable', { status: 503, headers: { 'Retry-After': '600' } }); }
+      }
       if (req.method === 'GET' && (m = url.pathname.match(/^\/decks\/([A-Za-z0-9]{6,16})\/?$/))) return deckPage(req, env, url, m[1]);
+      if (req.method === 'GET') { const page = await seoPage(req, env, url); if (page) return page; }
       return env.ASSETS.fetch(req);
     }
     if (url.pathname.startsWith('/api/img/')) return cardImage(req, url);

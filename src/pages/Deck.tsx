@@ -12,7 +12,7 @@ import { ColorPips } from '../components/DeckTile';
 import { Markdown } from '../components/Markdown';
 import { Link, navigate, setQuery, useRoute } from '../router';
 import { pref, setPref, toast, useAuth, useDb } from '../state';
-import { useLines } from '../hooks';
+import { useLines, useTitle } from '../hooks';
 import * as api from '../lib/api';
 import { imgUrl } from '../lib/data';
 import { ago, autoCover, deckColors, fmtDate, linePrice, sum, type GroupMode, type SortKey } from '../lib/cards';
@@ -57,6 +57,7 @@ export function DeckPage({ id }: { id: string }) {
   const isOwner = !!user && !!row && user.id === row.owner;
   const editable = isOwner && editing;
   const { lines, ready, error: linesError, retry: retryLines } = useLines(entries);
+  useTitle(row?.name);
 
   // Spicy picks: compare with the closest archetype's winning lists (only decks that closely match one).
   const { db } = useDb();

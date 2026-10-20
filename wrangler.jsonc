@@ -16,8 +16,9 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    // /api/* is the API; /decks/* adds per-deck link previews and /sitemap.xml is generated. Everything else is plain static files.
-    "run_worker_first": ["/api/*", "/decks/*", "/sitemap.xml"]
+    // /api/* is the API; /decks/* adds per-deck link previews and the sitemaps are generated. The meta, event, list and
+    // tool pages get real titles and a pre-rendered body for search engines (worker/seo.js). Everything else is plain static files.
+    "run_worker_first": ["/api/*", "/decks", "/decks/*", "/sitemap.xml", "/sitemap-*", "/meta", "/meta/*", "/events", "/events/*", "/lists/*", "/cards", "/formats", "/tools/*"]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "the75", "database_id": "eba8de4b-5e18-4716-8449-a655b2a4e042" },
