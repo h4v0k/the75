@@ -119,3 +119,10 @@ h2 + .panel, .page > h2 { margin-top: 0; }
 .nd-found svg { flex: none; color: var(--ok); }
 .nd-list small { display: block; margin-top: 4px; }
 .nd-bulk { margin: 8px 0 0; }
+
+/* Pre-rendered page content from the Worker (worker/seo.js): plain HTML for search engines, shown for the moment
+   before the app starts and replaces it. */
+.seo table { border-collapse: collapse; margin: 12px 0; }
+.seo th, .seo td { padding: 4px 10px; text-align: left; border-bottom: 1px solid var(--line, rgba(127,127,127,.25)); }
+.seo ul, .seo ol { padding-left: 20px; }
+.seo-cta a { font-weight: 700; }

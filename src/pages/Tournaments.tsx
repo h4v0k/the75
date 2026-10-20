@@ -6,7 +6,7 @@ import { Empty, ErrorBox, Segmented, Spinner, Tag, copyText, useAsync, useDeboun
 import { ColorPips } from '../components/DeckTile';
 import { DeckView, type ViewMode } from '../components/deck/Views';
 import { openCardPreview } from '../components/CardPreview';
-import { useLines } from '../hooks';
+import { useLines, useTitle } from '../hooks';
 import * as ms from '../lib/metascout';
 import * as api from '../lib/api';
 import { findCard, type Db } from '../lib/data';
@@ -130,6 +130,7 @@ export function MetaPage() {
   const snap = m.data?.data.windows?.[win]?.[src];
   const rows = snap?.archetypes || [];
   const maxShare = Math.max(0.0001, ...rows.map(r => r.share));
+  useTitle(`${FORMAT_LABEL[format] || format} metagame`);
 
   return (
     <div className="wrap page">
@@ -266,6 +267,8 @@ export function ArchetypePage({ id }: { id: number }) {
   const ranked = useAsync(() => ms.winningLists(id, 60), [id]);
   const [pick, setPick] = useState<string | null>(null);
   const [more, setMore] = useState(false);
+  const ad = r.data?.data;
+  useTitle(ad && `${ad.name} · ${FORMAT_LABEL[ad.format] || ad.format} deck`);
 
   if (r.loading) return <Spinner />;
   if (r.error) return <div className="wrap page"><ErrorBox error={r.error} onRetry={r.reload} /></div>;
@@ -551,6 +554,7 @@ export function EventPage({ id }: { id: string }) {
   }, [id]);
   const [all, setAll] = useState(false);
   const [archFilter, setArchFilter] = useState<number | null>(null);
+  useTitle(r.data?.ev && `${r.data.ev.name} results`);
 
   if (r.loading) return <Spinner />;
   if (r.error) return <div className="wrap page"><ErrorBox error={r.error} onRetry={r.reload} /></div>;
@@ -661,6 +665,8 @@ export function TournamentList({ id, header }: { id: string; header?: (d: { deck
   const { lines, ready, error: linesError } = useLines(conv.entries);
   const [mode, setMode] = useState<ViewMode>('text');
   const [busy, setBusy] = useState(false);
+  const tArch = r.data?.arch?.name || deck?.deck_name;
+  useTitle(deck && `${deck.player}'s ${tArch || 'decklist'}`);
 
   if (r.loading) return <Spinner />;
   if (r.error) return <ErrorBox error={r.error} onRetry={r.reload} />;

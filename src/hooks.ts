@@ -45,3 +45,14 @@ export function usePrintings(oid: string | undefined): Printing[] | null {
   }, [oid]);
   return list;
 }
+
+// index.html's title (not document.title at load, which the Worker sets per page), put back when a titled page goes away.
+const SITE_TITLE = 'the75 · 60 main · 15 side · 0 excuses';
+/** Sets the tab title to "<title> · the75" while the page is shown (nothing until `title` is known). */
+export function useTitle(title: string | null | undefined) {
+  useEffect(() => {
+    if (!title) return;
+    document.title = `${title} · the75`;
+    return () => { document.title = SITE_TITLE; };
+  }, [title]);
+}

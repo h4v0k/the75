@@ -282,6 +282,69 @@ await t('deck pages get per-deck previews; sitemap lists public decks', async ()
   const fileCsp = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8').match(/Content-Security-Policy: (.+)/)[1];
   assert.equal(csp.replace(/ 'sha256-[^']+'/, ' %CSP_SCRIPT_HASH%'), fileCsp);
 });
+/* ---------------- crawlable tournament pages (worker/seo.js) ---------------- */
+await t('meta, archetype, event and list pages are pre-rendered for search engines', async () => {
+  const shell = '<!doctype html><html><head><title>the75</title><meta name="description" content="x"><meta property="og:title" content="the75"><meta property="og:description" content="x"><meta name="twitter:title" content="the75"><meta name="twitter:description" content="x"><script>window.t=1</script></head><body><div id="root"></div></body></html>';
+  const e2 = { ...env, ASSETS: { fetch: () => new Response(shell, { headers: { 'Content-Type': 'text/html' } }) } };
+  // A stand-in for MetaScout's REST API.
+  const arch = { id: 7, format: 'pauper', name: 'Mono-Red <Kuldotha>', colors: 'R', count60: 41, share30: 0.123, main: [{ card: 'Mountain', incl: 1, avg: 14 }, { card: 'Kuldotha Rebirth', incl: 1, avg: 4 }, { card: 'Fireblast', incl: 0.5, avg: 2 }], side: [{ card: 'Molten Rain', incl: 0.8, avg: 2 }], decks: [{ id: 'mtgo:1', player: 'zed', event: 'Pauper Challenge 32', date: '2026-10-18', finish: 1, record: '7-1', source: 'mtgo' }], spicy: [] };
+  const routes = [
+    [/snapshots\?key=eq\.arch%3A7&/, [{ data: arch, updated_at: '2026-10-19T10:00:00Z' }]],
+    [/snapshots\?key=eq\.arch%3A8&/, []],
+    [/snapshots\?key=eq\.meta%3Apauper&/, [{ data: { windows: { 30: { all: { decks: 900, events: 40, archetypes: [{ id: 7, name: 'Mono-Red <Kuldotha>', share: 0.123, delta: 0.01, top8: 9 }] } } } }, updated_at: '2026-10-19T10:00:00Z' }]],
+    [/events\?id=eq\.mtgo%3Ap1&/, [{ id: 'mtgo:p1', source: 'mtgo', format: 'pauper', name: 'Pauper Challenge 32', kind: 'challenge', date: '2026-10-18', players: 120 }]],
+    [/decks\?event_id=eq\.mtgo%3Ap1&/, [{ id: 'mtgo:1', player: 'zed', finish: 1, record: '7-1', archetype_id: 7 }, { id: 'mtgo:2', player: 'amy', finish: 2, record: '6-2', archetype_id: null, deck_name: 'Elves' }]],
+    [/archetypes\?id=in\.\(7\)/, [{ id: 7, name: 'Mono-Red <Kuldotha>' }]],
+    [/archetypes\?id=eq\.7&/, [{ id: 7, name: 'Mono-Red <Kuldotha>' }]],
+    [/decks\?id=eq\.mtgo%3A1&/, [{ id: 'mtgo:1', event_id: 'mtgo:p1', source: 'mtgo', format: 'pauper', date: '2026-10-18', player: 'zed', main: { Mountain: 14, 'Kuldotha Rebirth': 4 }, side: { 'Molten Rain': 2 }, finish: 1, record: '7-1', archetype_id: 7 }]],
+    [/snapshots\?key=like\.arch:\*/, [{ key: 'arch:7', updated_at: '2026-10-19T10:00:00Z', n: 41 }, { key: 'arch:9', updated_at: '2026-10-19T10:00:00Z', n: 1 }]],
+    [/^events\?format=in/, [{ id: 'mtgo:p1', date: '2026-10-18' }]],
+    [/^decks\?format=in/, [{ id: 'mtgo:1', date: '2026-10-18' }]],
+  ];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u, init) => {
+    const s = String(u);
+    if (!s.startsWith('https://lahrijpkftuyfbkartqs.supabase.co/rest/v1/')) return realFetch(u, init);
+    const path = s.slice('https://lahrijpkftuyfbkartqs.supabase.co/rest/v1/'.length);
+    const hit = routes.find(([re]) => re.test(path));
+    return new Response(JSON.stringify(hit ? hit[1] : []), { headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    const get = async p => { const r = await worker.fetch(new Request(ORIGIN + p), e2, ctx); return { status: r.status, html: await r.text(), headers: r.headers }; };
+    let r = await get('/meta/archetype/7');
+    assert.equal(r.status, 200);
+    assert.match(r.html, /<title>Mono-Red &lt;Kuldotha&gt; Pauper decklist, sideboard and meta share · the75<\/title>/);
+    assert.match(r.html, /<meta name="description" content="Mono-Red &lt;Kuldotha&gt; is 12\.3% of the Pauper metagame[^"]*Core cards: Kuldotha Rebirth, Fireblast\./);
+    assert.match(r.html, /<link rel="canonical" href="https:\/\/the75\.gg\/meta\/archetype\/7">/);
+    assert.match(r.html, /<div id="root"><div class="wrap page seo">[\s\S]*<h1>Mono-Red &lt;Kuldotha&gt;<\/h1>/);
+    assert.match(r.html, /<li>4 Kuldotha Rebirth<\/li>/);
+    assert.match(r.html, /href="\/lists\/mtgo%3A1"/);
+    // JSON-LD can't be closed early by a name, and only the real inline script is hashed into the CSP.
+    assert.match(r.html, /"name":"Mono-Red \\u003cKuldotha>"/);
+    assert.match(r.headers.get('Content-Security-Policy'), /script-src 'self' 'wasm-unsafe-eval' 'sha256-[A-Za-z0-9+/]+=*';/);
+    assert.equal((await get('/meta/archetype/8')).status, 404);
+    r = await get('/meta?format=pauper');
+    assert.match(r.html, /<title>Pauper metagame \(October 2026\): top decks and meta share · the75<\/title>/);
+    assert.match(r.html, /href="\/meta\/archetype\/7"/);
+    assert.match((await get('/meta')).html, /canonical" href="https:\/\/the75\.gg\/meta\?format=modern"/);
+    r = await get('/events/mtgo%3Ap1');
+    assert.match(r.html, /<title>Pauper Challenge 32 \(Pauper, 2026-10-18\) results and decklists · the75<\/title>/);
+    assert.match(r.html, /Won by zed with Mono-Red &lt;Kuldotha&gt;\. Top 8: Mono-Red &lt;Kuldotha&gt;, Elves\./);
+    r = await get('/lists/mtgo%3A1');
+    assert.match(r.html, /<title>zed&#39;s Mono-Red &lt;Kuldotha&gt; \(1st\) · Pauper Challenge 32 · Pauper decklist · the75<\/title>/);
+    assert.match(r.html, /<h2>Main deck \(18\)<\/h2>/);
+    assert.match((await get('/tools/top8')).html, /<title>Top 8 draw calculator · the75<\/title>/);
+    // Anything the Worker has nothing to add to is the plain asset.
+    assert.equal((await worker.fetch(new Request(ORIGIN + '/settings'), env, ctx).then(x => x.text())), 'asset');
+    const sm = await (await worker.fetch(new Request(ORIGIN + '/sitemap-meta.xml'), env, ctx)).text();
+    assert.match(sm, /\/meta\/archetype\/7<\/loc><lastmod>2026-10-19/); assert.doesNotMatch(sm, /archetype\/9/); assert.match(sm, /meta\?format=premodern/);
+    const se = await (await worker.fetch(new Request(ORIGIN + '/sitemap-events.xml'), env, ctx)).text();
+    assert.match(se, /\/events\/mtgo%3Ap1</); assert.match(se, /\/lists\/mtgo%3A1</);
+    // MetaScout down: the plain app page, not an error.
+    globalThis.fetch = async () => new Response('nope', { status: 503 });
+    assert.equal((await get('/meta/archetype/7')).html, shell);
+  } finally { globalThis.fetch = realFetch; }
+});
 /* ---------------- passkeys, against a software authenticator ---------------- */
 const enc = new TextEncoder();
 const b64u = bytes => Buffer.from(bytes).toString('base64url');
