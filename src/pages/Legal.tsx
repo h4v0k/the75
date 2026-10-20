@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { Link } from '../router';
 
-export const LEGAL_UPDATED = 'October 18, 2026';
+export const LEGAL_UPDATED = 'October 20, 2026';
 export const LEGAL_EMAIL = 'legal@the75.gg';
 const Mail = () => <a href={`mailto:${LEGAL_EMAIL}`}>{LEGAL_EMAIL}</a>;
 
@@ -34,7 +34,7 @@ export function PrivacyPage() {
       </ul>
       <h3>What you add</h3>
       <ul>
-        <li><b>Decks</b>, with their primers, sideboard guides, descriptions and settings. Public decks can be seen by anyone; private decks only by you.</li>
+        <li><b>Decks</b>, with their primers, sideboard guides, descriptions and settings. Public decks can be seen by anyone; private decks only by you and the site’s administrators (for support and moderation).</li>
         <li><b>Match log</b> entries (opponents, results, notes). These are private to you.</li>
         <li><b>Likes and follows.</b> We show totals, not lists of who. Comments made before October 2026 are still stored but are not displayed on the site, and new ones can’t be added.</li>
         <li><b>Registration-sheet details</b> (first name, last name, Wizards Account), if you choose to save them. Used only to fill in your deck registration sheet; never shown to anyone else.</li>
@@ -73,7 +73,7 @@ export function PrivacyPage() {
         <li><b>See and download your data</b>: Settings → Your data → Download my data gives you everything stored about your account as a file.</li>
         <li><b>Correct it</b>: edit your profile, decks and registration details at any time.</li>
         <li><b>Delete it</b>: delete any deck, or your whole account (Settings → Delete account).</li>
-        <li><b>Keep things private</b>: make any deck private; the match log is always private.</li>
+        <li><b>Keep things private</b>: make any deck private (only you and site administrators can open it); the match log is always private.</li>
         <li><b>Sign out everywhere</b>: Settings → Your data ends every session on every device.</li>
       </ul>
       <p>Depending on where you live (for example the EU, UK or California), you may have further rights, such as to object to or restrict processing, or to complain to your local data-protection authority. We process your information to provide the service you signed up for (contract), to keep the site secure (legitimate interest), and where you’ve chosen to give it (consent, for optional details). Email <Mail /> for any privacy request and we’ll answer within 30 days. We don’t “sell” or “share” personal information as California law defines those terms.</p>
@@ -106,7 +106,7 @@ export function TermsPage() {
       </ul>
 
       <h2>Your content</h2>
-      <p>You keep ownership of what you create here: deck lists, primers, sideboard guides and other text (“your content”). By making something public, you give us a worldwide, non-exclusive, royalty-free license to host, display, copy and share it on the site and in previews (for example link previews and deck images) so the service can work. Private content is used only to show it to you. You can delete your content at any time, which ends this license for future use (copies others already made, such as a deck they copied to their own account, stay theirs).</p>
+      <p>You keep ownership of what you create here: deck lists, primers, sideboard guides and other text (“your content”). By making something public, you give us a worldwide, non-exclusive, royalty-free license to host, display, copy and share it on the site and in previews (for example link previews and deck images) so the service can work. Private content is used only to show it to you and, for support and moderation, to the site’s administrators. You can delete your content at any time, which ends this license for future use (copies others already made, such as a deck they copied to their own account, stay theirs).</p>
       <p>Deck lists themselves are lists of card names and are generally free for anyone to use and copy; that’s how Magic works. Other players may copy your public decks into their own accounts.</p>
 
       <h2>Rules</h2>

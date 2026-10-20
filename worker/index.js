@@ -122,7 +122,10 @@ const publicUser = u => u && ({ id: u.id, username: u.username, bio: u.bio, avat
 // selfUser needs passkey_count from the row; select users with this alongside.
 const PK_COUNT = '(SELECT COUNT(*) FROM passkeys pk WHERE pk.user_id = users.id) AS passkey_count';
 const selfUser = u => u && ({ ...publicUser(u), email: u.email, email_verified: !!u.email_verified, is_admin: !!u.is_admin, has_password: !!u.pw_hash, google: !!u.google_sub, passkeys: u.passkey_count || 0,
-  reg: { first: u.reg_first || '', last: u.reg_last || '', wizards: u.reg_wizards || '' }, hide_spicy: !!u.hide_spicy });
+  reg: { first: u.reg_first || '', last: u.reg_last || '', wizards: u.reg_wizards || '' }, hide_spicy: !!u.hide_spicy,
+  ...(u.is_admin ? { admin_private: !!u.admin_private } : {}) });
+/** An admin who has turned on "Show private decks" in Settings. */
+const seesPrivate = u => !!(u?.is_admin && u.admin_private);
 
 async function currentUser(req, env) {
   const tok = cookies(req)[COOKIE];
@@ -288,9 +291,9 @@ async function listDecks(env, url, user) {
   const where = [], args = [];
   const mine = q.get('mine') === '1';
   if (mine) { if (!user) fail(401, 'Sign in first'); where.push('d.owner = ?'); args.push(user.id); }
-  else if (q.get('owner')) { where.push('u.username = ? AND d.is_public = 1'); args.push(q.get('owner')); }
+  else if (q.get('owner')) { where.push('u.username = ?' + (seesPrivate(user) ? '' : ' AND d.is_public = 1')); args.push(q.get('owner')); }
   else if (q.get('following') === '1') { if (!user) fail(401, 'Sign in first'); where.push('d.is_public = 1 AND d.owner IN (SELECT followee FROM follows WHERE follower = ?)'); args.push(user.id); }
-  else where.push('d.is_public = 1');
+  else if (!seesPrivate(user)) where.push('d.is_public = 1');
   if (q.get('format') && FORMATS.includes(q.get('format'))) { where.push('d.format = ?'); args.push(q.get('format')); }
   if (q.get('q')) { where.push('(d.name LIKE ? OR d.archetype LIKE ?)'); const s = `%${q.get('q').slice(0, 60).replace(/[%_]/g, '')}%`; args.push(s, s); }
   if (q.get('card')) { where.push('d.names LIKE ?'); args.push(`%|${q.get('card').toLowerCase().slice(0, 160).replace(/[%_]/g, '')}|%`); }
@@ -299,7 +302,7 @@ async function listDecks(env, url, user) {
   const order = { likes: 'd.like_count DESC, d.updated_at DESC, d.id DESC', views: 'd.view_count DESC, d.updated_at DESC, d.id DESC', new: 'd.created_at DESC, d.id DESC' }[q.get('sort')] || 'd.updated_at DESC, d.id DESC';
   const per = Math.min(60, Math.max(1, +q.get('per') || 24));
   const page = Math.max(0, +q.get('page') || 0);
-  const rows = await env.DB.prepare(`SELECT ${DECK_LIST_COLS}${mine ? ', d.names' : ''} FROM decks d JOIN users u ON u.id = d.owner WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ? OFFSET ?`)
+  const rows = await env.DB.prepare(`SELECT ${DECK_LIST_COLS}${mine ? ', d.names' : ''} FROM decks d JOIN users u ON u.id = d.owner WHERE ${where.join(' AND ') || '1'} ORDER BY ${order} LIMIT ? OFFSET ?`)
     .bind(...args, per + 1, page * per).all();
   // Your own decks also carry their card names, so My decks can flag cards that stopped being legal.
   const list = rows.results.slice(0, per).map(d => mine ? { ...deckOut(d), names: d.names } : deckOut(d));
@@ -308,7 +311,7 @@ async function listDecks(env, url, user) {
 
 async function getDeck(env, id, user) {
   const d = await env.DB.prepare(`SELECT ${DECK_LIST_COLS}, d.primer, d.cards, d.source, d.sbguide FROM decks d JOIN users u ON u.id = d.owner WHERE d.id = ?`).bind(id).first();
-  if (!d || (!d.is_public && d.owner !== user?.id)) fail(404, 'Deck not found');
+  if (!d || (!d.is_public && d.owner !== user?.id && !seesPrivate(user))) fail(404, 'Deck not found');
   const out = deckOut(d, true);
   if (user && user.id !== d.owner) out.liked = !!(await env.DB.prepare('SELECT 1 FROM likes WHERE user_id = ? AND deck_id = ?').bind(user.id, id).first());
   return out;
@@ -720,6 +723,7 @@ async function api(req, env, ctx, url) {
     }
     if ('bio' in b) { sets.push('bio = ?'); args.push(str(b.bio, 300, 'Bio')); }
     if ('hide_spicy' in b) { sets.push('hide_spicy = ?'); args.push(b.hide_spicy ? 1 : 0); }
+    if ('admin_private' in b) { if (!u.is_admin) fail(403, 'Admins only'); sets.push('admin_private = ?'); args.push(b.admin_private ? 1 : 0); }
     if ('reg' in b && b.reg && typeof b.reg === 'object') {
       const r = b.reg;
       if ('first' in r) { sets.push('reg_first = ?'); args.push(str(r.first, 40, 'First name').trim()); }
@@ -971,7 +975,7 @@ async function api(req, env, ctx, url) {
     }
     if (what === 'comments') {
       const deck = await env.DB.prepare('SELECT owner, is_public FROM decks WHERE id = ?').bind(id).first();
-      if (!deck || (!deck.is_public && deck.owner !== user?.id)) fail(404, 'Deck not found');
+      if (!deck || (!deck.is_public && deck.owner !== user?.id && !seesPrivate(user))) fail(404, 'Deck not found');
       if (m === 'GET') {
         if (true) return json({ comments: [] }); // comments aren't shown any more (see the privacy policy)
         const rows = await env.DB.prepare('SELECT c.id, c.body, c.created_at, c.user_id, u.username, u.avatar FROM comments c JOIN users u ON u.id = c.user_id WHERE c.deck_id = ? ORDER BY c.created_at LIMIT 500').bind(id).all();

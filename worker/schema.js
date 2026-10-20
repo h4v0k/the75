@@ -158,4 +158,6 @@ export const MIGRATIONS = [
    );
    CREATE INDEX follows_followee ON follows(followee);
    ALTER TABLE users ADD COLUMN hide_spicy INTEGER NOT NULL DEFAULT 0`,
+  // Admins can choose to see everyone's private decks (Settings → Admin).
+  `ALTER TABLE users ADD COLUMN admin_private INTEGER NOT NULL DEFAULT 0`,
 ];

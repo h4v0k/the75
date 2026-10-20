@@ -33,7 +33,7 @@ export const login = async (login: string, password: string) => (await call<{ us
 export const logout = () => call('POST', '/auth/logout', {});
 export const logoutEverywhere = () => call('DELETE', '/me/sessions', {});
 export const googleUrl = (next = location.pathname) => `/api/auth/google?next=${encodeURIComponent(next)}`;
-export const updateMe = async (patch: Partial<Pick<User, 'username' | 'bio' | 'avatar' | 'hide_spicy'>> & { reg?: Partial<RegInfo> }) => (await call<{ user: User }>('PATCH', '/me', patch)).user;
+export const updateMe = async (patch: Partial<Pick<User, 'username' | 'bio' | 'avatar' | 'hide_spicy' | 'admin_private'>> & { reg?: Partial<RegInfo> }) => (await call<{ user: User }>('PATCH', '/me', patch)).user;
 export const changePassword = (current: string, password: string) => call<{ ok: true; passkeys?: number }>('POST', '/me/password', { current, password });
 export const deleteAccount = () => call('DELETE', '/me', {});
 /* passkeys: options come from the Worker, the browser signs, the Worker checks. Options are fetched separately so
