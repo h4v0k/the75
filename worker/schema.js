@@ -168,4 +168,10 @@ export const MIGRATIONS = [
      created_at TEXT NOT NULL,
      PRIMARY KEY (format, week)
    )`,
+  // The last good copy of each sitemap built from MetaScout (worker/index.js storedXml), so a slow or failed fetch still serves one.
+  `CREATE TABLE seo_cache (
+     key TEXT PRIMARY KEY,
+     body TEXT NOT NULL,
+     updated_at TEXT NOT NULL
+   )`,
 ];

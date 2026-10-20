@@ -361,6 +361,12 @@ await t('meta, archetype, event and list pages are pre-rendered for search engin
     // MetaScout down: the plain app page, not an error.
     globalThis.fetch = async () => new Response('nope', { status: 503 });
     assert.equal((await get('/meta/archetype/7')).html, shell);
+    // ...and the sitemaps fall back to their last good copy, even once it's due for a rebuild.
+    env.DB._db.prepare("UPDATE seo_cache SET updated_at = '2026-01-01T00:00:00Z'").run();
+    r = await worker.fetch(new Request(ORIGIN + '/sitemap-events.xml'), env, ctx);
+    assert.equal(r.status, 200); assert.match(await r.text(), /\/lists\/mtgo%3A1</);
+    env.DB._db.prepare("DELETE FROM seo_cache WHERE key = '/sitemap-meta.xml'").run();
+    assert.equal((await worker.fetch(new Request(ORIGIN + '/sitemap-meta.xml'), env, ctx)).status, 503);
   } finally { globalThis.fetch = realFetch; }
 });
 await t('embeds: public decks and the metagame, framable anywhere, private decks hidden', async () => {
