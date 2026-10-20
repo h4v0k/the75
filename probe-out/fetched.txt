@@ -1,0 +1,12 @@
+https://wpn.wizards.com/en/document/magic-infraction-procedure-guide 200 285224
+https://wpn.wizards.com/en/document/magic-gathering-tournament-rules 200 285224
+https://wpn.wizards.com/en/document/magic-event-invitation-policy 200 530569
+https://blogs.magicjudges.org/rules/jar/ 200 56253
+https://blogs.magicjudges.org/rules/ipg/ 200 52589
+https://blogs.magicjudges.org/rules/mtr/ 200 59880
+https://judgeacademy.com/policy-documents/ 000 0
+https://judgeacademy.com/policy-documents/ failed
+https://wpn.wizards.com/en/rules-documents 200 285224
+https://media.wizards.com/ContentResources/WPN/MTG_IPG_2024Sep23_EN.pdf 200 331337
+https://media.wizards.com/ContentResources/WPN/MTG_JAR_2024Aug2_EN.pdf 200 157315
+https://media.wizards.com/ContentResources/WPN/MTG_MTR_2026_Feb27_EN.pdf 200 545753
