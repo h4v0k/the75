@@ -312,7 +312,7 @@ export function DeckPage({ id }: { id: string }) {
             <div className="deck-badges">
               <span className={`fmt-badge ${row.format}`}>{FORMAT_LABEL[row.format]}</span>
               {ready && <span className={`fmt-badge ${legal ? 'legal' : 'illegal'}`}>{legal ? 'Legal' : 'Not legal'}</span>}
-              {!row.is_public && <span className="fmt-badge private">Private</span>}
+              {!row.is_public && <span className="fmt-badge private" title={user && user.id !== row.owner ? 'Private deck. You can see it because Show private decks is on in your admin settings.' : 'Only you can see this deck'}>Private</span>}
               {row.featured && <span className="fmt-badge featured"><Icon name="star" size={11} />Featured</span>}
               {row.archetype && <span className="fmt-badge">{row.archetype}</span>}
               <ColorPips colors={row.colors} />

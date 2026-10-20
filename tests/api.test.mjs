@@ -163,6 +163,24 @@ await t('reports and admin', async () => {
   assert.equal((await a('PATCH', `/api/admin/reports/${r.data.reports[0].id}`, { status: 'done' })).status, 200);
   assert.equal((await a('GET', '/api/admin/stats')).data.users, 2);
 });
+await t('admins see private decks only with the setting on', async () => {
+  const mk = await b('POST', '/api/decks', { name: 'Secret tech', format: 'modern', is_public: false, cards: [{ o: O1, p: P1, q: 60, b: 'main', n: 'Lightning Bolt' }] });
+  assert.equal(mk.status, 200, JSON.stringify(mk.data));
+  const id = mk.data.id;
+  assert.equal((await b('PATCH', '/api/me', { admin_private: true })).status, 403);
+  assert.equal((await a('GET', `/api/decks/${id}`)).status, 404);
+  assert.ok(!(await a('GET', '/api/decks?format=modern')).data.decks.some(d => d.id === id));
+  const on = await a('PATCH', '/api/me', { admin_private: true });
+  assert.equal(on.status, 200); assert.equal(on.data.user.admin_private, true);
+  assert.equal((await a('GET', `/api/decks/${id}`)).data.name, 'Secret tech');
+  assert.ok((await a('GET', '/api/decks?format=modern')).data.decks.some(d => d.id === id && !d.is_public));
+  assert.ok((await a('GET', '/api/decks?owner=bobby')).data.decks.some(d => d.id === id));
+  assert.equal((await anon('GET', `/api/decks/${id}`)).status, 404);
+  assert.ok(!(await anon('GET', '/api/decks?format=modern')).data.decks.some(d => d.id === id));
+  assert.equal((await a('PATCH', '/api/me', { admin_private: false })).status, 200);
+  assert.equal((await a('GET', `/api/decks/${id}`)).status, 404);
+  assert.equal((await b('DELETE', `/api/decks/${id}`, {})).status, 200);
+});
 await t('delete deck and account', async () => {
   assert.equal((await b('DELETE', `/api/decks/${deck.id}`, {})).status, 403);
   assert.equal((await a('DELETE', `/api/decks/${deck.id}`, {})).status, 200);

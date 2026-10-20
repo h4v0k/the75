@@ -95,6 +95,13 @@ export function SettingsPage() {
         }} /> Mark spicy picks (cards few winning lists of the deck’s archetype play; never on brews)</label>
       </section>
 
+      {user.is_admin && <section className="panel">
+        <h2>Admin</h2>
+        <label className="mana-check"><input type="checkbox" checked={!!user.admin_private} onChange={async e => {
+          try { setUser(await api.updateMe({ admin_private: e.target.checked })); } catch (err: any) { toast(err.message, 'bad'); }
+        }} /> Show private decks (everyone’s private decks appear in Decks and on profiles, and open for you)</label>
+      </section>}
+
       <section className="panel">
         <h2>Password</h2>
         <p className="muted">{user.has_password ? 'Change the password you use to sign in.' : 'You sign in with Google. You can also set a password if you’d like to sign in with your email.'}</p>
