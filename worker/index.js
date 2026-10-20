@@ -5,12 +5,14 @@ import { confirmEmail, mailOn, passwordChangedEmail, resetEmail, sendMail, valid
 import { ImportError, fetchDeck, listUserDecks, parseLink } from './importers.js';
 import { readShotWithAI, splitUpload } from './shotai.js';
 import { locatorApi } from './locator.js';
-import { CSP, SITE, esc, eventsSitemap, metaSitemap, seoPage, shellPage } from './seo.js';
+import { CSP, META_FORMATS, SITE, esc, eventsSitemap, metaSitemap, seoPage, shellPage } from './seo.js';
+import { getReport, listReports, publishReports, reportsRoute } from './reports.js';
 import { priceHistory, snapshotPrices } from './prices.js';
 import { AT, UP, b64urlDecode, b64urlEncode, cborDecode, checkClientData, coseToJwk, parseAuthData, rpIdHashOk, verifyAssertion } from './webauthn.js';
 
 const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'];
 const SESSION_DAYS = 60;
+const REPORTS_CRON = '0 6 * * 1'; // Mondays 06:00 UTC: the weekly meta reports (worker/reports.js)
 const COOKIE = 't75s';
 const now = () => new Date().toISOString();
 
@@ -597,6 +599,16 @@ async function api(req, env, ctx, url) {
     const r = await locatorApi(url);
     return json(r.body, r.status, r.status === 200 ? { 'Cache-Control': 'private, max-age=300' } : {});
   }
+  // Weekly meta reports (worker/reports.js), for the app's /reports pages.
+  if (p === '/api/reports' && m === 'GET') {
+    const f = url.searchParams.get('format');
+    return json({ reports: await listReports(env, META_FORMATS.includes(f) ? f : null, 60) }, 200, { 'Cache-Control': 'public, max-age=600' });
+  }
+  if ((r = p.match(/^\/api\/reports\/([a-z]+)\/(latest|\d{4}-\d{2}-\d{2})$/)) && m === 'GET') {
+    const report = await getReport(env, r[1], r[2]);
+    if (!report) fail(404, 'No report for that week yet.');
+    return json({ report }, 200, { 'Cache-Control': 'public, max-age=600' });
+  }
   if (p === '/api/auth/config' && m === 'GET') return json({ google: googleOn(env), email: mailOn(env) });
   if (p === '/api/auth/me' && m === 'GET') return json({ user: selfUser(user) });
   if (p === '/api/auth/google' && m === 'GET') return googleStart(req, env, url);
@@ -1111,7 +1123,9 @@ const sitemap = (req, env, ctx) => cachedXml(req, ctx, () => buildSitemap(env));
 async function buildSitemap(env) {
   await migrate(env.DB);
   const rows = await env.DB.prepare('SELECT id, updated_at FROM decks WHERE is_public = 1 ORDER BY updated_at DESC, id DESC LIMIT 5000').all();
-  const urls = ['/', '/decks', '/cards', '/meta', '/events', '/formats', '/tools/top8', '/tools/events', '/tools/ocelot', '/tools/guess', '/tools/rounds', '/tools/life'].map(p => `<url><loc>${SITE}${p}</loc></url>`)
+  const reports = await env.DB.prepare('SELECT format, week FROM meta_reports ORDER BY week DESC LIMIT 2000').all();
+  const urls = ['/', '/decks', '/cards', '/meta', '/events', '/formats', '/tools/top8', '/tools/events', '/tools/ocelot', '/tools/guess', '/tools/rounds', '/tools/life', '/reports', ...META_FORMATS.map(f => `/reports/${f}`)].map(p => `<url><loc>${SITE}${p}</loc></url>`)
+    .concat(reports.results.map(r => `<url><loc>${SITE}/reports/${esc(r.format)}/${esc(r.week)}</loc><lastmod>${esc(r.week)}</lastmod></url>`))
     .concat(rows.results.map(d => `<url><loc>${SITE}/decks/${esc(d.id)}</loc><lastmod>${esc(String(d.updated_at).slice(0, 10))}</lastmod></url>`));
   return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`,
     { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
@@ -1146,6 +1160,11 @@ export default {
         catch (e) { console.error(e); return new Response('Unavailable', { status: 503, headers: { 'Retry-After': '600' } }); }
       }
       if (req.method === 'GET' && (m = url.pathname.match(/^\/decks\/([A-Za-z0-9]{6,16})\/?$/))) return deckPage(req, env, url, m[1]);
+      if (req.method === 'GET' && (url.pathname === '/reports' || url.pathname.startsWith('/reports/'))) {
+        try { await migrate(env.DB); const page = await reportsRoute(req, env, url); if (page) return page; }
+        catch (e) { console.error(e); }
+        return env.ASSETS.fetch(req);
+      }
       if (req.method === 'GET') { const page = await seoPage(req, env, url); if (page) return page; }
       return env.ASSETS.fetch(req);
     }
@@ -1161,8 +1180,10 @@ export default {
       return json({ error: 'Something went wrong on our end. Try again.' }, 500);
     }
   },
-  // Cron (wrangler.jsonc "triggers"): copies the day's prices into the price history a few files per run.
+  // Crons (wrangler.jsonc "triggers"), told apart by their schedule. Every other one (*/2): copies the day's prices
+  // into the price history a few files per run. Mondays 06:00 UTC: the weekly meta reports.
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(snapshotPrices(env).catch(e => console.error('price snapshot', e)));
+    if (event.cron === REPORTS_CRON) ctx.waitUntil(migrate(env.DB).then(() => publishReports(env)).then(n => console.log(`meta reports written: ${n}`)).catch(e => console.error('meta reports', e)));
+    else ctx.waitUntil(snapshotPrices(env).catch(e => console.error('price snapshot', e)));
   },
 };
