@@ -472,7 +472,7 @@ export function DeckPage({ id }: { id: string }) {
       )}
       {modal?.kind === 'import' && <ImportModal onClose={() => setModal(null)} onApply={applyImport} defaultMode={entries.length ? 'add' : 'replace'} />}
       {modal?.kind === 'bulk' && <ImportModal title="Edit as text" defaultMode="replace" onClose={() => setModal(null)} onApply={applyImport} initialText={exportList(lines, 'moxfield', { maybe: true }).replace('SIDEBOARD:', 'Sideboard')} />}
-      {modal?.kind === 'export' && <ExportModal lines={lines} name={row.name} onClose={() => setModal(null)} />}
+      {modal?.kind === 'export' && <ExportModal lines={lines} name={row.name} embedId={row.is_public ? row.id : undefined} onClose={() => setModal(null)} />}
       {modal?.kind === 'image' && <DeckImageModal lines={lines} deck={imgDeck} onClose={() => setModal(null)} />}
       {modal?.kind === 'reg' && <RegSheetModal lines={lines} deckName={row.name} designer={row.owner_profile?.username || ''} onClose={() => setModal(null)} />}
       {modal?.kind === 'proxies' && <ProxyModal lines={lines} deckName={row.name} onClose={() => setModal(null)} />}

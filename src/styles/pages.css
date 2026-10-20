@@ -126,3 +126,6 @@ h2 + .panel, .page > h2 { margin-top: 0; }
 .seo th, .seo td { padding: 4px 10px; text-align: left; border-bottom: 1px solid var(--line, rgba(127,127,127,.25)); }
 .seo ul, .seo ol { padding-left: 20px; }
 .seo-cta a { font-weight: 700; }
+.embed-code { margin-top: 18px; border-top: 1px solid var(--line, rgba(127,127,127,.25)); padding-top: 12px; }
+.embed-code h3 { margin: 0 0 4px; font-size: 1rem; }
+.embed-code .btn { margin-top: 8px; }

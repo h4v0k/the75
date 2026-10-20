@@ -20,6 +20,10 @@ The app draws its pages in the browser, so on its own every URL would look the s
 
 Three sitemaps, all listed in `robots.txt`: `/sitemap.xml` (site pages and public decks), `/sitemap-meta.xml` (format meta pages and every archetype with 2+ results in 60 days) and `/sitemap-events.xml` (events from the last 120 days and Top 8 lists from the last 60). Each is cached at the edge for an hour.
 
+## Embeds
+
+Public decks and the metagame can be shown on other sites: `/embed/decks/<id>` and `/embed/meta/<format>` (`worker/embed.js`) are small standalone pages with no scripts, framable by any site (`frame-ancestors *`), with every link opening the75 in a new tab tagged `utm_source=embed`. `?theme=light` suits light pages. A private or deleted deck shows a short "private" note. The deck page's Export window gives public decks a copy-paste snippet: the iframe plus a plain link under it. `/embed/` is kept out of search results (`robots.txt`).
+
 ## Importing decks from other sites
 
 `/import` moves a player's decks in from other deck builders, three ways, and shows every deck for review before saving (Commander decks are skipped, formats are taken from the other site or guessed from card legality, and decks already imported from the same place are flagged):
