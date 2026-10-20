@@ -134,3 +134,4 @@ h2 + .panel, .page > h2 { margin-top: 0; }
 .report-lead { font-size: 1.05rem; line-height: 1.5; max-width: 70ch; }
 .report-events li { margin: 4px 0; }
 .report .breakout-grid { margin: 14px 0; }
+.report-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }

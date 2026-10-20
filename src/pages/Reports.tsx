@@ -1,6 +1,9 @@
 // Weekly meta reports (written by the Worker every Monday, worker/reports.js): the archive and one report.
+import { useState } from 'react';
 import { Link, navigate } from '../router';
-import { Empty, ErrorBox, Spinner, useAsync } from '../components/ui';
+import { toast } from '../state';
+import { renderReport, reportImageName } from '../lib/reportimage';
+import { Empty, ErrorBox, Icon, Spinner, useAsync } from '../components/ui';
 import { ColorPips } from '../components/DeckTile';
 import { Delta, FormatTabs, TableWrap } from './Tournaments';
 import { useTitle } from '../hooks';
@@ -59,7 +62,10 @@ export function ReportPage({ format, week }: { format: string; week: string }) {
           <p className="kicker">{F} meta report</p>
           <h1>{shortDate(rep.from)} to {shortDate(rep.to, true)}</h1>
         </div>
-        <span className="meta-stats">{rep.decks.toLocaleString()} decks · {rep.events_count.toLocaleString()} events</span>
+        <div className="report-actions">
+          <span className="meta-stats">{rep.decks.toLocaleString()} decks · {rep.events_count.toLocaleString()} events</span>
+          <ShareImage report={rep} />
+        </div>
       </div>
       <p className="report-lead">{rep.summary}</p>
 
@@ -98,4 +104,28 @@ export function ReportPage({ format, week }: { format: string; week: string }) {
       )}
     </div>
   );
+}
+
+/** "Image": a 4:5 PNG of the report for posting, shared from the phone's share sheet or downloaded. */
+function ShareImage({ report }: { report: api.MetaReport }) {
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try {
+      const c = document.createElement('canvas');
+      await renderReport(c, report);
+      const blob = await new Promise<Blob | null>(res => c.toBlob(res, 'image/png'));
+      if (!blob) throw new Error('no image');
+      const file = new File([blob], reportImageName(report), { type: 'image/png' });
+      if (navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: `${FORMAT_LABEL[report.format]} meta report` }); return; }
+        catch (e: any) { if (e?.name === 'AbortError') return; }
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = file.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10e3);
+    } catch { toast('Couldn’t make the image. Try again.', 'bad'); }
+    finally { setBusy(false); }
+  };
+  return <button className="btn" disabled={busy} onClick={go}><Icon name="download" />{busy ? 'Drawing…' : 'Image'}</button>;
 }
