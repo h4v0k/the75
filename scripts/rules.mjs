@@ -1,19 +1,30 @@
 // Builds the Comprehensive Rules the site hosts at /rules, from the plain-text file Wizards publishes.
 //
-//   node scripts/rules.mjs                  find the current file on magic.wizards.com/en/rules and download it
-//   node scripts/rules.mjs --file cr.txt    use a local copy instead
-//   CR_URL=https://… node scripts/rules.mjs use that file
+//   node scripts/rules.mjs                  download the current file (found on magic.wizards.com/en/rules) and
+//                                           build from it, or from the stored copy when that is newer or the
+//                                           download fails
+//   node scripts/rules.mjs --refresh        download only, and replace the stored copy when the download is a
+//                                           newer version that parses cleanly (the daily workflow runs this)
+//   node scripts/rules.mjs --file cr.txt    build from a local file instead
+//   CR_URL=https://… node scripts/rules.mjs download that file
 //
+// The stored copy (data-src/comprehensive-rules.txt) is in the repository, so the site never depends on Wizards'
+// servers being up during a build.
 // Output (data-build/, so it ships with the card data):
 //   rules.json      { effective, source, sections, chapters, rules, glossary }, loaded only by the /rules pages
 //   rules-kw.json   keyword and keyword-action names → rule number (702.x and 701.x), for card pages
-// The build never fails because of the rules: if the file can't be read, rules.json says so and /rules links to
+// The build never fails because of the rules: if neither copy can be read, rules.json says so and /rules links to
 // Wizards instead.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 
-const OUT = 'data-build';
-const UA = { 'User-Agent': 'the75/1.0 (deck builder; https://the75.gg)' };
+const OUT = process.env.RULES_OUT || 'data-build';
+const STORED = 'data-src/comprehensive-rules.txt';
+// Wizards' CDN turns away some bot user agents, so this looks like a browser and still names the site.
+const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; the75/1.0; +https://the75.gg)', Accept: 'text/html,text/plain,*/*' };
 const RULES_PAGE = 'https://magic.wizards.com/en/rules';
+// Used when the rules page can't be read. Update it when a new version comes out; the build log says which file it used.
+const LAST_KNOWN = 'https://media.wizards.com/2026/downloads/MagicCompRules%2020260925.txt';
 
 /** Bytes → text: UTF-8 normally, Windows-1252 for the older files that use it. */
 export function decode(buf) {
@@ -22,10 +33,17 @@ export function decode(buf) {
   return t.replace(/^﻿/, '');
 }
 
-/** The link to the current .txt on the rules page, or null. */
+/**
+ * The current .txt's URL from the rules page HTML, or null. The file names have a space in them
+ * ("MagicCompRules 20260619.txt"), and the page may only link the PDF and Word files, which share the .txt's
+ * name, so those are turned into the .txt link.
+ */
 export function findTxtLink(html) {
-  const m = html.match(/https:\/\/media\.wizards\.com\/[^"'\s<>]+?\.txt/i);
-  return m ? m[0].replace(/&amp;/g, '&') : null;
+  const text = html.replace(/\\\//g, '/').replace(/&amp;/g, '&');
+  const links = [...text.matchAll(/https?:\/\/media\.wizards\.com\/[^"'<>]+?\.(txt|pdf|docx)\b/gi)].map(m => m[0]);
+  const pick = links.find(l => /\.txt$/i.test(l)) || links.find(l => /MagicCompRules/i.test(l))?.replace(/\.(pdf|docx)$/i, '.txt');
+  if (!pick) return null;
+  try { return encodeURI(decodeURI(pick)); } catch { return encodeURI(pick); }
 }
 
 /** Parses the Comprehensive Rules text. Throws if it doesn't look like the rules. */
@@ -81,28 +99,72 @@ export function keywordIndex(doc) {
 async function download() {
   const i = process.argv.indexOf('--file');
   if (i > 0) return { text: decode(await readFile(process.argv[i + 1])), source: '' };
-  let url = process.env.CR_URL;
-  if (!url) {
-    const page = await fetch(RULES_PAGE, { headers: UA });
-    if (!page.ok) throw new Error(`rules page: ${page.status}`);
-    url = findTxtLink(await page.text());
-    if (!url) throw new Error('no .txt link on the rules page');
+  const urls = [];
+  if (process.env.CR_URL) urls.push(process.env.CR_URL);
+  else {
+    try {
+      const page = await fetch(RULES_PAGE, { headers: UA });
+      if (!page.ok) throw new Error(`HTTP ${page.status}`);
+      const found = findTxtLink(await page.text());
+      if (!found) throw new Error('no rules file link on it');
+      urls.push(found);
+    } catch (e) { console.warn(`rules: couldn't read ${RULES_PAGE} (${e.message}), trying the last known file`); }
+    if (!urls.includes(LAST_KNOWN)) urls.push(LAST_KNOWN);
   }
-  const res = await fetch(url, { headers: UA });
-  if (!res.ok) throw new Error(`rules download: ${res.status}`);
-  return { text: decode(new Uint8Array(await res.arrayBuffer())), source: url };
+  const errors = [];
+  for (const url of urls) {
+    console.log('rules: downloading ' + url);
+    try {
+      const res = await fetch(url, { headers: UA });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return { text: decode(new Uint8Array(await res.arrayBuffer())), source: url };
+    } catch (e) { errors.push(`${url}: ${e.message}`); }
+  }
+  throw new Error(errors.join('; '));
+}
+
+/** The effective date as a number, for picking the newer of two versions (0 when it has none). */
+export const effectiveTime = doc => Date.parse(doc?.effective || '') || 0;
+
+async function tryDownload() {
+  try {
+    const { text, source } = await download();
+    return { text, doc: parseRules(text, source, { min: process.argv.includes('--file') ? 1 : 50 }) };
+  } catch (e) { console.warn('rules: download failed: ' + e.message); return null; }
+}
+
+async function stored() {
+  if (!existsSync(STORED)) return null;
+  try {
+    const text = decode(await readFile(STORED));
+    return { text, doc: parseRules(text, RULES_PAGE) };
+  } catch (e) { console.warn(`rules: ${STORED} doesn't parse: ${e.message}`); return null; }
+}
+
+/** --refresh: keep the stored copy current. Only a newer version that parses replaces it. */
+async function refresh() {
+  const got = await tryDownload();
+  const old = await stored();
+  if (!got) return;
+  if (old && effectiveTime(got.doc) <= effectiveTime(old.doc)) { console.log(`rules: stored copy is current (${old.doc.effective})`); return; }
+  await mkdir('data-src', { recursive: true });
+  await writeFile(STORED, got.text);
+  console.log(`rules: stored ${got.doc.effective} (was ${old?.doc.effective || 'none'})`);
 }
 
 export async function run() {
+  if (process.argv.includes('--refresh')) return refresh();
   await mkdir(OUT, { recursive: true });
-  try {
-    const { text, source } = await download();
-    const doc = parseRules(text, source, { min: process.argv.includes('--file') ? 1 : 50 });
+  const got = await tryDownload();
+  const old = process.argv.includes('--file') ? null : await stored();
+  const pick = [got, old].filter(Boolean).sort((a, b) => effectiveTime(b.doc) - effectiveTime(a.doc))[0];
+  if (pick) {
+    const { doc } = pick;
     await writeFile(`${OUT}/rules.json`, JSON.stringify(doc));
     await writeFile(`${OUT}/rules-kw.json`, JSON.stringify(keywordIndex(doc)));
-    console.log(`rules: ${doc.rules.length} rules, ${doc.glossary.length} glossary terms, effective ${doc.effective || '?'}`);
-  } catch (e) {
-    console.warn('rules: ' + e.message + '; /rules will link to Wizards instead');
+    console.log(`rules: ${doc.rules.length} rules, ${doc.glossary.length} glossary terms, effective ${doc.effective || '?'}${pick === old ? ` (from ${STORED})` : ''}`);
+  } else {
+    console.warn('rules: no copy of the rules could be read; /rules will link to Wizards instead');
     await writeFile(`${OUT}/rules.json`, JSON.stringify({ unavailable: true, source: RULES_PAGE }));
     await writeFile(`${OUT}/rules-kw.json`, '{}');
   }
