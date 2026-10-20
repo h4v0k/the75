@@ -339,7 +339,7 @@ await t('meta, archetype, event and list pages are pre-rendered for search engin
     assert.match(r.html, /href="\/lists\/mtgo%3A1"/);
     // JSON-LD can't be closed early by a name, and only the real inline script is hashed into the CSP.
     assert.match(r.html, /"name":"Mono-Red \\u003cKuldotha>"/);
-    assert.match(r.headers.get('Content-Security-Policy'), /script-src 'self' 'wasm-unsafe-eval' 'sha256-[A-Za-z0-9+/]+=*';/);
+    assert.match(r.headers.get('Content-Security-Policy'), /script-src 'self' 'wasm-unsafe-eval' 'sha256-[A-Za-z0-9+/]+=*' https:\/\/static\.cloudflareinsights\.com;/);
     assert.equal((await get('/meta/archetype/8')).status, 404);
     r = await get('/meta?format=pauper');
     assert.match(r.html, /<title>Pauper metagame \(October 2026\): top decks and meta share · the75<\/title>/);
