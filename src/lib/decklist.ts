@@ -82,16 +82,47 @@ export function listName(c: Card | undefined, fallback: string, style: 'arena' |
   return c.f[0];
 }
 
-export type ExportStyle = 'arena' | 'mtgo' | 'moxfield' | 'plain';
-export function exportList(lines: Line[], style: ExportStyle, opts: { maybe?: boolean } = {}): string {
+export type ExportStyle = 'arena' | 'mtgo' | 'moxfield' | 'plain' | 'csv' | 'tcgplayer' | 'cockatrice' | 'forge';
+/** File extension and type for downloading each style. */
+export const EXPORT_FILE: Record<ExportStyle, { ext: string; type: string }> = {
+  arena: { ext: 'txt', type: 'text/plain' }, mtgo: { ext: 'txt', type: 'text/plain' }, moxfield: { ext: 'txt', type: 'text/plain' }, plain: { ext: 'txt', type: 'text/plain' },
+  csv: { ext: 'csv', type: 'text/csv' }, tcgplayer: { ext: 'txt', type: 'text/plain' }, cockatrice: { ext: 'cod', type: 'application/xml' }, forge: { ext: 'dck', type: 'text/plain' },
+};
+const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const csvCell = (v: string | number) => { const t = String(v); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+const boardLabel = (b: Line['b']) => (b === 'main' ? 'Main' : b === 'side' ? 'Sideboard' : 'Considering');
+
+export function exportList(lines: Line[], style: ExportStyle, opts: { maybe?: boolean; name?: string } = {}): string {
   const fmt = (l: Line) => {
-    const name = listName(l.card, l.n, style === 'mtgo' ? 'mtgo' : style === 'arena' ? 'arena' : 'full');
+    const name = listName(l.card, l.n, style === 'mtgo' ? 'mtgo' : style === 'arena' || style === 'tcgplayer' ? 'arena' : 'full');
     if (style === 'arena' && l.print) return `${l.q} ${name} (${l.print.s.toUpperCase()}) ${l.print.n}`;
     if (style === 'moxfield' && l.print) return `${l.q} ${name} (${l.print.s.toUpperCase()}) ${l.print.n}${l.f ? ` *${l.f.toUpperCase()}*` : ''}`;
+    if (style === 'tcgplayer' && l.print) return `${l.q} ${name} [${l.print.s.toUpperCase()}]`;
+    if (style === 'forge') return `${l.q} ${name}${l.print ? `|${l.print.s.toUpperCase()}` : ''}`;
     return `${l.q} ${name}`;
   };
   const main = lines.filter(l => l.b === 'main'), side = lines.filter(l => l.b === 'side'), maybe = lines.filter(l => l.b === 'maybe');
+  const withMaybe = opts.maybe ? [...main, ...side, ...maybe] : [...main, ...side];
+  if (style === 'csv') {
+    const rows = [['Count', 'Name', 'Set', 'Collector number', 'Finish', 'Board', 'Price (USD)'].join(',')];
+    for (const l of withMaybe) {
+      const price = l.print ? (l.f === 'f' ? l.print.uf : l.f === 'e' ? l.print.ue : l.print.u) : undefined;
+      rows.push([l.q, listName(l.card, l.n), l.print?.s.toUpperCase() || '', l.print?.n || '', l.f === 'f' ? 'Foil' : l.f === 'e' ? 'Etched' : 'Nonfoil', boardLabel(l.b), price != null ? price.toFixed(2) : ''].map(csvCell).join(','));
+    }
+    return rows.join('\n') + '\n';
+  }
+  if (style === 'cockatrice') {
+    const zone = (z: string, ls: Line[]) => ls.length ? `  <zone name="${z}">\n${ls.map(l => `    <card number="${l.q}" name="${xml(listName(l.card, l.n, 'arena'))}"/>`).join('\n')}\n  </zone>\n` : '';
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<cockatrice_deck version="1">\n  <deckname>${xml(opts.name || 'Deck')}</deckname>\n  <comments>Exported from the75.gg</comments>\n${zone('main', main)}${zone('side', side)}</cockatrice_deck>\n`;
+  }
   const parts: string[] = [];
+  if (style === 'forge') {
+    parts.push(`[metadata]\nName=${(opts.name || 'Deck').replace(/[\r\n]/g, ' ')}`);
+    parts.push('[Main]\n' + main.map(fmt).join('\n'));
+    if (side.length) parts.push('[Sideboard]\n' + side.map(fmt).join('\n'));
+    return parts.join('\n') + '\n';
+  }
+  if (style === 'tcgplayer') return withMaybe.map(fmt).join('\n') + '\n';
   if (style === 'arena') {
     parts.push('Deck\n' + main.map(fmt).join('\n'));
     if (side.length) parts.push('Sideboard\n' + side.map(fmt).join('\n'));

@@ -98,6 +98,14 @@ t('export formats', () => {
   assert.match(exportList(lines, 'moxfield'), /2 Lightning Bolt \(2X2\) 117 \*F\*/);
   const back = parseList(exportList(lines, 'moxfield'));
   assert.deepEqual(back.lines.map(l => [l.qty, l.name, l.board, l.foil]), [[4, 'Fire // Ice', 'main', false], [2, 'Lightning Bolt', 'side', true]]);
+  lines[1].print.uf = 3.5;
+  assert.equal(exportList(lines, 'csv'), 'Count,Name,Set,Collector number,Finish,Board,Price (USD)\n4,Fire // Ice,MH2,290,Nonfoil,Main,\n2,Lightning Bolt,2X2,117,Foil,Sideboard,3.50\n');
+  assert.equal(exportList(lines, 'tcgplayer'), '4 Fire // Ice [MH2]\n2 Lightning Bolt [2X2]\n');
+  assert.equal(exportList(lines, 'forge', { name: 'Izzet' }), '[metadata]\nName=Izzet\n[Main]\n4 Fire // Ice|MH2\n[Sideboard]\n2 Lightning Bolt|2X2\n');
+  const cod = exportList(lines, 'cockatrice', { name: 'Izzet & Co' });
+  assert.match(cod, /<deckname>Izzet &amp; Co<\/deckname>/);
+  assert.match(cod, /<zone name="main">\n    <card number="4" name="Fire \/\/ Ice"\/>/);
+  assert.match(cod, /<zone name="side">\n    <card number="2" name="Lightning Bolt"\/>/);
 });
 
 /* ---------- advanced search form ---------- */
@@ -735,5 +743,55 @@ t('fireshoes-format screenshot: two columns, sections, header, totals', () => {
   assert.ok(!read.problems.some(p => /couldn’t (find|read)/.test(p)), read.problems.join('; '));
   n++; console.log('ok card-picture read: names cut short or guessed resolve to the real card');
 }
+
+t('ocelot pride: one pride without the blessing makes one cat', () => {
+  const r = mod.ocelot({ prides: 1, gainedLife: true, blessing: false, permanents: 3, tokens: [], doublers: 0 });
+  assert.equal(r.made, 1); assert.equal(r.blessing, false); assert.deepEqual(r.tokens, [{ name: 'Cat', count: 1 }]);
+  assert.equal(mod.ocelot({ prides: 2, gainedLife: false, blessing: true, permanents: 12, tokens: [{ name: 'Treasure', count: 2 }], doublers: 0 }).made, 0);
+});
+t('ocelot pride: with the blessing each trigger adds a cat then doubles what entered this turn', () => {
+  // 2 Treasures entered. Trigger 1: 3 → 6. Trigger 2: 7 → 14.
+  const r = mod.ocelot({ prides: 2, gainedLife: true, blessing: true, permanents: 12, tokens: [{ name: 'Treasure', count: 2 }], doublers: 0 });
+  assert.equal(r.enteredThisTurn, 14); assert.equal(r.made, 12); assert.equal(r.permanents, 24);
+  const by = Object.fromEntries(r.tokens.map(t => [t.name, t.count]));
+  assert.equal(by.Treasure, 8); assert.equal(by.Cat, 6);
+});
+t('ocelot pride: the cat that is your tenth permanent gets the blessing in time to copy', () => {
+  const r = mod.ocelot({ prides: 1, gainedLife: true, blessing: false, permanents: 9, tokens: [], doublers: 0 });
+  assert.equal(r.steps[0].gotBlessing, true); assert.equal(r.made, 2);
+  assert.equal(mod.permanentsShort({ permanents: 8, blessing: false, gainedLife: true, doublers: 0, prides: 1 }), 1);
+});
+t('ocelot pride: a token doubler doubles the cat and the copies', () => {
+  // Cat ×2 = 2 entered; copies of 2 tokens, doubled = 4 → 6 entered.
+  const r = mod.ocelot({ prides: 1, gainedLife: true, blessing: true, permanents: 10, tokens: [], doublers: 1 });
+  assert.equal(r.enteredThisTurn, 6);
+});
+t('guess the deck: cards the archetype plays move it to the top', () => {
+  const archs = [
+    { id: 1, name: 'Boros Energy', colors: 'RW', share: 0.2, main: [{ card: 'Ocelot Pride', incl: 0.95, avg: 4 }, { card: 'Guide of Souls', incl: 0.9, avg: 4 }, { card: 'Galvanic Discharge', incl: 0.9, avg: 4 }], side: [{ card: 'Wrath of the Skies', incl: 0.6, avg: 2 }] },
+    { id: 2, name: 'Amulet Titan', colors: 'G', share: 0.1, main: [{ card: 'Amulet of Vigor', incl: 1, avg: 4 }, { card: 'Primeval Titan', incl: 0.9, avg: 3 }], side: [] },
+  ];
+  const r = mod.guessDeck(archs, ['Ocelot Pride', 'Guide of Souls']);
+  assert.equal(r.guesses[0].name, 'Boros Energy'); assert.ok(r.guesses[0].p > 0.95);
+  assert.deepEqual(r.guesses[0].expectMain.map(c => c.card), ['Galvanic Discharge']);
+  assert.equal(r.guesses[0].matched, 2);
+  // A sideboard card only counts after sideboarding.
+  const g1 = mod.guessDeck(archs, ['Wrath of the Skies']).guesses[0];
+  const g2 = mod.guessDeck(archs, ['Wrath of the Skies'], { postboard: true }).guesses[0];
+  assert.ok(g2.name === 'Boros Energy' && g2.p > g1.p);
+  // One unknown card lowers an archetype, it doesn't remove it.
+  const odd = mod.guessDeck(archs, ['Ocelot Pride', 'Guide of Souls', 'Some Spicy Card']);
+  assert.equal(odd.guesses[0].name, 'Boros Energy'); assert.deepEqual(odd.guesses[0].missing, ['Some Spicy Card']);
+});
+t('rounds and cut: 64 players, 6 rounds, top 8', () => {
+  const rows = mod.cutTable(64, 6, 8, false);
+  assert.deepEqual(rows.map(r => r.players), [1, 6, 15, 20, 15, 6, 1]);
+  assert.deepEqual(rows.map(r => r.status).slice(0, 3), ['in', 'in', 'bubble']);
+  assert.ok(Math.abs(rows[2].chance - 1 / 15) < 1e-9);
+  // With last-round draws: the 5-0 pair (2 players) draws to 5-0-1; 4-1s play out.
+  const ids = mod.cutTable(64, 6, 8, true);
+  assert.equal(ids[0].wins, 5); assert.equal(ids[0].draws, 1); assert.equal(ids[0].players, 2); assert.equal(ids[0].status, 'in');
+  assert.equal(ids[1].wins, 5); assert.equal(ids[1].losses, 1); assert.equal(ids[1].players, 5);
+});
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');

@@ -12,7 +12,7 @@ export function DeckTile({ d, showAuthor = true, illegal }: { d: DeckRow; showAu
     <Link to={`/decks/${d.id}`} className="deck-tile">
       <div className="deck-tile-art" style={cover ? { backgroundImage: `url("${cover}")` } : undefined}>
         <span className={`fmt-badge ${d.format}`}>{FORMAT_LABEL[d.format]}</span>
-        {!d.is_public && <span className="fmt-badge private" title="Only you can see this deck">Private</span>}
+        {!d.is_public && <span className="fmt-badge private" title="Only its owner can see this deck">Private</span>}
         {d.featured && <span className="fmt-badge featured"><Icon name="star" size={11} /> Featured</span>}
         {illegal && illegal.length > 0 && <span className="fmt-badge illegal" title={`Not legal anymore: ${illegal.join(', ')}`}>Not legal</span>}
       </div>
