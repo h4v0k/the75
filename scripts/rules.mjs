@@ -1,0 +1,111 @@
+// Builds the Comprehensive Rules the site hosts at /rules, from the plain-text file Wizards publishes.
+//
+//   node scripts/rules.mjs                  find the current file on magic.wizards.com/en/rules and download it
+//   node scripts/rules.mjs --file cr.txt    use a local copy instead
+//   CR_URL=https://… node scripts/rules.mjs use that file
+//
+// Output (data-build/, so it ships with the card data):
+//   rules.json      { effective, source, sections, chapters, rules, glossary }, loaded only by the /rules pages
+//   rules-kw.json   keyword and keyword-action names → rule number (702.x and 701.x), for card pages
+// The build never fails because of the rules: if the file can't be read, rules.json says so and /rules links to
+// Wizards instead.
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+
+const OUT = 'data-build';
+const UA = { 'User-Agent': 'the75/1.0 (deck builder; https://the75.gg)' };
+const RULES_PAGE = 'https://magic.wizards.com/en/rules';
+
+/** Bytes → text: UTF-8 normally, Windows-1252 for the older files that use it. */
+export function decode(buf) {
+  let t = new TextDecoder('utf-8').decode(buf);
+  if ((t.match(/�/g) || []).length > 5) t = new TextDecoder('windows-1252').decode(buf);
+  return t.replace(/^﻿/, '');
+}
+
+/** The link to the current .txt on the rules page, or null. */
+export function findTxtLink(html) {
+  const m = html.match(/https:\/\/media\.wizards\.com\/[^"'\s<>]+?\.txt/i);
+  return m ? m[0].replace(/&amp;/g, '&') : null;
+}
+
+/** Parses the Comprehensive Rules text. Throws if it doesn't look like the rules. */
+export function parseRules(text, source = '', { min = 50 } = {}) {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/\s+$/, ''));
+  const effective = (text.match(/effective as of ([A-Z][a-z]+ \d{1,2}, \d{4})/) || [])[1] || '';
+  // The contents list repeats every heading, so the body starts at the second "1. Game Concepts"
+  // and the glossary at the last "Glossary" before the last "Credits".
+  const firstHeads = lines.reduce((a, l, i) => (/^1\. Game Concepts$/.test(l) ? [...a, i] : a), []);
+  const start = firstHeads[1] ?? firstHeads[0];
+  let credits = -1;
+  for (let i = lines.length - 1; i >= 0; i--) if (lines[i] === 'Credits') { credits = i; break; }
+  let gloss = -1;
+  for (let i = (credits > 0 ? credits : lines.length) - 1; i > start; i--) if (lines[i] === 'Glossary') { gloss = i; break; }
+  if (start == null || gloss < 0) throw new Error('not the Comprehensive Rules (no body or glossary found)');
+
+  const sections = [], chapters = [], rules = [];
+  let last = null;
+  for (let i = start; i < gloss; i++) {
+    const l = lines[i].trim();
+    if (!l) continue;
+    let m;
+    if ((m = l.match(/^(\d)\. (.+)$/))) { sections.push([m[1], m[2]]); last = null; continue; }
+    if ((m = l.match(/^(\d{3})\. (.+)$/))) { chapters.push([m[1], m[2]]); last = null; continue; }
+    if ((m = l.match(/^(\d{3}\.\d+[a-z]?)\.? (.+)$/))) { last = [m[1], m[2], []]; rules.push(last); continue; }
+    if (!last) continue;
+    if (/^Example:/.test(l)) last[2].push(l.replace(/^Example:\s*/, ''));
+    else if (last[2].length) last[2][last[2].length - 1] += '\n' + l;
+    else last[1] += '\n' + l;
+  }
+  const glossary = [];
+  let block = [];
+  const flush = () => { if (block.length >= 2) glossary.push([block[0], block.slice(1).join('\n')]); block = []; };
+  for (let i = gloss + 1; i < (credits > gloss ? credits : lines.length); i++) {
+    const l = lines[i].trim();
+    if (!l) flush(); else block.push(l);
+  }
+  flush();
+  if (rules.length < min) throw new Error(`only ${rules.length} rules parsed`);
+  return { effective, source, sections, chapters, rules: rules.map(r => (r[2].length ? r : [r[0], r[1]])), glossary };
+}
+
+/** Keyword abilities (702) and keyword actions (701): their name → rule number. */
+export function keywordIndex(doc) {
+  const out = {};
+  for (const [n, t] of doc.rules) {
+    if (!/^70[12]\.\d+$/.test(n) || t.includes('\n') || t.length > 40) continue;
+    out[t.toLowerCase()] = n;
+  }
+  return out;
+}
+
+async function download() {
+  const i = process.argv.indexOf('--file');
+  if (i > 0) return { text: decode(await readFile(process.argv[i + 1])), source: '' };
+  let url = process.env.CR_URL;
+  if (!url) {
+    const page = await fetch(RULES_PAGE, { headers: UA });
+    if (!page.ok) throw new Error(`rules page: ${page.status}`);
+    url = findTxtLink(await page.text());
+    if (!url) throw new Error('no .txt link on the rules page');
+  }
+  const res = await fetch(url, { headers: UA });
+  if (!res.ok) throw new Error(`rules download: ${res.status}`);
+  return { text: decode(new Uint8Array(await res.arrayBuffer())), source: url };
+}
+
+export async function run() {
+  await mkdir(OUT, { recursive: true });
+  try {
+    const { text, source } = await download();
+    const doc = parseRules(text, source, { min: process.argv.includes('--file') ? 1 : 50 });
+    await writeFile(`${OUT}/rules.json`, JSON.stringify(doc));
+    await writeFile(`${OUT}/rules-kw.json`, JSON.stringify(keywordIndex(doc)));
+    console.log(`rules: ${doc.rules.length} rules, ${doc.glossary.length} glossary terms, effective ${doc.effective || '?'}`);
+  } catch (e) {
+    console.warn('rules: ' + e.message + '; /rules will link to Wizards instead');
+    await writeFile(`${OUT}/rules.json`, JSON.stringify({ unavailable: true, source: RULES_PAGE }));
+    await writeFile(`${OUT}/rules-kw.json`, '{}');
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) run();

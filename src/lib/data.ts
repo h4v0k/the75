@@ -106,6 +106,17 @@ export async function rulingsOf(oid: string): Promise<Ruling[]> {
   return (await rshards.get(k)!)[oid] || [];
 }
 
+/** The Comprehensive Rules (scripts/rules.mjs): rules are [number, text, examples?]. */
+export type RulesDoc = {
+  unavailable?: boolean; effective: string; source: string;
+  sections: [string, string][]; chapters: [string, string][]; rules: [string, string, string[]?][]; glossary: [string, string][];
+};
+let rulesP: Promise<RulesDoc> | null = null;
+export const loadRules = () => (rulesP ||= getJson<RulesDoc>('rules.json').catch(e => { rulesP = null; throw e; }));
+let kwP: Promise<Record<string, string>> | null = null;
+/** Keyword (lower case) → its rule number, for linking card keywords to the rules. */
+export const loadRuleKeywords = () => (kwP ||= getJson<Record<string, string>>('rules-kw.json').catch(() => { kwP = null; return {}; }));
+
 /* ---------------- images ---------------- */
 export type ImgSize = 'small' | 'normal' | 'large' | 'art_crop' | 'png';
 export function imgUrl(pid: string | undefined, size: ImgSize = 'normal', back = false): string {

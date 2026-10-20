@@ -36,6 +36,9 @@ const OcelotPage = lazy(() => import('./pages/Ocelot').then(m => ({ default: m.O
 const GuessDeckPage = lazy(() => import('./pages/GuessDeck').then(m => ({ default: m.GuessDeckPage })));
 const CutTablePage = lazy(() => import('./pages/CutTable').then(m => ({ default: m.CutTablePage })));
 const LifeCounterPage = lazy(() => import('./pages/LifeCounter').then(m => ({ default: m.LifeCounterPage })));
+const RulesPage = lazy(() => import('./pages/Rules').then(m => ({ default: m.RulesPage })));
+const RulePage = lazy(() => import('./pages/Rules').then(m => ({ default: m.RulePage })));
+const GlossaryPage = lazy(() => import('./pages/Rules').then(m => ({ default: m.GlossaryPage })));
 const EventLocatorPage = lazy(() => import('./pages/EventLocator').then(m => ({ default: m.EventLocatorPage })));
 const ReportsPage = lazy(() => import('./pages/Reports').then(m => ({ default: m.ReportsPage })));
 const ReportPage = lazy(() => import('./pages/Reports').then(m => ({ default: m.ReportPage })));
@@ -97,6 +100,9 @@ const ROUTES: [string, (p: Record<string, string>) => ReactElement][] = [
   ['/tools/guess', () => <GuessDeckPage />],
   ['/tools/rounds', () => <CutTablePage />],
   ['/tools/life', () => <LifeCounterPage />],
+  ['/rules', () => <RulesPage />],
+  ['/rules/glossary', () => <GlossaryPage />],
+  ['/rules/:ref', p => <RulePage key={p.ref.slice(0, 3)} rule={p.ref} />],
 ];
 
 function Shell() {
@@ -155,6 +161,7 @@ function TopBar() {
             <MenuItem icon="target" onClick={() => navigate('/tools/guess')}>Guess the deck</MenuItem>
             <MenuItem icon="heart" onClick={() => navigate('/tools/life')}>Life counter</MenuItem>
             <MenuItem icon="paw" onClick={() => navigate('/tools/ocelot')}>Ocelot Pride calculator</MenuItem>
+            <MenuItem icon="list" onClick={() => navigate('/rules')}>Comprehensive Rules</MenuItem>
           </Menu>
           {user ? (
             <Menu className="account-btn" label={<><Avatar pid={user.avatar} name={user.username || user.email || '?'} /><span className="hide-sm">{user.username || 'Account'}</span><Icon name="chevron" size={14} /></>}>

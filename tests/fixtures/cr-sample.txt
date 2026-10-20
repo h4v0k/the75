@@ -1,0 +1,57 @@
+﻿Magic: The Gathering Comprehensive Rules
+
+These rules are effective as of November 14, 2025.
+
+Introduction
+
+This is a sample of the document's layout for tests. It is not the real rules text.
+
+Contents
+
+1. Game Concepts
+100. General
+7. Additional Rules
+701. Keyword Actions
+702. Keyword Abilities
+Glossary
+
+Credits
+
+1. Game Concepts
+
+100. General
+
+100.1. These sample rules apply to any game with two or more players.
+
+100.1a A two-player game is a game that begins with only two players.
+
+100.2. To play, each player needs a deck. See rule 702.21 and rules 701.3a-b.
+Example: A player with a sample deck plays it.
+Example: A second example
+that spans two lines.
+
+7. Additional Rules
+
+701. Keyword Actions
+
+701.3. Attach
+
+701.3a To attach something is to put it onto another object.
+
+702. Keyword Abilities
+
+702.21. Ward
+
+702.21a Ward is a triggered ability. See rule 100.1.
+
+Glossary
+
+Attach
+To move an Aura or Equipment onto an object. See rule 701.3, "Attach."
+
+Ward
+A keyword ability. See rule 702.21, "Ward."
+
+Credits
+
+Sample credits line.
