@@ -23,4 +23,4 @@ jobs:
       - name: Event locator tests
         run: node tests/locator.test.mjs
       - name: Card data builder (sample file)
-        run: node scripts/cards.mjs --file tests/fixtures/bulk-sample.json && node build.mjs
+        run: node scripts/cards.mjs --file tests/fixtures/bulk-sample.json --rulings tests/fixtures/rulings-sample.json && node build.mjs

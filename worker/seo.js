@@ -251,6 +251,10 @@ const STATIC = {
   '/formats': ['Magic formats and ban lists · the75', 'Ban lists and legal sets for Standard, Pioneer, Modern, Legacy, Vintage, Pauper and Premodern.'],
   '/tools/top8': ['Top 8 draw calculator · the75', 'Can you draw into Top 8? Enter the standings and see who is safe to intentionally draw in the last round of Swiss.'],
   '/tools/events': ['Magic event locator · the75', 'Find Magic: The Gathering tournaments and stores near you.'],
+  '/tools/ocelot': ['Ocelot Pride calculator · the75', 'How many tokens you have after your end step with Ocelot Pride: a calculator for Magic: The Gathering.'],
+  '/tools/guess': ['Guess the deck: what is my opponent playing? · the75', 'Type the cards your opponent has shown and see which tournament archetypes fit, and what else to expect from them.'],
+  '/tools/rounds': ['Swiss rounds and Top 8 cut table · the75', 'How many Swiss rounds a Magic tournament runs for any number of players, and the record you need to make the cut.'],
+  '/tools/life': ['Magic life counter · the75', 'A free life counter for Magic: The Gathering with poison, energy, a storm count and a game history, right in your browser.'],
 };
 
 /** The crawlable page for this URL, or null when the Worker has nothing to add (the static asset is served as is). */

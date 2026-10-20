@@ -21,8 +21,13 @@
     "run_worker_first": ["/api/*", "/decks", "/decks/*", "/sitemap.xml", "/sitemap-*", "/meta", "/meta/*", "/events", "/events/*", "/lists/*", "/cards", "/cards/*", "/formats", "/tools/*"]
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "the75", "database_id": "eba8de4b-5e18-4716-8449-a655b2a4e042" }
+    { "binding": "DB", "database_name": "the75", "database_id": "eba8de4b-5e18-4716-8449-a655b2a4e042" },
+    // Price history (worker/prices.js), kept apart so it can't fill the main database.
+    { "binding": "PRICES", "database_name": "the75-prices", "database_id": "73719ff6-3ab3-4c66-aee2-d8389bdf99de" }
   ],
+  // Every 2 minutes, worker/prices.js copies four of the day's 256 card files into the price history (about 2 hours
+  // a day), then does nothing until the next day's data.
+  "triggers": { "crons": ["*/2 * * * *"] },
   "observability": { "enabled": true },
   "previews": {}
 }
