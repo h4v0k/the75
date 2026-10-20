@@ -20,6 +20,7 @@ export function AdminPage() {
         try { setUser(await api.updateMe({ admin_private: e.target.checked })); } catch (err: any) { toast(err.message, 'bad'); }
       }} /> Show private decks (everyone’s private decks appear in Decks and on profiles, and open for you)</label>
       <StatsPanel />
+      <JudgePanel />
       <ReportsPanel />
     </div>
   );
@@ -94,6 +95,49 @@ function ReportsPanel() {
                 {x.status !== 'done' && <button className="btn small" disabled={busy === x.id} onClick={() => mark(x.id, 'done')}><Icon name="check" size={14} />Mark done</button>}
                 {x.status !== 'ignored' && <button className="btn small" disabled={busy === x.id} onClick={() => mark(x.id, 'ignored')}>Ignore</button>}
                 {x.status !== 'new' && <button className="btn small" disabled={busy === x.id} onClick={() => mark(x.id, 'new')}>Mark new</button>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Private review links for the rules assistant's test sets (pages/Judge.tsx). */
+function JudgePanel() {
+  const r = useAsync(() => api.judgeLinks(), []);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const linkOf = (id: string) => `${location.origin}/judge/${id}`;
+  const copy = (id: string) => navigator.clipboard.writeText(linkOf(id)).then(() => toast('Link copied', 'ok'), () => toast(linkOf(id)));
+  const create = async () => {
+    setBusy(true);
+    try { const { id } = await api.createJudgeLink(name.trim()); setName(''); r.reload(); copy(id); } catch (e: any) { toast(e.message, 'bad'); }
+    finally { setBusy(false); }
+  };
+  const remove = async (id: string, who: string) => {
+    if (!confirm(`Delete ${who || 'this'} review and all its answers?`)) return;
+    try { await api.deleteJudgeLink(id); r.reload(); } catch (e: any) { toast(e.message, 'bad'); }
+  };
+  return (
+    <section className="panel">
+      <div className="panel-head"><h2>Rules test reviews</h2><button className="btn small" onClick={r.reload}><Icon name="refresh" size={14} />Refresh</button></div>
+      <p className="muted small">A private link a judge uses to review the rules assistant’s test questions. No account needed; anyone with the link can answer, so send it only to the judge.</p>
+      <form className="row-gap wrap-row" onSubmit={e => { e.preventDefault(); create(); }}>
+        <label className="field grow"><span>Judge’s name</span><input value={name} maxLength={100} onChange={e => setName(e.target.value)} /></label>
+        <button className="btn" disabled={busy}><Icon name="plus" size={14} />New review link</button>
+      </form>
+      {r.loading ? <Spinner /> : r.error ? <ErrorBox error={r.error} onRetry={r.reload} /> : !r.data!.length ? <p className="muted">No review links yet.</p> : (
+        <ul className="report-list">
+          {r.data!.map(x => (
+            <li key={x.id}>
+              <div><b>{x.name || 'Unnamed'}</b> <span className="muted small">· set {x.set_id} · created {fmtDate(x.created_at)}</span> {x.submitted_at ? <Tag tone="ok">finished</Tag> : <Tag tone="info">in progress</Tag>}</div>
+              <div className="small">{x.answered} of {x.total} reviewed · {x.correct} marked correct</div>
+              <div className="row-gap wrap-row report-actions">
+                <button className="btn small" onClick={() => copy(x.id)}><Icon name="link" size={14} />Copy link</button>
+                <a className="btn small" href={`/api/admin/judge/${x.id}.csv`} download><Icon name="download" size={14} />Download answers</a>
+                <button className="btn small" onClick={() => remove(x.id, x.name)}><Icon name="trash" size={14} />Delete</button>
               </div>
             </li>
           ))}

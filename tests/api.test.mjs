@@ -181,6 +181,33 @@ await t('admins see private decks only with the setting on', async () => {
   assert.equal((await a('GET', `/api/decks/${id}`)).status, 404);
   assert.equal((await b('DELETE', `/api/decks/${id}`, {})).status, 200);
 });
+await t('judge review links: admins make them, the judge answers without an account', async () => {
+  assert.equal((await b('POST', '/api/admin/judge', { name: 'Jo' })).status, 403);
+  const mk = await a('POST', '/api/admin/judge', { name: 'Jo Judge' });
+  assert.equal(mk.status, 200, JSON.stringify(mk.data));
+  const id = mk.data.id;
+  const got = await anon('GET', `/api/judge/${id}`);
+  assert.equal(got.status, 200);
+  assert.equal(got.data.review.name, 'Jo Judge'); assert.ok(got.data.set.questions.length >= 50); assert.deepEqual(got.data.answers, []);
+  assert.equal((await anon('GET', '/api/judge/not-a-real-link-at-all-xyz')).status, 404);
+  assert.equal((await anon('PUT', `/api/judge/${id}/answers/1`, { verdict: 'maybe' })).status, 400);
+  assert.equal((await anon('PUT', `/api/judge/${id}/answers/9999`, { verdict: 'correct' })).status, 404);
+  assert.equal((await anon('PUT', `/api/judge/${id}/answers/1`, { verdict: 'correct' })).status, 200);
+  assert.equal((await anon('PUT', `/api/judge/${id}/answers/2`, { verdict: 'fix', corrected: 'Say "it", not "the land"', notes: 'n' })).status, 200);
+  assert.equal((await anon('PUT', `/api/judge/${id}/answers/1`, { verdict: 'wrong', corrected: 'No.' })).status, 200); // changes, not duplicates
+  const again = (await anon('GET', `/api/judge/${id}`)).data.answers.sort((x, y) => x.qid - y.qid);
+  assert.deepEqual(again.map(x => [x.qid, x.verdict]), [[1, 'wrong'], [2, 'fix']]);
+  const fin = await anon('PATCH', `/api/judge/${id}`, { notes: 'Add a Humility question', submitted: true });
+  assert.equal(fin.status, 200); assert.ok(fin.data.submitted_at);
+  const row = (await a('GET', '/api/admin/judge')).data.reviews.find(x => x.id === id);
+  assert.equal(row.answered, 2); assert.equal(row.correct, 0); assert.ok(row.submitted_at); assert.ok(row.total >= 50);
+  assert.equal((await b('GET', `/api/admin/judge/${id}.csv`)).status, 403);
+  const csv = await a('GET', `/api/admin/judge/${id}.csv`);
+  assert.equal(csv.status, 200); assert.match(csv.headers.get('Content-Type'), /text\/csv/);
+  assert.ok(csv.data.includes('"Say ""it"", not ""the land"""')); assert.ok(csv.data.includes('Add a Humility question'));
+  assert.equal((await a('DELETE', `/api/admin/judge/${id}`, {})).status, 200);
+  assert.equal((await anon('GET', `/api/judge/${id}`)).status, 404);
+});
 await t('delete deck and account', async () => {
   assert.equal((await b('DELETE', `/api/decks/${deck.id}`, {})).status, 403);
   assert.equal((await a('DELETE', `/api/decks/${deck.id}`, {})).status, 200);

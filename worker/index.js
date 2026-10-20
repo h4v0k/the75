@@ -9,6 +9,7 @@ import { CSP, META_FORMATS, SITE, esc, eventsSitemap, metaSitemap, seoPage, shel
 import { getReport, listReports, publishReports, reportsRoute } from './reports.js';
 import { priceHistory, snapshotPrices } from './prices.js';
 import { embedRoute } from './embed.js';
+import { JUDGE_SETS, VERDICTS } from './judgeset.js';
 import { AT, UP, b64urlDecode, b64urlEncode, cborDecode, checkClientData, coseToJwk, parseAuthData, rpIdHashOk, verifyAssertion } from './webauthn.js';
 
 const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'];
@@ -1066,6 +1067,38 @@ async function api(req, env, ctx, url) {
     return json({ ok: true });
   }
 
+  // Judge review of a rules test set (worker/judgeset.js). The link's id is the only key: no account needed.
+  if ((r = p.match(/^\/api\/judge\/([\w-]{20,64})(?:\/answers\/(\d+))?$/))) {
+    await limit(env, `judge:${net}`, m === 'GET' ? 120 : 1200, 3600);
+    const rev = await env.DB.prepare('SELECT * FROM judge_reviews WHERE id = ?').bind(r[1]).first();
+    const set = rev && JUDGE_SETS[rev.set_id];
+    if (!set) fail(404, 'This review link isn’t valid. Ask for a new one.');
+    if (!r[2] && m === 'GET') {
+      const rows = await env.DB.prepare('SELECT qid, verdict, corrected, notes, updated_at FROM judge_answers WHERE review_id = ?').bind(rev.id).all();
+      return json({ review: { name: rev.name, notes: rev.notes, submitted_at: rev.submitted_at }, set, answers: rows.results });
+    }
+    if (!r[2] && m === 'PATCH') {
+      const b = await readBody(req);
+      const notes = 'notes' in b ? str(b.notes, 20000, 'Notes') : rev.notes;
+      const submitted = 'submitted' in b ? (b.submitted ? rev.submitted_at || now() : null) : rev.submitted_at;
+      await env.DB.prepare('UPDATE judge_reviews SET notes = ?, submitted_at = ? WHERE id = ?').bind(notes, submitted, rev.id).run();
+      return json({ notes, submitted_at: submitted });
+    }
+    if (r[2] && m === 'PUT') {
+      const qid = +r[2];
+      if (!set.questions.some(q => q.id === qid)) fail(404, 'No such question');
+      const b = await readBody(req);
+      const verdict = str(b.verdict, 20, 'Verdict');
+      if (verdict && !VERDICTS.includes(verdict)) fail(400, 'Bad verdict');
+      const corrected = str(b.corrected, 5000, 'Corrected answer'), notes = str(b.notes, 5000, 'Notes');
+      await env.DB.prepare(`INSERT INTO judge_answers (review_id, qid, verdict, corrected, notes, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT (review_id, qid) DO UPDATE SET verdict = excluded.verdict, corrected = excluded.corrected, notes = excluded.notes, updated_at = excluded.updated_at`)
+        .bind(rev.id, qid, verdict, corrected, notes, now()).run();
+      return json({ ok: true });
+    }
+    fail(405, 'Method not allowed');
+  }
+
   if (p.startsWith('/api/admin/')) {
     const u = need(); if (!u.is_admin) fail(403, 'Admins only');
     if (p === '/api/admin/reports' && m === 'GET') {
@@ -1077,6 +1110,41 @@ async function api(req, env, ctx, url) {
       if (!['new', 'done', 'ignored'].includes(status)) fail(400, 'Bad status');
       await env.DB.prepare('UPDATE reports SET status = ? WHERE id = ?').bind(status, +r[1]).run();
       return json({ ok: true });
+    }
+    if (p === '/api/admin/judge' && m === 'GET') {
+      const rows = await env.DB.prepare(`SELECT r.id, r.name, r.set_id, r.created_at, r.submitted_at,
+          COUNT(a.qid) FILTER (WHERE a.verdict != '') AS answered,
+          COUNT(a.qid) FILTER (WHERE a.verdict = 'correct') AS correct
+        FROM judge_reviews r LEFT JOIN judge_answers a ON a.review_id = r.id GROUP BY r.id ORDER BY r.created_at DESC`).all();
+      return json({ reviews: rows.results.map(x => ({ ...x, total: JUDGE_SETS[x.set_id]?.questions.length || 0 })) });
+    }
+    if (p === '/api/admin/judge' && m === 'POST') {
+      const b = await readBody(req);
+      const setId = b.set_id === undefined ? 1 : +b.set_id;
+      if (!JUDGE_SETS[setId]) fail(400, 'No such test set');
+      const id = randomId(24);
+      await env.DB.prepare('INSERT INTO judge_reviews (id, name, set_id, created_at) VALUES (?, ?, ?, ?)').bind(id, str(b.name, 100, 'Name').trim(), setId, now()).run();
+      return json({ id });
+    }
+    if ((r = p.match(/^\/api\/admin\/judge\/([\w-]{20,64})$/)) && m === 'DELETE') {
+      await env.DB.prepare('DELETE FROM judge_answers WHERE review_id = ?').bind(r[1]).run();
+      await env.DB.prepare('DELETE FROM judge_reviews WHERE id = ?').bind(r[1]).run();
+      return json({ ok: true });
+    }
+    if ((r = p.match(/^\/api\/admin\/judge\/([\w-]{20,64})\.csv$/)) && m === 'GET') {
+      const rev = await env.DB.prepare('SELECT * FROM judge_reviews WHERE id = ?').bind(r[1]).first();
+      const set = rev && JUDGE_SETS[rev.set_id];
+      if (!set) fail(404, 'Not found');
+      const ans = new Map((await env.DB.prepare('SELECT * FROM judge_answers WHERE review_id = ?').bind(rev.id).all()).results.map(a => [a.qid, a]));
+      const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const lines = [['#', 'Area', 'Cards', 'Question', 'Proposed answer', 'Rules cited', 'Verdict', 'Corrected answer', 'Notes', 'Updated'].map(cell).join(',')];
+      for (const q of set.questions) {
+        const a = ans.get(q.id) || {};
+        lines.push([q.id, q.area, q.cards, q.question, q.answer, q.rules.join(', '), a.verdict, a.corrected, a.notes, a.updated_at].map(cell).join(','));
+      }
+      if (rev.notes) lines.push(['', '', '', 'General notes and added questions', '', '', '', '', rev.notes, ''].map(cell).join(','));
+      const file = `judge-review-${(rev.name || 'judge').replace(/[^\w-]+/g, '-').toLowerCase()}.csv`;
+      return new Response('\ufeff' + lines.join('\r\n'), { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${file}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
     }
     if (p === '/api/admin/stats' && m === 'GET') {
       const q = s => env.DB.prepare(s).first();

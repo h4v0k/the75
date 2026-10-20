@@ -32,3 +32,29 @@
   .cr-rule, .cr-rule.sub { grid-template-columns: 1fr; gap: 2px; }
   .cr-rule.sub { padding-left: 18px; }
 }
+
+/* /judge/<link>: a judge reviews a rules test set (pages/Judge.tsx). */
+.jr { max-width: 860px; }
+.jr-lede { font-size: 14px; line-height: 1.55; }
+.jr-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 10px 0; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.jr-progress { flex: 1 1 160px; height: 8px; border-radius: 4px; background: var(--panel2); overflow: hidden; }
+.jr-progress span { display: block; height: 100%; background: var(--accent); transition: width .2s; }
+.jr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.jr-q { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--radius); padding: 14px; }
+.jr-q.v-correct { border-left-color: #3fae6a; }
+.jr-q.v-fix { border-left-color: #d9a520; }
+.jr-q.v-wrong { border-left-color: #d9534f; }
+.jr-q.v-unsure { border-left-color: #5b8def; }
+.jr-head { display: flex; gap: 4px; flex-wrap: wrap; }
+.jr-status { margin-left: auto; }
+.jr-question { font-weight: 600; margin: 6px 0 10px; line-height: 1.5; }
+.jr-answer { background: var(--panel2); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+.jr-answer p { margin: 4px 0 0; line-height: 1.55; overflow-wrap: anywhere; }
+.jr-verdict { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.jr-verdict .btn.on.v-correct { background: #3fae6a; border-color: #3fae6a; color: #fff; }
+.jr-verdict .btn.on.v-fix { background: #d9a520; border-color: #d9a520; color: #1b1500; }
+.jr-verdict .btn.on.v-wrong { background: #d9534f; border-color: #d9534f; color: #fff; }
+.jr-verdict .btn.on.v-unsure { background: #5b8def; border-color: #5b8def; color: #fff; }
+.jr-q .field { display: block; margin-top: 8px; }
+.jr-q textarea, .jr-final textarea { width: 100%; box-sizing: border-box; }
+.jr-final { margin-top: 18px; }
