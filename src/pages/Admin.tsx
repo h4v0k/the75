@@ -10,11 +10,15 @@ type Status = 'new' | 'done' | 'ignored';
 type Filter = Status | 'all';
 
 export function AdminPage() {
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
   if (!user?.is_admin) return <div className="wrap page"><Empty title="Admins only" icon="shield" /></div>;
   return (
     <div className="wrap page">
       <div className="page-head"><h1>Admin</h1></div>
+      {/* The same setting as in Settings → Admin. */}
+      <label className="mana-check"><input type="checkbox" checked={!!user.admin_private} onChange={async e => {
+        try { setUser(await api.updateMe({ admin_private: e.target.checked })); } catch (err: any) { toast(err.message, 'bad'); }
+      }} /> Show private decks (everyone’s private decks appear in Decks and on profiles, and open for you)</label>
       <StatsPanel />
       <ReportsPanel />
     </div>
