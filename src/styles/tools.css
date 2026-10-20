@@ -87,3 +87,14 @@
 .ph-table td, .ph-table th { padding: 2px 14px 2px 0; text-align: left; font-variant-numeric: tabular-nums; }
 .ph-table tbody { display: block; max-height: 220px; overflow-y: auto; }
 .bad-text { color: var(--bad); }
+
+/* Decks → "With <card>": tournament lists that play it */
+.twc { margin: 4px 0 18px; }
+.twc h2, .twc-community { font-size: 18px; margin: 8px 0 10px; }
+.twc-sub { font-size: 13px; font-weight: 400; }
+.twc-fmt { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 10px; }
+.twc-fmt h3 { font-size: 15px; margin: 0 0 6px; }
+.twc-fmt ul { list-style: none; margin: 0 0 4px; padding: 0; }
+.twc-fmt li { padding: 5px 0; border-top: 1px solid var(--line); font-size: 14px; display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; }
+.twc-fmt li:first-child { border-top: 0; }
+.twc-q { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 13px; }
