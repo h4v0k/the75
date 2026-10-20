@@ -148,7 +148,7 @@
 .ev-cat { flex: none; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px; border-radius: 99px; border: 1px solid var(--line2); background: var(--panel); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
 .ev-cat b { font-size: .85em; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ev-cat.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.ev-cat.on b { color: rgba(255, 255, 255, .85); }
+.ev-cat.on b { color: inherit; }
 .ev-sub { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
 .ev-sub p { margin: 0; flex: 1 1 260px; }
 .ev-list { display: flex; flex-direction: column; gap: 10px; }

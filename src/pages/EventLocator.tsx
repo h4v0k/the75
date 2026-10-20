@@ -123,7 +123,7 @@ export function EventLocatorPage() {
               </div>
             )}
           </div>
-          {!shown.length && <div className="empty"><Icon name="info" size={28} /><h3>No events found</h3><p>Nothing scheduled in that range yet. Try a wider distance or look further ahead.</p></div>}
+          {!shown.length && <div className="empty"><Icon name="info" size={28} /><h2>No events found</h2><p>Nothing scheduled in that range yet. Try a wider distance or look further ahead.</p></div>}
           {groups.map(g => (
             <section key={g.day} className="loc-day">
               <h2>{g.day}</h2>
@@ -134,6 +134,7 @@ export function EventLocatorPage() {
         </>
       )}
       {!busy && !data && !err && !searched && <p className="muted loc-small">Enter where you are to see qualifiers and Store Championships around you. Your last search is remembered on this device.</p>}
+      <p className="muted loc-small loc-credit">Event listings from the <a href="https://locator.wizards.com" target="_blank" rel="noopener noreferrer">Wizards Store &amp; Event Locator</a>. Places found with <a href="https://www.zippopotam.us" target="_blank" rel="noopener noreferrer">Zippopotam.us</a>, <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer">Open-Meteo</a> geocoding (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>) and <a href="https://nominatim.openstreetmap.org" target="_blank" rel="noopener noreferrer">Nominatim</a>; map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>.</p>
     </div>
   );
 }

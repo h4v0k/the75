@@ -7,7 +7,7 @@
   --font: Archivo, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --ok: #34c77b; --ok-soft: rgba(52, 199, 123, .14);
-  --bad: #f26363; --bad-soft: rgba(242, 99, 99, .14);
+  --bad: #f67d7d; --bad-soft: rgba(242, 99, 99, .14);
   --warn: #f1b33c; --warn-soft: rgba(241, 179, 60, .15);
   --info: #6aa8ff; --info-soft: rgba(106, 168, 255, .14);
   --like: #ff6b8a;
@@ -74,7 +74,7 @@ img { max-width: 100%; }
 .btn.block { width: 100%; }
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; min-height: 32px; border-radius: var(--radius-sm); border: 0; background: transparent; color: var(--muted); cursor: pointer; }
 .icon-btn:hover { background: var(--hover); color: var(--text); }
-.link-btn { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; font-size: inherit; display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; }
+.link-btn { border: 0; background: none; padding: 0; min-height: 24px; color: var(--accent); cursor: pointer; font-size: inherit; display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; }
 .link-btn:hover { text-decoration: underline; }
 .link-btn.danger { color: var(--bad); }
 .mini { width: 22px; height: 22px; min-width: 22px; min-height: 22px; border-radius: 4px; border: 1px solid var(--line2); background: var(--panel2); color: var(--text); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
@@ -108,7 +108,7 @@ select { cursor: pointer; width: auto; }
 /* ---------- top bar ---------- */
 .topbar { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
 .topbar-inner { position: relative; display: flex; align-items: center; gap: 18px; min-height: 56px; }
-.brand { display: flex; align-items: center; color: var(--text); text-decoration: none !important; flex: none; }
+.brand { display: flex; align-items: center; min-height: 24px; color: var(--text); text-decoration: none !important; flex: none; }
 .nav { display: flex; gap: 2px; }
 .nav a { color: var(--muted); font-weight: 600; padding: 7px 10px; border-radius: var(--radius-sm); text-decoration: none; font-size: 13px; }
 .nav a:hover { color: var(--text); background: var(--hover); }
@@ -164,7 +164,7 @@ select { cursor: pointer; width: auto; }
 .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line2); border-top-color: var(--accent); animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .empty { text-align: center; padding: 48px 20px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.empty h2, .empty h3 { color: var(--text); margin: 4px 0 0; }
+.empty h1, .empty h2, .empty h3 { font-size: 14px; color: var(--text); margin: 4px 0 0; }
 .empty.error .icon { color: var(--bad); }
 
 /* ---------- toasts / modal ---------- */
@@ -756,3 +756,13 @@ a.row-main, a.row-main:hover { text-decoration: none; }
 .image-preview img { width: 100%; height: 100%; object-fit: contain; display: block; }
 
 /* Touch tap-target sizes live in src/styles/zz-touch.css, which loads last so page sheets can't undercut them. */
+
+/* WCAG 2.5.8: stand-alone text links get at least a 24px-tall target. */
+.foot-legal a, .page-head > a, .section-head > a, .deck-byline > a { padding-block: 3px; }
+/* WCAG 2.3.3 / user preference: no decorative motion when the system asks for less. Spinners keep turning, slowly. */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  *:not(.spinner), ::before, ::after { animation: none !important; }
+  .spinner { animation-duration: 2s !important; }
+}
+.foot-credit { margin: 0; }

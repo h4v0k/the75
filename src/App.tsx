@@ -15,6 +15,8 @@ const DeckPage = lazy(() => import('./pages/Deck').then(m => ({ default: m.DeckP
 const PrivacyPage = lazy(() => import('./pages/Legal').then(m => ({ default: m.PrivacyPage })));
 const TermsPage = lazy(() => import('./pages/Legal').then(m => ({ default: m.TermsPage })));
 const CopyrightPage = lazy(() => import('./pages/Legal').then(m => ({ default: m.CopyrightPage })));
+const AccessibilityPage = lazy(() => import('./pages/Legal').then(m => ({ default: m.AccessibilityPage })));
+const CreditsPage = lazy(() => import('./pages/Legal').then(m => ({ default: m.CreditsPage })));
 const MyDecks = lazy(() => import('./pages/MyDecks').then(m => ({ default: m.MyDecks })));
 const CardsPage = lazy(() => import('./pages/Cards').then(m => ({ default: m.CardsPage })));
 const CardPage = lazy(() => import('./pages/Cards').then(m => ({ default: m.CardPage })));
@@ -91,6 +93,8 @@ const ROUTES: [string, (p: Record<string, string>) => ReactElement][] = [
   ['/privacy', () => <PrivacyPage />],
   ['/terms', () => <TermsPage />],
   ['/copyright', () => <CopyrightPage />],
+  ['/accessibility', () => <AccessibilityPage />],
+  ['/credits', () => <CreditsPage />],
   ['/forgot', () => <ForgotPage />],
   ['/reset', () => <ResetPage />],
   ['/verify-email', () => <VerifyEmailPage />],
@@ -188,15 +192,16 @@ function Footer() {
     <footer className="foot">
       <div className="wrap foot-inner">
         <div className="foot-top"><div className="foot-brand"><Wordmark /><Slogan /></div><div className="foot-links"><a className="link-btn foot-report" href="https://x.com/the75gg" target="_blank" rel="noopener noreferrer"><Icon name="xlogo" size={14} />Follow on X</a><SupportButton /><ReportIssueButton /></div></div>
-        <div className="foot-legal"><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/copyright">Copyright</Link><a href="mailto:legal@the75.gg">Contact</a></div>
-        <div className="muted">Card data and images from <a href="https://scryfall.com" target="_blank" rel="noopener noreferrer">Scryfall</a>, prices from TCGplayer via Scryfall, tournament results from MTGO, Melee and TopDeck.gg. Portions of the75 are unofficial Fan Content permitted under the Wizards of the Coast Fan Content Policy. The literal and graphical information presented on this site about Magic: The Gathering, including card images and mana symbols, is copyright Wizards of the Coast, LLC. the75 is not produced by or endorsed by Wizards of the Coast.</div>
+        <nav className="foot-legal" aria-label="Legal"><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/copyright">Copyright</Link><Link to="/accessibility">Accessibility</Link><Link to="/credits">Data credits</Link><a href="mailto:legal@the75.gg">Contact</a></nav>
+        <p className="muted foot-credit">Card data and images from <a href="https://scryfall.com" target="_blank" rel="noopener noreferrer">Scryfall</a>; prices from TCGplayer via Scryfall. Tournament results from Magic Online, <a href="https://melee.gg" target="_blank" rel="noopener noreferrer">Melee</a> and TopDeck.gg. Data provided by <a href="https://topdeck.gg" target="_blank" rel="noopener noreferrer">TopDeck.gg</a>. <Link to="/credits">All data credits</Link>.</p>
+        <p className="muted foot-credit">the75 is unofficial Fan Content permitted under the <a href="https://company.wizards.com/en/legal/fancontentpolicy" target="_blank" rel="noopener noreferrer">Fan Content Policy</a>. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</p>
       </div>
     </footer>
   );
 }
 
 function NotFound() {
-  return <div className="wrap page"><div className="empty"><h2>Page not found</h2><p>That link doesn't go anywhere.</p><Link to="/" className="btn primary">Go home</Link></div></div>;
+  return <div className="wrap page"><div className="empty"><h1>Page not found</h1><p>That link doesn't go anywhere.</p><Link to="/" className="btn primary">Go home</Link></div></div>;
 }
 
 function UsernameModal() {

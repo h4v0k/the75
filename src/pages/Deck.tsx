@@ -297,6 +297,8 @@ export function DeckPage({ id }: { id: string }) {
   if (!row) return <div className="wrap page"><Empty title="Deck not found" icon="warn"><p>It may have been deleted or made private.</p><Link to="/decks" className="btn">Browse decks</Link></Empty></div>;
 
   const cover = imgUrl(row.cover || autoCover(lines), 'art_crop');
+  // Scryfall asks that cropped art keeps its artist and copyright credit somewhere on the same screen.
+  const coverArtist = (() => { const pid = row.cover || autoCover(lines); return pid ? lines.find(l => l.p === pid)?.print?.a || '' : ''; })();
   const modalLine = modal?.kind === 'card' ? lines.find(l => keyOf(l) === modal.key) : undefined;
   const legal = ready && isLegal(lines, row.format);
   const me = massEntry(lines.filter(l => l.b !== 'maybe'));
@@ -318,12 +320,14 @@ export function DeckPage({ id }: { id: string }) {
               {row.archetype && <span className="fmt-badge">{row.archetype}</span>}
               <ColorPips colors={row.colors} />
             </div>
+            {editable && <h1 className="sr-only">{row.name}</h1>}
             {editable ? (
               <input className="deck-title-input" value={row.name} maxLength={80} aria-label="Deck name" onChange={e => patchRow({ name: e.target.value })} onBlur={e => { if (!e.target.value.trim()) patchRow({ name: 'Untitled deck' }); }} />
             ) : <h1 className="deck-title">{row.name}</h1>}
             <div className="deck-byline">
               {row.owner_profile && <Link to={`/users/${row.owner_profile.username}`} className="author"><Avatar pid={row.owner_profile.avatar} name={row.owner_profile.username} size={22} />{row.owner_profile.username}</Link>}
               <span title={fmtDate(row.updated_at)}>Updated {ago(row.updated_at)}</span>
+              {coverArtist && <span className="art-credit">Cover art: {coverArtist} · © Wizards of the Coast</span>}
               <span className="stat"><Icon name="heart" size={13} />{row.like_count}</span>
               <span className="stat"><Icon name="eye" size={13} />{row.view_count}</span>
               {(() => { const a = approxSource(row.source); return a && <Link to={`/lists/${encodeURIComponent(a.listId)}`} className="stat"><Icon name="link" size={13} />Source list</Link>; })()}

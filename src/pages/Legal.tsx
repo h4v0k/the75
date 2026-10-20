@@ -12,7 +12,7 @@ function Doc({ title, children }: { title: string; children: ReactNode }) {
     <div className="wrap page legal">
       <h1>{title}</h1>
       <p className="muted">Last updated {LEGAL_UPDATED}</p>
-      <nav className="legal-nav" aria-label="Legal pages"><Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link> · <Link to="/copyright">Copyright</Link></nav>
+      <nav className="legal-nav" aria-label="Legal pages"><Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link> · <Link to="/copyright">Copyright</Link> · <Link to="/accessibility">Accessibility</Link> · <Link to="/credits">Data credits</Link></nav>
       {children}
     </div>
   );
@@ -77,6 +77,9 @@ export function PrivacyPage() {
         <li><b>Sign out everywhere</b>: Settings → Your data ends every session on every device.</li>
       </ul>
       <p>Depending on where you live (for example the EU, UK or California), you may have further rights, such as to object to or restrict processing, or to complain to your local data-protection authority. We process your information to provide the service you signed up for (contract), to keep the site secure (legitimate interest), and where you’ve chosen to give it (consent, for optional details). Email <Mail /> for any privacy request and we’ll answer within 30 days. We don’t “sell” or “share” personal information as California law defines those terms.</p>
+
+      <h2>Where your data goes</h2>
+      <p>the75 is run from the United States, and the services above store and process data in the United States and other countries. If you use the site from the EU, the UK or elsewhere, your information is transferred to the US so we can provide the service you asked for; our providers use safeguards such as the EU Standard Contractual Clauses for those transfers.</p>
 
       <h2>Children</h2>
       <p>the75 is not meant for children under 13, and we don’t knowingly collect information from them. If you believe a child under 13 has an account, email <Mail /> and we’ll delete it.</p>
@@ -162,6 +165,78 @@ export function CopyrightPage() {
 
       <h2>Repeat infringers</h2>
       <p>We disable the accounts of people who repeatedly infringe others’ copyrights.</p>
+    </Doc>
+  );
+}
+
+export function AccessibilityPage() {
+  return (
+    <Doc title="Accessibility">
+      <p>We want everyone to be able to build, read and share decks on the75, including people who use a screen reader, a keyboard instead of a mouse, enlarged text or high zoom, or reduced motion. Our target is the Web Content Accessibility Guidelines (WCAG) 2.2 at level AA, the standard referenced by the Americans with Disabilities Act guidance, the European Accessibility Act (EN 301 549) and similar laws.</p>
+
+      <h2>What we do</h2>
+      <ul>
+        <li>Every page works with a keyboard: a “Skip to content” link comes first, focus is always visible, and pop-up windows keep focus inside them until you close them with Escape or the Close button.</li>
+        <li>Buttons, links, form fields and pop-ups have names a screen reader can read out, and pages use headings and landmarks (header, main, footer) so you can jump around.</li>
+        <li>Text and controls meet AA color contrast in both the dark and light themes, and nothing relies on color alone.</li>
+        <li>The site reflows to a single column on narrow screens and still works with text enlarged to 200% or more, without sideways scrolling.</li>
+        <li>If your device asks for reduced motion, scrolling tickers and animations stop.</li>
+        <li>Card images have their card names as text, and every card is also shown as a text list (Text view, export and the registration sheet).</li>
+      </ul>
+
+      <h2>Known limitations</h2>
+      <ul>
+        <li>Card images show the card’s rules text as a picture. The same text is available on each card’s page and in card details.</li>
+        <li>Importing a deck from a screenshot depends on reading an image; you can always paste or type a list instead.</li>
+        <li>Pages and data from other sites we link to (stores, tournament sites, Scryfall) are outside our control.</li>
+      </ul>
+      <p>We check pages with automated accessibility tests and keyboard testing whenever we change them. We haven’t had a formal third-party audit.</p>
+
+      <h2>Tell us about a problem</h2>
+      <p>If something is hard or impossible to use, tell us and we’ll fix it or get you the information another way. Use “Report an issue” at the bottom of any page or email <Mail />. We aim to reply within 5 business days.</p>
+    </Doc>
+  );
+}
+
+const Ext = ({ href, children }: { href: string; children: ReactNode }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
+
+export function CreditsPage() {
+  return (
+    <Doc title="Data credits">
+      <p>the75 is built on data and services from other people. Thank you to all of them. None of them endorse the75.</p>
+
+      <h2>Magic: The Gathering</h2>
+      <p>the75 is unofficial Fan Content permitted under the <Ext href="https://company.wizards.com/en/legal/fancontentpolicy">Fan Content Policy</Ext>. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. Card names, rules text, art, mana symbols and the Comprehensive Rules belong to Wizards of the Coast. Card art is shown as printed, with the artist credit and copyright line intact.</p>
+
+      <h2>Cards, images and prices</h2>
+      <ul>
+        <li><Ext href="https://scryfall.com">Scryfall</Ext>: card data, card images, set and mana symbols, and rulings. Scryfall data on the75 is always free to use.</li>
+        <li><Ext href="https://www.tcgplayer.com">TCGplayer</Ext>: market prices, supplied through Scryfall’s card data. Buy links go to TCGplayer.</li>
+      </ul>
+
+      <h2>Tournaments and meta</h2>
+      <ul>
+        <li>Results and decklists from <Ext href="https://www.mtgo.com/decklists">Magic Online</Ext> (Wizards of the Coast), <Ext href="https://melee.gg">Melee</Ext> and TopDeck.gg, collected by MetaScout.</li>
+        <li>Data provided by <Ext href="https://topdeck.gg">TopDeck.gg</Ext>.</li>
+      </ul>
+
+      <h2>Event locator</h2>
+      <ul>
+        <li>Event listings from the <Ext href="https://locator.wizards.com">Wizards Store &amp; Event Locator</Ext>.</li>
+        <li>US ZIP codes from <Ext href="https://www.zippopotam.us">Zippopotam.us</Ext>.</li>
+        <li>Place search by <Ext href="https://open-meteo.com">Open-Meteo</Ext> geocoding, licensed under <Ext href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</Ext>, using data from <Ext href="https://www.geonames.org">GeoNames</Ext>.</li>
+        <li>Place search by <Ext href="https://nominatim.openstreetmap.org">Nominatim</Ext>. Map data © <Ext href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</Ext>, available under the Open Database License.</li>
+      </ul>
+
+      <h2>Deck imports</h2>
+      <p>When you ask, the75 fetches your public decks from <Ext href="https://moxfield.com">Moxfield</Ext>, <Ext href="https://archidekt.com">Archidekt</Ext>, <Ext href="https://www.mtggoldfish.com">MTGGoldfish</Ext>, <Ext href="https://tappedout.net">TappedOut</Ext> and <Ext href="https://www.tcgplayer.com">TCGplayer</Ext>. Those decks and their sites belong to their owners.</p>
+
+      <h2>Other</h2>
+      <ul>
+        <li>Screenshot card reading by <Ext href="https://www.anthropic.com">Anthropic</Ext>’s Claude.</li>
+        <li>Fonts: Archivo and JetBrains Mono, from <Ext href="https://fonts.google.com">Google Fonts</Ext> under the SIL Open Font License.</li>
+      </ul>
+      <p>If you run one of these services and want the credit worded differently, email <Mail />.</p>
     </Doc>
   );
 }
