@@ -37,16 +37,17 @@ jobs:
       - name: Build and post
         env:
           DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && 'false') || 'true' }}
+          GITHUB_TOKEN: ${{ github.token }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          X_API_KEY: ${{ secrets.X_API_KEY }}
-          X_API_SECRET: ${{ secrets.X_API_SECRET }}
-          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
-          X_ACCESS_SECRET: ${{ secrets.X_ACCESS_SECRET }}
+          X_API_KEY: ${{ github.event_name != 'pull_request' && secrets.X_API_KEY || '' }}
+          X_API_SECRET: ${{ github.event_name != 'pull_request' && secrets.X_API_SECRET || '' }}
+          X_ACCESS_TOKEN: ${{ github.event_name != 'pull_request' && secrets.X_ACCESS_TOKEN || '' }}
+          X_ACCESS_SECRET: ${{ github.event_name != 'pull_request' && secrets.X_ACCESS_SECRET || '' }}
         run: node scripts/x-post.mjs
       - name: Keep the card and tweet
         if: always()
         uses: actions/upload-artifact@v4
-        with: { name: x-post, path: x-post-out, if-no-files-found: ignore, retention-days: 30 }
+        with: { name: x-post, path: x-post-out, if-no-files-found: ignore, retention-days: 14 }
       - name: Flag the RCQ season table running out
         if: always() && github.event_name != 'pull_request'
         env: { GH_TOKEN: '${{ github.token }}' }

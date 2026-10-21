@@ -28,3 +28,5 @@ assert.equal(cleanCaption('Big week #MTG #Standard #RCQ for the spiciest list ar
 assert.equal(cleanCaption(null), null);
 
 console.log('x-post checks passed');
+assert.equal(cleanCaption('Huge week for @someplayer on Domain Ramp'), null, 'never tags accounts');
+console.log('mention check passed');

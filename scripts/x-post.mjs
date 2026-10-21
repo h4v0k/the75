@@ -6,6 +6,7 @@
 //      GITHUB_STEP_SUMMARY (optional), OUT_DIR (optional, default x-post-out), TODAY (optional YYYY-MM-DD, for testing).
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { build } from 'esbuild';
+import { pathToFileURL } from 'node:url';
 
 const SITE = 'https://the75.gg';
 const HAIKU = 'claude-haiku-5-5';
@@ -15,6 +16,8 @@ const OUT = process.env.OUT_DIR || 'x-post-out';
 const WARN_DAYS = 21; // open the "add the next round" issue this long before the last known round ends
 const pct = x => `${(x * 100).toFixed(1)}%`;
 const ymd = t => new Date(t).toISOString().slice(0, 10);
+// X counts emoji and CJK double; budget conservatively. Captions stay within 240 (+ 2 newlines + 23 for the link = 265 of 280).
+const xWeight = t => [...t].reduce((n, ch) => n + (ch.codePointAt(0) > 0x10ff ? 2 : 1), 0);
 
 /** Monday (UTC) of the week `t` falls in: the id the Worker gives that week's report (worker/reports.js weekOf). */
 export function weekOf(t) {
@@ -59,8 +62,9 @@ function fallbackCaption(r) {
   if (f.biggestRiser) parts.push(`Climbing: ${f.biggestRiser}.`);
   if (f.biggestEvent) parts.push(`${f.biggestEvent}.`);
   let t = parts.join(' ');
-  while (t.length > 240 && parts.length > 1) { parts.pop(); t = parts.join(' '); }
-  return t.slice(0, 240);
+  while (xWeight(t) > 240 && parts.length > 1) { parts.pop(); t = parts.join(' '); }
+  while (xWeight(t) > 240) t = [...t].slice(0, -2).join('') + '…';
+  return t;
 }
 
 /** Cleans a model caption; returns null if unusable. X counts a link as 23 characters; we keep the text to 240. */
@@ -68,9 +72,8 @@ export function cleanCaption(s) {
   if (!s) return null;
   let t = String(s).trim().replace(/^["“']+|["”']+$/g, '').replace(/https?:\/\/\S+/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   if ((t.match(/#\w+/g) || []).length > 2) t = t.replace(/#\w+/g, m => m.slice(1)); // hashtag spam: drop the #s
-  // Emoji and CJK count double on X; budget conservatively.
-  const weight = [...t].reduce((n, ch) => n + (ch.codePointAt(0) > 0x10ff ? 2 : 1), 0);
-  if (t.length < 20 || weight > 240) return null;
+  if (/@\w/.test(t)) return null; // never tag accounts (player names come from public results)
+  if (t.length < 20 || xWeight(t) > 240) return null;
   return t;
 }
 
@@ -101,6 +104,7 @@ Rules:
       console.warn(`Haiku attempt ${attempt}: caption unusable`);
     } catch (e) { console.warn(`Haiku attempt ${attempt}: ${e.message}`); }
   }
+  console.log('::warning::Haiku caption unavailable; using the template caption');
   return null;
 }
 
@@ -114,14 +118,16 @@ async function renderCard(report) {
     const page = await browser.newPage();
     await page.setContent(`<!doctype html><html><head><meta charset="utf-8">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=block">
-</head><body><script>${js}</script></body></html>`, { waitUntil: 'networkidle' });
+</head><body></body></html>`, { waitUntil: 'networkidle' });
+    await page.addScriptTag({ content: js });
     const dataUrl = await page.evaluate(async rep => {
       await document.fonts.ready;
       const c = document.createElement('canvas');
       await window.R.renderReport(c, rep);
       return c.toDataURL('image/png');
     }, report);
-    const fontsOk = await page.evaluate(() => document.fonts.check('800 40px Archivo') && document.fonts.check('800 40px "JetBrains Mono"'));
+    // check() is true when no face is declared at all, so require actually loaded faces of both families.
+    const fontsOk = await page.evaluate(() => ['Archivo', 'JetBrains Mono'].every(fam => [...document.fonts].some(f => f.family.replace(/["']/g, '') === fam && f.status === 'loaded')));
     if (!fontsOk) throw new Error('Report fonts did not load; refusing to post a card in fallback fonts');
     return Buffer.from(dataUrl.split(',')[1], 'base64');
   } finally { await browser.close(); }
@@ -145,7 +151,25 @@ async function postToX(text, png, alt) {
 
 async function summary(md) {
   console.log(md);
-  if (process.env.GITHUB_STEP_SUMMARY) await writeFile(process.env.GITHUB_STEP_SUMMARY, md + '\n', { flag: 'a' });
+  try { if (process.env.GITHUB_STEP_SUMMARY) await writeFile(process.env.GITHUB_STEP_SUMMARY, md + '\n', { flag: 'a' }); } catch {}
+}
+
+/* Double-post guard: one GitHub issue, "X auto-post log", gets a comment per post; a week already logged is skipped. */
+const LOG_TITLE = 'X auto-post log';
+async function gh(path, opts = {}) {
+  const res = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}${path}`, { ...opts,
+    headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' } });
+  if (!res.ok) throw new Error(`GitHub ${path}: HTTP ${res.status}`);
+  return res.json();
+}
+async function postLog() {
+  if (!process.env.GITHUB_TOKEN || !process.env.GITHUB_REPOSITORY) throw new Error('GITHUB_TOKEN and GITHUB_REPOSITORY are required to guard against double posts');
+  const open = await gh(`/issues?state=all&per_page=100&sort=created&direction=asc`);
+  const issue = open.find(i => i.title === LOG_TITLE && !i.pull_request) || await gh('/issues', { method: 'POST', body: JSON.stringify({ title: LOG_TITLE,
+    body: 'One comment per weekly X post (written by .github/workflows/x-autopost.yml). The poster skips any week already listed here.' }) });
+  const comments = [];
+  for (let page = 1; page <= 10; page++) { const c = await gh(`/issues/${issue.number}/comments?per_page=100&page=${page}`); comments.push(...c); if (c.length < 100) break; }
+  return { has: key => comments.some(c => c.body.includes(`posted:${key}`)), add: body => gh(`/issues/${issue.number}/comments`, { method: 'POST', body: JSON.stringify({ body }) }) };
 }
 
 async function main() {
@@ -174,8 +198,12 @@ async function main() {
 
   let note = `**Format:** ${LABEL[format]} (${s.round.name}${s.inRound ? '' : ', between rounds'})  \n**Report:** ${link}  \n**Caption source:** ${ai ? 'Haiku' : 'template'}\n\n> ${text.replace(/\n/g, '\n> ')}`;
   if (DRY) { await summary(`### X post (dry run, not posted)\n${note}`); return; }
+  const log = await postLog(), key = `${format}/${week}`;
+  if (log.has(key)) { await summary(`### Skipped: already posted ${key}\n${note}`); return; }
   const id = await postToX(text, png, alt);
-  await summary(`### Posted to X\n${note}\n\nhttps://x.com/the75gg/status/${id}`);
+  const url = `https://x.com/the75gg/status/${id}`;
+  try { await log.add(`posted:${key} ${url}`); } catch (e) { console.log(`::warning::Posted but could not log it: ${e.message}`); }
+  await summary(`### Posted to X\n${note}\n\n${url}`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main().catch(async e => { await summary(`### X post failed\n${e.message}`); process.exit(1); });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(async e => { await summary(`### X post failed\n${e.message}`); process.exit(1); });
