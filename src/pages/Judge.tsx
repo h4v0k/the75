@@ -71,7 +71,7 @@ function Review({ id, data }: { id: string; data: api.JudgeReview }) {
       <p className="muted jr-lede">
         {data.review.name ? <>Thanks for reviewing, {data.review.name}. </> : null}
         {policy
-          ? <>Each question names its Rules Enforcement Level and has a proposed answer and the sections it relies on (Judging at Regular REL, the Magic Tournament Rules and the Infraction Procedure Guide: {set.effective}; each reference opens that section).</>
+          ? <>Every question is about Competitive REL and has a proposed answer and the sections it relies on (the Infraction Procedure Guide and the Magic Tournament Rules: {set.effective}; each reference opens that section). Regular REL and Professional REL are left out.</>
           : <>Each question has a proposed answer and the rules it relies on (Comprehensive Rules effective {set.effective}; rule numbers open the rule).</>}
         {' '}Pick a verdict, and if the answer needs a fix or is wrong, write the correct answer. Everything saves as you go, so you can stop and come back to this link.
         {policy ? '' : ' Gameplay rules only: no tournament policy.'}
