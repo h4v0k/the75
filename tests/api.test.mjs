@@ -503,7 +503,8 @@ await t('weekly meta reports: written once a week, served as pages, JSON, RSS an
     assert.equal(r.status, 200);
     assert.match(r.text, /<title>Weekly Magic meta reports · the75<\/title>/);
     assert.match(r.text, /application\/rss\+xml/);
-    assert.match(r.text, /Mono-Red Kuldotha was the most played Pauper deck this week at 11\.7% of 1,200 decks\. Faeries climbed the most, \+3\.2 points to 4\.2%\. zed won Pauper Challenge 64 \(130 players\) with Faeries\. New on the scene: Golgari &lt;Gardens&gt;\./);
+    // No ANTHROPIC_API_KEY in tests, so the template summary is used.
+    assert.match(r.text, /Faeries is the Pauper story this week: up 3\.2 points to 4\.2%\. Mono-Red Kuldotha is still the deck to beat at 11\.7% of the field\. Elves is sliding, down 3\.0 points to 5\.0%\. New on the board: Golgari &lt;Gardens&gt;\./);
     const rows = env.DB._db.prepare('SELECT format, week FROM meta_reports').all();
     assert.equal(rows.length, 1); assert.equal(rows[0].format, 'pauper');
     const week = rows[0].week;
