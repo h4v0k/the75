@@ -41,7 +41,6 @@ const LifeCounterPage = lazy(() => import('./pages/LifeCounter').then(m => ({ de
 const RulesPage = lazy(() => import('./pages/Rules').then(m => ({ default: m.RulesPage })));
 const RulePage = lazy(() => import('./pages/Rules').then(m => ({ default: m.RulePage })));
 const GlossaryPage = lazy(() => import('./pages/Rules').then(m => ({ default: m.GlossaryPage })));
-const PolicyPage = lazy(() => import('./pages/Policy').then(m => ({ default: m.PolicyPage })));
 const PolicyDocPage = lazy(() => import('./pages/Policy').then(m => ({ default: m.PolicyDocPage })));
 const JudgePage = lazy(() => import('./pages/Judge').then(m => ({ default: m.JudgePage })));
 const EventLocatorPage = lazy(() => import('./pages/EventLocator').then(m => ({ default: m.EventLocatorPage })));
@@ -111,7 +110,7 @@ const ROUTES: [string, (p: Record<string, string>) => ReactElement][] = [
   ['/rules', () => <RulesPage />],
   ['/rules/glossary', () => <GlossaryPage />],
   ['/rules/:ref', p => <RulePage key={p.ref.slice(0, 3)} rule={p.ref} />],
-  ['/policy', () => <PolicyPage />],
+  ['/policy', () => <RulesPage />],
   ['/policy/:doc', p => <PolicyDocPage key={p.doc} doc={p.doc} />],
   ['/policy/:doc/:sec', p => <PolicyDocPage key={p.doc} doc={p.doc} section={p.sec} />],
 ];
@@ -172,7 +171,7 @@ function TopBar() {
             <MenuItem icon="target" onClick={() => navigate('/tools/guess')}>Guess the deck</MenuItem>
             <MenuItem icon="heart" onClick={() => navigate('/tools/life')}>Life counter</MenuItem>
             <MenuItem icon="paw" onClick={() => navigate('/tools/ocelot')}>Ocelot Pride calculator</MenuItem>
-            <MenuItem icon="list" onClick={() => navigate('/rules')}>Comprehensive Rules</MenuItem>
+            <MenuItem icon="list" onClick={() => navigate('/rules')}>Rules documents</MenuItem>
           </Menu>
           {user ? (
             <Menu className="account-btn" label={<><Avatar pid={user.avatar} name={user.username || user.email || '?'} /><span className="hide-sm">{user.username || 'Account'}</span><Icon name="chevron" size={14} /></>}>

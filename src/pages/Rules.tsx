@@ -1,10 +1,13 @@
-// /rules: the Comprehensive Rules, hosted from Wizards' own text (scripts/rules.mjs builds it).
-// /rules shows the contents and search, /rules/glossary the glossary, /rules/<number> a chapter scrolled to that rule.
+// /rules: the rules documents. The Comprehensive Rules are hosted from Wizards' own text (scripts/rules.mjs), and the
+// tournament documents (JAR, MTR, IPG) are read at /policy/<doc> (pages/Policy.tsx).
+// /rules is one page for all four: pick a document, search one or all of them. /rules/glossary is the CR glossary,
+// /rules/<number> a CR chapter scrolled to that rule.
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, setQuery, useRoute } from '../router';
 import { Empty, ErrorBox, Icon, Spinner } from '../components/ui';
-import { loadRules, type RulesDoc } from '../lib/data';
+import { loadPolicy, loadRules, type PolicyData, type PolicyDocId, type RulesDoc } from '../lib/data';
 import { chapterOf, linkRefs, searchRules } from '../lib/rules';
+import { searchPolicy, sectionUrl } from '../lib/policy';
 
 const OFFICIAL = 'https://magic.wizards.com/en/rules';
 
@@ -47,51 +50,130 @@ function Shell({ title, children }: { title: string; children: (doc: RulesDoc) =
   return <div className="wrap page cr">{children(doc)}</div>;
 }
 
-function SearchBox({ q, autoFocus }: { q: string; autoFocus?: boolean }) {
-  const [v, setV] = useState(q);
-  useEffect(() => setV(q), [q]);
-  useEffect(() => { if (v === q) return; const t = setTimeout(() => setQuery({ q: v.trim() || null }), 200); return () => clearTimeout(t); }, [v]);
-  return (
-    <label className="cr-search">
-      <Icon name="search" />
-      <input type="search" value={v} autoFocus={autoFocus} placeholder="Search the rules, or type a rule number like 702.19" aria-label="Search the rules" onChange={e => setV(e.target.value)} />
-    </label>
-  );
+type DocPick = '' | 'cr' | PolicyDocId;
+const DOCS: { id: DocPick; name: string; blurb?: string }[] = [
+  { id: '', name: 'All documents' },
+  { id: 'cr', name: 'Comprehensive Rules', blurb: 'The rules of the game itself.' },
+  { id: 'jar', name: 'Judging at Regular REL', blurb: 'How judges handle mistakes and problem behavior at Regular REL: Friday Night Magic, prereleases and most store events.' },
+  { id: 'mtr', name: 'Magic Tournament Rules', blurb: 'The rules for running and playing in any sanctioned tournament: communication, shortcuts, deck rules and formats.' },
+  { id: 'ipg', name: 'Infraction Procedure Guide', blurb: 'Infractions and penalties at Competitive and Professional REL.' },
+];
+const docName = (id: DocPick) => DOCS.find(d => d.id === id)?.name || '';
+
+/** Both data files for the hub; either can fail on its own. */
+function useAllDocs() {
+  const [rules, setRules] = useState<RulesDoc | Error | null>(null);
+  const [policy, setPolicy] = useState<PolicyData | Error | null>(null);
+  useEffect(() => { loadRules().then(setRules, setRules); loadPolicy().then(setPolicy, setPolicy); }, []);
+  return { rules, policy };
 }
 
 export function RulesPage() {
   const { query } = useRoute();
   const q = query.get('q') || '';
-  return <Shell title="Comprehensive Rules">{doc => <RulesHome doc={doc} q={q} />}</Shell>;
+  const pick = (DOCS.some(d => d.id === query.get('doc')) ? query.get('doc') : '') as DocPick;
+  const { rules, policy } = useAllDocs();
+  useEffect(() => { document.title = `${pick ? docName(pick) : 'Rules documents'} · the75`; }, [pick]);
+  const [v, setV] = useState(q);
+  useEffect(() => setV(q), [q]);
+  useEffect(() => { if (v === q) return; const t = setTimeout(() => setQuery({ q: v.trim() || null }), 200); return () => clearTimeout(t); }, [v]);
+  const ready = rules && policy;
+  return (
+    <div className="wrap page cr pol">
+      <div className="page-head"><h1>Rules documents</h1></div>
+      <p className="muted cr-notice">
+        <Icon name="info" size={14} /> Copies of the rules and tournament documents Wizards of the Coast publishes, for reading, searching and linking.
+        If anything here differs, the official documents (<a href={OFFICIAL} target="_blank" rel="noopener">rules</a>, <a href="https://wpn.wizards.com/en/rules-documents" target="_blank" rel="noopener">tournament documents</a>) are correct.
+      </p>
+      <div className="docs-bar">
+        <label className="docs-pick"><span className="sr-only">Document</span>
+          <select value={pick} onChange={e => setQuery({ doc: e.target.value || null })}>
+            {DOCS.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+        </label>
+        <label className="cr-search">
+          <Icon name="search" />
+          <input type="search" value={v} autoFocus aria-label={`Search ${pick ? docName(pick) : 'all the documents'}`} onChange={e => setV(e.target.value)}
+            placeholder={pick === 'cr' ? 'Search, or type a rule number like 702.19' : pick ? `Search, or type a section like ${pick === 'jar' ? 'missed trigger' : pick.toUpperCase() + ' 2.1'}` : 'Search everything, or type 702.19, MTR 4.2 or IPG 2.1'} />
+        </label>
+      </div>
+      {!ready ? <Spinner label="Loading the documents…" /> : q ? <Results rules={rules} policy={policy} q={q} pick={pick} /> : <Contents rules={rules} policy={policy} pick={pick} />}
+    </div>
+  );
 }
 
-function RulesHome({ doc, q }: { doc: RulesDoc; q: string }) {
-  const hits = useMemo(() => searchRules(doc, q), [doc, q]);
+function Results({ rules, policy, q, pick }: { rules: RulesDoc | Error; policy: PolicyData | Error; q: string; pick: DocPick }) {
+  const groups = useMemo(() => {
+    const out: { id: DocPick; hits: { to: string; title: string; text?: string }[] }[] = [];
+    if ((!pick || pick === 'cr') && !(rules instanceof Error) && !rules.unavailable) {
+      out.push({ id: 'cr', hits: searchRules(rules, q).map(h => h.kind === 'term' ? { to: `/rules/glossary#${termId(h.term)}`, title: `${h.term} (glossary)`, text: h.text }
+        : h.kind === 'chapter' ? { to: `/rules/${h.n}`, title: `${h.n}. ${h.text}` } : { to: `/rules/${h.n}`, title: h.n, text: h.text }) });
+    }
+    if (pick !== 'cr' && !(policy instanceof Error)) {
+      const hits = searchPolicy(policy, q, pick as PolicyDocId | '', 200);
+      for (const id of ['jar', 'mtr', 'ipg'] as PolicyDocId[]) {
+        if (pick && pick !== id) continue;
+        out.push({ id, hits: hits.filter(h => h.doc === id).map(h => ({ to: sectionUrl(id, h.n), title: `${/^\d/.test(h.n) ? h.n + ' ' : /^[A-Z]$/.test(h.n) ? `Appendix ${h.n}: ` : ''}${h.title}`, text: h.text })) });
+      }
+    }
+    return out.filter(g => g.hits.length);
+  }, [rules, policy, q, pick]);
+  if (!groups.length) return <p className="muted">Nothing {pick ? `in the ${docName(pick)} ` : ''}matches “{q}”. Try fewer words{pick ? ', or search all the documents' : ''}.</p>;
+  const each = pick ? 60 : 8;
   return (
-    <>
-      <div className="page-head"><h1>Comprehensive Rules</h1><Link className="btn" to="/rules/glossary">Glossary</Link></div>
-      <Notice doc={doc} />
-      <SearchBox q={q} autoFocus />
-      {q ? (
-        hits.length ? (
-          <ol className="cr-hits">{hits.map((h, i) => (
-            <li key={i}>
-              {h.kind === 'term' ? <Link to={`/rules/glossary#${termId(h.term)}`}><b>{h.term}</b> <span className="muted small">Glossary</span></Link>
-                : h.kind === 'chapter' ? <Link to={`/rules/${h.n}`}><b>{h.n}. {h.text}</b></Link>
-                : <Link to={`/rules/${h.n}`}><b>{h.n}</b></Link>}
-              {h.kind !== 'chapter' && <p className="cr-snip">{snippet(h.text, q)}</p>}
-            </li>
-          ))}</ol>
-        ) : <p className="muted">Nothing in the rules matches “{q}”. Try fewer words, or the glossary.</p>
-      ) : (
-        <div className="cr-contents">{doc.sections.map(([s, title]) => (
-          <section key={s} className="t8-card">
-            <h2>{s}. {title}</h2>
-            <ul>{doc.chapters.filter(c => c[0][0] === s).map(([n, t]) => <li key={n}><Link to={`/rules/${n}`}><span className="cr-num">{n}</span> {t}</Link></li>)}</ul>
-          </section>
-        ))}</div>
-      )}
-    </>
+    <>{groups.map(g => (
+      <section key={g.id} className="docs-group">
+        <h2>{docName(g.id)} <span className="muted small">{g.hits.length >= 60 ? '60+' : g.hits.length}</span></h2>
+        <ol className="cr-hits">{g.hits.slice(0, each).map((h, i) => (
+          <li key={i}><Link to={h.to}><b>{h.title}</b></Link>{h.text && <p className="cr-snip">{snippet(h.text, q)}</p>}</li>
+        ))}</ol>
+        {!pick && g.hits.length > each && <Link className="btn small" to={`/rules?doc=${g.id}&q=${encodeURIComponent(q)}`}>All {g.hits.length >= 60 ? '60+' : g.hits.length} in the {docName(g.id)}</Link>}
+      </section>
+    ))}</>
+  );
+}
+
+function Contents({ rules, policy, pick }: { rules: RulesDoc | Error; policy: PolicyData | Error; pick: DocPick }) {
+  const shown = DOCS.filter(d => d.id && (!pick || d.id === pick));
+  return (
+    <div className="pol-docs">{shown.map(d => {
+      const pdoc = d.id !== 'cr' && !(policy instanceof Error) ? policy.docs.find(x => x.id === d.id) : undefined;
+      const failed = d.id === 'cr' ? rules instanceof Error || rules.unavailable : policy instanceof Error || !pdoc || pdoc.unavailable;
+      const effective = d.id === 'cr' ? (rules instanceof Error ? '' : rules.effective) : pdoc?.effective;
+      const short = d.id === 'cr' ? 'CR' : d.id.toUpperCase();
+      return (
+        <section key={d.id} className="t8-card">
+          <h2>{d.id === 'cr' ? <Link to="/rules?doc=cr">{d.name}</Link> : <Link to={`/policy/${d.id}`}>{d.name}</Link>} <span className="muted small">{short}</span></h2>
+          <p className="muted small">{d.blurb}{effective ? ` Effective ${effective}.` : ''}</p>
+          {failed ? <a className="btn small" href={d.id === 'cr' ? OFFICIAL : 'https://wpn.wizards.com/en/rules-documents'} target="_blank" rel="noopener"><Icon name="external" size={14} />Read it on the Wizards site</a>
+            : d.id === 'cr' ? <CrContents doc={rules as RulesDoc} full={pick === 'cr'} />
+            : <ul className="pol-toc">{pdoc!.sections.filter(s => pick || s.level === 1).map(s => (
+                <li key={s.n} className={s.level === 2 ? 'sub' : ''}><Link to={sectionUrl(pdoc!.id, s.n)}>{/^\d/.test(s.n) ? `${s.n}. ` : /^[A-Z]$/.test(s.n) ? `Appendix ${s.n}: ` : ''}{s.title}</Link></li>
+              ))}</ul>}
+        </section>
+      );
+    })}</div>
+  );
+}
+
+/** The CR's contents: its sections (each opening at its first chapter) and, for the CR on its own, every chapter. */
+function CrContents({ doc, full }: { doc: RulesDoc; full: boolean }) {
+  if (!full) return (
+    <ul className="pol-toc">
+      {doc.sections.map(([s, title]) => { const first = doc.chapters.find(c => c[0][0] === s); return <li key={s}><Link to={`/rules/${first?.[0] || s + '00'}`}>{s}. {title}</Link></li>; })}
+      <li><Link to="/rules/glossary">Glossary</Link></li>
+    </ul>
+  );
+  return (
+    <div className="cr-contents">
+      <p><Link className="btn small" to="/rules/glossary">Glossary</Link></p>
+      {doc.sections.map(([s, title]) => (
+        <div key={s}>
+          <h3>{s}. {title}</h3>
+          <ul>{doc.chapters.filter(c => c[0][0] === s).map(([n, t]) => <li key={n}><Link to={`/rules/${n}`}><span className="cr-num">{n}</span> {t}</Link></li>)}</ul>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -118,12 +200,12 @@ function Chapter({ doc, ref_ }: { doc: RulesDoc; ref_: string }) {
     const el = document.getElementById('r-' + ref_);
     if (el) el.scrollIntoView({ block: 'center' });
   }, [ref_, ch]);
-  if (i < 0) return <Empty title={`There’s no rule ${ref_}`} icon="warn"><Link className="btn" to="/rules">Contents</Link></Empty>;
+  if (i < 0) return <Empty title={`There’s no rule ${ref_}`} icon="warn"><Link className="btn" to="/rules?doc=cr">Contents</Link></Empty>;
   const prev = doc.chapters[i - 1], next = doc.chapters[i + 1];
   const section = doc.sections.find(s => s[0] === ch[0]);
   return (
     <>
-      <nav className="cr-crumbs muted small"><Link to="/rules">Comprehensive Rules</Link> › {section ? `${section[0]}. ${section[1]}` : ''}</nav>
+      <nav className="cr-crumbs muted small"><Link to="/rules">Rules documents</Link> › <Link to="/rules?doc=cr">Comprehensive Rules</Link> › {section ? `${section[0]}. ${section[1]}` : ''}</nav>
       <div className="page-head"><h1>{ch}. {doc.chapters[i][1]}</h1></div>
       <Notice doc={doc} />
       {!found && <p className="cr-missing">There’s no rule {ref_} in the current rules. It may have been renumbered; here’s chapter {ch}.</p>}
@@ -158,7 +240,7 @@ function Glossary({ doc }: { doc: RulesDoc }) {
   const terms = l ? doc.glossary.filter(([t]) => t.toLowerCase().includes(l)) : doc.glossary;
   return (
     <>
-      <nav className="cr-crumbs muted small"><Link to="/rules">Comprehensive Rules</Link> › Glossary</nav>
+      <nav className="cr-crumbs muted small"><Link to="/rules">Rules documents</Link> › <Link to="/rules?doc=cr">Comprehensive Rules</Link> › Glossary</nav>
       <div className="page-head"><h1>Glossary</h1></div>
       <Notice doc={doc} />
       <label className="cr-search"><Icon name="search" /><input type="search" value={f} placeholder="Filter terms" aria-label="Filter glossary terms" onChange={e => setF(e.target.value)} /></label>
