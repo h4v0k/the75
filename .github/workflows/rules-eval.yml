@@ -1,0 +1,40 @@
+name: Rules assistant scorecard
+# Scores the rules assistant's setups against the judges' reviews in data-src/judge-reviews (scripts/rules-eval.mjs).
+# This spends Anthropic API credit (about $27 for both sets and both setups), so it only runs when started by hand or
+# by a push to the rules-eval-run branch. The scorecard is committed back to the branch that ran it, under rules-eval/.
+on:
+  workflow_dispatch:
+    inputs:
+      min_reviewers:
+        description: Judges needed per question
+        default: '1'
+  push:
+    branches: [rules-eval-run]
+permissions:
+  contents: write
+concurrency:
+  group: rules-eval
+  cancel-in-progress: false
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Score
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          [ -n "$ANTHROPIC_API_KEY" ] || { echo "Add an ANTHROPIC_API_KEY repository secret first."; exit 1; }
+          node scripts/rules-eval.mjs --reviews "$(ls data-src/judge-reviews/*.csv | paste -sd, -)" --min-reviewers "${{ inputs.min_reviewers || '1' }}" --yes --out rules-eval
+      - name: Commit the scorecard
+        if: always()
+        run: |
+          [ -f rules-eval/scorecard.md ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f rules-eval/scorecard.md rules-eval/results.json
+          git commit -m "Rules assistant scorecard [skip ci]" && git push
