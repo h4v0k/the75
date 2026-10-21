@@ -79,7 +79,7 @@ export function cleanCaption(s) {
 
 async function haikuCaption(r) {
   const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return null;
+  if (!key) { console.log('::warning::ANTHROPIC_API_KEY is not set for this run'); return null; }
   const prompt = `Write one tweet for @the75gg, a Magic: The Gathering deck site, promoting this week's ${LABEL[r.format]} meta report (it's the current RCQ season format, so competitive players care).
 
 Facts (use ONLY these; never invent numbers, decks, players or events):
@@ -97,12 +97,12 @@ Rules:
         headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
         body: JSON.stringify({ model: HAIKU, max_tokens: 200, messages: [{ role: 'user', content: prompt }] }),
       });
-      if (!res.ok) { console.warn(`Haiku attempt ${attempt}: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`); continue; }
+      if (!res.ok) { const body = (await res.text()).replace(/sk-ant-[\w-]+/g, '[key]').replace(/[\r\n]+/g, ' ').slice(0, 300); console.log(`::warning::Haiku attempt ${attempt}: HTTP ${res.status} ${body}`); continue; }
       const j = await res.json();
       const text = cleanCaption((j.content || []).filter(b => b.type === 'text').map(b => b.text).join(''));
       if (text) return text;
-      console.warn(`Haiku attempt ${attempt}: caption unusable`);
-    } catch (e) { console.warn(`Haiku attempt ${attempt}: ${e.message}`); }
+      console.log(`::warning::Haiku attempt ${attempt}: caption unusable (${xWeight((j.content || []).map(b => b.text || '').join(''))} weighted chars or mentions an account)`);
+    } catch (e) { console.log(`::warning::Haiku attempt ${attempt}: ${String(e.message).slice(0, 200)}`); }
   }
   console.log('::warning::Haiku caption unavailable; using the template caption');
   return null;
