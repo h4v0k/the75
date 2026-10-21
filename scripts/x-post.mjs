@@ -228,4 +228,10 @@ async function main() {
   await summary(`### Posted to X\n${note}\n\n${url}`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(async e => { await summary(`### X post failed\n${e.message}`); process.exit(1); });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(async e => {
+  // twitter-api-v2 puts X's reason in e.data (title/detail/errors); show it as a run error so it's visible without logs.
+  const x = e?.data ? ` | X ${e.code ?? ''}: ${JSON.stringify(e.data).replace(/[\r\n]+/g, ' ').slice(0, 400)}` : '';
+  console.log(`::error title=X post failed::${String(e?.message || e).replace(/[\r\n]+/g, ' ').slice(0, 300)}${x}`);
+  await summary(`### X post failed\n${e?.message || e}${x}`);
+  process.exit(1);
+});
