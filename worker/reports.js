@@ -123,8 +123,9 @@ export function checkSummary(text, facts) {
   return t;
 }
 export async function writeSummary(env, r) {
-  const fallback = summarize(r);
-  if (!env?.ANTHROPIC_API_KEY) return fallback;
+  const fb = summarize(r);
+  const fallback = why => { r.summary_source = `template: ${why}`; return fb; };
+  if (!env?.ANTHROPIC_API_KEY) return fallback('no ANTHROPIC_API_KEY');
   const facts = summaryFacts(r);
   const prompt = `Write the lead paragraph for the75's weekly ${facts.format} meta report. Readers are competitive players, many grinding RCQs.
 
@@ -143,12 +144,14 @@ Write it like a sharp columnist who plays the format:
       headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({ model: SUMMARY_MODEL, max_tokens: 1024, messages: [{ role: 'user', content: prompt }] }),
     });
-    if (!res.ok) { console.error('summary', r.format, res.status, (await res.text()).slice(0, 200)); return fallback; }
+    if (!res.ok) return fallback(`HTTP ${res.status} ${(await res.text()).replace(/sk-ant-[\w-]+/g, '[key]').slice(0, 200)}`);
     const j = await res.json();
-    const ok = checkSummary((j.content || []).filter(b => b.type === 'text').map(b => b.text).join(''), facts);
-    if (!ok) console.error('summary rejected', r.format, r.week);
-    return ok || fallback;
-  } catch (e) { console.error('summary', r.format, e); return fallback; }
+    const raw = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+    const ok = checkSummary(raw, facts);
+    if (!ok) return fallback(`rejected (${raw.length} chars, stop ${j.stop_reason}): ${raw.slice(0, 300)}`);
+    r.summary_source = 'haiku';
+    return ok;
+  } catch (e) { return fallback(`error ${String(e?.message || e).slice(0, 200)}`); }
 }
 
 /** Writes this week's report for every format that doesn't have one yet. Returns how many were written. */
@@ -191,13 +194,13 @@ export async function getReport(env, format, week) {
   // Reports written before challenge winners were added get them once, on first read, while MetaScout still has the
   // data; the summary is rewritten to include them.
   const bk = r && `${r.format}/${r.week}`;
-  if (r && !r.challenges && Date.now() - Date.parse(r.to) < 60 * 864e5 && Date.now() - (backfillTried.get(bk) || 0) > 3600e3) {
+  if (r && (!r.challenges || !r.summary_source) && Date.now() - Date.parse(r.to) < 60 * 864e5 && Date.now() - (backfillTried.get(bk) || 0) > 3600e3) {
     backfillTried.set(bk, Date.now());
     try {
-      r.challenges = await challengeWinners(r.format, r.from, r.to);
+      if (!r.challenges) r.challenges = await challengeWinners(r.format, r.from, r.to);
       r.summary = await writeSummary(env, r);
       const { week, ...data } = r;
-      await env.DB.prepare("UPDATE meta_reports SET data = ? WHERE format = ? AND week = ? AND json_extract(data, '$.challenges') IS NULL").bind(JSON.stringify(data), r.format, r.week).run();
+      await env.DB.prepare("UPDATE meta_reports SET data = ? WHERE format = ? AND week = ? AND (json_extract(data, '$.challenges') IS NULL OR json_extract(data, '$.summary_source') IS NULL)").bind(JSON.stringify(data), r.format, r.week).run();
     } catch (e) { console.error('challenge backfill', r.format, r.week, e); }
   }
   return r;
