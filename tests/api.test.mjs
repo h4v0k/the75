@@ -1123,7 +1123,7 @@ await t('set previews: copied from Scryfall with images, served newest first, fa
   };
   const e3 = { ...env, PREVIEWS: d1() };
   const r = await syncPreviews(e3, { fetch: fake, t: T, pause: 0 });
-  assert.deepEqual(r, { sets: 2, cards: 3, images: 3 });
+  assert.deepEqual(r, { sets: 2, cards: 3, images: 3, removed: 0 });
   assert.ok(calls.every(c => !c.includes('ttrk') && !c.includes('e%3Aold')));
   const get = async p => { const res = await worker.fetch(new Request(ORIGIN + p), e3, ctx); return { status: res.status, headers: res.headers, body: res.headers.get('Content-Type')?.includes('json') ? await res.json() : new Uint8Array(await res.arrayBuffer()) }; };
   let res = await get('/api/previews');
@@ -1146,8 +1146,11 @@ await t('set previews: copied from Scryfall with images, served newest first, fa
   assert.equal((await get('/api/previews/nope')).status, 404);
   // A second run keeps the first-seen dates and fetches only the missing image.
   calls.length = 0;
-  assert.deepEqual(await syncPreviews(e3, { fetch: fake, t: T + 3600e3, pause: 0 }), { sets: 2, cards: 3, images: 1 });
+  assert.deepEqual(await syncPreviews(e3, { fetch: fake, t: T + 3600e3, pause: 0 }), { sets: 2, cards: 3, images: 1, removed: 0 });
   assert.equal(calls.filter(c => c.startsWith('https://cards.scryfall.io/')).length, 1);
+  // 30 days after release the set, its cards and its images are deleted.
+  assert.deepEqual(await syncPreviews(e3, { fetch: fake, t: Date.parse('2026-12-14T00:00:00Z'), pause: 0 }), { sets: 0, cards: 0, images: 0, removed: 2 });
+  for (const tb of ['preview_sets', 'preview_cards', 'preview_images']) assert.equal((await e3.PREVIEWS.prepare(`SELECT COUNT(*) AS n FROM ${tb}`).first()).n, 0, tb);
   // Without the database the page still answers.
   assert.deepEqual((await worker.fetch(new Request(ORIGIN + '/api/previews'), env, ctx).then(x => x.json())).sets, []);
 });

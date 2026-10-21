@@ -71,7 +71,7 @@ The toolbox menu (top bar) holds small player tools, each a page under `/tools/`
 
 ## Set previews
 
-`/previews` lists the sets in preview season, and `/previews/<set>` shows each one's officially previewed cards, newest first. Each card shows who previewed it and when, with filters by color, type and rarity. Variant printings are tucked under their card. Every hour (cron `17 * * * *`), `worker/previews.js` reads Scryfall's sets that release within 150 days or released in the last 21, plus the cards in them. It copies the cards and their images into a separate D1 database (binding `PREVIEWS`), so the gallery doesn't depend on Scryfall at page load. Until a card's image has been copied, its image link redirects to Scryfall. Only official previews are included: no leaks and no uploads.
+`/previews` lists the sets in preview season, and `/previews/<set>` shows each one's officially previewed cards, newest first. Each card shows who previewed it and when, with filters by color, type and rarity. Variant printings are tucked under their card. Every hour (cron `17 * * * *`), `worker/previews.js` reads Scryfall's sets that release within 150 days or released in the last 30, plus the cards in them. Once a set is more than 30 days past release, its cards and images are deleted. It copies the cards and their images into a separate D1 database (binding `PREVIEWS`), so the gallery doesn't depend on Scryfall at page load. Until a card's image has been copied, its image link redirects to Scryfall. Only official previews are included: no leaks and no uploads.
 
 ## Rulings and price history
 
