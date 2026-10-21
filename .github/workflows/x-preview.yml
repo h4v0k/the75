@@ -31,7 +31,7 @@ jobs:
           DRY_RUN: 'true'
           GITHUB_TOKEN: ${{ github.token }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-                                                run: node scripts/x-post.mjs
+        run: node scripts/x-post.mjs
       - name: Commit preview
         run: |
           mkdir -p preview && cp x-post-out/card.png x-post-out/tweet.txt preview/
