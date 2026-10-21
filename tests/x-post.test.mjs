@@ -23,7 +23,8 @@ assert.equal(weekOf(Date.parse('2026-10-25T23:00:00Z')), '2026-10-19', 'Sunday m
 
 assert.equal(cleanCaption('"Izzet is back on top. https://example.com"'), 'Izzet is back on top.');
 assert.equal(cleanCaption('short'), null);
-assert.equal(cleanCaption('x'.repeat(241)), null);
+assert.equal(cleanCaption('x'.repeat(256)), null);
+assert.equal(cleanCaption('x'.repeat(255)), 'x'.repeat(255));
 assert.equal(cleanCaption('Big week #MTG #Standard #RCQ for the spiciest list around'), 'Big week MTG Standard RCQ for the spiciest list around');
 assert.equal(cleanCaption(null), null);
 

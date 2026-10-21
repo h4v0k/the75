@@ -16,7 +16,10 @@ const OUT = process.env.OUT_DIR || 'x-post-out';
 const WARN_DAYS = 21; // open the "add the next round" issue this long before the last known round ends
 const pct = x => `${(x * 100).toFixed(1)}%`;
 const ymd = t => new Date(t).toISOString().slice(0, 10);
-// X counts emoji and CJK double; budget conservatively. Captions stay within 240 (+ 2 newlines + 23 for the link = 265 of 280).
+// X counts emoji and CJK double; budget conservatively. The main post has no link (it goes in a reply), so the caption
+// gets up to CAPTION_MAX plus the pointer line (POINTER, weight 17) and stays well under 280.
+const CAPTION_MAX = 255;
+const POINTER = 'Full report below 👇';
 const xWeight = t => [...t].reduce((n, ch) => n + (ch.codePointAt(0) > 0x10ff ? 2 : 1), 0);
 
 /** Monday (UTC) of the week `t` falls in: the id the Worker gives that week's report (worker/reports.js weekOf). */
@@ -78,20 +81,19 @@ function fallbackCaption(r) {
   const parts = [hs[0] ? `${hs[0].fact}.` : `The ${F} meta moved this week.`];
   const second = hs.find((h, i) => i > 0 && h.kind !== 'leader') || hs.find((h, i) => i > 0);
   if (second) parts.push(`${second.fact}.`);
-  parts.push(`Your ${F} RCQ meta report:`);
   let t = parts.join(' ');
-  while (xWeight(t) > 240 && parts.length > 2) { parts.splice(1, 1); t = parts.join(' '); }
-  while (xWeight(t) > 240) t = [...t].slice(0, -2).join('') + '…';
+  while (xWeight(t) > CAPTION_MAX && parts.length > 1) { parts.pop(); t = parts.join(' '); }
+  while (xWeight(t) > CAPTION_MAX) t = [...t].slice(0, -2).join('') + '…';
   return t;
 }
 
-/** Cleans a model caption; returns null if unusable. X counts a link as 23 characters; we keep the text to 240. */
+/** Cleans a model caption; returns null if unusable (too short, too long, or tags an account). */
 export function cleanCaption(s) {
   if (!s) return null;
   let t = String(s).trim().replace(/^["“']+|["”']+$/g, '').replace(/https?:\/\/\S+/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   if ((t.match(/#\w+/g) || []).length > 2) t = t.replace(/#\w+/g, m => m.slice(1)); // hashtag spam: drop the #s
   if (/@\w/.test(t)) return null; // never tag accounts (player names come from public results)
-  if (t.length < 20 || xWeight(t) > 240) return null;
+  if (t.length < 20 || xWeight(t) > CAPTION_MAX) return null;
   return t;
 }
 
@@ -108,7 +110,7 @@ How to write it:
 - Then one short line on why it matters for someone registering a deck for an RCQ this weekend.
 - Never open with "This week in", "Meta update", "Check out" or the most-played deck's share. Never sound like a press release or a stats table.
 - Voice: a sharp player talking to other players. Confident, a little cheeky, zero hype words like "insane" or "game-changing".
-- At most 220 characters total. No links (one is added after). No @mentions. At most one hashtag and at most one emoji; none is fine.
+- At most 240 characters total; use the room for a second punchy line if it earns it. No links (the report link goes in a reply, and "Full report below" is added after). No @mentions. At most one hashtag and at most one emoji; none is fine.
 - Output only the tweet text.`;
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
@@ -160,7 +162,7 @@ function altText(r) {
   return `${f.format} meta report card for ${r.from} to ${r.to} from the75. Top decks by share of the field: ${(r.top || []).slice(0, 8).map(a => `${a.name} ${pct(a.share)}`).join(', ')}.`.slice(0, 1000);
 }
 
-async function postToX(text, png, alt) {
+async function postToX(text, png, alt, replyText) {
   const need = ['X_API_KEY', 'X_API_SECRET', 'X_ACCESS_TOKEN', 'X_ACCESS_SECRET'].filter(k => !process.env[k]);
   if (need.length) throw new Error(`Missing secrets: ${need.join(', ')}`);
   const { TwitterApi } = await import('twitter-api-v2');
@@ -168,7 +170,13 @@ async function postToX(text, png, alt) {
   const mediaId = await client.v2.uploadMedia(png, { media_type: 'image/png' });
   try { await client.v2.createMediaMetadata(mediaId, { alt_text: { text: alt } }); } catch (e) { console.warn(`alt text not set: ${e.message}`); }
   const res = await client.v2.tweet({ text, media: { media_ids: [mediaId] } });
-  return res.data?.id;
+  const id = res.data?.id;
+  // The link goes in a reply so the main post gets the full text space (and link posts reportedly get less reach).
+  let replyError = null;
+  for (let attempt = 1; attempt <= 2 && id; attempt++) {
+    try { await client.v2.reply(replyText, id); replyError = null; break; } catch (e) { replyError = e; }
+  }
+  return { id, replyError };
 }
 
 async function summary(md) {
@@ -212,19 +220,21 @@ async function main() {
   const link = `${SITE}/reports/${format}/${week}`;
   const ai = await haikuCaption(report);
   const caption = ai || fallbackCaption(report);
-  const text = `${caption}\n\n${link}`;
+  const text = `${caption}\n\n${POINTER}`;
+  const replyText = `The full ${LABEL[format]} meta report, decklists included: ${link}`;
   const png = await renderCard(report);
   await writeFile(`${OUT}/card.png`, png);
-  await writeFile(`${OUT}/tweet.txt`, text);
+  await writeFile(`${OUT}/tweet.txt`, `${text}\n\n--- reply ---\n${replyText}`);
   const alt = altText(report);
 
-  let note = `**Format:** ${LABEL[format]} (${s.round.name}${s.inRound ? '' : ', between rounds'})  \n**Report:** ${link}  \n**Caption source:** ${ai ? 'Haiku' : 'template'}\n\n> ${text.replace(/\n/g, '\n> ')}`;
-  if (DRY) { console.log(`::notice title=Dry-run tweet (${ai ? 'Haiku' : 'template'})::${text.replace(/\n/g, ' ⏎ ')}`); await summary(`### X post (dry run, not posted)\n${note}`); return; }
+  let note = `**Format:** ${LABEL[format]} (${s.round.name}${s.inRound ? '' : ', between rounds'})  \n**Report:** ${link}  \n**Caption source:** ${ai ? 'Haiku' : 'template'}\n\n> ${text.replace(/\n/g, '\n> ')}\n\nReply: ${replyText}`;
+  if (DRY) { console.log(`::notice title=Dry-run tweet (${ai ? 'Haiku' : 'template'})::${text.replace(/\n/g, ' ⏎ ')} ⏎ REPLY: ${replyText}`); await summary(`### X post (dry run, not posted)\n${note}`); return; }
   const log = await postLog(), key = `${format}/${week}`;
   if (log.has(key)) { await summary(`### Skipped: already posted ${key}\n${note}`); return; }
-  const id = await postToX(text, png, alt);
+  const { id, replyError } = await postToX(text, png, alt, replyText);
   const url = `https://x.com/the75gg/status/${id}`;
-  try { await log.add(`posted:${key} ${url}`); } catch (e) { console.log(`::warning::Posted but could not log it: ${e.message}`); }
+  try { await log.add(`posted:${key} ${url}${replyError ? ' (link reply FAILED)' : ''}`); } catch (e) { console.log(`::warning::Posted but could not log it: ${e.message}`); }
+  if (replyError) { console.log(`::error title=Link reply failed::Main post is up (${url}) but the link reply failed twice: ${String(replyError.message).slice(0, 200)} ${replyError.data ? JSON.stringify(replyError.data).slice(0, 300) : ''}. Reply with ${link} by hand.`); process.exitCode = 1; }
   await summary(`### Posted to X\n${note}\n\n${url}`);
 }
 
