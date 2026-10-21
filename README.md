@@ -69,6 +69,10 @@ The toolbox menu (top bar) holds small player tools, each a page under `/tools/`
 - **Life counter** (`/tools/life`): life, poison and energy for two players, a storm count, history and undo, kept in the browser.
 - **Ocelot Pride calculator** (`/tools/ocelot`, `ocelot.ts`): end-step tokens trigger by trigger, with ascend, the city's blessing and token doublers.
 
+## Set previews
+
+`/previews` lists the sets in preview season, and `/previews/<set>` shows each one's officially previewed cards, newest first. Each card shows who previewed it and when, with filters by color, type and rarity. Variant printings are tucked under their card. Every hour (cron `17 * * * *`), `worker/previews.js` reads Scryfall's sets that release within 150 days or released in the last 21, plus the cards in them. It copies the cards and their images into a separate D1 database (binding `PREVIEWS`), so the gallery doesn't depend on Scryfall at page load. Until a card's image has been copied, its image link redirects to Scryfall. Only official previews are included: no leaks and no uploads.
+
 ## Rulings and price history
 
 - **Rulings**: `scripts/cards.mjs` also downloads Scryfall's rulings file and writes `r/<xx>.json` next to the printings. Card pages and card popups show them in a collapsed section that loads on first open.

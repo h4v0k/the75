@@ -46,6 +46,8 @@ const JudgePage = lazy(() => import('./pages/Judge').then(m => ({ default: m.Jud
 const EventLocatorPage = lazy(() => import('./pages/EventLocator').then(m => ({ default: m.EventLocatorPage })));
 const ReportsPage = lazy(() => import('./pages/Reports').then(m => ({ default: m.ReportsPage })));
 const ReportPage = lazy(() => import('./pages/Reports').then(m => ({ default: m.ReportPage })));
+const PreviewsPage = lazy(() => import('./pages/Previews').then(m => ({ default: m.PreviewsPage })));
+const PreviewSetPage = lazy(() => import('./pages/Previews').then(m => ({ default: m.PreviewSetPage })));
 const VerifyEmailPage = lazy(() => import('./pages/Account').then(m => ({ default: m.VerifyEmailPage })));
 
 // A stale tab after a deploy can't fetch old chunk files; show a reload prompt instead of a blank page.
@@ -79,6 +81,8 @@ const ROUTES: [string, (p: Record<string, string>) => ReactElement][] = [
   ['/cards', () => <CardsPage />],
   ['/cards/:id', p => <CardPage id={p.id} />],
   ['/formats', () => <FormatsPage />],
+  ['/previews', () => <PreviewsPage />],
+  ['/previews/:code', p => /^[a-z0-9]{2,8}$/.test(p.code) ? <PreviewSetPage key={p.code} code={p.code} /> : <NotFound />],
   ['/meta', () => <MetaPage />],
   ['/meta/archetype/:id', p => /^\d{1,9}$/.test(p.id) ? <ArchetypePage id={+p.id} /> : <NotFound />],
   ['/reports', () => <ReportsPage />],
@@ -146,6 +150,7 @@ function TopBar() {
   const nav = [
     ['/decks', 'Decks'],
     ['/cards', 'Cards'],
+    ['/previews', 'Previews'],
     ['/meta', 'Meta'],
     ['/reports', 'Reports'],
     ['/events', 'Tournaments'],
