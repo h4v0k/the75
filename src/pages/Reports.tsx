@@ -70,6 +70,19 @@ export function ReportPage({ format, week }: { format: string; week: string }) {
       </div>
       <p className="report-lead">{rep.summary}</p>
 
+      {(rep.challenges || []).some(c => c.winner) && (
+        <section className="panel">
+          <div className="panel-head"><h2>MTGO Challenge winners</h2><span className="small muted">{rep.challenges!.filter(c => c.winner).length} this week</span></div>
+          <TableWrap>
+            <thead><tr><th>Date</th><th>Event</th><th>Winning deck</th><th>Player</th></tr></thead>
+            <tbody>{rep.challenges!.filter(c => c.winner).map(c => (
+              <tr key={c.id}><td>{shortDate(c.date)}</td><td><Link to={`/events/${enc(c.id)}`}>{c.name}</Link>{c.players ? <span className="muted"> ({c.players})</span> : null}</td>
+                <td>{archLink(c.winner!.archId, c.winner!.archName)}</td><td><Link to={`/lists/${enc(c.winner!.id)}`}>{c.winner!.player}</Link></td></tr>
+            ))}</tbody>
+          </TableWrap>
+        </section>
+      )}
+
       <section className="panel">
         <div className="panel-head"><h2>Top decks</h2><Link to={`/meta?format=${rep.format}`} className="small">Live metagame &rarr;</Link></div>
         <TableWrap>

@@ -73,6 +73,7 @@ function facts(r) {
     format: LABEL[r.format], context: `${LABEL[r.format]} is the current RCQ season format`, decks: r.decks,
     top5: (r.top || []).slice(0, 5).map(a => `${a.name} ${pct(a.share)} (${a.delta >= 0 ? '+' : '-'}${pts(a.delta)})`),
     hooks: hooks(r).map(h => h.fact),
+    mtgoChallengeWinners: (r.challenges || []).filter(c => c.winner).map(c => c.winner.archName),
   };
 }
 

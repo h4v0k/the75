@@ -160,6 +160,7 @@ export type MetaReport = {
   newCards: { card: string; decks: number; top8: number; archetypes: string[] }[];
   spicy: { card: string; archId: number; archName: string; deckId: string; player: string; finish: number; event: string }[];
   events: { id: string; name: string; date: string; source: string; players: number; winner: { id: string; player: string; archId: number | null; archName: string } | null }[];
+  challenges?: { id: string; name: string; date: string; players: number | null; winner: { id: string; player: string; archId: number | null; archName: string } | null }[];
 };
 export type ReportSummary = { format: Format; week: string; from: string; to: string; title: string; summary: string; generated_at: string };
 export const metaReports = async (format?: Format) => (await call<{ reports: ReportSummary[] }>('GET', `/reports${format ? `?format=${format}` : ''}`)).reports;
