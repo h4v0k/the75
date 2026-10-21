@@ -164,3 +164,14 @@ export type MetaReport = {
 export type ReportSummary = { format: Format; week: string; from: string; to: string; title: string; summary: string; generated_at: string };
 export const metaReports = async (format?: Format) => (await call<{ reports: ReportSummary[] }>('GET', `/reports${format ? `?format=${format}` : ''}`)).reports;
 export const metaReport = async (format: string, week: string) => (await call<{ report: MetaReport }>('GET', `/reports/${encodeURIComponent(format)}/${encodeURIComponent(week)}`)).report;
+
+/* set previews (worker/previews.js) */
+export type PreviewSet = { code: string; name: string; released_at: string; set_type: string; icon: string | null; parent: string | null; cards: number; latest: string | null };
+export type PreviewFace = { name: string; mana: string; type: string; text: string; pt?: string; loyalty?: string };
+export type PreviewCard = {
+  id: string; oracle_id: string | null; name: string; cn: string; rarity: string; colors: string; type_line: string;
+  mana: string; text: string; faces?: PreviewFace[]; pt?: string; loyalty?: string; variant?: string[]; img: string[];
+  source: string | null; source_uri: string | null; previewed_at: string;
+};
+export const previewSets = async () => (await call<{ sets: PreviewSet[] }>('GET', '/previews')).sets;
+export const previewSet = (code: string) => call<{ set: Omit<PreviewSet, 'cards' | 'latest'>; related: { code: string; name: string }[]; cards: PreviewCard[] }>('GET', `/previews/${encodeURIComponent(code)}`);

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { d1 } from './d1-shim.mjs';
 import worker from '../worker/index.js';
+import { syncPreviews, upcomingSets } from '../worker/previews.js';
 
 const env = { DB: d1(), ASSETS: { fetch: () => new Response('asset') } };
 // waitUntil work (emails) is collected so tests can wait for it.
@@ -1088,5 +1089,66 @@ await t('price history: cron copies the day\'s card files, then the API returns 
   assert.equal((await c('GET', '/api/prices/nope/x')).status, 404);
   // Without the price database the page still works, just with no history.
   assert.deepEqual((await client('9.9.9.8')('GET', `/api/prices/${OID}/${PID}`)).data.points, []);
+});
+await t('set previews: copied from Scryfall with images, served newest first, falling back to Scryfall images', async () => {
+  const T = Date.parse('2026-10-21T03:00:00Z');
+  const sets = [
+    { code: 'trk', name: 'Star Trek', released_at: '2026-11-13', set_type: 'expansion', digital: false, icon_svg_uri: 'https://svgs.scryfall.io/sets/trk.svg' },
+    { code: 'trc', name: 'Star Trek Commander', released_at: '2026-11-13', set_type: 'commander', digital: false, parent_set_code: 'trk' },
+    { code: 'ttrk', name: 'Star Trek Tokens', released_at: '2026-11-13', set_type: 'token', digital: false },
+    { code: 'old', name: 'Old Set', released_at: '2025-01-01', set_type: 'expansion', digital: false },
+    { code: 'ya26', name: 'Alchemy', released_at: '2026-11-20', set_type: 'alchemy', digital: true },
+  ];
+  assert.deepEqual(upcomingSets(sets, T).map(s => s.code), ['trk', 'trc']);
+  const img = id => `https://cards.scryfall.io/normal/front/${id[0]}/${id[1]}/${id}.jpg`;
+  const card = (id, name, extra = {}) => ({ id, oracle_id: 'o-' + name, name, set: 'trk', collector_number: String(extra.cn || 1), rarity: 'rare', colors: ['U'], type_line: 'Legendary Creature — Human', mana_cost: '{1}{U}', oracle_text: 'Draw a card.', power: '2', toughness: '3', image_uris: { normal: img(id) }, ...extra });
+  const K = 'aaaaaaaa-0000-0000-0000-000000000001', S = 'bbbbbbbb-0000-0000-0000-000000000002', V = 'cccccccc-0000-0000-0000-000000000003';
+  const trk = [
+    card(K, 'Captain James T. Kirk', { cn: 1, preview: { source: 'Wizards of the Coast', source_uri: 'https://magic.wizards.com/x', previewed_at: '2026-10-20' } }),
+    card(S, 'Mr. Spock', { cn: 2, colors: ['U', 'W'], preview: { source: 'Some Creator', source_uri: 'javascript:alert(1)', previewed_at: '2026-10-21' } }),
+    card(V, 'Captain James T. Kirk', { cn: 300, border_color: 'borderless', preview: { previewed_at: '2026-10-21' } }),
+  ];
+  const calls = [];
+  const fake = async u => {
+    const s = String(u); calls.push(s);
+    if (s.endsWith('/sets')) return Response.json({ data: sets });
+    if (s.includes('/cards/search')) {
+      const q = decodeURIComponent(s.match(/q=([^&]+)/)[1]);
+      if (q === 'e:trk' && !s.includes('page=2')) return Response.json({ data: trk.slice(0, 2), has_more: true, next_page: 'https://api.scryfall.com/cards/search?q=e%3Atrk&page=2' });
+      if (q === 'e:trk') return Response.json({ data: trk.slice(2), has_more: false });
+      return new Response('{}', { status: 404 });
+    }
+    if (s.startsWith('https://cards.scryfall.io/')) return new Response(new Uint8Array([0xff, 0xd8, 1, 2, 3]), { headers: { 'Content-Type': 'image/jpeg' } });
+    return new Response('nope', { status: 500 });
+  };
+  const e3 = { ...env, PREVIEWS: d1() };
+  const r = await syncPreviews(e3, { fetch: fake, t: T, pause: 0 });
+  assert.deepEqual(r, { sets: 2, cards: 3, images: 3 });
+  assert.ok(calls.every(c => !c.includes('ttrk') && !c.includes('e%3Aold')));
+  const get = async p => { const res = await worker.fetch(new Request(ORIGIN + p), e3, ctx); return { status: res.status, headers: res.headers, body: res.headers.get('Content-Type')?.includes('json') ? await res.json() : new Uint8Array(await res.arrayBuffer()) }; };
+  let res = await get('/api/previews');
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.sets.map(s => [s.code, s.cards, s.latest]), [['trk', 3, '2026-10-21']]); // TRC has no cards yet
+  res = await get('/api/previews/trk');
+  assert.deepEqual(res.body.cards.map(c => c.name), ['Mr. Spock', 'Captain James T. Kirk', 'Captain James T. Kirk']);
+  const spock = res.body.cards[0];
+  assert.equal(spock.source_uri, null); // only http(s) links
+  assert.equal(spock.pt, '2/3'); assert.equal(spock.colors, 'UW');
+  assert.deepEqual(spock.img, [`/api/previews/img/${S}/0`]);
+  assert.deepEqual(res.body.cards[1].variant, ['borderless']);
+  assert.deepEqual(res.body.related, [{ code: 'trc', name: 'Star Trek Commander' }]);
+  res = await get(`/api/previews/img/${K}/0`);
+  assert.equal(res.status, 200); assert.equal(res.headers.get('Content-Type'), 'image/jpeg'); assert.deepEqual([...res.body], [0xff, 0xd8, 1, 2, 3]);
+  // A card whose image isn't stored yet sends the browser to Scryfall's copy.
+  await e3.PREVIEWS.prepare('DELETE FROM preview_images WHERE id = ?').bind(V).run();
+  res = await worker.fetch(new Request(ORIGIN + `/api/previews/img/${V}/0`), e3, ctx);
+  assert.equal(res.status, 302); assert.equal(res.headers.get('Location'), img(V));
+  assert.equal((await get('/api/previews/nope')).status, 404);
+  // A second run keeps the first-seen dates and fetches only the missing image.
+  calls.length = 0;
+  assert.deepEqual(await syncPreviews(e3, { fetch: fake, t: T + 3600e3, pause: 0 }), { sets: 2, cards: 3, images: 1 });
+  assert.equal(calls.filter(c => c.startsWith('https://cards.scryfall.io/')).length, 1);
+  // Without the database the page still answers.
+  assert.deepEqual((await worker.fetch(new Request(ORIGIN + '/api/previews'), env, ctx).then(x => x.json())).sets, []);
 });
 console.log(`\n${n} API checks passed`);

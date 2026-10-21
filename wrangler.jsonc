@@ -23,12 +23,14 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "the75", "database_id": "eba8de4b-5e18-4716-8449-a655b2a4e042" },
     // Price history (worker/prices.js), kept apart so it can't fill the main database.
-    { "binding": "PRICES", "database_name": "the75-prices", "database_id": "73719ff6-3ab3-4c66-aee2-d8389bdf99de" }
+    { "binding": "PRICES", "database_name": "the75-prices", "database_id": "73719ff6-3ab3-4c66-aee2-d8389bdf99de" },
+    // Preview gallery cards and images for upcoming sets (worker/previews.js), kept apart for the same reason.
+    { "binding": "PREVIEWS", "database_name": "the75-previews", "database_id": "c2af08a5-31f2-47af-ae30-e213a6768c72" }
   ],
   // Every 2 minutes, worker/prices.js copies four of the day's 256 card files into the price history (about 2 hours
   // a day), then does nothing until the next day's data. Mondays 06:00 UTC, worker/reports.js writes the weekly meta
-  // reports (worker/index.js scheduled() tells them apart).
-  "triggers": { "crons": ["*/2 * * * *", "0 6 * * 1"] },
+  // reports. Hourly at :17, worker/previews.js copies new-set previews from Scryfall (worker/index.js scheduled() tells them apart).
+  "triggers": { "crons": ["*/2 * * * *", "0 6 * * 1", "17 * * * *"] },
   "observability": { "enabled": true },
   "previews": {}
 }

@@ -9,12 +9,14 @@ import { CSP, META_FORMATS, SITE, esc, eventsSitemap, metaSitemap, seoPage, shel
 import { getReport, listReports, publishReports, reportsRoute } from './reports.js';
 import { priceHistory, snapshotPrices } from './prices.js';
 import { embedRoute } from './embed.js';
+import { previewsApi, syncPreviews } from './previews.js';
 import { JUDGE_SETS, VERDICTS } from './judgeset.js';
 import { AT, UP, b64urlDecode, b64urlEncode, cborDecode, checkClientData, coseToJwk, parseAuthData, rpIdHashOk, verifyAssertion } from './webauthn.js';
 
 const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'];
 const SESSION_DAYS = 60;
 const REPORTS_CRON = '0 6 * * 1'; // Mondays 06:00 UTC: the weekly meta reports (worker/reports.js)
+const PREVIEWS_CRON = '17 * * * *'; // hourly: new-set previews from Scryfall (worker/previews.js)
 const COOKIE = 't75s';
 const now = () => new Date().toISOString();
 
@@ -1227,7 +1229,7 @@ async function buildSitemap(env) {
   await migrate(env.DB);
   const rows = await env.DB.prepare('SELECT id, updated_at FROM decks WHERE is_public = 1 ORDER BY updated_at DESC, id DESC LIMIT 5000').all();
   const reports = await env.DB.prepare('SELECT format, week FROM meta_reports ORDER BY week DESC LIMIT 2000').all();
-  const urls = ['/', '/decks', '/cards', '/meta', '/events', '/formats', '/tools/top8', '/tools/events', '/tools/ocelot', '/tools/guess', '/tools/rounds', '/tools/life', '/reports', ...META_FORMATS.map(f => `/reports/${f}`)].map(p => `<url><loc>${SITE}${p}</loc></url>`)
+  const urls = ['/', '/decks', '/cards', '/meta', '/events', '/formats', '/tools/top8', '/tools/events', '/tools/ocelot', '/tools/guess', '/tools/rounds', '/tools/life', '/previews', '/reports', ...META_FORMATS.map(f => `/reports/${f}`)].map(p => `<url><loc>${SITE}${p}</loc></url>`)
     .concat(reports.results.map(r => `<url><loc>${SITE}/reports/${esc(r.format)}/${esc(r.week)}</loc><lastmod>${esc(r.week)}</lastmod></url>`))
     .concat(rows.results.map(d => `<url><loc>${SITE}/decks/${esc(d.id)}</loc><lastmod>${esc(String(d.updated_at).slice(0, 10))}</lastmod></url>`));
   return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`,
@@ -1277,6 +1279,9 @@ export default {
       return env.ASSETS.fetch(req);
     }
     if (url.pathname.startsWith('/api/img/')) return cardImage(req, url);
+    if (url.pathname === '/api/previews' || url.pathname.startsWith('/api/previews/')) {
+      try { return await previewsApi(req, env, url); } catch (e) { console.error(e); return json({ error: 'Previews aren’t available right now.' }, 500); }
+    }
     if (url.pathname.startsWith('/api/prices/')) {
       try { return await priceHistory(req, env, ctx, url); } catch (e) { console.error(e); return json({ error: 'Price history isn’t available right now.' }, 500); }
     }
@@ -1290,8 +1295,10 @@ export default {
   },
   // Crons (wrangler.jsonc "triggers"), told apart by their schedule. Every other one (*/2): copies the day's prices
   // into the price history a few files per run, and rebuilds the stored sitemaps when they're 6 hours old. Mondays 06:00 UTC: the weekly meta reports.
+  // Hourly at :17: the preview gallery's cards and images.
   async scheduled(event, env, ctx) {
     if (event.cron === REPORTS_CRON) ctx.waitUntil(migrate(env.DB).then(() => publishReports(env)).then(n => console.log(`meta reports written: ${n}`)).catch(e => console.error('meta reports', e)));
+    else if (event.cron === PREVIEWS_CRON) ctx.waitUntil(syncPreviews(env).then(r => console.log('previews', JSON.stringify(r))).catch(e => console.error('previews', e)));
     else {
       ctx.waitUntil(snapshotPrices(env).catch(e => console.error('price snapshot', e)));
       ctx.waitUntil(refreshSitemaps(env));
