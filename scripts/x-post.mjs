@@ -118,7 +118,7 @@ How to write it:
       const res = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-        body: JSON.stringify({ model: HAIKU, max_tokens: 1024, messages: [{ role: 'user', content: prompt }] }),
+        body: JSON.stringify({ model: HAIKU, max_tokens: 4000, output_config: { effort: 'low' }, messages: [{ role: 'user', content: prompt }] }),
       });
       if (!res.ok) { const body = (await res.text()).replace(/sk-ant-[\w-]+/g, '[key]').replace(/[\r\n]+/g, ' ').slice(0, 300); console.log(`::warning::Haiku attempt ${attempt}: HTTP ${res.status} ${body}`); continue; }
       const j = await res.json();

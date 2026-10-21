@@ -142,7 +142,7 @@ Write it like a sharp columnist who plays the format:
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: SUMMARY_MODEL, max_tokens: 1024, messages: [{ role: 'user', content: prompt }] }),
+      body: JSON.stringify({ model: SUMMARY_MODEL, max_tokens: 4000, output_config: { effort: 'low' }, messages: [{ role: 'user', content: prompt }] }),
     });
     if (!res.ok) return fallback(`HTTP ${res.status} ${(await res.text()).replace(/sk-ant-[\w-]+/g, '[key]').slice(0, 200)}`);
     const j = await res.json();
@@ -194,13 +194,13 @@ export async function getReport(env, format, week) {
   // Reports written before challenge winners were added get them once, on first read, while MetaScout still has the
   // data; the summary is rewritten to include them.
   const bk = r && `${r.format}/${r.week}`;
-  if (r && (!r.challenges || !r.summary_source) && Date.now() - Date.parse(r.to) < 60 * 864e5 && Date.now() - (backfillTried.get(bk) || 0) > 3600e3) {
+  if (r && (!r.challenges || !r.summary_source || /max_tokens/.test(r.summary_source)) && Date.now() - Date.parse(r.to) < 60 * 864e5 && Date.now() - (backfillTried.get(bk) || 0) > 3600e3) {
     backfillTried.set(bk, Date.now());
     try {
       if (!r.challenges) r.challenges = await challengeWinners(r.format, r.from, r.to);
       r.summary = await writeSummary(env, r);
       const { week, ...data } = r;
-      await env.DB.prepare("UPDATE meta_reports SET data = ? WHERE format = ? AND week = ? AND (json_extract(data, '$.challenges') IS NULL OR json_extract(data, '$.summary_source') IS NULL)").bind(JSON.stringify(data), r.format, r.week).run();
+      await env.DB.prepare("UPDATE meta_reports SET data = ? WHERE format = ? AND week = ? AND (json_extract(data, '$.challenges') IS NULL OR json_extract(data, '$.summary_source') IS NULL OR json_extract(data, '$.summary_source') LIKE '%max_tokens%')").bind(JSON.stringify(data), r.format, r.week).run();
     } catch (e) { console.error('challenge backfill', r.format, r.week, e); }
   }
   return r;
