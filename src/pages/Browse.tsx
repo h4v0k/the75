@@ -22,6 +22,9 @@ export function Browse() {
   const [error, setError] = useState<Error | null>(null);
   const [n, setN] = useState(0);
   useEffect(() => { if ((query.get('q') || '') !== dq) setQuery({ q: dq || null, page: null }); }, [dq]);
+  // The top bar search can change ?q= while this page is open; keep the box in step.
+  const urlQ = query.get('q') || '';
+  useEffect(() => { if (urlQ !== dq) setQ(urlQ); }, [urlQ]);
   useEffect(() => {
     let alive = true;
     setRes(null); setError(null);

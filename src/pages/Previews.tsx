@@ -1,7 +1,7 @@
 // Previews (/previews, /previews/:set): the cards officially previewed for upcoming sets, newest first. The Worker copies
 // them from Scryfall every hour (worker/previews.js), so the gallery fills in through preview season.
-import { useMemo, useState } from 'react';
-import { Link } from '../router';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, setQuery, useRoute } from '../router';
 import { Empty, ErrorBox, Mana, Modal, RulesText, Spinner, Tag, useAsync } from '../components/ui';
 import { useTitle } from '../hooks';
 import * as api from '../lib/api';
@@ -51,7 +51,13 @@ export function PreviewSetPage({ code }: { code: string }) {
   const [rarity, setRarity] = useState('');
   const [variants, setVariants] = useState(false);
   const [sort, setSort] = useState<'new' | 'number'>('new');
-  const [open, setOpen] = useState<Card | null>(null);
+  // ?card= (from the top bar search) opens that card.
+  const { query } = useRoute();
+  const cardQ = query.get('card');
+  const [picked, setPicked] = useState<Card | null>(null);
+  const open = picked || (cardQ && r.data?.cards.find(c => c.id === cardQ)) || null;
+  const setOpen = (c: Card | null) => { setPicked(c); if (!c && cardQ) setQuery({ card: null }); };
+  useEffect(() => { setPicked(null); }, [cardQ]);
   useTitle(r.data && `${r.data.set.name} previews`);
   // Variant printings (borderless, showcase, …) sit behind their card unless asked for, so each card shows once.
   const versions = useMemo(() => {

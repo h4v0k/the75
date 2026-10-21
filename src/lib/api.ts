@@ -176,3 +176,7 @@ export type PreviewCard = {
 };
 export const previewSets = async () => (await call<{ sets: PreviewSet[] }>('GET', '/previews')).sets;
 export const previewSet = (code: string) => call<{ set: Omit<PreviewSet, 'cards' | 'latest'>; related: { code: string; name: string }[]; cards: PreviewCard[] }>('GET', `/previews/${encodeURIComponent(code)}`);
+
+/* top bar search on /decks: brewers with public decks */
+export type Brewer = { username: string; avatar: string; decks: number };
+export const searchBrewers = async (q: string) => (await call<{ users: Brewer[] }>('GET', `/users?q=${encodeURIComponent(q)}`)).users;

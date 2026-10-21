@@ -190,3 +190,24 @@ export async function winningLists(archId: number, days = 60): Promise<RankedLis
   }
   return out.sort((a, b) => b.score - a.score || (b.date > a.date ? 1 : -1));
 }
+
+/* ---------------- top bar search on tournament pages ---------------- */
+const like = (q: string) => enc(`*${q.replace(/[*,()"\\]/g, ' ').trim()}*`);
+/** Finished events (not leagues) whose name matches, newest first. */
+export const searchEvents = (q: string, limit = 6) =>
+  rest<TEvent[]>(`events?name=ilike.${like(q)}&status=eq.done&kind=neq.league&format=in.(${META_FORMATS.join(',')})&select=id,source,format,name,kind,date,players,url&order=date.desc,players.desc.nullslast&limit=${limit}`);
+/** Archetypes whose name matches, in the formats the75 tracks. */
+export const searchArchetypes = (q: string, limit = 8) =>
+  rest<{ id: number; name: string; colors: string; format: Format }[]>(`archetypes?name=ilike.${like(q)}&format=in.(${META_FORMATS.join(',')})&select=id,name,colors,format&order=name.asc&limit=${limit}`);
+/** Distinct players whose name matches, each with their latest list. */
+export async function searchPlayers(q: string, limit = 6) {
+  const rows = await playerDecks(q);
+  const seen = new Map<string, TDeck & { lists: number }>();
+  for (const d of rows) {
+    const k = d.player.toLowerCase();
+    const s = seen.get(k);
+    if (s) s.lists++; else seen.set(k, { ...d, lists: 1 });
+  }
+  const ql = q.toLowerCase();
+  return [...seen.values()].sort((a, b) => +b.player.toLowerCase().startsWith(ql) - +a.player.toLowerCase().startsWith(ql)).slice(0, limit);
+}

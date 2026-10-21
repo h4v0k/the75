@@ -434,7 +434,14 @@ export function EventsPage() {
     for (const r of rows) { if (!byEvent.has(r.event_id)) byEvent.set(r.event_id, []); byEvent.get(r.event_id)!.push(r); }
     return { byEvent, names };
   }, [ids]);
-  const [q, setQ] = useState('');
+  // ?player= comes from the top bar search: fill the player finder and jump to it.
+  const playerQ = query.get('player') || '';
+  const [q, setQ] = useState(playerQ);
+  useEffect(() => {
+    if (!playerQ) return;
+    setQ(playerQ);
+    requestAnimationFrame(() => document.getElementById('find-player')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }, [playerQ]);
   const dq = useDebounced(q.trim(), 350);
   const search = useAsync(() => (dq.length >= 3 ? ms.playerDecks(dq) : Promise.resolve(null)), [dq]);
   const leagues = useAsync(() => (cat === 'online' && format !== 'all' ? ms.top(format) : Promise.resolve(null)), [cat, format]);
@@ -515,7 +522,7 @@ export function EventsPage() {
         </section>
       ) : null}
 
-      <section className="panel">
+      <section className="panel" id="find-player">
         <label className="field"><span>Find a player</span>
           <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Type at least 3 letters of a player name" autoComplete="off" />
         </label>

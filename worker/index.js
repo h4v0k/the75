@@ -826,6 +826,15 @@ async function api(req, env, ctx, url) {
     return json({ ok: true }, 200, { 'Set-Cookie': cookie(COOKIE, '', 0) });
   }
 
+  // Top bar search on /decks: brewers by username. Only people with a public, complete deck show up.
+  if (p === '/api/users' && m === 'GET') {
+    const s = (url.searchParams.get('q') || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 20);
+    if (s.length < 2) return json({ users: [] });
+    const like = s.replace(/_/g, '\\_');
+    const rows = await env.DB.prepare(`SELECT u.username, u.avatar, COUNT(d.id) AS decks FROM users u JOIN decks d ON d.owner = u.id AND d.is_public = 1 AND d.card_count >= 60
+      WHERE u.username LIKE ? ESCAPE '\\' GROUP BY u.id ORDER BY (u.username LIKE ? ESCAPE '\\') DESC, decks DESC, u.username LIMIT 6`).bind(`%${like}%`, `${like}%`).all();
+    return json({ users: rows.results }, 200, { 'Cache-Control': 'public, max-age=60' });
+  }
   if ((r = p.match(/^\/api\/users\/([A-Za-z0-9_]{1,20})$/)) && m === 'GET') {
     const u = await env.DB.prepare('SELECT * FROM users WHERE username = ?').bind(r[1]).first();
     if (!u) fail(404, 'No one by that name');
