@@ -9,6 +9,10 @@ import { readShotWithAI, splitUpload, countPiles } from '../worker/shotai.js';
 import { parseRules, keywordIndex, findTxtLink, decode } from '../scripts/rules.mjs';
 import { parsePolicy, findPdfLink, toBlocks } from '../scripts/policy.mjs';
 import { JUDGE_SETS } from '../worker/judgeset.js';
+import * as ai from '../worker/rulesai.js';
+import * as ev from '../scripts/rules-eval.mjs';
+import { d1 } from './d1-shim.mjs';
+import { MIGRATIONS } from '../worker/schema.js';
 
 const out = await build({ entryPoints: ['tests/unit-entry.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
 const mod = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
@@ -893,6 +897,133 @@ t('decklist names find rooms, split, adventure and double-faced cards', () => {
   // A card whose own name is another card's front face keeps its own name.
   const both = [{ i: 'x', n: 'Ice // Fire', f: ['Ice', 'Fire'], k: 'split', t: '' }, { i: 'y', n: 'Ice', t: '' }];
   assert.equal(mod.findCard({ cards: both, byName: mod.nameIndex(both), byId: new Map() }, 'Ice').i, 'y');
+});
+
+
+// The rules assistant (worker/rulesai.js) and its scoring harness (scripts/rules-eval.mjs), against the stored
+// documents and a fake model: no API calls.
+const c = ev.loadCorpus();
+const ta = async (name, fn) => { await fn(); n++; console.log('ok', name); };
+// A fake Messages API that replies with the next scripted turn and records each request.
+const scripted = (...turns) => {
+  const seen = [];
+  const f = async (_u, init) => {
+    const body = JSON.parse(init.body); seen.push(body);
+    const t = turns[Math.min(seen.length - 1, turns.length - 1)];
+    const turn = typeof t === 'function' ? t(body) : t;
+    return { ok: true, json: async () => ({ stop_reason: turn.stop || 'tool_use', usage: { input_tokens: 1000, output_tokens: 100 }, content: turn.content }) };
+  };
+  f.seen = seen;
+  return f;
+};
+const use = (name, input, id = 'u' + name) => ({ content: [{ type: 'thinking', thinking: '', signature: 'x' }, { type: 'tool_use', id, name, input }] });
+const trample = 'The attacking creature’s controller need not assign lethal damage to all those blocking creatures';
+
+t('rules assistant: finds the rules a question needs and checks quotes word for word', () => {
+  assert.ok(c.passages.length > 3000 && c.versions.cr.startsWith('cr:') && c.versions.policy.includes('ipg:'));
+  const got = ai.retrieve(c, 'My trample creature is blocked by a 2/2. How much damage can I assign to the player?').map(p => p.ref);
+  assert.ok(got.some(r => r.startsWith('702.19')), got.join(' '));
+  // A glossary term brings its entry and the rule it points to; a named rule is always included.
+  const mv = ai.retrieve(c, 'What is the mana value of a split card on the stack? See rule 709.4.').map(p => p.ref);
+  assert.ok(mv.includes('Glossary: Mana Value') && mv.includes('709.4'), mv.join(' '));
+  assert.ok(ai.retrieve(c, 'IPG 2.1 missed trigger', 'policy').some(p => p.doc === 'ipg' && p.ref === '2.1'));
+  assert.ok(!ai.retrieve(c, 'IPG 2.1 missed trigger', 'cr').some(p => p.doc !== 'cr'), 'gameplay questions only get the CR');
+  assert.deepEqual(ai.family(c, '702.19', 4).map(p => p.ref), ['702.19', '702.19a', '702.19b', '702.19c']);
+
+  const ok = ai.verifyCitations(c, [{ doc: 'cr', ref: '702.19b', quote: trample.replace('’', "'") }]);
+  assert.ok(ok.ok, JSON.stringify(ok.bad));
+  assert.ok(ai.verifyCitations(c, [{ doc: 'cr', ref: 'rule 702.19b', quote: '"' + trample.toUpperCase() + '"' }]).ok, 'case, quotes and "rule" are ignored');
+  assert.ok(ai.verifyCitations(c, [{ doc: 'cr', ref: '702.19b', quote: 'The attacking creature’s controller … to all those blocking creatures' }]).ok, 'an ellipsis joins two exact pieces');
+  assert.equal(ai.verifyCitations(c, [{ doc: 'cr', ref: '702.19b', quote: 'The attacking creature must assign all its damage to the player' }]).bad[0].problem, 'quote not found in that text');
+  assert.equal(ai.verifyCitations(c, [{ doc: 'cr', ref: '999.1', quote: trample }]).bad[0].problem, 'no such rule or section');
+  assert.equal(ai.verifyCitations(c, [{ doc: 'cr', ref: '702.19b', quote: 'damage' }]).bad[0].problem, 'quote too short');
+  assert.ok(!ai.verifyCitations(c, []).ok, 'an answer with no citations doesn’t verify');
+  const ipg = c.passages.find(p => p.doc === 'ipg' && p.ref === '2.1');
+  assert.ok(ai.verifyCitations(c, [{ doc: 'ipg', ref: '2.1', quote: 'doesn’t demonstrate awareness of the trigger’s existence' }]).ok, ipg.text.slice(0, 80));
+  // Cost: input, cache writes (1.25x), cache reads and output, per model.
+  assert.equal(ai.cost('claude-opus-5-5', { input_tokens: 1e6, output_tokens: 1e6 }), 24);
+  assert.equal(+ai.cost('claude-sonnet-5-5', { cache_read_input_tokens: 1e6, cache_creation_input_tokens: 1e6 }).toFixed(4), 2.7);
+});
+
+await ta('rules assistant: looks rules up, and the hybrid rechecks with Opus only when a quote fails', async () => {
+  // The model looks up 702.19, then answers with a quote that checks out: no recheck.
+  const good = { answer: 'You may assign the rest to the player.', citations: [{ doc: 'cr', ref: '702.19b', quote: trample }], confidence: 'high', in_scope: true };
+  let f = scripted(use('look_up', { refs: ['CR 702.19'] }), use('answer', good));
+  let r = await ai.ask(c, 'How does trample work?', { setup: 'hybrid', key: 'k', fetch: f });
+  assert.equal(r.verified, true); assert.equal(r.escalated, false); assert.equal(f.seen.length, 2);
+  assert.equal(f.seen[0].model, 'claude-sonnet-5-5'); assert.deepEqual(f.seen[0].tool_choice, { type: 'auto' });
+  assert.equal(f.seen[0].output_config.effort, 'medium');
+  // The look-up's result went back as a tool_result after the unchanged assistant turn (thinking block included).
+  const second = f.seen[1].messages;
+  assert.equal(second[1].role, 'assistant'); assert.equal(second[1].content[0].type, 'thinking');
+  assert.equal(second[2].content[0].type, 'tool_result'); assert.match(second[2].content[0].content, /\[CR 702\.19b\]/);
+  assert.ok(r.passages.includes('cr/702.19b'));
+  assert.equal(+r.cost.toFixed(4), +(2 * (1000 * 2 + 100 * 10) / 1e6).toFixed(4));
+  // A made-up quote sends the hybrid to Opus, told which citation failed.
+  const bad = { ...good, citations: [{ doc: 'cr', ref: '702.19b', quote: 'Trample lets all damage go to the player' }] };
+  f = scripted(use('answer', bad), use('answer', good));
+  r = await ai.ask(c, 'How does trample work?', { setup: 'hybrid', key: 'k', fetch: f });
+  assert.equal(r.escalated, true); assert.equal(r.verified, true);
+  assert.equal(f.seen[1].model, 'claude-opus-5-5'); assert.match(f.seen[1].messages[0].content, /702\.19b \(quote not found in that text\)/);
+  assert.equal(r.steps.length, 2);
+  // The expensive setup never rechecks; its failed quote is reported, not hidden.
+  f = scripted(use('answer', bad));
+  r = await ai.ask(c, 'How does trample work?', { setup: 'expensive', key: 'k', fetch: f });
+  assert.equal(r.escalated, false); assert.equal(r.verified, false); assert.equal(r.bad.length, 1); assert.equal(f.seen[0].model, 'claude-opus-5-5');
+  // A declined request isn't an answer.
+  f = scripted({ stop: 'refusal', content: [] });
+  r = await ai.ask(c, 'How does trample work?', { setup: 'expensive', key: 'k', fetch: f });
+  assert.equal(r.refused, true); assert.equal(r.verified, false);
+  // Policy questions carry the whole IPG in a cached system block, and the policy prompt names Competitive REL.
+  f = scripted(use('answer', { answer: 'No penalty.', citations: [{ doc: 'ipg', ref: '2.1', quote: 'doesn’t demonstrate awareness of the trigger’s existence' }], confidence: 'high', in_scope: true }));
+  r = await ai.ask(c, 'A player forgets an exalted trigger. Penalty?', { scope: 'policy', setup: 'expensive', key: 'k', fetch: f });
+  assert.equal(r.verified, true);
+  const sys = f.seen[0].system;
+  assert.match(sys[0].text, /Competitive Rules Enforcement Level/); assert.equal(sys[1].cache_control.type, 'ephemeral'); assert.match(sys[1].text, /\[IPG 2\.1 /);
+});
+
+await ta('rules assistant: answers are cached per question until the documents change', async () => {
+  const db = d1();
+  db._db.exec(MIGRATIONS.find(m => m.includes('rules_answers')));
+  const good = { answer: 'You may assign the rest to the player.', citations: [{ doc: 'cr', ref: '702.19b', quote: trample }], confidence: 'high', in_scope: true };
+  const f = scripted(use('answer', good));
+  const first = await ai.answer(db, c, 'How does trample work?', { setup: 'expensive', key: 'k', fetch: f });
+  assert.equal(first.cached, undefined); assert.equal(f.seen.length, 1);
+  const again = await ai.answer(db, c, '  how does TRAMPLE work ', { setup: 'expensive', key: 'k', fetch: f });
+  assert.equal(again.cached, true); assert.equal(again.hits, 1); assert.equal(again.answer, good.answer); assert.equal(f.seen.length, 1, 'no second call');
+  assert.equal(await ai.cacheKey('cr', 'How does trample work?'), await ai.cacheKey('cr', 'how does trample work'));
+  assert.notEqual(await ai.cacheKey('cr', 'x y'), await ai.cacheKey('policy', 'x y'));
+  // A new CR makes the old answer stale: it is asked again, and pruning removes the old row.
+  const next = { ...c, versions: { ...c.versions, cr: 'cr:February 1, 2027' } };
+  await ai.answer(db, next, 'How does trample work?', { setup: 'expensive', key: 'k', fetch: f });
+  assert.equal(f.seen.length, 2);
+  assert.equal(await ai.pruneAnswers(db, next), 1);
+  // Answers whose quotes didn't check out aren't cached.
+  const g = scripted(use('answer', { ...good, citations: [] }));
+  await ai.answer(db, c, 'Unverified?', { setup: 'expensive', key: 'k', fetch: g });
+  assert.equal(await ai.cachedAnswer(db, c, 'cr', 'Unverified?'), null);
+});
+
+await ta('rules eval: judges’ reviews become references, and a dry run produces a scorecard', async () => {
+  const set = JUDGE_SETS[1], [q1, q2, q3] = set.questions;
+  const csv = rows => '﻿"#","Area","Cards","Question","Proposed answer","Rules cited","Verdict","Corrected answer","Notes","Updated"\r\n' + rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const a = ev.reviewOf(csv([[1, '', '', q1.question, '', '', 'correct', '', '', ''], [2, '', '', q2.question, '', '', 'fix', 'Use "this" instead,\nnot that.', '', ''], [3, '', '', q3.question, '', '', 'wrong', '', '', '']]));
+  const b = ev.reviewOf(csv([[1, '', '', q1.question, '', '', 'correct', '', '', ''], [2, '', '', q2.question, '', '', 'correct', '', '', ''], [3, '', '', q3.question, '', '', 'correct', '', '', '']]));
+  assert.equal(a.get(q2.question).corrected, 'Use "this" instead,\nnot that.');
+  const refs = ev.references(set, [a, b]);
+  assert.deepEqual(refs.map(r => [r.q.id, r.status]), [[1, 'approved'], [2, 'corrected']], 'q3 was marked wrong with no correction, so it is left out');
+  assert.equal(refs[1].answer, 'Use "this" instead,\nnot that.');
+  assert.equal(ev.references(set, [a]).length, 0, 'one judge isn’t enough by default');
+  assert.equal(ev.ruleRecall({ q: { rules: ['702.19', 'ipg/2.1'] } }, { citations: [{ doc: 'cr', ref: '702.19c' }] }), 0.5);
+
+  const sets = [{ set, refs: ev.references(set, [], { includeUnreviewed: true }).slice(0, 3) }, { set: JUDGE_SETS[2], refs: ev.references(JUDGE_SETS[2], [], { includeUnreviewed: true }).slice(0, 2) }];
+  const est = ev.estimate(c, { sets, setups: ['expensive', 'hybrid'] });
+  assert.ok(est.total > 0 && est.rows.length === 4);
+  const results = await ev.runEval(c, { sets, setups: ['expensive', 'hybrid'], key: 'dry', fetch: ev.fakeFetch(c, sets.flatMap(s => s.refs)) });
+  assert.equal(results.length, 10);
+  assert.ok(results.every(r => r.grade.verdict === 'correct'));
+  const md = ev.scorecard(results);
+  assert.match(md, /\| expensive \| 3\/3 \(100%\)/); assert.match(md, /Competitive REL policy test set 1/);
 });
 
 console.log(`\n${n} unit checks passed`);
