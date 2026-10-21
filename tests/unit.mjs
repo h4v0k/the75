@@ -1012,7 +1012,12 @@ await ta('rules eval: judges’ reviews become references, and a dry run produce
   assert.equal(a.get(q2.question).corrected, 'Use "this" instead,\nnot that.');
   const refs = ev.references(set, [a, b]);
   assert.deepEqual(refs.map(r => [r.q.id, r.status]), [[1, 'approved'], [2, 'corrected']], 'q3 was marked wrong with no correction, so it is left out');
-  assert.equal(refs[1].answer, 'Use "this" instead,\nnot that.');
+  assert.equal(refs[1].answer, q2.answer, 'a fix keeps the proposed answer…');
+  assert.deepEqual(refs[1].judges, ['Use "this" instead,\nnot that.'], '…with the correction attached');
+  // A wrong verdict's correction replaces the answer; notes ride along; a fix with nothing written is left out.
+  const w = ev.reviewOf(csv([[1, '', '', q1.question, '', '', 'wrong', 'The real ruling.', 'A note.', ''], [2, '', '', q2.question, '', '', 'fix', '', '', '']]));
+  const wr = ev.references(set, [w], { minReviewers: 1 });
+  assert.deepEqual(wr.map(r => [r.q.id, r.status, r.answer, r.judges]), [[1, 'replaced', 'The real ruling.', ['A note.']]]);
   assert.equal(ev.references(set, [a]).length, 0, 'one judge isn’t enough by default');
   assert.equal(ev.ruleRecall({ q: { rules: ['702.19', 'ipg/2.1'] } }, { citations: [{ doc: 'cr', ref: '702.19c' }] }), 0.5);
 
@@ -1022,6 +1027,9 @@ await ta('rules eval: judges’ reviews become references, and a dry run produce
   const results = await ev.runEval(c, { sets, setups: ['expensive', 'hybrid'], key: 'dry', fetch: ev.fakeFetch(c, sets.flatMap(s => s.refs)) });
   assert.equal(results.length, 10);
   assert.ok(results.every(r => r.grade.verdict === 'correct'));
+  let calls = 0;
+  const flaky = ev.retrying(async () => (++calls < 3 ? { status: 529, headers: new Map([['retry-after', '0.001']]) } : { status: 200 }));
+  assert.equal((await flaky('u', {})).status, 200); assert.equal(calls, 3);
   const md = ev.scorecard(results);
   assert.match(md, /\| expensive \| 3\/3 \(100%\)/); assert.match(md, /Competitive REL policy test set 1/);
 });

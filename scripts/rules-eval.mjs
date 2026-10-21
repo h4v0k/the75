@@ -42,25 +42,35 @@ export function parseCsv(text) {
   return rows;
 }
 
-/** One judge's download → { question text: { verdict, corrected } }, matched by question text so set order can change. */
+/** One judge's download → { question text: { verdict, corrected, notes } }, matched by question text so set order can change. */
 export function reviewOf(text) {
   const rows = parseCsv(text);
   const h = rows[0] || [];
   const col = name => h.indexOf(name);
   const out = new Map();
-  for (const r of rows.slice(1)) if (r[col('Verdict')]) out.set(r[col('Question')], { verdict: r[col('Verdict')], corrected: r[col('Corrected answer')] || '' });
+  for (const r of rows.slice(1)) if (r[col('Verdict')]) out.set(r[col('Question')], { verdict: r[col('Verdict')], corrected: (r[col('Corrected answer')] || '').trim(), notes: (r[col('Notes')] || '').trim() });
   return out;
 }
 
-/** The reference answer for each question, from the judges' reviews. */
+/**
+ * The reference for each question, from the judges' reviews. A "wrong" verdict's corrected answer replaces the proposed
+ * one; a "fix" keeps the proposed answer with the judge's correction attached, since judges often write what to change
+ * rather than a whole new answer. Notes are attached too. The grader reads corrections and notes as overriding the
+ * reference where they differ. Left out: questions with too few reviews, "wrong" with no correction, "fix" with nothing
+ * written.
+ */
 export function references(set, reviews, { minReviewers = 2, includeUnreviewed = false } = {}) {
   const out = [];
   for (const q of set.questions) {
     const marks = reviews.map(r => r.get(q.question)).filter(m => m && m.verdict !== 'unsure');
-    const corrected = marks.map(m => m.corrected.trim()).filter(Boolean);
-    const wrongUncorrected = marks.some(m => m.verdict === 'wrong' && !m.corrected.trim());
-    if (marks.length >= minReviewers && !wrongUncorrected) out.push({ q, answer: corrected.at(-1) || q.answer, status: corrected.length ? 'corrected' : 'approved', marks: marks.length });
-    else if (includeUnreviewed) out.push({ q, answer: q.answer, status: 'unreviewed', marks: marks.length });
+    const unusable = marks.some(m => (m.verdict === 'wrong' && !m.corrected) || (m.verdict === 'fix' && !m.corrected && !m.notes));
+    if (marks.length < minReviewers || unusable) {
+      if (includeUnreviewed) out.push({ q, answer: q.answer, judges: [], status: 'unreviewed', marks: marks.length });
+      continue;
+    }
+    const replaced = marks.filter(m => m.verdict === 'wrong').map(m => m.corrected).at(-1);
+    const judges = marks.flatMap(m => [m.verdict === 'fix' ? m.corrected : '', m.notes].filter(Boolean));
+    out.push({ q, answer: replaced || q.answer, judges, status: replaced ? 'replaced' : marks.some(m => m.verdict === 'fix') ? 'corrected' : 'approved', marks: marks.length });
   }
   return out;
 }
@@ -78,7 +88,8 @@ const GRADE_TOOL = {
 };
 
 export async function grade({ key, fetch: f = fetch }, ref, got) {
-  const content = `Question: ${ref.q.question}\n\nReference ruling (approved by judges):\n${ref.answer}\n\nAnswer to grade:\n${got.answer || '(no answer)'}\n\nGrade the answer by calling the grade tool. Judge the ruling, not the wording.`;
+  const judges = ref.judges?.length ? `\n\nJudges' corrections and notes on that ruling (where they differ from it, these win):\n${ref.judges.map(j => '- ' + j).join('\n')}` : '';
+  const content = `Question: ${ref.q.question}\n\nReference ruling (reviewed by judges):\n${ref.answer}${judges}\n\nAnswer to grade:\n${got.answer || '(no answer)'}\n\nGrade the answer by calling the grade tool. Judge the ruling, not the wording.`;
   const res = await f('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
@@ -212,6 +223,16 @@ export function fakeFetch(c, refs) {
   };
 }
 
+/** Retries rate limits, overloads and server errors (honouring retry-after), so a long run doesn't lose answers to them. */
+export const retrying = (f, tries = 6) => async (url, init) => {
+  for (let i = 0; ; i++) {
+    const res = await f(url, init);
+    if (i >= tries - 1 || !(res.status === 429 || res.status >= 500)) return res;
+    const wait = Number(res.headers?.get?.('retry-after')) * 1000 || Math.min(60000, 2000 * 2 ** i);
+    await new Promise(r => setTimeout(r, wait));
+  }
+};
+
 function args(argv) {
   const a = {};
   for (let i = 0; i < argv.length; i++) {
@@ -238,7 +259,7 @@ export async function main(argv = process.argv.slice(2)) {
   if (!dry && !a.yes) { console.log('Nothing was sent. Add --yes to run it for real, or --dry to run against a fake model.'); return null; }
   const key = process.env.ANTHROPIC_API_KEY;
   if (!dry && !key) throw new Error('ANTHROPIC_API_KEY isn’t set');
-  const f = dry ? fakeFetch(c, sets.flatMap(s => s.refs)) : fetch;
+  const f = dry ? fakeFetch(c, sets.flatMap(s => s.refs)) : retrying(fetch);
   const results = await runEval(c, { sets, setups, key: key || 'dry', fetch: f, log: console.log });
   const dir = a.out || 'rules-eval';
   mkdirSync(dir, { recursive: true });
