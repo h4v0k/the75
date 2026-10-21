@@ -87,3 +87,12 @@
 .pol-table { overflow-x: auto; margin: 0 0 12px; }
 .pol-table table { border-collapse: collapse; font-size: 14px; }
 .pol-table td { padding: 4px 12px 4px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+
+/* /rules: one page for all the rules documents (pages/Rules.tsx). */
+.docs-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; margin-bottom: 16px; }
+.docs-bar .cr-search { flex: 1 1 260px; margin: 0; }
+.docs-pick select { height: 100%; min-height: 44px; padding: 0 10px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--panel); color: inherit; font: inherit; }
+.docs-group { margin-bottom: 20px; }
+.docs-group h2 { font-size: 18px; margin: 8px 0 0; }
+.cr-contents h3 { font-size: 16px; margin: 14px 0 6px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
