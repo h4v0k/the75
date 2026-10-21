@@ -1,7 +1,7 @@
 // Checks for scripts/x-post.mjs: season picking, week ids and caption cleanup. Run: node tests/x-post.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { cleanCaption, seasonFor, weekOf } from '../scripts/x-post.mjs';
+import { cleanCaption, hooks, seasonFor, weekOf } from '../scripts/x-post.mjs';
 
 const { rounds } = JSON.parse(readFileSync(new URL('../scripts/rcq-seasons.json', import.meta.url), 'utf8'));
 const pick = d => seasonFor(rounds, d);
@@ -29,4 +29,15 @@ assert.equal(cleanCaption(null), null);
 
 console.log('x-post checks passed');
 assert.equal(cleanCaption('Huge week for @someplayer on Domain Ramp'), null, 'never tags accounts');
-console.log('mention check passed');
+
+const sample = {
+  format: 'standard', top: [{ name: 'Dimir Midrange', share: 0.117, delta: 0.024 }],
+  risers: [{ name: 'Lifegain', share: 0.103, delta: 0.042 }], fallers: [{ name: 'Izzet Spellementals', share: 0.067, delta: -0.036 }],
+  newArchetypes: [], spicy: [],
+  events: [{ name: 'Sol4r1s Communityturnier 2026', players: 56, source: 'melee', winner: { player: 'X', archName: 'Reanimator' } }],
+};
+const hs = hooks(sample);
+assert.equal(hs[0].kind, 'riser', 'a 4-point riser leads');
+assert.ok(!hs.some(h => h.kind === 'event'), 'a 56-player local is not news');
+assert.ok(hooks({ ...sample, events: [{ name: 'Standard Challenge 32', players: 40, source: 'mtgo', winner: { player: 'Y', archName: 'Azorius Control' } }] }).some(h => h.kind === 'event'), 'MTGO Challenges count');
+console.log('hook checks passed');

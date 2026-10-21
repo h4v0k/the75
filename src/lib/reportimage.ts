@@ -77,8 +77,15 @@ export async function renderReport(canvas: HTMLCanvasElement, r: MetaReport) {
   };
   const up = r.risers[0];
   if (up) box(PAD, 'BIGGEST RISER', up.name, `${pct(up.share)} (${pts(up.delta).replace('▲ ', '')} pts)`);
-  const ev = r.events.find(e => e.winner);
-  if (ev?.winner) box(PAD + boxW + 24, 'BIGGEST EVENT', `${ev.winner.archName}`, `${ev.winner.player} won ${ev.name}`);
+  // The second box: a real event (64+ players, the site's "large paper" bar, or an MTGO Challenge and up) when there was
+  // one, otherwise the biggest drop, a new archetype or a top-8 spicy card. A small local event is not worth the space.
+  const right = PAD + boxW + 24;
+  const ev = r.events.find(e => e.winner && ((e.players || 0) >= 64 || (e.source === 'mtgo' && /\b(challenge|showcase|qualifier|rcq|regional|pro tour|open|championship|spotlight)\b/i.test(e.name))));
+  const down = r.fallers?.[0], na = r.newArchetypes?.[0], sp = r.spicy?.find(s => s.finish && s.finish <= 8);
+  if (ev?.winner) box(right, 'BIGGEST EVENT', `${ev.winner.archName}`, `Won ${ev.name} (${ev.players})`);
+  else if (down && down.delta <= -0.02) box(right, 'BIGGEST DROP', down.name, `${pct(down.share)} (${pts(down.delta).replace('▼ ', '')} pts)`);
+  else if (na) box(right, 'NEW ARCHETYPE', na.name, `${na.count} decks · best finish ${na.bestFinish}`);
+  else if (sp) box(right, 'SPICY TECH', sp.card, `${sp.archName} · top ${sp.finish <= 4 ? 4 : 8}`);
 
   // Footer: where to read the rest.
   ctx.fillStyle = C.line; ctx.fillRect(PAD, H - 118, W - PAD * 2, 2);

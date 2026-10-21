@@ -39,30 +39,48 @@ export function seasonFor(rounds, today) {
   return { round, inRound: !!current, last, needsNextRound: !last || daysLeft <= WARN_DAYS };
 }
 
-/** Plain facts from the report for the caption prompt and the fallback. */
+/* What counts as news: an event big enough to matter (64+ players, the site's "large paper" bar) or an MTGO Challenge or
+   bigger. A 56-player local is not a hook. */
+const BIG_EVENT_PLAYERS = 64;
+const MAJOR = /\b(challenge|showcase|qualifier|rcq|regional|pro tour|open|championship|spotlight)\b/i;
+const newsworthy = e => e.winner && ((e.players || 0) >= BIG_EVENT_PLAYERS || (e.source === 'mtgo' && MAJOR.test(e.name)));
+const pts = d => `${(Math.abs(d) * 100).toFixed(1)}`;
+
+/** Hook candidates from the report, strongest first, each a plain fact Haiku may use and the template can post. */
+export function hooks(r) {
+  const F = LABEL[r.format], out = [];
+  const up = r.risers?.[0], down = r.fallers?.[0], lead = r.top?.[0];
+  if (up && up.delta >= 0.03) out.push({ kind: 'riser', fact: `${up.name} jumped ${pts(up.delta)} points in a week, now ${pct(up.share)} of the ${F} field` });
+  if (down && down.delta <= -0.03) out.push({ kind: 'faller', fact: `${down.name} fell ${pts(down.delta)} points in a week, down to ${pct(down.share)}` });
+  const na = r.newArchetypes?.[0];
+  if (na && na.count >= 2) out.push({ kind: 'new', fact: `New archetype ${na.name} showed up ${na.count} times, best finish ${ordinal(na.bestFinish)}` });
+  const sp = (r.spicy || []).find(x => x.finish && x.finish <= 8);
+  if (sp) out.push({ kind: 'spicy', fact: `${sp.card} in ${sp.archName} made a top 8 (${ordinal(sp.finish)} place)` });
+  const big = (r.events || []).find(newsworthy);
+  if (big) out.push({ kind: 'event', fact: `${big.winner.archName} won ${big.name} (${big.players} players)` });
+  if (up && up.delta > 0 && !out.some(h => h.kind === 'riser')) out.push({ kind: 'riser', fact: `${up.name} is climbing, up ${pts(up.delta)} points to ${pct(up.share)}` });
+  if (lead) out.push({ kind: 'leader', fact: `${lead.name} is the deck to beat at ${pct(lead.share)} of the field` });
+  return out;
+}
+const ordinal = n => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+
+/** Plain facts from the report for the caption prompt. Small events and player names are left out on purpose. */
 function facts(r) {
-  const F = LABEL[r.format];
-  const lead = r.top?.[0];
-  const big = (r.events || []).find(e => e.winner);
   return {
-    format: F, dates: `${r.from} to ${r.to}`, decks: r.decks, events: r.events_count,
-    top5: (r.top || []).slice(0, 5).map(a => `${a.name} ${pct(a.share)}`),
-    leader: lead ? `${lead.name} at ${pct(lead.share)} of decks` : null,
-    biggestRiser: r.risers?.[0] ? `${r.risers[0].name}, up ${(r.risers[0].delta * 100).toFixed(1)} points to ${pct(r.risers[0].share)}` : null,
-    biggestFaller: r.fallers?.[0] ? `${r.fallers[0].name}, down ${Math.abs(r.fallers[0].delta * 100).toFixed(1)} points` : null,
-    newArchetype: r.newArchetypes?.[0] ? `${r.newArchetypes[0].name} (${r.newArchetypes[0].count} decks, best finish ${r.newArchetypes[0].bestFinish})` : null,
-    spicyCard: r.spicy?.[0] ? `${r.spicy[0].card} in ${r.spicy[0].archName} (${r.spicy[0].player}, finished ${r.spicy[0].finish} at ${r.spicy[0].event})` : null,
-    biggestEvent: big ? `${big.name} (${big.players} players), won by ${big.winner.player} on ${big.winner.archName}` : null,
+    format: LABEL[r.format], context: `${LABEL[r.format]} is the current RCQ season format`, decks: r.decks,
+    top5: (r.top || []).slice(0, 5).map(a => `${a.name} ${pct(a.share)} (${a.delta >= 0 ? '+' : '-'}${pts(a.delta)})`),
+    hooks: hooks(r).map(h => h.fact),
   };
 }
 
 function fallbackCaption(r) {
-  const f = facts(r);
-  const parts = [`This week in ${f.format}: ${f.leader || 'the meta shifted'}.`];
-  if (f.biggestRiser) parts.push(`Climbing: ${f.biggestRiser}.`);
-  if (f.biggestEvent) parts.push(`${f.biggestEvent}.`);
+  const F = LABEL[r.format], hs = hooks(r);
+  const parts = [hs[0] ? `${hs[0].fact}.` : `The ${F} meta moved this week.`];
+  const second = hs.find((h, i) => i > 0 && h.kind !== 'leader') || hs.find((h, i) => i > 0);
+  if (second) parts.push(`${second.fact}.`);
+  parts.push(`Your ${F} RCQ meta report:`);
   let t = parts.join(' ');
-  while (xWeight(t) > 240 && parts.length > 1) { parts.pop(); t = parts.join(' '); }
+  while (xWeight(t) > 240 && parts.length > 2) { parts.splice(1, 1); t = parts.join(' '); }
   while (xWeight(t) > 240) t = [...t].slice(0, -2).join('') + '…';
   return t;
 }
@@ -80,15 +98,17 @@ export function cleanCaption(s) {
 async function haikuCaption(r) {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) { console.log('::warning::ANTHROPIC_API_KEY is not set for this run'); return null; }
-  const prompt = `Write one tweet for @the75gg, a Magic: The Gathering deck site, promoting this week's ${LABEL[r.format]} meta report (it's the current RCQ season format, so competitive players care).
+  const prompt = `You run social for @the75gg, a new Magic: The Gathering deck site. Write the one tweet that makes a competitive ${LABEL[r.format]} player stop scrolling and open this week's meta report. ${LABEL[r.format]} is the current RCQ season format, so the audience is people grinding RCQs right now.
 
-Facts (use ONLY these; never invent numbers, decks, players or events):
+Facts (use ONLY these; never invent numbers, decks, cards, players or events). "hooks" are ranked strongest first:
 ${JSON.stringify(facts(r), null, 2)}
 
-Rules:
-- Lead with the single most interesting angle: a big riser, a new archetype, a spicy card or a notable win beats "X is the most played deck".
-- Punchy and confident, written for competitive players. Sound like a person, not a press release.
-- At most 220 characters. No links (one is added after). At most one hashtag (e.g. #MTG${LABEL[r.format]}), and none is fine. At most one emoji.
+How to write it:
+- The first line IS the hook: lead with the sharpest swing in hooks[0] (or hooks[1] if it's stronger). A number that moved, a deck that crashed or surged, a card nobody expected.
+- Then one short line on why it matters for someone registering a deck for an RCQ this weekend.
+- Never open with "This week in", "Meta update", "Check out" or the most-played deck's share. Never sound like a press release or a stats table.
+- Voice: a sharp player talking to other players. Confident, a little cheeky, zero hype words like "insane" or "game-changing".
+- At most 220 characters total. No links (one is added after). No @mentions. At most one hashtag and at most one emoji; none is fine.
 - Output only the tweet text.`;
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
@@ -137,7 +157,7 @@ async function renderCard(report) {
 
 function altText(r) {
   const f = facts(r);
-  return `${f.format} meta report card for ${r.from} to ${r.to} from the75: top decks ${f.top5.join(', ')}.${f.biggestRiser ? ` Biggest riser: ${f.biggestRiser}.` : ''}`.slice(0, 1000);
+  return `${f.format} meta report card for ${r.from} to ${r.to} from the75. Top decks by share of the field: ${(r.top || []).slice(0, 8).map(a => `${a.name} ${pct(a.share)}`).join(', ')}.`.slice(0, 1000);
 }
 
 async function postToX(text, png, alt) {
