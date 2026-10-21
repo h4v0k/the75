@@ -4,3 +4,4 @@ data-build/
 .DS_Store
 *.log
 .wrangler/
+rules-eval/

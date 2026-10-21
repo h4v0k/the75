@@ -192,4 +192,19 @@ export const MIGRATIONS = [
      updated_at TEXT NOT NULL,
      PRIMARY KEY (review_id, qid)
    )`,
+  // The rules assistant's answer cache (worker/rulesai.js): one row per question and document version, so an answer
+  // goes stale when the rules it quotes are updated.
+  `CREATE TABLE rules_answers (
+     key TEXT NOT NULL,
+     version TEXT NOT NULL,
+     scope TEXT NOT NULL,
+     question TEXT NOT NULL,
+     answer TEXT NOT NULL,
+     setup TEXT NOT NULL DEFAULT '',
+     cost REAL NOT NULL DEFAULT 0,
+     created_at TEXT NOT NULL,
+     hits INTEGER NOT NULL DEFAULT 0,
+     last_hit_at TEXT,
+     PRIMARY KEY (key, version)
+   )`,
 ];
