@@ -1,7 +1,8 @@
 # Once a day, records the date in data-stamp.txt and pushes it. The push makes Cloudflare rebuild the site,
 # and every build downloads that day's Scryfall card data, so prices and legality stay current.
-# It also keeps the stored copy of the Comprehensive Rules (data-src/) current, so /rules never depends on
-# Wizards' servers during a build. A change to the rules script on main runs it too, to fetch a new copy right away.
+# It also keeps the stored copies of the Comprehensive Rules and the tournament policy documents (data-src/) current,
+# so /rules and /policy never depend on Wizards' servers during a build. A change to either script on main runs it
+# too, to fetch new copies right away.
 name: Daily card data
 on:
   schedule:
@@ -9,7 +10,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['scripts/rules.mjs']
+    paths: ['scripts/rules.mjs', 'scripts/policy.mjs']
 permissions:
   contents: write
 concurrency:
@@ -25,6 +26,11 @@ jobs:
       - name: Refresh the stored Comprehensive Rules
         continue-on-error: true
         run: node scripts/rules.mjs --refresh
+      - name: Refresh the stored tournament policy documents
+        continue-on-error: true
+        run: |
+          command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils)
+          node scripts/policy.mjs --refresh
       - name: Record today's date
         run: |
           date -u +%Y-%m-%d > data-stamp.txt
@@ -32,6 +38,7 @@ jobs:
           git config user.email "the75-bot@users.noreply.github.com"
           git add data-stamp.txt
           [ -f data-src/comprehensive-rules.txt ] && git add data-src/comprehensive-rules.txt
+          [ -d data-src/policy ] && git add data-src/policy
           git diff --cached --quiet && exit 0
           git commit -m "Daily card data refresh"
           git push

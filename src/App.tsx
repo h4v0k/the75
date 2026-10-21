@@ -41,6 +41,8 @@ const LifeCounterPage = lazy(() => import('./pages/LifeCounter').then(m => ({ de
 const RulesPage = lazy(() => import('./pages/Rules').then(m => ({ default: m.RulesPage })));
 const RulePage = lazy(() => import('./pages/Rules').then(m => ({ default: m.RulePage })));
 const GlossaryPage = lazy(() => import('./pages/Rules').then(m => ({ default: m.GlossaryPage })));
+const PolicyPage = lazy(() => import('./pages/Policy').then(m => ({ default: m.PolicyPage })));
+const PolicyDocPage = lazy(() => import('./pages/Policy').then(m => ({ default: m.PolicyDocPage })));
 const JudgePage = lazy(() => import('./pages/Judge').then(m => ({ default: m.JudgePage })));
 const EventLocatorPage = lazy(() => import('./pages/EventLocator').then(m => ({ default: m.EventLocatorPage })));
 const ReportsPage = lazy(() => import('./pages/Reports').then(m => ({ default: m.ReportsPage })));
@@ -109,6 +111,9 @@ const ROUTES: [string, (p: Record<string, string>) => ReactElement][] = [
   ['/rules', () => <RulesPage />],
   ['/rules/glossary', () => <GlossaryPage />],
   ['/rules/:ref', p => <RulePage key={p.ref.slice(0, 3)} rule={p.ref} />],
+  ['/policy', () => <PolicyPage />],
+  ['/policy/:doc', p => <PolicyDocPage key={p.doc} doc={p.doc} />],
+  ['/policy/:doc/:sec', p => <PolicyDocPage key={p.doc} doc={p.doc} section={p.sec} />],
 ];
 
 function Shell() {

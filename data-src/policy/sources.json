@@ -1,0 +1,17 @@
+{
+  "jar": {
+    "url": "https://media.wizards.com/ContentResources/WPN/MTG_JAR_2024Aug2_EN.pdf",
+    "effective": "August 5, 2024",
+    "fetched": "2026-10-20"
+  },
+  "mtr": {
+    "url": "https://media.wizards.com/ContentResources/WPN/MTG_MTR_2026_Feb27_EN.pdf",
+    "effective": "February 27, 2026",
+    "fetched": "2026-10-20"
+  },
+  "ipg": {
+    "url": "https://media.wizards.com/ContentResources/WPN/MTG_IPG_2024Sep23_EN.pdf",
+    "effective": "September 23, 2024",
+    "fetched": "2026-10-20"
+  }
+}

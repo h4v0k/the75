@@ -2,6 +2,7 @@ User-agent: *
 Disallow: /api/
 Disallow: /embed/
 Disallow: /judge/
+Disallow: /policy
 Sitemap: https://the75.gg/sitemap.xml
 Sitemap: https://the75.gg/sitemap-meta.xml
 Sitemap: https://the75.gg/sitemap-events.xml

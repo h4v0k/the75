@@ -124,6 +124,15 @@ let kwP: Promise<Record<string, string>> | null = null;
 /** Keyword (lower case) → its rule number, for linking card keywords to the rules. */
 export const loadRuleKeywords = () => (kwP ||= getJson<Record<string, string>>('rules-kw.json').catch(() => { kwP = null; return {}; }));
 
+/** The tournament policy documents (scripts/policy.mjs): JAR, MTR and IPG. A block is [kind, text]. */
+export type PolicyBlock = ['p' | 'h' | 'li' | 'pre', string];
+export type PolicySection = { n: string; title: string; level: 1 | 2; penalty?: string; blocks: PolicyBlock[] };
+export type PolicyDocId = 'jar' | 'mtr' | 'ipg';
+export type PolicyDoc = { id: PolicyDocId; short: string; title: string; effective?: string; source: string; unavailable?: boolean; sections: PolicySection[] };
+export type PolicyData = { index: string; docs: PolicyDoc[] };
+let policyP: Promise<PolicyData> | null = null;
+export const loadPolicy = () => (policyP ||= getJson<PolicyData>('policy.json').catch(e => { policyP = null; throw e; }));
+
 /* ---------------- images ---------------- */
 export type ImgSize = 'small' | 'normal' | 'large' | 'art_crop' | 'png';
 export function imgUrl(pid: string | undefined, size: ImgSize = 'normal', back = false): string {

@@ -58,3 +58,32 @@
 .jr-q .field { display: block; margin-top: 8px; }
 .jr-q textarea, .jr-final textarea { width: 100%; box-sizing: border-box; }
 .jr-final { margin-top: 18px; }
+
+/* /policy: the tournament policy documents (pages/Policy.tsx). */
+.pol-filter { margin: -6px 0 16px; }
+.pol-docs { display: flex; flex-direction: column; gap: 12px; }
+.pol-docs h2 { margin: 0 0 4px; font-size: 18px; }
+.pol-docs p { margin: 0 0 8px; }
+.pol-toc { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 2px 16px; }
+.pol-toc a { display: block; padding: 3px 0; }
+.pol-contents .pol-toc { display: block; columns: 2 260px; margin-top: 8px; }
+.pol-contents .pol-toc li { break-inside: avoid; }
+.pol-contents .pol-toc li.sub { padding-left: 16px; font-size: 14px; }
+.pol-contents { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 18px; }
+.pol-contents summary { cursor: pointer; font-weight: 600; }
+.pol-body { line-height: 1.6; }
+.pol-sec { scroll-margin-top: 80px; padding: 4px 10px; border-radius: 8px; }
+.pol-sec.on { background: var(--accent-soft); }
+.pol-sec h2 { font-size: 20px; margin: 22px 0 8px; }
+.pol-sec h3 { font-size: 17px; margin: 18px 0 6px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.pol-sec h4 { font-size: 15px; margin: 14px 0 4px; }
+.pol-sec p, .pol-sec li { overflow-wrap: anywhere; }
+.pol-sec p { margin: 0 0 10px; }
+.pol-anchor { color: inherit; }
+.pol-penalty { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--panel2); color: var(--muted); }
+.pol-ol { list-style: none; padding-left: 4px; }
+.pol-ol li { margin-bottom: 6px; }
+.pol-pre { font-size: 12.5px; line-height: 1.45; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow-x: auto; white-space: pre; }
+.pol-table { overflow-x: auto; margin: 0 0 12px; }
+.pol-table table { border-collapse: collapse; font-size: 14px; }
+.pol-table td { padding: 4px 12px 4px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
