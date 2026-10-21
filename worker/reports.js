@@ -25,10 +25,11 @@ export const reportTitle = r => `${LABEL[r.format] || r.format} meta report: ${n
 export async function challengeWinners(format, from, to) {
   const evs = await msGet(`events?source=eq.mtgo&format=eq.${enc(format)}&date=gte.${from}&date=lte.${to}&name=ilike.*challenge*&select=id,name,date,players&order=date.asc,id.asc&limit=100`, 600);
   if (!evs.length) return [];
-  const wins = await msGet(`decks?event_id=in.(${evs.map(e => enc(e.id)).join(',')})&finish=eq.1&select=id,event_id,player,archetype_id,deck_name&limit=200`, 600);
+  const wins = await msGet(`decks?event_id=in.(${evs.map(e => enc(e.id)).join(',')})&finish=eq.1&select=id,event_id,player,archetype_id,deck_name&order=event_id.asc,id.asc&limit=1000`, 600);
   const ids = [...new Set(wins.map(d => d.archetype_id).filter(x => x != null))];
   const names = new Map(ids.length ? (await msGet(`archetypes?id=in.(${ids.join(',')})&select=id,name`, 600)).map(a => [a.id, a.name]) : []);
-  const byEvent = new Map(wins.map(d => [d.event_id, d]));
+  const byEvent = new Map();
+  for (const d of wins) if (!byEvent.has(d.event_id)) byEvent.set(d.event_id, d);
   return evs.map(e => {
     const d = byEvent.get(e.id);
     return { id: e.id, name: e.name, date: e.date, players: e.players,
@@ -45,7 +46,7 @@ export function challengeTally(ch) {
   const multi = list.filter(([, k]) => k > 1), single = list.filter(([, k]) => k === 1).map(([a]) => a);
   const and = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
   const groups = [...new Set(multi.map(([, k]) => k))].map(k => { const as = multi.filter(([, x]) => x === k).map(([a]) => a); return `${and(as)} (${k}${as.length > 1 ? ' each' : ''})`; });
-  return and([...groups, ...single]);
+  return single.length && groups.length ? `${and(groups)}, plus ${and(single)}` : and([...groups, ...single]);
 }
 
 /** One format's report from MetaScout's current snapshots: the last seven days of play. */
@@ -63,7 +64,7 @@ export async function buildReport(format, t = Date.now()) {
       const win = (e.decks || []).find(d => d.finish === 1);
       return { id: e.id, name: e.name, date: e.date, source: e.source, players: e.players, winner: win ? { id: win.id, player: win.player, archId: win.archId, archName: win.archName } : null };
     });
-  const challenges = await challengeWinners(format, from, to).catch(e => { console.error('challenges', format, e); return []; });
+  const challenges = await challengeWinners(format, from, to).catch(e => { console.error('challenges', format, e); return undefined; }); // undefined: backfilled on first read
   const r = {
     format, week: weekOf(t), from, to, generated_at: new Date(t).toISOString(), decks: w.decks, events_count: w.events,
     top: arch.slice(0, 15).map(a => ({ id: a.id, name: a.name, colors: a.colors, share: a.share, delta: a.delta, count: a.count, top8: a.top8, wins: a.wins })),
@@ -121,6 +122,7 @@ async function ensureReports(env) {
   if (!row?.n) await publishReports(env);
 }
 
+const backfillTried = new Map(); // one challenge backfill attempt per report per Worker instance per hour
 const parse = row => row && { ...JSON.parse(row.data), week: row.week };
 export async function getReport(env, format, week) {
   if (!LABEL[format]) return null;
@@ -130,12 +132,14 @@ export async function getReport(env, format, week) {
   const r = parse(row);
   // Reports written before challenge winners were added get them once, on first read, while MetaScout still has the
   // data; the summary is rewritten to include them.
-  if (r && !r.challenges && Date.now() - Date.parse(r.to) < 60 * 864e5) {
+  const bk = r && `${r.format}/${r.week}`;
+  if (r && !r.challenges && Date.now() - Date.parse(r.to) < 60 * 864e5 && Date.now() - (backfillTried.get(bk) || 0) > 3600e3) {
+    backfillTried.set(bk, Date.now());
     try {
       r.challenges = await challengeWinners(r.format, r.from, r.to);
       r.summary = summarize(r);
       const { week, ...data } = r;
-      await env.DB.prepare('UPDATE meta_reports SET data = ? WHERE format = ? AND week = ?').bind(JSON.stringify(data), r.format, r.week).run();
+      await env.DB.prepare("UPDATE meta_reports SET data = ? WHERE format = ? AND week = ? AND json_extract(data, '$.challenges') IS NULL").bind(JSON.stringify(data), r.format, r.week).run();
     } catch (e) { console.error('challenge backfill', r.format, r.week, e); }
   }
   return r;
