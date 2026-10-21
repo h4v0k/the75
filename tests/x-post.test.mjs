@@ -1,0 +1,32 @@
+// Checks for scripts/x-post.mjs: season picking, week ids and caption cleanup. Run: node tests/x-post.test.mjs
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { cleanCaption, seasonFor, weekOf } from '../scripts/x-post.mjs';
+
+const { rounds } = JSON.parse(readFileSync(new URL('../scripts/rcq-seasons.json', import.meta.url), 'utf8'));
+const pick = d => seasonFor(rounds, d);
+
+assert.equal(pick('2026-10-21').round.format, 'standard');
+assert.equal(pick('2026-10-21').inRound, true);
+assert.equal(pick('2026-05-01').round.format, 'modern');
+assert.equal(pick('2026-08-10').round.format, 'modern', 'between rounds keeps the last format');
+assert.equal(pick('2026-08-10').inRound, false);
+assert.equal(pick('2026-12-15').round.format, 'standard', 'after the table runs out keeps the last format');
+assert.equal(pick('2026-12-15').needsNextRound, true);
+assert.equal(pick('2026-09-01').needsNextRound, false);
+assert.equal(pick('2026-11-10').needsNextRound, true, 'warns 21 days before the last round ends');
+assert.equal(pick('2026-01-01').round, null);
+assert.throws(() => seasonFor([{ name: 'x', start: '2026-01-01', end: '2026-02-01', format: 'vintage' }], '2026-01-10'));
+
+assert.equal(weekOf(Date.parse('2026-10-26T14:17:00Z')), '2026-10-26', 'Monday maps to itself');
+assert.equal(weekOf(Date.parse('2026-10-25T23:00:00Z')), '2026-10-19', 'Sunday maps to the prior Monday');
+
+assert.equal(cleanCaption('"Izzet is back on top. https://example.com"'), 'Izzet is back on top.');
+assert.equal(cleanCaption('short'), null);
+assert.equal(cleanCaption('x'.repeat(241)), null);
+assert.equal(cleanCaption('Big week #MTG #Standard #RCQ for the spiciest list around'), 'Big week MTG Standard RCQ for the spiciest list around');
+assert.equal(cleanCaption(null), null);
+
+console.log('x-post checks passed');
+assert.equal(cleanCaption('Huge week for @someplayer on Domain Ramp'), null, 'never tags accounts');
+console.log('mention check passed');

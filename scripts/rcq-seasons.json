@@ -1,0 +1,19 @@
+{
+  "_note": "Official RCQ rounds from Wizards' magic.gg announcements. 'format' is the Constructed format WPN stores run (stores may also run Limited; destination RCQs may run other Constructed formats). Add each new round when Wizards announces it; scripts/x-post.mjs opens a GitHub issue when this table is about to run out.",
+  "rounds": [
+    {
+      "name": "2026 Round 2",
+      "start": "2026-04-04",
+      "end": "2026-08-02",
+      "format": "modern",
+      "source": "https://magic.gg/news/play-update-2026-27s-regional-championship-qualifier-events-promos-and-more"
+    },
+    {
+      "name": "2026-27 Round 1",
+      "start": "2026-08-15",
+      "end": "2026-11-29",
+      "format": "standard",
+      "source": "https://magic.gg/news/play-update-2026-27-round-2-regional-championship-promos-and-qualifiers"
+    }
+  ]
+}
