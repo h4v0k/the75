@@ -199,7 +199,7 @@ async function main() {
   const alt = altText(report);
 
   let note = `**Format:** ${LABEL[format]} (${s.round.name}${s.inRound ? '' : ', between rounds'})  \n**Report:** ${link}  \n**Caption source:** ${ai ? 'Haiku' : 'template'}\n\n> ${text.replace(/\n/g, '\n> ')}`;
-  if (DRY) { await summary(`### X post (dry run, not posted)\n${note}`); return; }
+  if (DRY) { console.log(`::notice title=Dry-run tweet (${ai ? 'Haiku' : 'template'})::${text.replace(/\n/g, ' ⏎ ')}`); await summary(`### X post (dry run, not posted)\n${note}`); return; }
   const log = await postLog(), key = `${format}/${week}`;
   if (log.has(key)) { await summary(`### Skipped: already posted ${key}\n${note}`); return; }
   const id = await postToX(text, png, alt);
