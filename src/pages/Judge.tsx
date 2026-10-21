@@ -5,6 +5,8 @@ import { Empty, ErrorBox, Icon, Segmented, Spinner, useAsync } from '../componen
 import { toast } from '../state';
 import * as api from '../lib/api';
 import type { JudgeAnswer, JudgeQuestion, JudgeVerdict } from '../lib/api';
+import { loadPolicy, type PolicyData, type PolicyDocId } from '../lib/data';
+import { citeLabel, sectionUrl } from '../lib/policy';
 
 const VERDICTS: { value: Exclude<JudgeVerdict, ''>; label: string }[] = [
   { value: 'correct', label: 'Correct' }, { value: 'fix', label: 'Needs a fix' }, { value: 'wrong', label: 'Wrong' }, { value: 'unsure', label: 'Not sure' },
@@ -35,6 +37,9 @@ function Review({ id, data }: { id: string; data: api.JudgeReview }) {
   const [notes, setNotes] = useState(data.review.notes);
   const [submitted, setSubmitted] = useState(data.review.submitted_at);
   const timers = useRef<Record<number, number>>({});
+  const policy = set.kind === 'policy';
+  const [docs, setDocs] = useState<PolicyData | null>(null);
+  useEffect(() => { if (policy) loadPolicy().then(setDocs, () => {}); }, [policy]);
 
   const save = async (a: JudgeAnswer) => {
     setStatus(s => ({ ...s, [a.qid]: 'saving' }));
@@ -65,9 +70,11 @@ function Review({ id, data }: { id: string; data: api.JudgeReview }) {
       <div className="page-head"><h1>{set.title}</h1></div>
       <p className="muted jr-lede">
         {data.review.name ? <>Thanks for reviewing, {data.review.name}. </> : null}
-        Each question has a proposed answer and the rules it relies on (Comprehensive Rules effective {set.effective}; rule numbers open the rule).
-        Pick a verdict, and if the answer needs a fix or is wrong, write the correct answer. Everything saves as you go, so you can stop and come back to this link.
-        Gameplay rules only: no tournament policy.
+        {policy
+          ? <>Each question names its Rules Enforcement Level and has a proposed answer and the sections it relies on (Judging at Regular REL, the Magic Tournament Rules and the Infraction Procedure Guide: {set.effective}; each reference opens that section).</>
+          : <>Each question has a proposed answer and the rules it relies on (Comprehensive Rules effective {set.effective}; rule numbers open the rule).</>}
+        {' '}Pick a verdict, and if the answer needs a fix or is wrong, write the correct answer. Everything saves as you go, so you can stop and come back to this link.
+        {policy ? '' : ' Gameplay rules only: no tournament policy.'}
       </p>
       <div className="jr-bar">
         <div className="jr-progress" role="progressbar" aria-valuemin={0} aria-valuemax={set.questions.length} aria-valuenow={done}>
@@ -78,7 +85,7 @@ function Review({ id, data }: { id: string; data: api.JudgeReview }) {
           options={[{ value: 'all', label: 'All' }, { value: 'todo', label: 'To review' }, { value: 'flagged', label: 'Flagged' }]} />
       </div>
 
-      <ol className="jr-list">{list.map(q => <Question key={q.id} q={q} a={answers[q.id]} status={status[q.id]} onChange={(p, now) => change(q.id, p, now)} />)}</ol>
+      <ol className="jr-list">{list.map(q => <Question key={q.id} q={q} a={answers[q.id]} status={status[q.id]} refs={policy ? policyRefs(q.rules, docs) : crRefs(q.rules)} onChange={(p, now) => change(q.id, p, now)} />)}</ol>
       {!list.length && <p className="muted">{filter === 'todo' ? 'Nothing left to review.' : 'Nothing flagged.'}</p>}
 
       <section className="panel jr-final">
@@ -95,7 +102,18 @@ function Review({ id, data }: { id: string; data: api.JudgeReview }) {
   );
 }
 
-function Question({ q, a, status, onChange }: { q: JudgeQuestion; a?: JudgeAnswer; status?: Status; onChange: (p: Partial<JudgeAnswer>, now?: boolean) => void }) {
+type Ref = { to: string; label: string };
+const crRefs = (rules: string[]): Ref[] => rules.map(n => ({ to: `/rules/${n}`, label: n }));
+/** "mtr/4.2" → MTR 4.2 at /policy/mtr/4.2; JAR references are labelled with their heading once the documents load. */
+function policyRefs(rules: string[], docs: PolicyData | null): Ref[] {
+  return rules.map(r => {
+    const [d, n] = r.split('/') as [PolicyDocId, string];
+    const doc = docs?.docs.find(x => x.id === d), s = doc?.sections.find(x => x.n === n);
+    return { to: sectionUrl(d, n), label: doc && s ? citeLabel(doc, s) : `${d.toUpperCase()} ${/^\d|^[A-Z]$/.test(n) ? n : n.replace(/-/g, ' ')}` };
+  });
+}
+
+function Question({ q, a, status, refs, onChange }: { q: JudgeQuestion; a?: JudgeAnswer; status?: Status; refs: Ref[]; onChange: (p: Partial<JudgeAnswer>, now?: boolean) => void }) {
   const v = a?.verdict || '';
   const open = v === 'fix' || v === 'wrong' || !!a?.corrected;
   return (
@@ -104,7 +122,7 @@ function Question({ q, a, status, onChange }: { q: JudgeQuestion; a?: JudgeAnswe
         <span className="jr-status">{status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : status === 'error' ? 'Not saved' : ''}</span></div>
       <p className="jr-question">{q.question}</p>
       <div className="jr-answer"><span className="muted small">Proposed answer</span><p>{q.answer}</p>
-        <p className="small">Rules: {q.rules.map((n, i) => <span key={n}>{i > 0 && ', '}<a href={`/rules/${n}`} target="_blank" rel="noopener">{n}</a></span>)}</p>
+        <p className="small">{refs.some(x => x.to.startsWith('/policy')) ? 'Sources' : 'Rules'}: {refs.map((x, i) => <span key={x.to}>{i > 0 && ', '}<a href={x.to} target="_blank" rel="noopener">{x.label}</a></span>)}</p>
       </div>
       <div className="jr-verdict" role="radiogroup" aria-label={`Verdict for question ${q.id}`}>
         {VERDICTS.map(x => <button key={x.value} type="button" role="radio" aria-checked={v === x.value} className={`btn small${v === x.value ? ' on v-' + x.value : ''}`}

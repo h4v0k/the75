@@ -108,12 +108,13 @@ function ReportsPanel() {
 function JudgePanel() {
   const r = useAsync(() => api.judgeLinks(), []);
   const [name, setName] = useState('');
+  const [setId, setSetId] = useState(1);
   const [busy, setBusy] = useState(false);
   const linkOf = (id: string) => `${location.origin}/judge/${id}`;
   const copy = (id: string) => navigator.clipboard.writeText(linkOf(id)).then(() => toast('Link copied', 'ok'), () => toast(linkOf(id)));
   const create = async () => {
     setBusy(true);
-    try { const { id } = await api.createJudgeLink(name.trim()); setName(''); r.reload(); copy(id); } catch (e: any) { toast(e.message, 'bad'); }
+    try { const { id } = await api.createJudgeLink(name.trim(), setId); setName(''); r.reload(); copy(id); } catch (e: any) { toast(e.message, 'bad'); }
     finally { setBusy(false); }
   };
   const remove = async (id: string, who: string) => {
@@ -126,13 +127,18 @@ function JudgePanel() {
       <p className="muted small">A private link a judge uses to review the rules assistant’s test questions. No account needed; anyone with the link can answer, so send it only to the judge.</p>
       <form className="row-gap wrap-row" onSubmit={e => { e.preventDefault(); create(); }}>
         <label className="field grow"><span>Judge’s name</span><input value={name} maxLength={100} onChange={e => setName(e.target.value)} /></label>
+        <label className="field"><span>Test set</span>
+          <select value={setId} onChange={e => setSetId(+e.target.value)}>
+            {(r.data?.sets || [{ id: 1, title: 'Rules test set 1', total: 0 }]).map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
+          </select>
+        </label>
         <button className="btn" disabled={busy}><Icon name="plus" size={14} />New review link</button>
       </form>
-      {r.loading ? <Spinner /> : r.error ? <ErrorBox error={r.error} onRetry={r.reload} /> : !r.data!.length ? <p className="muted">No review links yet.</p> : (
+      {r.loading ? <Spinner /> : r.error ? <ErrorBox error={r.error} onRetry={r.reload} /> : !r.data!.reviews.length ? <p className="muted">No review links yet.</p> : (
         <ul className="report-list">
-          {r.data!.map(x => (
+          {r.data!.reviews.map(x => (
             <li key={x.id}>
-              <div><b>{x.name || 'Unnamed'}</b> <span className="muted small">· set {x.set_id} · created {fmtDate(x.created_at)}</span> {x.submitted_at ? <Tag tone="ok">finished</Tag> : <Tag tone="info">in progress</Tag>}</div>
+              <div><b>{x.name || 'Unnamed'}</b> <span className="muted small">· {r.data!.sets.find(s => s.id === x.set_id)?.title || `set ${x.set_id}`} · created {fmtDate(x.created_at)}</span> {x.submitted_at ? <Tag tone="ok">finished</Tag> : <Tag tone="info">in progress</Tag>}</div>
               <div className="small">{x.answered} of {x.total} reviewed · {x.correct} marked correct</div>
               <div className="row-gap wrap-row report-actions">
                 <button className="btn small" onClick={() => copy(x.id)}><Icon name="link" size={14} />Copy link</button>

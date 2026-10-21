@@ -93,14 +93,16 @@ export const adminStats = () => call<{ users: number; decks: number; public_deck
 export type JudgeVerdict = '' | 'correct' | 'fix' | 'wrong' | 'unsure';
 export type JudgeQuestion = { id: number; area: string; cards: string; question: string; answer: string; rules: string[] };
 export type JudgeAnswer = { qid: number; verdict: JudgeVerdict; corrected: string; notes: string; updated_at?: string };
-export type JudgeReview = { review: { name: string; notes: string; submitted_at: string | null }; set: { id: number; title: string; effective: string; questions: JudgeQuestion[] }; answers: JudgeAnswer[] };
+/** kind 'policy': rules are "doc/section" references to /policy (worker/judgeset-policy.js); otherwise CR rule numbers. */
+export type JudgeReview = { review: { name: string; notes: string; submitted_at: string | null }; set: { id: number; kind?: 'policy'; title: string; effective: string; questions: JudgeQuestion[] }; answers: JudgeAnswer[] };
 const judgePath = (id: string) => `/judge/${encodeURIComponent(id)}`;
 export const judgeReview = (id: string) => call<JudgeReview>('GET', judgePath(id));
 export const saveJudgeAnswer = (id: string, a: JudgeAnswer) => call<{ ok: true }>('PUT', `${judgePath(id)}/answers/${a.qid}`, { verdict: a.verdict, corrected: a.corrected, notes: a.notes });
 export const updateJudgeReview = (id: string, patch: { notes?: string; submitted?: boolean }) => call<{ notes: string; submitted_at: string | null }>('PATCH', judgePath(id), patch);
 export type JudgeLink = { id: string; name: string; set_id: number; created_at: string; submitted_at: string | null; answered: number; correct: number; total: number };
-export const judgeLinks = async () => (await call<{ reviews: JudgeLink[] }>('GET', '/admin/judge')).reviews;
-export const createJudgeLink = (name: string) => call<{ id: string }>('POST', '/admin/judge', { name });
+export type JudgeSetInfo = { id: number; title: string; total: number };
+export const judgeLinks = () => call<{ sets: JudgeSetInfo[]; reviews: JudgeLink[] }>('GET', '/admin/judge');
+export const createJudgeLink = (name: string, set_id: number) => call<{ id: string }>('POST', '/admin/judge', { name, set_id });
 export const deleteJudgeLink = (id: string) => call<{ ok: true }>('DELETE', `/admin/judge/${encodeURIComponent(id)}`);
 
 /* moving decks in from other deck builders */

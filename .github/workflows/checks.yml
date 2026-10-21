@@ -27,5 +27,13 @@ jobs:
         env:
           RULES_OUT: /tmp/cr
         run: node scripts/rules.mjs && grep -q '"rules"' /tmp/cr/rules.json
+      - name: Tournament policy download (live, informational)
+        continue-on-error: true
+        env:
+          POLICY_DIR: /tmp/policy
+        run: |
+          command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils)
+          node scripts/policy.mjs --refresh | tee /tmp/policy.log
+          [ "$(grep -c '^policy: stored' /tmp/policy.log)" = 3 ]
       - name: Card data builder (sample file)
-        run: node scripts/cards.mjs --file tests/fixtures/bulk-sample.json --rulings tests/fixtures/rulings-sample.json && node scripts/rules.mjs --file tests/fixtures/cr-sample.txt && node build.mjs
+        run: node scripts/cards.mjs --file tests/fixtures/bulk-sample.json --rulings tests/fixtures/rulings-sample.json && node scripts/rules.mjs --file tests/fixtures/cr-sample.txt && node scripts/policy.mjs && node build.mjs

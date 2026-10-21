@@ -1116,7 +1116,8 @@ async function api(req, env, ctx, url) {
           COUNT(a.qid) FILTER (WHERE a.verdict != '') AS answered,
           COUNT(a.qid) FILTER (WHERE a.verdict = 'correct') AS correct
         FROM judge_reviews r LEFT JOIN judge_answers a ON a.review_id = r.id GROUP BY r.id ORDER BY r.created_at DESC`).all();
-      return json({ reviews: rows.results.map(x => ({ ...x, total: JUDGE_SETS[x.set_id]?.questions.length || 0 })) });
+      const sets = Object.values(JUDGE_SETS).map(s => ({ id: s.id, title: s.title, total: s.questions.length }));
+      return json({ sets, reviews: rows.results.map(x => ({ ...x, total: JUDGE_SETS[x.set_id]?.questions.length || 0 })) });
     }
     if (p === '/api/admin/judge' && m === 'POST') {
       const b = await readBody(req);

@@ -1,6 +1,8 @@
-// Judge test sets for the rules assistant: gameplay questions with proposed answers and the rules they rely on.
+// Judge test sets for the rules assistant: questions with proposed answers and the rules they rely on.
 // A judge reviews each one on a private page (/judge/<link>); the reviewed set becomes the bot's exam and its first
 // stored answers. Set 1 was checked against the Comprehensive Rules effective September 25, 2026.
+import { POLICY_SET } from './judgeset-policy.js';
+
 export const JUDGE_SETS = {
   1: { id: 1, title: 'Rules test set 1', effective: 'September 25, 2026', questions: [
  {
@@ -606,5 +608,6 @@ export const JUDGE_SETS = {
   ]
  }
 ] },
+  2: POLICY_SET,
 };
 export const VERDICTS = ['correct', 'fix', 'wrong', 'unsure'];

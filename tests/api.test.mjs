@@ -207,6 +207,14 @@ await t('judge review links: admins make them, the judge answers without an acco
   assert.ok(csv.data.includes('"Say ""it"", not ""the land"""')); assert.ok(csv.data.includes('Add a Humility question'));
   assert.equal((await a('DELETE', `/api/admin/judge/${id}`, {})).status, 200);
   assert.equal((await anon('GET', `/api/judge/${id}`)).status, 404);
+  // The tournament policy set: picked when making the link, and its references point at /policy sections.
+  const list = (await a('GET', '/api/admin/judge')).data;
+  assert.ok(list.sets.some(x => x.id === 2 && x.total > 0));
+  assert.equal((await a('POST', '/api/admin/judge', { name: 'P', set_id: 99 })).status, 400);
+  const pol = (await a('POST', '/api/admin/judge', { name: 'Policy Judge', set_id: 2 })).data.id;
+  const ps = (await anon('GET', `/api/judge/${pol}`)).data.set;
+  assert.equal(ps.kind, 'policy'); assert.ok(ps.questions.every(q => q.rules.every(r => /^(jar|mtr|ipg)\/[\w.-]+$/.test(r))));
+  assert.equal((await anon('PUT', `/api/judge/${pol}/answers/1`, { verdict: 'correct' })).status, 200);
 });
 await t('delete deck and account', async () => {
   assert.equal((await b('DELETE', `/api/decks/${deck.id}`, {})).status, 403);

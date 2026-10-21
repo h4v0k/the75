@@ -7,6 +7,8 @@ import { buildMessage, encodeHeader, sendMail, smtpDialog } from '../worker/mail
 import { cborDecode, parseAuthData, derToRaw, coseToJwk } from '../worker/webauthn.js';
 import { readShotWithAI, splitUpload, countPiles } from '../worker/shotai.js';
 import { parseRules, keywordIndex, findTxtLink, decode } from '../scripts/rules.mjs';
+import { parsePolicy, findPdfLink, toBlocks } from '../scripts/policy.mjs';
+import { JUDGE_SETS } from '../worker/judgeset.js';
 
 const out = await build({ entryPoints: ['tests/unit-entry.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
 const mod = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
@@ -825,6 +827,53 @@ t('comprehensive rules: link references and search', () => {
   assert.ok(w.some(h => h.kind === 'rule' && h.n === '702.21a'));
   assert.deepEqual(mod.searchRules(doc, 'two players').filter(h => h.kind === 'rule').map(h => h.n), ['100.1a', '100.1']);
   assert.deepEqual(mod.searchRules(doc, ''), []);
+});
+t('tournament policy: parse the stored JAR, MTR and IPG', () => {
+  const docs = ['jar', 'mtr', 'ipg'].map(id => parsePolicy(id, readFileSync(`data-src/policy/${id}.txt`, 'utf8')));
+  const [jar, mtr, ipg] = docs;
+  for (const d of docs) assert.ok(d.effective && Date.parse(d.effective), d.id);
+  const sec = (d, n) => d.sections.find(s => s.n === n);
+  // Every numbered section in the contents is found in the body, in order, with its text.
+  assert.ok(mtr.sections.length > 100); assert.equal(sec(mtr, '4.2').title, 'Tournament Shortcuts');
+  assert.ok(['1.12', '2.11', '3.16', '4.1', '5.2', '10.4', 'A', 'F'].every(n => sec(mtr, n)?.blocks.length));
+  assert.equal(sec(ipg, '2.1').penalty, 'No Penalty'); assert.equal(sec(ipg, '4.8').penalty, 'Disqualification');
+  assert.equal(sec(ipg, '1.1').title, 'Definition of Penalties');
+  assert.deepEqual(sec(ipg, '2.5').blocks.filter(b => b[0] === 'h').map(b => b[1]), ['Definition', 'Examples', 'Philosophy', 'Additional Remedy']);
+  // Lettered examples keep their wrapped second line; bullets don't swallow the paragraph after them.
+  assert.ok(sec(ipg, '2.2').blocks.some(b => b[0] === 'li' && b[1].endsWith('shuffling their opponent’s library.')));
+  assert.ok(sec(jar, 'general-unwanted-behaviors').blocks.at(-1)[1].startsWith('The priority is to educate'));
+  // The JAR has no numbers: its common issues are sections named by their headings, joined across the page break.
+  assert.ok(sec(jar, 'a-player-forgets-a-triggered-ability').title.endsWith('usually at the start of the ability\'s text)'));
+  assert.ok(sec(jar, 'a-player-accidentally-draws-more-cards').blocks[0][1].includes('were drawn while drawing an opening hand'));
+  assert.throws(() => parsePolicy('ipg', readFileSync('data-src/policy/mtr.txt', 'utf8')), /not the IPG/);
+  assert.deepEqual(toBlocks(['A sentence that is cut by the', '', '            12', 'page break and goes on.']), [['p', 'A sentence that is cut by the page break and goes on.']]);
+  assert.equal(findPdfLink('{"href":"https:\\u002F\\u002Fmedia.wizards.com\\u002FContentResources\\u002FWPN\\u002FMTG_IPG_2024Sep23_EN.pdf"}', /MTG_IPG_[\w-]+\.pdf/), 'https://media.wizards.com/ContentResources/WPN/MTG_IPG_2024Sep23_EN.pdf');
+  assert.equal(findPdfLink('<a href="https:///media.wizards.com/x/MTG_MTR_2026_Feb27_EN.pdf">', /MTG_MTR_[\w-]+\.pdf/), 'https://media.wizards.com/x/MTG_MTR_2026_Feb27_EN.pdf');
+  assert.equal(findPdfLink('<a href="https://media.wizards.com/x/deck.pdf">', /MTG_JAR_[\w-]+\.pdf/), null);
+
+  // Search and links, on the parsed documents.
+  const data = { index: '', docs };
+  assert.deepEqual(mod.searchPolicy(data, 'MTR 4.2').map(h => h.doc + h.n), ['mtr4.2']);
+  assert.deepEqual(mod.searchPolicy(data, '2.1').map(h => h.doc + h.n), ['mtr2.1', 'ipg2.1']);
+  assert.deepEqual(mod.searchPolicy(data, 'ipg appendix a').map(h => h.doc + h.n), ['ipgA']);
+  assert.equal(mod.searchPolicy(data, 'missed trigger')[0].n, '2.1');
+  assert.ok(mod.searchPolicy(data, 'spindown').some(h => h.doc === 'mtr' && h.n === '3.9'));
+  assert.ok(mod.searchPolicy(data, 'triggered', 'jar').every(h => h.doc === 'jar'));
+  const parts = mod.linkPolicy('See section 2.2, Appendix F, IPG 2.5, rule 103.4 and Game Play Error — Game Rule Violation. Not section 9.99.', data, 'mtr');
+  assert.deepEqual(parts.filter(p => typeof p !== 'string').map(p => p.to), ['/policy/mtr/2.2', '/policy/mtr/F', '/policy/ipg/2.5', '/rules/103.4', '/policy/ipg/2.5']);
+  assert.equal(parts.map(p => typeof p === 'string' ? p : p.text).join(''), 'See section 2.2, Appendix F, IPG 2.5, rule 103.4 and Game Play Error — Game Rule Violation. Not section 9.99.');
+  assert.deepEqual(mod.linkPolicy('(MTR section 4.3) and section 5.2 of the Magic Tournament Rules', data, 'ipg').filter(p => typeof p !== 'string').map(p => p.to + ' ' + p.text),
+    ['/policy/mtr/4.3 MTR section 4.3', '/policy/mtr/5.2 5.2']);
+  assert.equal(mod.citeLabel(ipg, sec(ipg, 'A')), 'IPG Appendix A');
+  assert.equal(mod.citeLabel(jar, sec(jar, 'serious-problems')), 'JAR: Serious Problems');
+
+  // The policy judge set cites only sections that exist.
+  const set = JUDGE_SETS[2];
+  assert.equal(set.kind, 'policy');
+  for (const q of set.questions) for (const r of q.rules) {
+    const [d, n] = r.split('/');
+    assert.ok(sec(docs.find(x => x.id === d), n), `question ${q.id} cites ${r}`);
+  }
 });
 t('decklist names find rooms, split, adventure and double-faced cards', () => {
   const cards = [
