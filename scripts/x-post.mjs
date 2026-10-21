@@ -95,11 +95,13 @@ Rules:
       const res = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-        body: JSON.stringify({ model: HAIKU, max_tokens: 200, messages: [{ role: 'user', content: prompt }] }),
+        body: JSON.stringify({ model: HAIKU, max_tokens: 1024, messages: [{ role: 'user', content: prompt }] }),
       });
       if (!res.ok) { const body = (await res.text()).replace(/sk-ant-[\w-]+/g, '[key]').replace(/[\r\n]+/g, ' ').slice(0, 300); console.log(`::warning::Haiku attempt ${attempt}: HTTP ${res.status} ${body}`); continue; }
       const j = await res.json();
-      const text = cleanCaption((j.content || []).filter(b => b.type === 'text').map(b => b.text).join(''));
+      const raw = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+      if (!raw) { console.log(`::warning::Haiku attempt ${attempt}: no text (stop_reason ${j.stop_reason}, blocks ${(j.content || []).map(b => b.type).join(',') || 'none'}, model ${j.model})`); continue; }
+      const text = cleanCaption(raw);
       if (text) return text;
       console.log(`::warning::Haiku attempt ${attempt}: caption unusable (${xWeight((j.content || []).map(b => b.text || '').join(''))} weighted chars or mentions an account)`);
     } catch (e) { console.log(`::warning::Haiku attempt ${attempt}: ${String(e.message).slice(0, 200)}`); }
