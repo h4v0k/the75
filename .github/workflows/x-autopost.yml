@@ -1,0 +1,60 @@
+# Weekly X post of the current RCQ format's meta report (scripts/x-post.mjs).
+# The Worker writes reports Mondays at 06:00 UTC; this posts at 14:17 UTC (10:17am EDT / 9:17am EST).
+# Manual runs and pull requests that touch the poster are dry runs: they render the card and caption and post nothing.
+name: X auto-post
+on:
+  schedule:
+    - cron: '17 14 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (render and write the tweet, but do not post)'
+        type: boolean
+        default: true
+  pull_request:
+    paths: ['scripts/x-post.mjs', 'scripts/rcq-seasons.json', 'src/lib/reportimage.ts', '.github/workflows/x-autopost.yml']
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: x-autopost
+  cancel-in-progress: false
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install
+        run: |
+          npm install --no-audit --no-fund --omit=optional
+          npm install --no-save --no-audit --no-fund playwright@1 twitter-api-v2@1
+          npx playwright install --with-deps chromium
+      - name: Unit checks
+        run: node tests/x-post.test.mjs
+      - name: Build and post
+        env:
+          DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && 'false') || 'true' }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_SECRET: ${{ secrets.X_ACCESS_SECRET }}
+        run: node scripts/x-post.mjs
+      - name: Keep the card and tweet
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: x-post, path: x-post-out, if-no-files-found: ignore, retention-days: 30 }
+      - name: Flag the RCQ season table running out
+        if: always() && github.event_name != 'pull_request'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          [ -f x-post-out/season.json ] || exit 0
+          node -e 'process.exit(JSON.parse(require("fs").readFileSync("x-post-out/season.json")).needsNextRound ? 0 : 1)' || exit 0
+          end=$(node -p 'JSON.parse(require("fs").readFileSync("x-post-out/season.json")).lastEnd')
+          title="Add the next RCQ round to scripts/rcq-seasons.json"
+          if [ -z "$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')" ]; then
+            gh issue create --title "$title" --body "The last RCQ round in scripts/rcq-seasons.json ends $end. Once Wizards announces the next round on magic.gg, add its dates and Constructed format so the weekly X post picks the right format. Until then the post keeps using the last round's format."
+          fi
