@@ -80,18 +80,75 @@ export async function buildReport(format, t = Date.now()) {
 }
 
 /** Two or three plain sentences on the week, for the page lead, the RSS item and social post drafts. */
+/** The template summary: used when Haiku is unavailable. Leads with the week's story, not the share table. */
 export function summarize(r) {
   const F = LABEL[r.format] || r.format;
-  const lead = r.top[0];
-  const out = [`${lead.name} was the most played ${F} deck this week at ${pct(lead.share)} of ${r.decks.toLocaleString('en-US')} decks.`];
-  const up = r.risers[0];
-  if (up) out.push(`${up.name} climbed the most, ${pts(up.delta)} points to ${pct(up.share)}.`);
+  const lead = r.top[0], up = r.risers[0], down = r.fallers[0];
   const won = (r.challenges || []).filter(c => c.winner);
+  const wins = new Map(); for (const c of won) wins.set(c.winner.archName, (wins.get(c.winner.archName) || 0) + 1);
+  const winsOf = n => wins.get(n) || 0;
+  const out = [];
+  if (up && up.delta >= 0.02) out.push(`${up.name} is the ${F} story this week: up ${pts(up.delta).replace("+", "")} points to ${pct(up.share)}${winsOf(up.name) ? `, with ${winsOf(up.name)} Challenge win${winsOf(up.name) > 1 ? 's' : ''} to back it up` : ''}.`);
+  if (lead && lead !== up) out.push(`${lead.name} is still the deck to beat at ${pct(lead.share)} of the field.`);
+  else if (lead) out.push(`${lead.name} now leads the field at ${pct(lead.share)}.`);
+  if (down && down.delta <= -0.02) out.push(winsOf(down.name) ? `Don't write off ${down.name}: it dropped ${pts(Math.abs(down.delta)).replace('+', '')} points but still took ${winsOf(down.name)} Challenge${winsOf(down.name) > 1 ? 's' : ''}.` : `${down.name} is sliding, down ${pts(Math.abs(down.delta)).replace('+', '')} points to ${pct(down.share)}.`);
   if (won.length) out.push(`${won.length} MTGO Challenge${won.length > 1 ? 's' : ''} went to ${challengeTally(won)}.`);
-  const big = r.events.find(e => e.winner);
-  if (big && !won.length) out.push(`${big.winner.player} won ${big.name}${big.players ? ` (${big.players} players)` : ''} with ${big.winner.archName}.`);
-  if (r.newArchetypes.length) out.push(`New on the scene: ${r.newArchetypes.slice(0, 3).map(a => a.name).join(', ')}.`);
+  if (r.newArchetypes.length) out.push(`New on the board: ${r.newArchetypes.slice(0, 2).map(a => a.name).join(' and ')}.`);
   return out.join(' ');
+}
+
+/* Haiku-written summary: a short column with an angle, from the report's facts only. Falls back to the template. */
+const SUMMARY_MODEL = 'claude-haiku-5-5';
+function summaryFacts(r) {
+  const won = (r.challenges || []).filter(c => c.winner);
+  const wins = {}; for (const c of won) wins[c.winner.archName] = (wins[c.winner.archName] || 0) + 1;
+  const big = r.events.filter(e => e.winner && (e.players || 0) >= 64).slice(0, 3);
+  return {
+    format: LABEL[r.format], week: `${r.from} to ${r.to}`, decks: r.decks, events: r.events_count,
+    top: r.top.slice(0, 8).map(a => ({ deck: a.name, share: pct(a.share), change: `${pts(a.delta)} pts` })),
+    risers: r.risers.slice(0, 3).map(a => `${a.name} ${pts(a.delta)} pts to ${pct(a.share)}`),
+    fallers: r.fallers.slice(0, 3).map(a => `${a.name} ${pts(a.delta)} pts to ${pct(a.share)}`),
+    mtgoChallenges: won.length, challengeWinsByDeck: wins,
+    newArchetypes: r.newArchetypes.slice(0, 3).map(a => a.name),
+    spicyTop8Cards: r.spicy.filter(s => s.finish && s.finish <= 8).slice(0, 3).map(s => `${s.card} in ${s.archName}`),
+    bigPaperEvents: big.map(e => `${e.winner.archName} won ${e.name} (${e.players} players)`),
+  };
+}
+/** Accepts a model summary only if it's the right length and every percentage in it comes from the facts. */
+export function checkSummary(text, facts) {
+  const t = String(text || '').trim().replace(/^["“]|["”]$/g, '');
+  if (t.length < 120 || t.length > 700 || /https?:|@\w|#\w/.test(t)) return null;
+  const known = new Set((JSON.stringify(facts).match(/\d+(?:\.\d+)?%/g) || []));
+  for (const p of t.match(/\d+(?:\.\d+)?%/g) || []) if (!known.has(p)) return null;
+  return t;
+}
+export async function writeSummary(env, r) {
+  const fallback = summarize(r);
+  if (!env?.ANTHROPIC_API_KEY) return fallback;
+  const facts = summaryFacts(r);
+  const prompt = `Write the lead paragraph for the75's weekly ${facts.format} meta report. Readers are competitive players, many grinding RCQs.
+
+Facts (use ONLY these; never invent numbers, decks, cards or events; never name players):
+${JSON.stringify(facts, null, 1)}
+
+Write it like a sharp columnist who plays the format:
+- Open with the week's real story: the sharpest swing, or a contrast (e.g. a deck losing share but winning Challenges, or a riser that also took trophies). Never open with "X was the most played deck" or "This week".
+- 3 or 4 sentences, 60 to 110 words. Have a take on what it means for someone picking a deck this weekend, but only claim what the facts support.
+- Weave in the Challenge winners naturally if there were any.
+- No hype words ("insane", "dominant", "game-changing"), no emojis, no hashtags, no headings, no lists.
+- Output only the paragraph.`;
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: SUMMARY_MODEL, max_tokens: 1024, messages: [{ role: 'user', content: prompt }] }),
+    });
+    if (!res.ok) { console.error('summary', r.format, res.status, (await res.text()).slice(0, 200)); return fallback; }
+    const j = await res.json();
+    const ok = checkSummary((j.content || []).filter(b => b.type === 'text').map(b => b.text).join(''), facts);
+    if (!ok) console.error('summary rejected', r.format, r.week);
+    return ok || fallback;
+  } catch (e) { console.error('summary', r.format, e); return fallback; }
 }
 
 /** Writes this week's report for every format that doesn't have one yet. Returns how many were written. */
@@ -104,6 +161,7 @@ export async function publishReports(env, t = Date.now()) {
     try {
       const r = await buildReport(f, t);
       if (!r) continue;
+      r.summary = await writeSummary(env, r);
       await env.DB.prepare('INSERT OR IGNORE INTO meta_reports (format, week, data, created_at) VALUES (?, ?, ?, ?)').bind(f, week, JSON.stringify(r), r.generated_at).run();
       n++;
     } catch (e) { console.error(`report ${f} ${week}`, e); }
@@ -137,7 +195,7 @@ export async function getReport(env, format, week) {
     backfillTried.set(bk, Date.now());
     try {
       r.challenges = await challengeWinners(r.format, r.from, r.to);
-      r.summary = summarize(r);
+      r.summary = await writeSummary(env, r);
       const { week, ...data } = r;
       await env.DB.prepare("UPDATE meta_reports SET data = ? WHERE format = ? AND week = ? AND json_extract(data, '$.challenges') IS NULL").bind(JSON.stringify(data), r.format, r.week).run();
     } catch (e) { console.error('challenge backfill', r.format, r.week, e); }
