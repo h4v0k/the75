@@ -1,0 +1,39 @@
+# Weekly X post of the current RCQ format's meta report (scripts/x-post.mjs).
+# The Worker writes reports Mondays at 06:00 UTC; this posts at 14:17 UTC (10:17am EDT / 9:17am EST).
+# Manual runs and pull requests that touch the poster are dry runs: they render the card and caption and post nothing.
+name: X preview
+on:
+  push:
+    branches: [x-preview]
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: x-preview
+  cancel-in-progress: false
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install
+        run: |
+          npm install --no-audit --no-fund --omit=optional
+          npm install --no-save --no-audit --no-fund playwright@1 twitter-api-v2@1
+          npx playwright install --with-deps chromium
+      - name: Unit checks
+        run: node tests/x-post.test.mjs
+      - name: Build and post
+        env:
+          DRY_RUN: 'true'
+          GITHUB_TOKEN: ${{ github.token }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+                                                run: node scripts/x-post.mjs
+      - name: Commit preview
+        run: |
+          mkdir -p preview && cp x-post-out/card.png x-post-out/tweet.txt preview/
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add preview && git commit -m "preview [skip ci]" && git push
