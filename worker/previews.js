@@ -13,7 +13,7 @@ const HEADERS = { 'User-Agent': 'the75.gg/1.0 (+https://the75.gg)', Accept: 'app
 // Sets that get preview seasons. Commander, Jumpstart and the like ride along with their main set.
 const SET_TYPES = new Set(['expansion', 'core', 'masters', 'draft_innovation', 'commander', 'funny']);
 const AHEAD_DAYS = 150;   // sets releasing this far ahead
-const KEEP_DAYS = 21;     // and sets released this recently, so the gallery stays up through release weekend
+const KEEP_DAYS = 30;     // and sets released this recently; after that a set and its cards and images are deleted
 const FETCHES_PER_RUN = 45; // Scryfall requests plus image downloads, inside the Workers free-plan limit of 50
 const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS preview_sets (code TEXT PRIMARY KEY, name TEXT NOT NULL, released_at TEXT NOT NULL, set_type TEXT NOT NULL, icon TEXT, parent TEXT, updated_at TEXT NOT NULL)',
@@ -96,6 +96,14 @@ export async function syncPreviews(env, { fetch: fetcher = fetch, t = Date.now()
       url = page.has_more ? page.next_page : null;
     }
   }
+  // Sets released more than KEEP_DAYS ago leave the gallery for good, with their cards and images.
+  const cutoff = day(t - KEEP_DAYS * 864e5);
+  const old = (await db.prepare('SELECT code FROM preview_sets WHERE released_at < ?').bind(cutoff).all()).results.length;
+  if (old) await db.batch([
+    db.prepare('DELETE FROM preview_images WHERE id IN (SELECT c.id FROM preview_cards c JOIN preview_sets s ON s.code = c.set_code WHERE s.released_at < ?)').bind(cutoff),
+    db.prepare('DELETE FROM preview_cards WHERE set_code IN (SELECT code FROM preview_sets WHERE released_at < ?)').bind(cutoff),
+    db.prepare('DELETE FROM preview_sets WHERE released_at < ?').bind(cutoff),
+  ]);
   // Images: newest previews first, so this morning's cards are stored before last month's.
   const missing = await db.prepare(`SELECT c.id, c.data FROM preview_cards c WHERE NOT EXISTS (SELECT 1 FROM preview_images i WHERE i.id = c.id)
     ORDER BY COALESCE(c.previewed_at, substr(c.first_seen, 1, 10)) DESC, c.first_seen DESC LIMIT ?`).bind(Math.max(0, FETCHES_PER_RUN - used)).all();
@@ -116,7 +124,7 @@ export async function syncPreviews(env, { fetch: fetcher = fetch, t = Date.now()
     }
     if (stmts.length) { await db.batch(stmts); images++; }
   }
-  return { sets: sets.length, cards, images };
+  return { sets: sets.length, cards, images, removed: old };
 }
 
 const pub = (data, maxAge = 300) => new Response(JSON.stringify(data), { headers: {
