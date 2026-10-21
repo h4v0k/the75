@@ -80,20 +80,21 @@ export async function buildReport(format, t = Date.now()) {
 }
 
 /** Two or three plain sentences on the week, for the page lead, the RSS item and social post drafts. */
-/** The template summary: used when Haiku is unavailable. Leads with the week's story, not the share table. */
+/** The template summary: used when Haiku is unavailable. Plain statements of what changed, nothing more. */
+const absPts = d => (Math.abs(d) * 100).toFixed(1);
+const times = n => `${n} MTGO Challenge${n > 1 ? 's' : ''}`;
 export function summarize(r) {
   const F = LABEL[r.format] || r.format;
   const lead = r.top[0], up = r.risers[0], down = r.fallers[0];
   const won = (r.challenges || []).filter(c => c.winner);
   const wins = new Map(); for (const c of won) wins.set(c.winner.archName, (wins.get(c.winner.archName) || 0) + 1);
-  const winsOf = n => wins.get(n) || 0;
+  const w = n => wins.get(n) || 0;
   const out = [];
-  if (up && up.delta >= 0.02) out.push(`${up.name} is the ${F} story this week: up ${pts(up.delta).replace("+", "")} points to ${pct(up.share)}${winsOf(up.name) ? `, with ${winsOf(up.name)} Challenge win${winsOf(up.name) > 1 ? 's' : ''} to back it up` : ''}.`);
-  if (lead && lead !== up) out.push(`${lead.name} is still the deck to beat at ${pct(lead.share)} of the field.`);
-  else if (lead) out.push(`${lead.name} now leads the field at ${pct(lead.share)}.`);
-  if (down && down.delta <= -0.02) out.push(winsOf(down.name) ? `Don't write off ${down.name}: it dropped ${pts(Math.abs(down.delta)).replace('+', '')} points but still took ${winsOf(down.name)} Challenge${winsOf(down.name) > 1 ? 's' : ''}.` : `${down.name} is sliding, down ${pts(Math.abs(down.delta)).replace('+', '')} points to ${pct(down.share)}.`);
+  if (up && up.delta >= 0.02) out.push(`${up.name} gained the most ${F} share this week, up ${absPts(up.delta)} points to ${pct(up.share)}${w(up.name) ? `, and won ${times(w(up.name))}` : ''}.`);
+  if (lead) out.push(lead === up ? `It is now the most-played deck.` : `${lead.name} remains the most-played deck at ${pct(lead.share)}.`);
+  if (down && down.delta <= -0.02) out.push(`${down.name} dropped ${absPts(down.delta)} points to ${pct(down.share)}${w(down.name) ? ` but still won ${times(w(down.name))}` : ''}.`);
   if (won.length) out.push(`${won.length} MTGO Challenge${won.length > 1 ? 's' : ''} went to ${challengeTally(won)}.`);
-  if (r.newArchetypes.length) out.push(`New on the board: ${r.newArchetypes.slice(0, 2).map(a => a.name).join(' and ')}.`);
+  if (r.newArchetypes.length) out.push(`New archetypes this week: ${r.newArchetypes.slice(0, 2).map(a => a.name).join(' and ')}.`);
   return out.join(' ');
 }
 
@@ -110,7 +111,8 @@ function summaryFacts(r) {
     fallers: r.fallers.slice(0, 3).map(a => `${a.name} ${pts(a.delta)} pts to ${pct(a.share)}`),
     mtgoChallenges: won.length, challengeWinsByDeck: wins,
     newArchetypes: r.newArchetypes.slice(0, 3).map(a => a.name),
-    spicyTop8Cards: r.spicy.filter(s => s.finish && s.finish <= 8).slice(0, 3).map(s => `${s.card} in ${s.archName}`),
+    unusualCardsInTopFinishes: r.spicy.filter(s => s.finish && s.finish <= 8).slice(0, 4).map(s => `${s.card} (in a ${s.finish === 1 ? 'first-place' : 'top 8'} ${s.archName} list at ${s.event})`),
+    newCardsInTheMeta: r.newCards.slice(0, 4).map(c => `${c.card}: ${c.decks} decks, ${c.top8} top 8s`),
     bigPaperEvents: big.map(e => `${e.winner.archName} won ${e.name} (${e.players} players)`),
   };
 }
@@ -118,25 +120,31 @@ function summaryFacts(r) {
 export function checkSummary(text, facts) {
   const t = String(text || '').trim().replace(/^["“]|["”]$/g, '');
   if (t.length < 120 || t.length > 700 || /https?:|@\w|#\w/.test(t)) return null;
-  const known = new Set((JSON.stringify(facts).match(/\d+(?:\.\d+)?%/g) || []));
-  for (const p of t.match(/\d+(?:\.\d+)?%/g) || []) if (!known.has(p)) return null;
+  const src = JSON.stringify(facts);
+  const known = new Set([...(src.match(/\d+(?:\.\d+)?%?/g) || []), '1', '4', '8']); // 'top 8', 'top 4', 'first'
+  for (const p of t.match(/\d+(?:\.\d+)?%?/g) || []) if (!known.has(p) && !known.has(p.replace('%', ''))) return null;
+  if (/\b(dominant|dominat|explosive|surg|crush|huge|massive|insane|safe pick|best deck|must[- ]play)/i.test(t)) return null;
   return t;
 }
 export async function writeSummary(env, r) {
+  r.summary_v = SUMMARY_V;
   const fb = summarize(r);
   const fallback = why => { r.summary_source = `template: ${why}`; return fb; };
   if (!env?.ANTHROPIC_API_KEY) return fallback('no ANTHROPIC_API_KEY');
   const facts = summaryFacts(r);
-  const prompt = `Write the lead paragraph for the75's weekly ${facts.format} meta report. Readers are competitive players, many grinding RCQs.
+  const prompt = `Write the lead paragraph for the75's weekly ${facts.format} meta report. Readers are competitive players.
 
-Facts (use ONLY these; never invent numbers, decks, cards or events; never name players):
+Facts (the ONLY source; never invent or round numbers, decks, cards or events; never name players):
 ${JSON.stringify(facts, null, 1)}
 
-Write it like a sharp columnist who plays the format:
-- Open with the week's real story: the sharpest swing, or a contrast (e.g. a deck losing share but winning Challenges, or a riser that also took trophies). Never open with "X was the most played deck" or "This week".
-- 3 or 4 sentences, 60 to 110 words. Have a take on what it means for someone picking a deck this weekend, but only claim what the facts support.
-- Weave in the Challenge winners naturally if there were any.
-- No hype words ("insane", "dominant", "game-changing"), no emojis, no hashtags, no headings, no lists.
+Accuracy rules (these matter more than style):
+- State what the data shows and nothing more. No predictions, no advice on what to play, no claims about why something happened.
+- Use the exact numbers given. Share changes are one week of data; call them changes this week, not trends or breakouts.
+- Never use superlatives or intensifiers the facts don't establish ("dominant", "best", "safe", "explosive", "huge", "surging", "crushing").
+- Only call a card "new" if it is in newCardsInTheMeta; describe unusualCardsInTopFinishes as appearing in that list, with its finish.
+
+What to cover, most notable first: the biggest share changes, the MTGO Challenge winners if any, and cards from winning or top 8 lists worth knowing about.
+- 3 or 4 sentences, 60 to 110 words. Plain, precise, readable; vary the sentence openings. No emojis, hashtags, headings or lists.
 - Output only the paragraph.`;
   try {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -183,6 +191,7 @@ async function ensureReports(env) {
   if (!row?.n) await publishReports(env);
 }
 
+const SUMMARY_V = 2; // bump to regenerate recent summaries once
 const backfillTried = new Map(); // one challenge backfill attempt per report per Worker instance per hour
 const parse = row => row && { ...JSON.parse(row.data), week: row.week };
 export async function getReport(env, format, week) {
@@ -194,13 +203,13 @@ export async function getReport(env, format, week) {
   // Reports written before challenge winners were added get them once, on first read, while MetaScout still has the
   // data; the summary is rewritten to include them.
   const bk = r && `${r.format}/${r.week}`;
-  if (r && (!r.challenges || !r.summary_source || /max_tokens/.test(r.summary_source)) && Date.now() - Date.parse(r.to) < 60 * 864e5 && Date.now() - (backfillTried.get(bk) || 0) > 3600e3) {
+  if (r && (!r.challenges || (r.summary_v || 0) < SUMMARY_V) && Date.now() - Date.parse(r.to) < 60 * 864e5 && Date.now() - (backfillTried.get(bk) || 0) > 3600e3) {
     backfillTried.set(bk, Date.now());
     try {
       if (!r.challenges) r.challenges = await challengeWinners(r.format, r.from, r.to);
       r.summary = await writeSummary(env, r);
       const { week, ...data } = r;
-      await env.DB.prepare("UPDATE meta_reports SET data = ? WHERE format = ? AND week = ? AND (json_extract(data, '$.challenges') IS NULL OR json_extract(data, '$.summary_source') IS NULL OR json_extract(data, '$.summary_source') LIKE '%max_tokens%')").bind(JSON.stringify(data), r.format, r.week).run();
+      await env.DB.prepare("UPDATE meta_reports SET data = ? WHERE format = ? AND week = ? AND (json_extract(data, '$.challenges') IS NULL OR IFNULL(json_extract(data, '$.summary_v'), 0) < ?)").bind(JSON.stringify(data), r.format, r.week, SUMMARY_V).run();
     } catch (e) { console.error('challenge backfill', r.format, r.week, e); }
   }
   return r;

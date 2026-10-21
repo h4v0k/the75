@@ -53,16 +53,16 @@ const pts = d => `${(Math.abs(d) * 100).toFixed(1)}`;
 export function hooks(r) {
   const F = LABEL[r.format], out = [];
   const up = r.risers?.[0], down = r.fallers?.[0], lead = r.top?.[0];
-  if (up && up.delta >= 0.03) out.push({ kind: 'riser', fact: `${up.name} jumped ${pts(up.delta)} points in a week, now ${pct(up.share)} of the ${F} field` });
-  if (down && down.delta <= -0.03) out.push({ kind: 'faller', fact: `${down.name} fell ${pts(down.delta)} points in a week, down to ${pct(down.share)}` });
+  if (up && up.delta >= 0.03) out.push({ kind: 'riser', fact: `${up.name} gained ${pts(up.delta)} points this week, to ${pct(up.share)} of the ${F} field` });
+  if (down && down.delta <= -0.03) out.push({ kind: 'faller', fact: `${down.name} dropped ${pts(down.delta)} points this week, to ${pct(down.share)}` });
   const na = r.newArchetypes?.[0];
-  if (na && na.count >= 2) out.push({ kind: 'new', fact: `New archetype ${na.name} showed up ${na.count} times, best finish ${ordinal(na.bestFinish)}` });
+  if (na && na.count >= 2) out.push({ kind: 'new', fact: `New archetype ${na.name}: ${na.count} decks, best finish ${ordinal(na.bestFinish)}` });
   const sp = (r.spicy || []).find(x => x.finish && x.finish <= 8);
-  if (sp) out.push({ kind: 'spicy', fact: `${sp.card} in ${sp.archName} made a top 8 (${ordinal(sp.finish)} place)` });
+  if (sp) out.push({ kind: 'spicy', fact: `${sp.card} appeared in a ${sp.finish === 1 ? 'first-place' : 'top 8'} ${sp.archName} list` });
   const big = (r.events || []).find(newsworthy);
   if (big) out.push({ kind: 'event', fact: `${big.winner.archName} won ${big.name} (${big.players} players)` });
-  if (up && up.delta > 0 && !out.some(h => h.kind === 'riser')) out.push({ kind: 'riser', fact: `${up.name} is climbing, up ${pts(up.delta)} points to ${pct(up.share)}` });
-  if (lead) out.push({ kind: 'leader', fact: `${lead.name} is the deck to beat at ${pct(lead.share)} of the field` });
+  if (up && up.delta > 0 && !out.some(h => h.kind === 'riser')) out.push({ kind: 'riser', fact: `${up.name} is up ${pts(up.delta)} points to ${pct(up.share)}` });
+  if (lead) out.push({ kind: 'leader', fact: `${lead.name} is the most-played deck at ${pct(lead.share)}` });
   return out;
 }
 const ordinal = n => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
@@ -94,6 +94,7 @@ export function cleanCaption(s) {
   let t = String(s).trim().replace(/^["“']+|["”']+$/g, '').replace(/https?:\/\/\S+/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   if ((t.match(/#\w+/g) || []).length > 2) t = t.replace(/#\w+/g, m => m.slice(1)); // hashtag spam: drop the #s
   if (/@\w/.test(t)) return null; // never tag accounts (player names come from public results)
+  if (/\b(dominant|dominat|explosive|surg|crush|huge|massive|insane|must[- ]play)/i.test(t)) return null; // no hype
   if (t.length < 20 || xWeight(t) > CAPTION_MAX) return null;
   return t;
 }
@@ -101,17 +102,17 @@ export function cleanCaption(s) {
 async function haikuCaption(r) {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) { console.log('::warning::ANTHROPIC_API_KEY is not set for this run'); return null; }
-  const prompt = `You run social for @the75gg, a new Magic: The Gathering deck site. Write the one tweet that makes a competitive ${LABEL[r.format]} player stop scrolling and open this week's meta report. ${LABEL[r.format]} is the current RCQ season format, so the audience is people grinding RCQs right now.
+  const prompt = `Write one tweet for @the75gg, a Magic: The Gathering deck site, introducing this week's ${LABEL[r.format]} meta report. ${LABEL[r.format]} is the current RCQ season format.
 
-Facts (use ONLY these; never invent numbers, decks, cards, players or events). "hooks" are ranked strongest first:
+Facts (the ONLY source; never invent or round numbers, decks, cards or events). "hooks" are the most notable items, in order:
 ${JSON.stringify(facts(r), null, 2)}
 
-How to write it:
-- The first line IS the hook: lead with the sharpest swing in hooks[0] (or hooks[1] if it's stronger). A number that moved, a deck that crashed or surged, a card nobody expected.
-- Then one short line on why it matters for someone registering a deck for an RCQ this weekend.
-- Never open with "This week in", "Meta update", "Check out" or the most-played deck's share. Never sound like a press release or a stats table.
-- Voice: a sharp player talking to other players. Confident, a little cheeky, zero hype words like "insane" or "game-changing".
-- At most 240 characters total; use the room for a second punchy line if it earns it. No links (the report link goes in a reply, and "Full report below" is added after). No @mentions. At most one hashtag and at most one emoji; none is fine.
+Accuracy rules (these matter more than style):
+- Lead with the most notable fact (usually hooks[0]), stated plainly with its exact number.
+- Report, don't hype: no predictions, no advice, no claims about why. Share changes are one week of data.
+- No superlatives or intensifiers the facts don't establish ("dominant", "explosive", "huge", "surging", "crushing", "must-play").
+- Don't open with "This week in" or "Meta update".
+- At most 240 characters. No links (the report link goes in a reply). No @mentions. No hashtags or emojis.
 - Output only the tweet text.`;
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
