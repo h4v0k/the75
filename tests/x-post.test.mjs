@@ -41,4 +41,7 @@ const hs = hooks(sample);
 assert.equal(hs[0].kind, 'riser', 'a 4-point riser leads');
 assert.ok(!hs.some(h => h.kind === 'event'), 'a 56-player local is not news');
 assert.ok(hooks({ ...sample, events: [{ name: 'Standard Challenge 32', players: 40, source: 'mtgo', winner: { player: 'Y', archName: 'Azorius Control' } }] }).some(h => h.kind === 'event'), 'MTGO Challenges count');
+assert.equal(cleanCaption('Lifegain gained 4.2 points this week, to 10.3% of the Standard field. Dimir Midrange remains the most-played deck at 11.7%. Full Standard meta report below.\n\nCount check: roughly 215 characters.'),
+  'Lifegain gained 4.2 points this week, to 10.3% of the Standard field. Dimir Midrange remains the most-played deck at 11.7%.', 'drops notes and the duplicate pointer');
+assert.equal(cleanCaption('Lifegain gained 4.2 points this week (about 200 characters, numbers match the facts).'), null, 'rejects self-commentary');
 console.log('hook checks passed');

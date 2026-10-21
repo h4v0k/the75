@@ -91,9 +91,12 @@ function fallbackCaption(r) {
 /** Cleans a model caption; returns null if unusable (too short, too long, or tags an account). */
 export function cleanCaption(s) {
   if (!s) return null;
-  let t = String(s).trim().replace(/^["“']+|["”']+$/g, '').replace(/https?:\/\/\S+/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  // Keep only the first paragraph: models sometimes append notes ("Count check: ...") after a blank line.
+  let t = String(s).trim().split(/\n\s*\n/)[0].trim().replace(/^["“']+|["”']+$/g, '').replace(/https?:\/\/\S+/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   if ((t.match(/#\w+/g) || []).length > 2) t = t.replace(/#\w+/g, m => m.slice(1)); // hashtag spam: drop the #s
   if (/@\w/.test(t)) return null; // never tag accounts (player names come from public results)
+  if (/\b(characters?|char count|count check|the facts|word count)\b/i.test(t)) return null; // self-commentary, not a tweet
+  t = t.replace(/\s*(the\s+)?full\s+(\w+\s+){0,3}report\s+(is\s+)?below\.?\s*$/i, '').trim(); // the pointer line is added after
   if (/\b(dominant|dominat|explosive|surg|crush|huge|massive|insane|must[- ]play)/i.test(t)) return null; // no hype
   if (t.length < 20 || xWeight(t) > CAPTION_MAX) return null;
   return t;
