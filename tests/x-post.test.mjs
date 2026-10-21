@@ -44,4 +44,6 @@ assert.ok(hooks({ ...sample, events: [{ name: 'Standard Challenge 32', players: 
 assert.equal(cleanCaption('Lifegain gained 4.2 points this week, to 10.3% of the Standard field. Dimir Midrange remains the most-played deck at 11.7%. Full Standard meta report below.\n\nCount check: roughly 215 characters.'),
   'Lifegain gained 4.2 points this week, to 10.3% of the Standard field. Dimir Midrange remains the most-played deck at 11.7%.', 'drops notes and the duplicate pointer');
 assert.equal(cleanCaption('Lifegain gained 4.2 points this week (about 200 characters, numbers match the facts).'), null, 'rejects self-commentary');
+assert.ok(cleanCaption('Lifegain is on the rise! Up 4.2 points to 10.3% this week. Don\'t be surprised if you see a surge at your RCQ this weekend.'), 'catchy but grounded is allowed');
+assert.equal(cleanCaption('Lifegain is the best deck in Standard now, up 4.2 points to 10.3%. Sleeve it up for your RCQ.'), null, 'no big conclusions');
 console.log('hook checks passed');

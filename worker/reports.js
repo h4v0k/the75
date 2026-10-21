@@ -123,7 +123,7 @@ export function checkSummary(text, facts) {
   const src = JSON.stringify(facts);
   const known = new Set([...(src.match(/\d+(?:\.\d+)?%?/g) || []), '1', '4', '8']); // 'top 8', 'top 4', 'first'
   for (const p of t.match(/\d+(?:\.\d+)?%?/g) || []) if (!known.has(p) && !known.has(p.replace('%', ''))) return null;
-  if (/\b(dominant|dominat|explosive|surg|crush|huge|massive|insane|safe pick|best deck|must[- ]play)/i.test(t)) return null;
+  if (/\b(dominan|dominat|explosive|crush|massive|insane|broken|must[- ]play|best deck|safe pick|unstoppable|take over|takes over|taking over|the deck to play)/i.test(t)) return null;
   return t;
 }
 export async function writeSummary(env, r) {
@@ -140,7 +140,7 @@ ${JSON.stringify(facts, null, 1)}
 Accuracy rules (these matter more than style):
 - State what the data shows and nothing more. No predictions, no advice on what to play, no claims about why something happened.
 - Use the exact numbers given. Share changes are one week of data; call them changes this week, not trends or breakouts.
-- Never use superlatives or intensifiers the facts don't establish ("dominant", "best", "safe", "explosive", "huge", "surging", "crushing").
+- Light, readable phrasing for what the numbers show is fine ("on the rise", "picked up ground", "you may see more of it at RCQs this weekend" for a deck whose share went up). Never call a deck the best, broken, dominant or the one to play, and no intensifiers the facts don't establish ("explosive", "crushing", "massive").
 - Only call a card "new" if it is in newCardsInTheMeta; describe unusualCardsInTopFinishes as appearing in that list, with its finish.
 
 What to cover, most notable first: the biggest share changes, the MTGO Challenge winners if any, and cards from winning or top 8 lists worth knowing about.
@@ -191,7 +191,7 @@ async function ensureReports(env) {
   if (!row?.n) await publishReports(env);
 }
 
-const SUMMARY_V = 2; // bump to regenerate recent summaries once
+const SUMMARY_V = 3; // bump to regenerate recent summaries once
 const backfillTried = new Map(); // one challenge backfill attempt per report per Worker instance per hour
 const parse = row => row && { ...JSON.parse(row.data), week: row.week };
 export async function getReport(env, format, week) {

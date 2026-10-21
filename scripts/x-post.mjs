@@ -97,7 +97,7 @@ export function cleanCaption(s) {
   if (/@\w/.test(t)) return null; // never tag accounts (player names come from public results)
   if (/\b(characters?|char count|count check|the facts|word count)\b/i.test(t)) return null; // self-commentary, not a tweet
   t = t.replace(/\s*(the\s+)?full\s+(\w+\s+){0,3}report\s+(is\s+)?below\.?\s*$/i, '').trim(); // the pointer line is added after
-  if (/\b(dominant|dominat|explosive|surg|crush|huge|massive|insane|must[- ]play)/i.test(t)) return null; // no hype
+  if (/\b(dominan|dominat|explosive|crush|massive|insane|broken|must[- ]play|best deck|safe pick|unstoppable|take over|takes over|taking over|the deck to play)/i.test(t)) return null; // no hype
   if (t.length < 20 || xWeight(t) > CAPTION_MAX) return null;
   return t;
 }
@@ -110,12 +110,13 @@ async function haikuCaption(r) {
 Facts (the ONLY source; never invent or round numbers, decks, cards or events). "hooks" are the most notable items, in order:
 ${JSON.stringify(facts(r), null, 2)}
 
-Accuracy rules (these matter more than style):
-- Lead with the most notable fact (usually hooks[0]), stated plainly with its exact number.
-- Report, don't hype: no predictions, no advice, no claims about why. Share changes are one week of data.
-- No superlatives or intensifiers the facts don't establish ("dominant", "explosive", "huge", "surging", "crushing", "must-play").
+Voice: catchy and fun, like a player hyping up the weekend, but every claim has to be backed by the facts.
+- Lead with the most notable fact (usually hooks[0]) and its exact number.
+- Catchy framing of what the data shows is welcome, e.g. "Lifegain is on the rise!", "Don't be surprised if you see more of it at your RCQ this weekend.", "Keep an eye on...". Only say that about a deck whose share actually went up.
+- Don't draw big conclusions: never call a deck the best, broken, dominant or the one to play, never claim it will win, and never explain why something happened. One week of data is one week.
+- Never invent or round numbers, decks, cards or events. No superlatives the facts don't establish.
 - Don't open with "This week in" or "Meta update".
-- At most 240 characters. No links (the report link goes in a reply). No @mentions. No hashtags or emojis.
+- At most 240 characters. No links (the report link goes in a reply). No @mentions. At most one emoji; no hashtags.
 - Output only the tweet text.`;
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
