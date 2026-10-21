@@ -133,8 +133,11 @@ h2 + .panel, .page > h2 { margin-top: 0; }
 
 /* Weekly meta reports */
 .report-list { display: grid; gap: 12px; margin-top: 12px; }
-.report-item { display: block; color: inherit; text-decoration: none; }
-.report-item p:last-child { margin: 4px 0 0; }
+.report-item { display: block; color: inherit; text-decoration: none; cursor: pointer; transition: border-color .15s, transform .15s; }
+.report-item p { margin: 4px 0 0; }
+.report-item:hover, .report-item:focus-visible { border-color: var(--accent); transform: translateY(-1px); }
+.report-more { display: inline-block; margin-top: 10px; font-weight: 600; color: var(--accent); }
+.report-item:hover .report-more, .report-item:focus-visible .report-more { text-decoration: underline; }
 .report-lead { font-size: 1.05rem; line-height: 1.5; max-width: 70ch; }
 .report-events li { margin: 4px 0; }
 .report .breakout-grid { margin: 14px 0; }

@@ -36,6 +36,7 @@ export function ReportsPage({ format }: { format?: string }) {
             <Link key={`${x.format}/${x.week}`} to={`/reports/${x.format}/${x.week}`} className="panel report-item">
               <p className="kicker">{FORMAT_LABEL[x.format]} · {shortDate(x.from)} to {shortDate(x.to, true)}</p>
               <p>{x.summary}</p>
+              <span className="report-more">Read full report &rarr;</span>
             </Link>
           ))}
         </div>
