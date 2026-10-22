@@ -1368,6 +1368,7 @@ export default {
     else if (event.cron === PREVIEWS_CRON) ctx.waitUntil(syncPreviews(env).then(r => console.log('previews', JSON.stringify(r))).catch(e => console.error('previews', e)));
     else {
       ctx.waitUntil(snapshotPrices(env).catch(e => console.error('price snapshot', e)));
+      ctx.waitUntil(migrate(env.DB).then(() => bot.examTick(env)).then(r => r?.run && console.log('exam', JSON.stringify(r))).catch(e => console.error('exam tick', e)));
       ctx.waitUntil(refreshSitemaps(env));
     }
   },

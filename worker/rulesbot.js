@@ -247,3 +247,39 @@ export const SYSTEM_PROMPTS = SYSTEM;
 
 /** The cached answer for a game-rules question, or null (never asks). */
 export const cachedOnly = (db, c, question) => cachedAnswer(db, c, 'cr', question);
+
+/* ---------------- queued exams (run by the every-2-minutes cron) ---------------- */
+// An exam can be queued without a browser: put {"run":"…","set":1,"limit":N?} in ai_settings under exam_queue (Admin
+// or straight into D1). Each cron tick answers a couple of questions, so a whole set finishes over a few ticks.
+// Before each question an exam_status row says what started, so a run killed mid-question still leaves a trace.
+const setKey = (db, k, v) => db.prepare('INSERT INTO ai_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').bind(k, v);
+export async function examTick(env, { perTick = 2 } = {}) {
+  if (!env.ANTHROPIC_API_KEY) return { skipped: 'no key' };
+  const st = await settings(env.DB);
+  if (!st.exam_queue) return { skipped: 'nothing queued' };
+  if (st.exam_lock && Date.now() - Number(st.exam_lock) < 6 * 60e3) return { skipped: 'another tick is running' };
+  await setKey(env.DB, 'exam_lock', String(Date.now())).run();
+  let q;
+  try { q = JSON.parse(st.exam_queue); } catch { await env.DB.batch([env.DB.prepare("DELETE FROM ai_settings WHERE key IN ('exam_queue', 'exam_lock')")]); return { skipped: 'bad queue' }; }
+  try {
+    if (!Array.isArray(q.qids)) q.qids = (await references(env.DB, q.set)).map(r => r.qid).slice(0, q.limit || 999);
+    const take = q.qids.splice(0, perTick);
+    await env.DB.batch([setKey(env.DB, 'exam_queue', JSON.stringify(q)), setKey(env.DB, 'exam_status', JSON.stringify({ run: q.run, started: take, at: new Date().toISOString() }))]);
+    const c = await loadCorpus(env);
+    const done = await Promise.all(take.map(async qid => {
+      try {
+        const r = await examQuestion(env, c, { run: q.run, setId: q.set, qid });
+        if (r) await logUse(env.DB, { scope: JUDGE_SETS[q.set].kind === 'policy' ? 'policy' : 'cr', kind: 'exam', cost: r.cost + r.grade_cost });
+        return { qid, verdict: r?.verdict };
+      } catch (e) {
+        await env.DB.prepare('INSERT INTO rules_evals (run, set_id, qid, setup, verdict, reason, at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(q.run, q.set, qid, 'error', 'error', String(e?.message || e).slice(0, 500), new Date().toISOString()).run();
+        return { qid, error: String(e?.message || e) };
+      }
+    }));
+    await env.DB.batch(q.qids.length ? [setKey(env.DB, 'exam_status', JSON.stringify({ run: q.run, finished: take, left: q.qids.length, at: new Date().toISOString() }))]
+      : [env.DB.prepare("DELETE FROM ai_settings WHERE key = 'exam_queue'"), setKey(env.DB, 'exam_status', JSON.stringify({ run: q.run, done: true, at: new Date().toISOString() }))]);
+    return { run: q.run, done };
+  } finally {
+    await env.DB.prepare("DELETE FROM ai_settings WHERE key = 'exam_lock'").run();
+  }
+}
