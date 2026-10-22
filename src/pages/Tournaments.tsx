@@ -268,6 +268,7 @@ export function ArchetypePage({ id }: { id: number }) {
   const ranked = useAsync(() => ms.winningLists(id, 60), [id]);
   const [pick, setPick] = useState<string | null>(null);
   const [more, setMore] = useState(false);
+  const [recentMode, setRecentMode] = useState<'top8' | 'all'>('top8');
   const ad = r.data?.data;
   useTitle(ad && `${ad.name} · ${FORMAT_LABEL[ad.format] || ad.format} deck`);
 
@@ -300,34 +301,50 @@ export function ArchetypePage({ id }: { id: number }) {
             <section className="panel win-list">
               <div className="panel-head">
                 <div>
-                  <p className="kicker">{best ? 'Winningest list (last 60 days)' : 'Selected list'}</p>
+                  <p className="kicker">{best ? 'Best recent list' : 'Selected list'}</p>
                   <h2>{ms.finishLabel(cur.finish)} at <Link to={eventLink(cur.event.id)}>{cur.event.name}</Link></h2>
                   <p className="muted small">{cur.player}{cur.record ? ` · ${cur.record}` : ''} · {cur.event.players ? `${cur.event.players.toLocaleString()} players · ` : ''}{fmtDate(cur.date)} · {ms.CATEGORY_LABEL[cur.category]}</p>
                 </div>
-                {!best && <button className="btn small" onClick={() => setPick(null)}>Back to the winningest</button>}
+                {!best && <button className="btn small" onClick={() => setPick(null)}>Back to the best recent list</button>}
               </div>
               <TournamentList id={cur.id} />
-              <p className="muted small">Ranked by finish, field size and event level: Pro events count most, then RCs, large paper, local paper and MTGO.</p>
+              <p className="muted small">Ranked by finish, field size, event level (Pro events, then RCs, large paper, local paper and MTGO) and how recent it is: a list counts half as much every 10 days.</p>
             </section>
-            {lists.length > 1 && (
-              <section className="panel">
-                <div className="panel-head"><h2>Other strong lists</h2></div>
-                <TableWrap>
-                  <thead><tr><th>Finish</th><th>Event</th><th className="num">Players</th><th>Player</th><th>Date</th></tr></thead>
-                  <tbody>
-                    {lists.slice(0, 15).map(l => (
-                      <tr key={l.id} className={l.id === cur.id ? 'hl' : ''}>
-                        <td>{ms.finishLabel(l.finish)}</td>
-                        <td className="name"><button className="link-btn" onClick={() => { setPick(l.id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{l.event.name}</button> <Tag>{ms.CATEGORY_SHORT[l.category]}</Tag></td>
-                        <td className="num">{l.event.players ? l.event.players.toLocaleString() : '—'}</td>
-                        <td>{l.player}</td>
-                        <td>{fmtDate(l.date)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </TableWrap>
-              </section>
-            )}
+            {lists.length > 1 && (() => {
+              // Newest first: a Top 8 from this week says more about the current metagame than an older win.
+              const recent = ms.byRecent(lists);
+              const top8 = recent.filter(l => ms.isTop8(l.finish));
+              const mode = top8.length ? recentMode : 'all';
+              const rows = (mode === 'top8' ? top8 : recent).slice(0, 15);
+              return (
+                <section className="panel">
+                  <div className="panel-head">
+                    <div>
+                      <h2>Recent strong lists</h2>
+                      <p className="muted small">Newest first. Top 8 finishes are marked.</p>
+                    </div>
+                    {!!top8.length && top8.length < recent.length && (
+                      <Segmented label="Finishes shown" value={mode} onChange={setRecentMode}
+                        options={[{ value: 'top8', label: `Top 8 (${top8.length})` }, { value: 'all', label: `All (${recent.length})` }]} />
+                    )}
+                  </div>
+                  <TableWrap>
+                    <thead><tr><th>Date</th><th>Finish</th><th>Event</th><th className="num">Players</th><th>Player</th></tr></thead>
+                    <tbody>
+                      {rows.map(l => (
+                        <tr key={l.id} className={l.id === cur.id ? 'hl' : ''}>
+                          <td>{fmtDate(l.date)}</td>
+                          <td>{ms.isTop8(l.finish) ? <Tag tone="accent">{ms.finishLabel(l.finish)}</Tag> : ms.finishLabel(l.finish)}</td>
+                          <td className="name"><button className="link-btn" onClick={() => { setPick(l.id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{l.event.name}</button> <Tag>{ms.CATEGORY_SHORT[l.category]}</Tag></td>
+                          <td className="num">{l.event.players ? l.event.players.toLocaleString() : '—'}</td>
+                          <td>{l.player}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </TableWrap>
+                </section>
+              );
+            })()}
           </>
         );
       })() : null}
