@@ -255,4 +255,6 @@ export const MIGRATIONS = [
    );
    ALTER TABLE rules_answers ADD COLUMN reviewed_at TEXT;
    ALTER TABLE rules_answers ADD COLUMN review TEXT NOT NULL DEFAULT ''`,
+  // Card rulings a judge note says a later rules change overturned (regular expressions), left out of the card context.
+  `ALTER TABLE rules_notes ADD COLUMN drops TEXT NOT NULL DEFAULT '[]'`,
 ];

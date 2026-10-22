@@ -114,6 +114,8 @@ export const SEED_NOTES = [
     when: [['modal double-faced'], ['mdfc'], ['pathway', 'transform'], ['double-faced', 'transform']],
     note: 'Since Marvel’s Spider-Man (2025), modal double-faced cards can transform. Wizards: “A modal double-faced card can be transformed or be put onto the battlefield transformed.” Any double-faced card can transform (701.27a), but if the face it would transform into is an instant or sorcery face, nothing happens (701.27d). Meld cards can’t be transformed (712.4c). Older answers that say MDFCs can’t transform are out of date.',
     cites: ['701.27a', '701.27d', '712.3', '712.4c'],
+    // Rulings from before the 2025 change, still on many MDFCs (e.g. 2020-09-25 on Zendikar Rising cards).
+    drops: ['modal double-faced cards? can.?t be transformed', 'ignore any instruction to transform a modal double-faced'],
   },
   {
     key: 'saga-doubling-season', scope: 'cr', source: 'Wizards, Secrets of Strixhaven Update Bulletin (Apr 15, 2026): https://magic.wizards.com/en/news/announcements/secrets-of-strixhaven-update-bulletin',
@@ -132,6 +134,12 @@ export const SEED_NOTES = [
     when: [['ninjutsu'], ['enters attacking'], ['enter attacking'], ['onto the battlefield attacking'], ['tapped and attacking'], ['sneak']],
     note: 'A creature put onto the battlefield attacking is an attacking creature but was never declared as an attacker, so “whenever this attacks” abilities don’t trigger (508.4). Wizards (Teenage Mutant Ninja Turtles bulletin, 2026): “it remains an attacking creature until it is removed from combat or the combat phase ends, whichever comes first.” If the player, planeswalker or battle it would attack is gone (or no longer a defending player’s), it enters but is never an attacking creature (508.4a); this covers ninjutsu and sneak too.',
     cites: ['508.4', '508.4a'],
+  },
+  {
+    key: 'instant-speed-mana-abilities', scope: 'cr', source: 'CR 602.5e and 605.1; weekly-review style fix after unseen test set 2, Q29',
+    when: [['activate only as an instant'], ['lion’s eye diamond'], ['as an instant', 'mana']],
+    note: 'An ability with “Activate only as an instant” that adds mana (Lion’s Eye Diamond) is still a mana ability (605.1 applies “regardless of … what timing restrictions (such as “Activate only as an instant”) they may have”). But 602.5e: such abilities “mean the player must follow the timing rules for casting an instant spell”, and you can’t cast an instant in the middle of casting a spell or paying its costs, so Lion’s Eye Diamond can’t be activated to pay for a spell you are casting. Activate it while you have priority, for example with the spell already on the stack (cast Infernal Tutor, then activate Lion’s Eye Diamond in response).',
+    cites: ['602.5e', '605.1'],
   },
   {
     key: 'copy-new-targets', scope: 'cr', source: 'Wizards, Tarkir: Dragonstorm Update Bulletin (Apr 9, 2025): https://magic.wizards.com/en/news/announcements/tarkir-dragonstorm-update-bulletin',
@@ -271,7 +279,7 @@ export function notesText(notes) {
 
 /* ---------------- D1 ---------------- */
 
-const fromRow = r => ({ ...r, when: JSON.parse(r.when_terms || '[]'), cites: JSON.parse(r.cites || '[]') });
+const fromRow = r => ({ ...r, when: JSON.parse(r.when_terms || '[]'), cites: JSON.parse(r.cites || '[]'), drops: JSON.parse(r.drops || '[]') });
 
 let cached = null;
 /** Live and proposed notes from D1, read at most once a minute per isolate. Seeds are added the first time. */
@@ -291,16 +299,16 @@ let seeded = false;
  */
 export async function seedNotes(db) {
   if (seeded) return;
-  const have = new Map((await db.prepare('SELECT key, when_terms, note, cites, source, status FROM rules_notes').all()).results.map(r => [r.key, r]));
+  const have = new Map((await db.prepare('SELECT key, when_terms, note, cites, drops, source, status FROM rules_notes').all()).results.map(r => [r.key, r]));
   const now = new Date().toISOString();
   for (const n of SEED_NOTES) {
-    const row = have.get(n.key), when = JSON.stringify(n.when), cites = JSON.stringify(n.cites);
+    const row = have.get(n.key), when = JSON.stringify(n.when), cites = JSON.stringify(n.cites), drops = JSON.stringify(n.drops || []);
     if (!row) {
-      await db.prepare('INSERT OR IGNORE INTO rules_notes (key, scope, when_terms, note, cites, source, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(n.key, n.scope, when, n.note, cites, n.source, 'live', now, now).run();
-    } else if (!row.source.startsWith('admin') && row.status === 'live' && (row.note !== n.note || row.when_terms !== when || row.cites !== cites || row.source !== n.source)) {
-      await db.prepare('UPDATE rules_notes SET scope = ?, when_terms = ?, note = ?, cites = ?, source = ?, updated_at = ? WHERE key = ?')
-        .bind(n.scope, when, n.note, cites, n.source, now, n.key).run();
+      await db.prepare('INSERT OR IGNORE INTO rules_notes (key, scope, when_terms, note, cites, drops, source, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(n.key, n.scope, when, n.note, cites, drops, n.source, 'live', now, now).run();
+    } else if (!row.source.startsWith('admin') && row.status === 'live' && (row.note !== n.note || row.when_terms !== when || row.cites !== cites || row.drops !== drops || row.source !== n.source)) {
+      await db.prepare('UPDATE rules_notes SET scope = ?, when_terms = ?, note = ?, cites = ?, drops = ?, source = ?, updated_at = ? WHERE key = ?')
+        .bind(n.scope, when, n.note, cites, drops, n.source, now, n.key).run();
     } else continue;
     await dropCoveredAnswers(db, n);
   }
@@ -336,11 +344,12 @@ export async function saveNote(db, b) {
   if (note.length < 20 || note.length > 2000) throw new Error('note: 20–2000 characters');
   const cites = (Array.isArray(b.cites) ? b.cites : String(b.cites || '').split(',')).map(x => String(x).trim()).filter(Boolean).slice(0, 12);
   const status = ['live', 'off'].includes(b.status) ? b.status : 'live';
+  const drops = (Array.isArray(b.drops) ? b.drops : []).map(String).filter(d => { try { new RegExp(d, 'i'); return d.length >= 8; } catch { return false; } }).slice(0, 10);
   const now = new Date().toISOString();
-  await db.prepare(`INSERT INTO rules_notes (key, scope, when_terms, note, cites, source, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  await db.prepare(`INSERT INTO rules_notes (key, scope, when_terms, note, cites, drops, source, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (key) DO UPDATE SET scope = excluded.scope, when_terms = excluded.when_terms, note = excluded.note, cites = excluded.cites,
-      source = excluded.source, status = excluded.status, updated_at = excluded.updated_at`)
-    .bind(key, b.scope, JSON.stringify(when), note, JSON.stringify(cites), String(b.source || 'admin').slice(0, 200), status, now, now).run();
+      drops = CASE WHEN ? THEN excluded.drops ELSE rules_notes.drops END, source = excluded.source, status = excluded.status, updated_at = excluded.updated_at`)
+    .bind(key, b.scope, JSON.stringify(when), note, JSON.stringify(cites), JSON.stringify(drops), String(b.source || 'admin').slice(0, 200), status, now, now, Array.isArray(b.drops) ? 1 : 0).run();
   forgetNotes();
   const dropped = await dropCoveredAnswers(db, { scope: b.scope, when });
   return { key, dropped };

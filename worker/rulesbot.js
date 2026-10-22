@@ -36,8 +36,18 @@ export async function loadCorpus(env) {
   return loaded.c;
 }
 
-/** Oracle text and Wizards' rulings for the cards a question names ('' when none). */
-export const cardsFor = (env, c, text) => cardContext(path => asset(env, path), c.dataV, text);
+/**
+ * What goes to the model with a question besides the rules: the judge notes that apply, and the Oracle text and
+ * Wizards' rulings of the cards it names, minus rulings a note says a later rules change overturned (and plus that note).
+ */
+export async function context(env, c, scope, text) {
+  const all = (await loadNotes(env.DB)).filter(n => n.scope === scope && n.status !== 'off');
+  const drops = all.flatMap(n => (n.drops || []).map(d => ({ key: n.key, re: new RegExp(d, 'i') })));
+  const cards = await cardContext(path => asset(env, path), c.dataV, text, { drops });
+  const notes = notesFor(all, scope, text);
+  for (const k of cards.dropped) if (!notes.some(n => n.key === k)) notes.push(all.find(n => n.key === k));
+  return { notes, cards: cards.text };
+}
 
 /* ---------------- settings, budget, log ---------------- */
 
@@ -67,7 +77,7 @@ export async function usage(db) {
 export async function askRules(env, c, question, { setup = CR_SETUP } = {}) {
   const hit = await cachedAnswer(env.DB, c, 'cr', question);
   if (hit) return hit;
-  const [notes, cards] = await Promise.all([loadNotes(env.DB).then(ns => notesFor(ns, 'cr', question)), cardsFor(env, c, question)]);
+  const { notes, cards } = await context(env, c, 'cr', question);
   const r = await ask(c, question, { scope: 'cr', setup, notes, cards, key: env.ANTHROPIC_API_KEY });
   await storeAnswer(env.DB, c, question, r);
   return r;
@@ -125,7 +135,7 @@ const step = r => ({ model: r.model, cost: cost(r.model, r.usage), ms: r.ms });
 /** Intake: { ready, questions, cost, ms }. */
 export async function intake(env, c, situation, answers = []) {
   const text = facts(situation, answers);
-  const [notes, cards] = await Promise.all([loadNotes(env.DB).then(ns => notesFor(ns, 'policy', text)), cardsFor(env, c, text)]);
+  const { notes, cards } = await context(env, c, 'policy', text);
   const r = await converse(c, { key: env.ANTHROPIC_API_KEY, ...INTAKE, scope: 'policy', system: systemFor(c, 'policy'), tools: POLICY_TOOLS, answerTool: CLARIFY_TOOL,
     content: `${policyDocs(c, text, notes, cards)}\n\nSituation at Competitive REL:\n${text}\n\n${INTAKE_ASK}` });
   const s = step(r);
@@ -140,7 +150,7 @@ const vote = r => `${normInfraction(r.infraction)}|${String(r.penalty || '').toL
 /** The council: { ...ruling, verified, council: { agreed, votes, chaired }, cost, ms, steps }. */
 export async function council(env, c, situation, answers = []) {
   const text = facts(situation, answers);
-  const [notes, cards] = await Promise.all([loadNotes(env.DB).then(ns => notesFor(ns, 'policy', text)), cardsFor(env, c, text)]);
+  const { notes, cards } = await context(env, c, 'policy', text);
   const docs = policyDocs(c, text, notes, cards);
   const system = systemFor(c, 'policy');
   const key = env.ANTHROPIC_API_KEY;
@@ -254,7 +264,7 @@ export async function examQuestion(env, c, { run, setId, qid }) {
   const policy = JUDGE_SETS[setId].kind === 'policy';
   const q = ref.q.question + (ref.q.cards && !/^any /i.test(ref.q.cards) ? `\n(Cards involved: ${ref.q.cards})` : '');
   const got = policy ? await council(env, c, q)
-    : await ask(c, q, { scope: 'cr', setup: CR_SETUP, notes: notesFor(await loadNotes(env.DB), 'cr', q), cards: await cardsFor(env, c, q), key: env.ANTHROPIC_API_KEY });
+    : await ask(c, q, { scope: 'cr', setup: CR_SETUP, ...(await context(env, c, 'cr', q)), key: env.ANTHROPIC_API_KEY });
   const g = await grade(env.ANTHROPIC_API_KEY, ref, policy ? `${got.infraction}; ${got.penalty}.\n${got.answer}` : got.answer, citedText(c, ref, got.citations));
   const row = { run, set_id: setId, qid, setup: policy ? 'council' : CR_SETUP, verdict: g.verdict, reason: g.reason, verified: got.verified ? 1 : 0,
     recall: recall(ref, got.citations), cost: got.cost, grade_cost: g.cost, ms: got.ms,

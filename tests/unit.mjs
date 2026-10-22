@@ -1144,8 +1144,13 @@ t('judge cards: finds the cards a question names', () => {
   assert.deepEqual(ids('how much damage does a shock land deal'), []); // one-word names need a capital
   assert.deepEqual(ids('Opt then Counterspell'), ['c1']); // too short
   assert.deepEqual(ids('Jace, the Mind Sculptor and Fable of the Mirror-Breaker'), ['j1', 'f1']);
-  const text = cardsText([{ n: 'Urza’s Saga', m: '', t: 'Enchantment Land — Urza’s Saga', x: '(As this Saga enters…)', r: [['2021-06-18', 'Old ruling.']] }]);
+  const { text } = cardsText([{ n: 'Urza’s Saga', m: '', t: 'Enchantment Land — Urza’s Saga', x: '(As this Saga enters…)', r: [['2021-06-18', 'Old ruling.']] }]);
   assert.match(text, /Official rulings \(Wizards of the Coast/); assert.match(text, /- 2021-06-18: Old ruling\./);
+  // a ruling a later rules change overturned is left out, and the note that overturned it comes back
+  const mdfc = SEED_NOTES.find(n => n.key === 'mdfc-transform');
+  const drops = mdfc.drops.map(d => ({ key: mdfc.key, re: new RegExp(d, 'i') }));
+  const r = cardsText([{ n: 'Hagra Mauling', t: 'Sorcery', x: '', r: [['2020-09-25', 'A modal double-faced card can’t be transformed or be put onto the battlefield transformed.'], ['2020-09-25', 'Another ruling.']] }], '', 12, drops);
+  assert.doesNotMatch(r.text, /can’t be transformed/); assert.match(r.text, /Another ruling/); assert.deepEqual(r.dropped, ['mdfc-transform']);
 });
 
 console.log(`\n${n} unit checks passed`);

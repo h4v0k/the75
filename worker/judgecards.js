@@ -36,15 +36,24 @@ export function findCards(names, question, max = 6) {
 
 const words = s => new Set(judgeName(s).split(' ').filter(w => w.length > 3));
 
-/** The text block for the model: each card's Oracle text and up to `perCard` official rulings (those closest to the question). */
-export function cardsText(cards, question = '', perCard = 12) {
+/**
+ * The text block for the model: each card's Oracle text and up to `perCard` official rulings (those closest to the
+ * question). `drops` ([{ key, re }]) are rulings a later rules change overturned: they are left out, and the keys of the
+ * notes that overturned them come back in `dropped` so those notes go to the model instead. Returns { text, dropped }.
+ */
+export function cardsText(cards, question = '', perCard = 12, drops = []) {
   const q = words(question);
-  return cards.map(c => {
+  const dropped = new Set();
+  const text = cards.map(c => {
     const pt = o => (o.p != null ? ` (${o.p}/${o.h})` : o.y != null ? ` (loyalty ${o.y})` : o.df != null ? ` (defense ${o.df})` : '');
     const body = c.faces?.length
       ? c.faces.map(f => `${f.n} ${f.m || ''} — ${f.t}${pt(f)}\n${f.x || ''}`.trim()).join('\n//\n')
       : `${c.n} ${c.m || ''} — ${c.t}${pt(c)}\n${c.x || ''}`.trim();
-    let rs = c.r || [];
+    let rs = (c.r || []).filter(r => {
+      const d = drops.find(x => x.re.test(r[1]));
+      if (d) dropped.add(d.key);
+      return !d;
+    });
     if (rs.length > perCard) {
       const score = r => [...words(r[1])].filter(w => q.has(w)).length;
       const keep = new Set(rs.map((r, i) => [score(r), i]).sort((a, b) => b[0] - a[0] || b[1] - a[1]).slice(0, perCard).map(x => x[1]));
@@ -52,23 +61,24 @@ export function cardsText(cards, question = '', perCard = 12) {
     }
     return body + (rs.length ? `\nOfficial rulings (Wizards of the Coast, dated; a later rules update in the judge notes supersedes an older ruling):\n${rs.map(r => `- ${r[0]}: ${r[1]}`).join('\n')}` : '');
   }).join('\n\n');
+  return { text, dropped: [...dropped] };
 }
 
 let idx = null;
 /**
- * The cards named in a question as a text block for the model ('' when none). `get(path)` reads a JSON asset; `v` is the
- * data version. Never throws: card context is a help, not a requirement.
+ * The cards named in a question as { text, dropped } (text '' when none). `get(path)` reads a JSON asset; `v` is the data
+ * version; `drops` as in cardsText. Never throws: card context is a help, not a requirement.
  */
-export async function cardContext(get, v, question, max = 6) {
+export async function cardContext(get, v, question, { max = 6, drops = [] } = {}) {
   try {
     if (idx?.v !== v) idx = { v, names: new Map(Object.entries(await get(`/data/v/${v}/jn.json`))), shards: new Map() };
     const found = findCards(idx.names, question, max);
-    if (!found.length) return '';
+    if (!found.length) return { text: '', dropped: [] };
     const shard = async k => { if (!idx.shards.has(k)) { idx.shards.set(k, get(`/data/v/${v}/j/${k}.json`)); if (idx.shards.size > 64) idx.shards.delete(idx.shards.keys().next().value); } return idx.shards.get(k); };
     const cards = (await Promise.all(found.map(async f => (await shard(f.oid.slice(0, 2)))?.[f.oid]))).filter(Boolean);
-    return cardsText(cards, question);
+    return cardsText(cards, question, 12, drops);
   } catch (e) {
     console.error('card context', e);
-    return '';
+    return { text: '', dropped: [] };
   }
 }
