@@ -199,9 +199,12 @@ const GRADE_TOOL = {
     },
   },
 };
-async function grade(key, ref, got) {
+async function grade(key, ref, got, rulesText = '') {
   const judges = ref.judges?.length ? `\n\nJudges' corrections and notes on that ruling (where they differ from it, these win):\n${ref.judges.map(j => '- ' + j).join('\n')}` : '';
-  const content = `Question: ${ref.q.question}\n\nReference ruling (reviewed by judges):\n${ref.answer}${judges}\n\nAnswer to grade:\n${got || '(no answer)'}\n\nGrade the answer by calling the grade tool. Judge the ruling, not the wording.`;
+  // The rule text cited by the reference and the answer: a short reference ruling leaves details out, and the grader
+  // must check an extra claim against the rules, not mark it wrong from memory.
+  const rules = rulesText ? `\n\nThe rules text cited by the reference ruling and the answer (authoritative):\n${rulesText}` : '';
+  const content = `Question: ${ref.q.question}\n\nReference ruling (reviewed by judges):\n${ref.answer}${judges}${rules}\n\nAnswer to grade:\n${got || '(no answer)'}\n\nGrade the answer by calling the grade tool. Judge the ruling, not the wording. The reference ruling can be brief: an extra detail in the answer is fine if the rules text above supports it, and wrong only if the rules contradict it. Mark partial when the answer leaves out something the reference or the judges' notes say a player needs.`;
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST', headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({ model: GRADER.model, max_tokens: 4000, tools: [GRADE_TOOL], tool_choice: { type: 'auto' }, output_config: { effort: GRADER.effort }, messages: [{ role: 'user', content }] }),
@@ -211,6 +214,18 @@ async function grade(key, ref, got) {
   const b = (data.content || []).find(x => x.type === 'tool_use' && x.name === 'grade');
   if (!b) throw new Error('grader answered without the grade tool');
   return { ...(typeof b.input === 'string' ? JSON.parse(b.input) : b.input), cost: cost(GRADER.model, data.usage) };
+}
+/** The text of every rule or section the reference and the answer cite (CR rules with their parent), capped. */
+function citedText(c, ref, citations) {
+  const keys = new Set([...ref.q.rules.map(r => (r.includes('/') ? r : 'cr/' + r).toLowerCase()), ...(citations || []).map(x => `${x.doc}/${String(x.ref).replace(/^(rule|section)\s+/i, '').trim()}`.toLowerCase())]);
+  const ps = [];
+  for (const k of keys) {
+    const p = c.byRef.get(k);
+    if (p && !ps.includes(p)) ps.push(p);
+    const parent = /^cr\/\d{3}\.\d+[a-z]$/.test(k) && c.byRef.get(k.slice(0, -1));
+    if (parent && !ps.includes(parent)) ps.push(parent);
+  }
+  return passagesText(ps).slice(0, 24000);
 }
 const recall = (ref, citations) => {
   const want = ref.q.rules.map(r => (r.includes('/') ? r : 'cr/' + r).toLowerCase());
@@ -226,7 +241,7 @@ export async function examQuestion(env, c, { run, setId, qid }) {
   const policy = JUDGE_SETS[setId].kind === 'policy';
   const q = ref.q.question + (ref.q.cards && !/^any /i.test(ref.q.cards) ? `\n(Cards involved: ${ref.q.cards})` : '');
   const got = policy ? await council(env, c, q) : await ask(c, q, { scope: 'cr', setup: CR_SETUP, key: env.ANTHROPIC_API_KEY });
-  const g = await grade(env.ANTHROPIC_API_KEY, ref, policy ? `${got.infraction}; ${got.penalty}.\n${got.answer}` : got.answer);
+  const g = await grade(env.ANTHROPIC_API_KEY, ref, policy ? `${got.infraction}; ${got.penalty}.\n${got.answer}` : got.answer, citedText(c, ref, got.citations));
   const row = { run, set_id: setId, qid, setup: policy ? 'council' : CR_SETUP, verdict: g.verdict, reason: g.reason, verified: got.verified ? 1 : 0,
     recall: recall(ref, got.citations), cost: got.cost, grade_cost: g.cost, ms: got.ms,
     answer: JSON.stringify({ answer: got.answer, infraction: got.infraction, penalty: got.penalty, council: got.council, escalated: got.escalated, citations: (got.citations || []).map(x => `${x.doc.toUpperCase()} ${x.ref}`) }) };
