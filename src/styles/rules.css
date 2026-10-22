@@ -162,3 +162,6 @@
 .ai-miss { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .ai-miss p { margin: 6px 0 0 4px; line-height: 1.5; }
 .ai-runs { margin-top: 12px; width: 100%; }
+
+.ai-notes > summary { cursor: pointer; list-style: revert; }
+.ai-notes > summary h3 { display: inline; }

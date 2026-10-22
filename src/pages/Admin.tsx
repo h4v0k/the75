@@ -202,7 +202,7 @@ function RulesAiPanel() {
           <label className="field inline"><span>Daily budget ($)</span><input type="number" min={0} step={0.5} defaultValue={x.settings.daily_budget} onBlur={e => e.target.value !== x.settings.daily_budget && save({ daily_budget: e.target.value })} /></label>
           <label className="field inline"><span>Questions per person per day</span><input type="number" min={1} defaultValue={x.settings.per_user_daily} onBlur={e => e.target.value !== x.settings.per_user_daily && save({ per_user_daily: e.target.value })} /></label>
         </div>
-        <p className="small">Spent today: <b>${x.spent.toFixed(2)}</b> of ${Number(x.settings.daily_budget).toFixed(2)} · last 7 days: {x.usage.week.n} questions, ${x.usage.week.cost.toFixed(2)}{x.usage.today.length ? ' · today: ' + x.usage.today.map(u => `${u.scope} ${u.kind} ${u.n}${u.cached ? ` (${u.cached} cached)` : ''}`).join(', ') : ''}</p>
+        <p className="small">Spent today on questions: <b>${x.spent.toFixed(2)}</b> of ${Number(x.settings.daily_budget).toFixed(2)} (exams don’t count toward the budget) · last 7 days: {x.usage.week.n} questions, ${x.usage.week.cost.toFixed(2)}{x.usage.today.length ? ' · today: ' + x.usage.today.map(u => `${u.scope} ${u.kind} ${u.n}${u.cached ? ` (${u.cached} cached)` : ''}`).join(', ') : ''}</p>
       </div>
 
       <h3>Exam</h3>
@@ -257,8 +257,8 @@ function JudgeNotes() {
     } catch (e: any) { toast(e.message, 'bad'); } finally { setBusy(false); }
   };
   return (
-    <>
-      <h3>Judge notes</h3>
+    <details className="ai-notes">
+      <summary><h3>Judge notes{d.data ? ` (${d.data.notes.filter(n => n.status === 'live').length} on)` : ''}</h3></summary>
       <p className="muted small">Short rulings the bot gets with every question that matches one of a note’s trigger lines (every term on the line, as whole words; a word of four letters or more also matches longer words it starts). The rules a note cites go along so the bot can quote them. Saving a note clears the cached answers it covers.</p>
       <div className="row-gap wrap-row"><button className="btn small" onClick={() => open(BLANK_NOTE)}><Icon name="plus" size={14} />Add a note</button></div>
       {edit && (
@@ -292,6 +292,6 @@ function JudgeNotes() {
           ))}</tbody>
         </table></div>
       )}
-    </>
+    </details>
   );
 }

@@ -62,7 +62,9 @@ export async function saveSettings(db, patch) {
   return settings(db);
 }
 const today = () => new Date().toISOString().slice(0, 10);
-export const spentToday = async db => (await db.prepare('SELECT COALESCE(SUM(cost), 0) AS c FROM rules_log WHERE at >= ?').bind(today()).first()).c;
+// The daily budget covers what people ask. Exams are an admin's back-end checks, so they don't count against it (their
+// cost still shows in the usage numbers).
+export const spentToday = async db => (await db.prepare("SELECT COALESCE(SUM(cost), 0) AS c FROM rules_log WHERE at >= ? AND kind <> 'exam'").bind(today()).first()).c;
 export const logUse = (db, { user, scope, kind, cost: c = 0, cached = false }) =>
   db.prepare('INSERT INTO rules_log (user_id, scope, kind, cost, cached, at) VALUES (?, ?, ?, ?, ?, ?)').bind(user || null, scope, kind, c, cached ? 1 : 0, new Date().toISOString()).run();
 export async function usage(db) {
