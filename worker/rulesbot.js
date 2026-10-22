@@ -279,6 +279,11 @@ export const cachedOnly = (db, c, question) => cachedAnswer(db, c, 'cr', questio
 // or straight into D1). Each cron tick answers a couple of questions, so a whole set finishes over a few ticks.
 // Before each question an exam_status row says what started, so a run killed mid-question still leaves a trace.
 const setKey = (db, k, v) => db.prepare('INSERT INTO ai_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').bind(k, v);
+/** The Cloudflare data center this code is running in (for the exam log), or '?'. */
+async function colo() {
+  try { return ((await (await fetch('https://www.cloudflare.com/cdn-cgi/trace')).text()).match(/^colo=(\w+)/m) || [])[1] || '?'; } catch { return '?'; }
+}
+
 export async function examTick(env, { perTick = 2 } = {}) {
   if (!env.ANTHROPIC_API_KEY) return { skipped: 'no key' };
   const st = await settings(env.DB);
@@ -298,11 +303,19 @@ export async function examTick(env, { perTick = 2 } = {}) {
         if (r) await logUse(env.DB, { scope: JUDGE_SETS[q.set].kind === 'policy' ? 'policy' : 'cr', kind: 'exam', cost: r.cost + r.grade_cost });
         return { qid, verdict: r?.verdict };
       } catch (e) {
-        await env.DB.prepare('INSERT INTO rules_evals (run, set_id, qid, setup, verdict, reason, at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(q.run, q.set, qid, 'error', 'error', String(e?.message || e).slice(0, 500), new Date().toISOString()).run();
-        return { qid, error: String(e?.message || e) };
+        const msg = String(e?.message || e);
+        // Scheduled runs can land in a Cloudflare data center in a region the Anthropic API doesn't serve, which it refuses
+        // with "Request not allowed". Put the question back for a later tick (which usually runs elsewhere), up to 3 tries.
+        if (/request not allowed/i.test(msg)) {
+          q.tries ||= {};
+          q.tries[qid] = (q.tries[qid] || 0) + 1;
+          if (q.tries[qid] < 3) { q.qids.push(qid); return { qid, retry: q.tries[qid], colo: await colo() }; }
+        }
+        await env.DB.prepare('INSERT INTO rules_evals (run, set_id, qid, setup, verdict, reason, at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(q.run, q.set, qid, 'error', 'error', `${msg} (${await colo()})`.slice(0, 500), new Date().toISOString()).run();
+        return { qid, error: msg };
       }
     }));
-    await env.DB.batch(q.qids.length ? [setKey(env.DB, 'exam_status', JSON.stringify({ run: q.run, finished: take, left: q.qids.length, at: new Date().toISOString() }))]
+    await env.DB.batch(q.qids.length ? [setKey(env.DB, 'exam_queue', JSON.stringify(q)), setKey(env.DB, 'exam_status', JSON.stringify({ run: q.run, finished: take, left: q.qids.length, results: done, at: new Date().toISOString() }))]
       : [env.DB.prepare("DELETE FROM ai_settings WHERE key = 'exam_queue'"), setKey(env.DB, 'exam_status', JSON.stringify({ run: q.run, done: true, at: new Date().toISOString() }))]);
     return { run: q.run, done };
   } finally {
