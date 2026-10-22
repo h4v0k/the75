@@ -1,5 +1,5 @@
 // For admins: site numbers, new sign-ups and the issue reports people send in.
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Avatar, Empty, ErrorBox, Icon, Segmented, Spinner, Tag, useAsync } from '../components/ui';
 import { Link } from '../router';
 import { toast, useAuth } from '../state';
@@ -27,6 +27,25 @@ export function AdminPage() {
   );
 }
 
+/**
+ * A collapsible admin section. Its title bar opens and closes it; buttons in `actions` work without toggling it.
+ * Whether it's open is remembered per section in this browser.
+ */
+function Section({ id, title, actions, children }: { id: string; title: ReactNode; actions?: ReactNode; children: ReactNode }) {
+  const key = 'admin-open:' + id;
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem(key) === '1'; } catch { return false; } });
+  return (
+    <details className="panel admin-section" open={open}
+      onToggle={e => { const o = e.currentTarget.open; setOpen(o); try { localStorage.setItem(key, o ? '1' : '0'); } catch { /* private mode */ } }}>
+      <summary className="panel-head">
+        <h2><Icon name="forward" size={14} className="admin-chev" />{title}</h2>
+        {actions && <span className="row-gap" onClick={e => e.preventDefault()}>{actions}</span>}
+      </summary>
+      {children}
+    </details>
+  );
+}
+
 function StatsPanel() {
   const s = useAsync(() => api.adminStats(), []);
   if (s.loading) return <Spinner />;
@@ -38,8 +57,7 @@ function StatsPanel() {
       <div className="admin-tiles">
         {tiles.map(([label, n]) => <div key={label} className="admin-tile"><b>{n.toLocaleString()}</b><span className="muted small">{label}</span></div>)}
       </div>
-      <section className="panel">
-        <div className="panel-head"><h2>Recent sign-ups</h2><button className="btn small" onClick={s.reload}><Icon name="refresh" size={14} />Refresh</button></div>
+      <Section id="signups" title="Recent sign-ups" actions={<button className="btn small" onClick={s.reload}><Icon name="refresh" size={14} />Refresh</button>}>
         {!d.recent_users?.length ? <p className="muted">Nobody yet.</p> : (
           <ul className="admin-users">
             {d.recent_users.map((u, i) => (
@@ -53,7 +71,7 @@ function StatsPanel() {
             ))}
           </ul>
         )}
-      </section>
+      </Section>
     </>
   );
 }
@@ -72,11 +90,8 @@ function ReportsPanel() {
   const all = r.data || [];
   const list = filter === 'all' ? all : all.filter(x => x.status === filter);
   return (
-    <section className="panel">
-      <div className="panel-head">
-        <h2>Reports {r.data && <span className="muted">({all.filter(x => x.status === 'new').length} new)</span>}</h2>
-        <button className="btn small" onClick={r.reload}><Icon name="refresh" size={14} />Refresh</button>
-      </div>
+    <Section id="reports" title={<>Reports {r.data && <span className="muted">({all.filter(x => x.status === 'new').length} new)</span>}</>}
+      actions={<button className="btn small" onClick={r.reload}><Icon name="refresh" size={14} />Refresh</button>}>
       <div className="filters">
         <Segmented<Filter> label="Report status" value={filter} onChange={setFilter}
           options={[{ value: 'new', label: 'New' }, { value: 'done', label: 'Done' }, { value: 'ignored', label: 'Ignored' }, { value: 'all', label: 'All' }]} />
@@ -101,7 +116,7 @@ function ReportsPanel() {
           ))}
         </ul>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -123,8 +138,7 @@ function JudgePanel() {
     try { await api.deleteJudgeLink(id); r.reload(); } catch (e: any) { toast(e.message, 'bad'); }
   };
   return (
-    <section className="panel">
-      <div className="panel-head"><h2>Rules test reviews</h2><button className="btn small" onClick={r.reload}><Icon name="refresh" size={14} />Refresh</button></div>
+    <Section id="judge-reviews" title="Rules test reviews" actions={<button className="btn small" onClick={r.reload}><Icon name="refresh" size={14} />Refresh</button>}>
       <p className="muted small">A private link a judge uses to review the rules assistant’s test questions. No account needed; anyone with the link can answer, so send it only to the judge.</p>
       <form className="row-gap wrap-row" onSubmit={e => { e.preventDefault(); create(); }}>
         <label className="field grow"><span>Judge’s name</span><input value={name} maxLength={100} onChange={e => setName(e.target.value)} /></label>
@@ -150,7 +164,7 @@ function JudgePanel() {
           ))}
         </ul>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -191,8 +205,7 @@ function RulesAiPanel() {
   const t = run ? tally(run.done) : null;
   const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '—');
   return (
-    <section className="panel">
-      <div className="panel-head"><h2>Ask a judge</h2><button className="btn small" onClick={d.reload}><Icon name="refresh" size={14} />Refresh</button></div>
+    <Section id="ask-a-judge" title="Ask a judge" actions={<button className="btn small" onClick={d.reload}><Icon name="refresh" size={14} />Refresh</button>}>
       {!x.key && <p className="form-error">The Worker has no ANTHROPIC_API_KEY, so nothing here can run.</p>}
       <div className="ai-switches">
         <label className="mana-check"><input type="checkbox" disabled={saving} checked={x.settings.cr_public === '1'} onChange={e => save({ cr_public: e.target.checked ? '1' : '0' })} /> Game rules: open to everyone signed in</label>
@@ -235,7 +248,7 @@ function RulesAiPanel() {
         </table></div>
       )}
       <JudgeNotes />
-    </section>
+    </Section>
   );
 }
 
