@@ -29,8 +29,8 @@
   ],
   // Every 2 minutes, worker/prices.js copies four of the day's 256 card files into the price history (about 2 hours
   // a day), then does nothing until the next day's data. Mondays 06:00 UTC, worker/reports.js writes the weekly meta
-  // reports. Hourly at :17, worker/previews.js copies new-set previews from Scryfall (worker/index.js scheduled() tells them apart).
-  "triggers": { "crons": ["*/2 * * * *", "0 6 * * 1", "17 * * * *"] },
+  // reports. Hourly at :17, worker/previews.js copies new-set previews from Scryfall Daily at 11:23 UTC, worker/freshness.js emails admins if MetaScout's data is stale (worker/index.js scheduled() tells them apart).
+  "triggers": { "crons": ["*/2 * * * *", "0 6 * * 1", "17 * * * *", "23 11 * * *"] },
   "observability": { "enabled": true },
   "previews": {}
 }

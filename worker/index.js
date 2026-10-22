@@ -10,6 +10,7 @@ import { getReport, listReports, publishReports, reportsRoute } from './reports.
 import { priceHistory, snapshotPrices } from './prices.js';
 import { embedRoute } from './embed.js';
 import { previewsApi, syncPreviews } from './previews.js';
+import { checkFreshness, freshnessAlert } from './freshness.js';
 import { JUDGE_SETS, VERDICTS } from './judgeset.js';
 import { AT, UP, b64urlDecode, b64urlEncode, cborDecode, checkClientData, coseToJwk, parseAuthData, rpIdHashOk, verifyAssertion } from './webauthn.js';
 
@@ -17,6 +18,7 @@ const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper',
 const SESSION_DAYS = 60;
 const REPORTS_CRON = '0 6 * * 1'; // Mondays 06:00 UTC: the weekly meta reports (worker/reports.js)
 const PREVIEWS_CRON = '17 * * * *'; // hourly: new-set previews from Scryfall (worker/previews.js)
+const FRESHNESS_CRON = '23 11 * * *'; // daily 11:23 UTC: email admins if MetaScout's data has gone stale (worker/freshness.js)
 const COOKIE = 't75s';
 const now = () => new Date().toISOString();
 
@@ -1112,6 +1114,7 @@ async function api(req, env, ctx, url) {
 
   if (p.startsWith('/api/admin/')) {
     const u = need(); if (!u.is_admin) fail(403, 'Admins only');
+    if (p === '/api/admin/freshness' && m === 'GET') return json(await checkFreshness(), 200, { 'Cache-Control': 'no-store' });
     if (p === '/api/admin/reports' && m === 'GET') {
       const rows = await env.DB.prepare('SELECT r.*, u.username FROM reports r LEFT JOIN users u ON u.id = r.user_id ORDER BY r.id DESC LIMIT 200').all();
       return json({ reports: rows.results });
@@ -1304,9 +1307,10 @@ export default {
   },
   // Crons (wrangler.jsonc "triggers"), told apart by their schedule. Every other one (*/2): copies the day's prices
   // into the price history a few files per run, and rebuilds the stored sitemaps when they're 6 hours old. Mondays 06:00 UTC: the weekly meta reports.
-  // Hourly at :17: the preview gallery's cards and images.
+  // Hourly at :17: the preview gallery's cards and images. Daily 11:23 UTC: the MetaScout freshness check.
   async scheduled(event, env, ctx) {
     if (event.cron === REPORTS_CRON) ctx.waitUntil(migrate(env.DB).then(() => publishReports(env)).then(n => console.log(`meta reports written: ${n}`)).catch(e => console.error('meta reports', e)));
+    else if (event.cron === FRESHNESS_CRON) ctx.waitUntil(freshnessAlert(env).then(r => console.log('freshness', JSON.stringify({ ok: r.ok, sent: r.sent, stale: r.checks.filter(c => !c.ok).map(c => c.name) }))).catch(e => console.error('freshness', e)));
     else if (event.cron === PREVIEWS_CRON) ctx.waitUntil(syncPreviews(env).then(r => console.log('previews', JSON.stringify(r))).catch(e => console.error('previews', e)));
     else {
       ctx.waitUntil(snapshotPrices(env).catch(e => console.error('price snapshot', e)));
