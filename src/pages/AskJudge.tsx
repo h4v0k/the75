@@ -29,7 +29,10 @@ export function AskJudgePage() {
   return (
     <div className="wrap page cr ask">
       <div className="page-head"><h1>Ask a judge</h1><Link className="btn small" to="/rules"><Icon name="search" size={14} />Rules lookup</Link></div>
-      <p className="muted cr-notice"><Icon name="info" size={14} /> Answers come from the Comprehensive Rules{c.policy ? ', the Infraction Procedure Guide and the Magic Tournament Rules' : ''}, and every quote is checked word for word against them. It isn’t an official ruling: at an event, the judges there decide.</p>
+      <div className="ai-disclaimer" role="note">
+        <p><Icon name="warn" size={15} /> <b>AI answers, not official rulings.</b> Ask a judge uses AI to read the Comprehensive Rules{c.policy ? ', the Infraction Procedure Guide and the Magic Tournament Rules' : ''} and checks every quote word for word against them, but its answers and reasoning can still be wrong.</p>
+        <p>It does not replace a judge. Don’t use it in place of a judge’s review or ruling: at an event, call a judge, and the judges there decide.</p>
+      </div>
       {!c.signedIn ? (
         <Empty title="Sign in to ask" icon="user"><Link className="btn primary" to={`/login?next=${encodeURIComponent('/tools/judge')}`}>Sign in</Link></Empty>
       ) : !c.cr && !c.policy ? (
@@ -141,6 +144,7 @@ function Ruling({ r }: { r: api.AiRuling }) {
       {r.council && !r.council.agreed && r.council.votes.length > 0 && (
         <details className="small"><summary>How the panel ruled</summary><ul>{r.council.votes.map((v, i) => <li key={i}>Judge {i + 1}: {v.infraction}, {v.penalty}</li>)}</ul></details>
       )}
+      <p className="muted small ask-disclaimer">AI answer: it can contain errors. Not an official ruling, and not a substitute for a judge’s review or ruling.</p>
     </section>
   );
 }

@@ -3,6 +3,11 @@
 .cr .page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .cr-notice { font-size: 13px; line-height: 1.5; margin: 0 0 14px; }
 .cr-notice svg { vertical-align: -2px; }
+.ai-disclaimer { border: 1px solid var(--warn); border-left-width: 4px; border-radius: 6px; background: var(--warn-soft); padding: .65rem .85rem; margin: 0 0 1rem; font-size: .92rem; line-height: 1.45; }
+.ai-disclaimer p { margin: 0; }
+.ai-disclaimer p + p { margin-top: .4rem; }
+.ai-disclaimer svg { vertical-align: -.15em; color: var(--warn); }
+.ask-disclaimer { margin: .75rem 0 0; padding-top: .5rem; border-top: 1px solid var(--line); }
 .cr-search { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 0 12px; margin-bottom: 16px; }
 .cr-search input { flex: 1; min-width: 0; border: 0; background: none; color: inherit; font: inherit; padding: 11px 0; outline: none; }
 .cr-search:focus-within { border-color: var(--accent); }
