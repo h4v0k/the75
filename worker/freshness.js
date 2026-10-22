@@ -1,8 +1,8 @@
 // Daily freshness check on MetaScout's tournament data. MetaScout's pg_cron jobs report "succeeded" as soon as they've
 // sent the request, even when the scraper behind it fails, so this looks at the data itself: the newest event from each
-// source and the age of the meta snapshots the75 reads. When anything is older than its limit, every admin gets an email
+// source and the age of each format's meta snapshot the75 reads. When anything is older than its limit, every admin gets an email
 // (once per daily run, until it's fixed). GET /api/admin/freshness shows the same check on demand.
-import { msGet } from './seo.js';
+import { META_FORMATS, msGet } from './seo.js';
 import { sendMail } from './mail.js';
 
 // Limits follow each source's normal rhythm: MTGO posts Challenges every day, Melee has events most days,
@@ -13,6 +13,7 @@ const SOURCES = [
   { source: 'topdeck', label: 'TopDeck.gg (paper)', maxDays: 10 },
 ];
 const SNAPSHOT_MAX_HOURS = 3;
+const LABEL = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', pauper: 'Pauper', premodern: 'Premodern', cedh: 'cEDH' };
 const DAY = 864e5;
 
 const daysOld = (ymd, now) => Math.floor((now - Date.parse(ymd + 'T00:00:00Z')) / DAY);
@@ -29,14 +30,21 @@ export async function checkFreshness(now = Date.now()) {
       checks.push({ name: s.label, latest: 'unreachable', age: '—', limit: `${s.maxDays} days`, ok: false, error: String(e.message || e) });
     }
   }));
+  // Each format's meta snapshot on its own: one format can fail to rebuild while the others keep updating
+  // (Modern went 10 days stale that way while the newest snapshot of any format was always fresh).
+  const formats = [...META_FORMATS, 'cedh'];
+  const metaName = f => `Meta: ${LABEL[f] || f}`;
   try {
-    const [row] = await msGet('snapshots?select=updated_at&order=updated_at.desc&limit=1', 60);
-    const hours = row ? (now - Date.parse(row.updated_at)) / 36e5 : Infinity;
-    checks.push({ name: 'Meta snapshots', latest: row?.updated_at || 'none', age: row ? `${hours.toFixed(1)} hours` : '—', limit: `${SNAPSHOT_MAX_HOURS} hours`, ok: hours <= SNAPSHOT_MAX_HOURS });
+    const rows = await msGet(`snapshots?key=in.(${formats.map(f => 'meta:' + f).join(',')})&select=key,updated_at`, 60);
+    for (const f of formats) {
+      const row = rows.find(r => r.key === 'meta:' + f);
+      const hours = row ? (now - Date.parse(row.updated_at)) / 36e5 : Infinity;
+      checks.push({ name: metaName(f), latest: row?.updated_at || 'none', age: row ? `${hours.toFixed(1)} hours` : '—', limit: `${SNAPSHOT_MAX_HOURS} hours`, ok: hours <= SNAPSHOT_MAX_HOURS });
+    }
   } catch (e) {
     checks.push({ name: 'Meta snapshots', latest: 'unreachable', age: '—', limit: `${SNAPSHOT_MAX_HOURS} hours`, ok: false, error: String(e.message || e) });
   }
-  const order = [...SOURCES.map(s => s.label), 'Meta snapshots'];
+  const order = [...SOURCES.map(s => s.label), ...formats.map(metaName), 'Meta snapshots'];
   checks.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
   return { ok: checks.every(c => c.ok), checks };
 }
