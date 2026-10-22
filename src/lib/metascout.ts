@@ -211,3 +211,17 @@ export async function searchPlayers(q: string, limit = 6) {
   const ql = q.toLowerCase();
   return [...seen.values()].sort((a, b) => +b.player.toLowerCase().startsWith(ql) - +a.player.toLowerCase().startsWith(ql)).slice(0, limit);
 }
+
+/* ---------------- /players/:name ---------------- */
+export type PlayerResult = TDeck & { event: TEvent | null; category: EventCategory | null; archName: string; colors: string };
+/** Every list a player has in the tournament data (name matched without regard to case), newest first, with events and archetypes. */
+export async function playerResults(name: string): Promise<PlayerResult[]> {
+  const exact = name.replace(/[*,()"\\]/g, '');
+  const rows = await rest<TDeck[]>(`decks?player=ilike.${enc(exact)}&select=id,player,format,date,record,wins,losses,draws,finish,archetype_id,event_id,source,deck_name,url&order=date.desc,id.asc&limit=500`);
+  const [events, archs] = await Promise.all([eventsByIds(rows.map(r => r.event_id)), archetypesById(rows.map(r => r.archetype_id).filter((x): x is number => x != null))]);
+  return rows.map(r => {
+    const ev = events.get(r.event_id) || null;
+    const a = r.archetype_id != null ? archs.get(r.archetype_id) : undefined;
+    return { ...r, event: ev, category: ev ? categorize(ev) : null, archName: a?.name || r.deck_name || 'Unclassified', colors: a?.colors || '' };
+  });
+}

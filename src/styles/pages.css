@@ -161,3 +161,6 @@ h2 + .panel, .page > h2 { margin-top: 0; }
 .preview-face h3 { margin: 0 0 4px; }
 .preview-credit { margin-top: 28px; }
 @media (max-width: 640px) { .preview-detail { grid-template-columns: 1fr; } .preview-images { max-width: 320px; margin: 0 auto; } }
+/* /players/:name */
+.player-tiles { margin: 6px 0 12px; }
+.player-decks { line-height: 1.7; margin: 0 0 12px; }

@@ -535,8 +535,8 @@ export function EventsPage() {
             <tbody>
               {search.data.map(d => (
                 <tr key={d.id}>
-                  <td className="name"><Link to={listLink(d.id)}>{d.player}</Link></td>
-                  <td>{d.deck_name || <span className="muted">—</span>}</td>
+                  <td className="name"><Link to={`/players/${enc(d.player)}`}>{d.player}</Link></td>
+                  <td>{d.deck_name ? <Link to={listLink(d.id)}>{d.deck_name}</Link> : <Link to={listLink(d.id)}>List</Link>}</td>
                   <td>{FORMAT_LABEL[d.format] || d.format}</td>
                   <td>{fmtDate(d.date)}</td>
                   <td>{ms.finishLabel(d.finish) || <span className="muted">—</span>}</td>
@@ -547,6 +547,62 @@ export function EventsPage() {
           </TableWrap>
         ))}
       </section>
+    </div>
+  );
+}
+
+/* ---------------- /players/:name ---------------- */
+
+export function PlayerPage({ name }: { name: string }) {
+  const r = useAsync(() => ms.playerResults(name), [name]);
+  const rows = r.data || [];
+  const shown = rows[0]?.player || name;
+  useTitle(`${shown}: tournament results`);
+  const [fmt, setFmt] = useState<Format | ''>('');
+  const [leagues, setLeagues] = useState(false);
+  const list = rows.filter(d => (!fmt || d.format === fmt) && (leagues || d.event?.kind !== 'league'));
+  const formats = [...new Set(rows.map(d => d.format))];
+  const evs = list.filter(d => d.event?.kind !== 'league');
+  const wins = list.reduce((a, d) => a + (d.wins || 0), 0), losses = list.reduce((a, d) => a + (d.losses || 0), 0), draws = list.reduce((a, d) => a + (d.draws || 0), 0);
+  const top8s = evs.filter(d => d.finish && d.finish <= 8).length;
+  const best = evs.filter(d => d.finish).sort((a, b) => a.finish! - b.finish!)[0];
+  const decks = [...list.reduce((m, d) => m.set(d.archName + '|' + d.format, { ...(m.get(d.archName + '|' + d.format) || { name: d.archName, format: d.format, id: d.archetype_id, n: 0 }), n: (m.get(d.archName + '|' + d.format)?.n || 0) + 1 }), new Map<string, { name: string; format: Format; id: number | null; n: number }>()).values()].sort((a, b) => b.n - a.n).slice(0, 6);
+  return (
+    <div className="wrap page">
+      <p className="small"><Link to="/events">&larr; Tournaments</Link></p>
+      <div className="page-head"><div><p className="kicker">Player</p><h1>{shown}</h1></div><span className="muted small">Results from MTGO and paper events via MetaScout</span></div>
+      {r.loading ? <Spinner /> : r.error ? <ErrorBox error={r.error} onRetry={r.reload} /> : !rows.length ? (
+        <Empty title={`No results for “${name}”`} icon="search"><p className="muted">Player names are matched exactly as they appear in event results. Try the player search on <Link to="/events">Tournaments</Link>.</p></Empty>
+      ) : (
+        <>
+          <div className="admin-tiles player-tiles">
+            <div className="admin-tile"><b>{evs.length}</b><span className="muted small">Events</span></div>
+            <div className="admin-tile"><b>{wins}-{losses}{draws ? `-${draws}` : ''}</b><span className="muted small">Match record</span></div>
+            <div className="admin-tile"><b>{top8s}</b><span className="muted small">Top 8s</span></div>
+            <div className="admin-tile"><b>{best ? ms.finishLabel(best.finish) : '—'}</b><span className="muted small">Best finish{best?.event ? `, ${fmtDate(best.date)}` : ''}</span></div>
+          </div>
+          {decks.length > 0 && <p className="small player-decks"><b>Plays:</b> {decks.map((d, i) => <span key={d.name + d.format}>{i ? ' · ' : ''}{d.id != null ? <Link to={`/meta/archetype/${d.id}`}>{d.name}</Link> : d.name} <span className="muted">({FORMAT_LABEL[d.format] || d.format}, {d.n})</span></span>)}</p>}
+          <div className="filters">
+            {formats.length > 1 && <select value={fmt} onChange={e => setFmt(e.target.value as Format | '')} aria-label="Format"><option value="">All formats</option>{formats.map(f => <option key={f} value={f}>{FORMAT_LABEL[f] || f}</option>)}</select>}
+            {rows.some(d => d.event?.kind === 'league') && <label className="row-gap small"><input type="checkbox" checked={leagues} onChange={e => setLeagues(e.target.checked)} />Include MTGO leagues</label>}
+          </div>
+          <TableWrap>
+            <thead><tr><th>Date</th><th>Event</th><th>Deck</th><th>Finish</th><th>Record</th></tr></thead>
+            <tbody>
+              {list.map(d => (
+                <tr key={d.id}>
+                  <td>{fmtDate(d.date)}</td>
+                  <td className="name">{d.event ? <Link to={eventLink(d.event.id)}>{d.event.name}</Link> : <span className="muted">—</span>} {d.category && <Tag tone={d.category === 'rc' || d.category === 'pro' ? 'accent' : ''}>{ms.CATEGORY_SHORT[d.category]}</Tag>}{!fmt && formats.length > 1 && <span className="muted small"> {FORMAT_LABEL[d.format] || d.format}</span>}</td>
+                  <td><Link to={listLink(d.id)}>{d.archName}</Link></td>
+                  <td>{ms.finishLabel(d.finish) || <span className="muted">—</span>}</td>
+                  <td>{d.record || <span className="muted">—</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </TableWrap>
+          {!list.length && <p className="muted">Nothing with these filters.</p>}
+        </>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 // Top bar search. What it searches follows the section you're in:
 //   Previews → the previewed cards (this set, or every set on /previews)
-//   Tournaments, Meta, Reports, tournament lists → players, events, archetypes and cards in tournament results
+//   Tournaments, Meta, Reports, tournament lists, players → players, events, archetypes and cards in tournament results
 //   Decks → archetypes, cards and brewers in community decks
 //   everywhere else → cards (Enter with nothing picked opens the full card search)
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
@@ -83,7 +83,7 @@ async function tournamentHits(q: string): Promise<Hit[]> {
     ms.searchArchetypes(q, 6).catch(() => []),
   ]);
   return [
-    ...players.map(p => ({ key: `pl:${p.player}`, group: 'Players', to: `/events?player=${enc(p.player)}`, label: p.player, thumb: icon('user'),
+    ...players.map(p => ({ key: `pl:${p.player}`, group: 'Players', to: `/players/${enc(p.player)}`, label: p.player, thumb: icon('user'),
       sub: `${p.lists >= 40 ? '40+' : p.lists} list${p.lists === 1 ? '' : 's'} · latest ${[p.deck_name, fmtName(p.format), fmtDate(p.date)].filter(Boolean).join(', ')}` })),
     ...events.map(e => ({ key: `ev:${e.id}`, group: 'Events', to: `/events/${enc(e.id)}`, label: e.name, thumb: icon('trophy'),
       sub: [fmtName(e.format), fmtDate(e.date), e.players ? `${e.players.toLocaleString()} players` : '', ms.CATEGORY_SHORT[ms.categorize(e)]].filter(Boolean).join(' · ') })),
@@ -106,7 +106,7 @@ function modeFor(path: string): Mode {
     const code = match('/previews/:code', path)?.code || null;
     return { id: `previews:${code || ''}`, placeholder: code ? 'Search this set’s previews' : 'Search preview cards', later: q => previewHits(q, code) };
   }
-  if (/^\/(events|lists|meta|reports)(\/|$)/.test(path)) {
+  if (/^\/(events|lists|meta|reports|players)(\/|$)/.test(path)) {
     return {
       id: 'tournaments', placeholder: 'Player, event, deck or card',
       later: tournamentHits,

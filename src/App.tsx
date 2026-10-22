@@ -25,6 +25,7 @@ const MetaPage = lazy(() => import('./pages/Tournaments').then(m => ({ default: 
 const ArchetypePage = lazy(() => import('./pages/Tournaments').then(m => ({ default: m.ArchetypePage })));
 const EventsPage = lazy(() => import('./pages/Tournaments').then(m => ({ default: m.EventsPage })));
 const EventPage = lazy(() => import('./pages/Tournaments').then(m => ({ default: m.EventPage })));
+const PlayerPage = lazy(() => import('./pages/Tournaments').then(m => ({ default: m.PlayerPage })));
 const TournamentDeckPage = lazy(() => import('./pages/Tournaments').then(m => ({ default: m.TournamentDeckPage })));
 const ProfilePage = lazy(() => import('./pages/Profile').then(m => ({ default: m.ProfilePage })));
 const LoginPage = lazy(() => import('./pages/Login').then(m => ({ default: m.LoginPage })));
@@ -93,6 +94,7 @@ const ROUTES: [string, (p: Record<string, string>) => ReactElement][] = [
   ['/events', () => <EventsPage />],
   ['/events/:id', p => <EventPage id={p.id} />],
   ['/lists/:id', p => <TournamentDeckPage id={p.id} />],
+  ['/players/:name', p => <PlayerPage key={p.name} name={p.name} />],
   ['/users/:name', p => <ProfilePage username={p.name} />],
   ['/login', () => <LoginPage mode="signin" />],
   ['/signup', () => <LoginPage mode="signup" />],
