@@ -10,12 +10,15 @@
 //   sets.json        set code -> name, type, date, icon
 //   p/<xx>.json      every printing, grouped by the first two hex digits of the card's oracle id
 //   r/<xx>.json      official rulings (Wizards and Scryfall), grouped the same way; every shard exists, even if empty
+//   jn.json, j/<xx>.json  the rules assistant's card lookup (worker/judgecards.js): name → oracle id, and each card's
+//                    rules text with Wizards' own rulings
 //   meta.json        when the data was made and how big it is
 import { createReadStream, existsSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { createInterface } from 'node:readline';
 import { createGunzip } from 'node:zlib';
+import { judgeName } from '../worker/judgecards.js';
 
 const OUT = 'data-build';
 const UA = { 'User-Agent': 'the75/1.0 (deck builder; https://github.com/h4v0k/the75)', Accept: 'application/json' };
@@ -237,6 +240,24 @@ async function loadRulings(keepIds) {
   return out;
 }
 
+/** The rules assistant's card lookup: simplified names (and face names) → oracle id, and per-card text + Wizards' rulings. */
+export async function writeJudgeCards(rows, text, rulings, out = OUT) {
+  const jn = {};
+  for (const row of rows) {
+    if (row.bl) continue; // basic lands: never worth looking up, and "Island" is a word in many questions
+    for (const name of [row.n, ...(row.f || [])]) { const k = judgeName(name); if (k && !(k in jn)) jn[k] = row.i; }
+  }
+  await writeFile(`${out}/jn.json`, JSON.stringify(jn));
+  await mkdir(`${out}/j`, { recursive: true });
+  const shards = new Map(Array.from({ length: 256 }, (_, i) => [i.toString(16).padStart(2, '0'), {}]));
+  for (const row of rows) {
+    const { kw, ...tx } = text[row.i] || {};
+    const w = (rulings.get(row.i) || []).filter(r => r[1] === 'w').map(r => [r[0], r[2]]);
+    shards.get(row.i.slice(0, 2))[row.i] = { n: row.n, m: row.m, t: row.t, ...tx, ...(w.length ? { r: w } : {}) };
+  }
+  for (const [k, v] of shards) await writeFile(`${out}/j/${k}.json`, JSON.stringify(v));
+}
+
 async function loadSets() {
   if (process.argv.includes('--file')) return null;
   const res = await fetch('https://api.scryfall.com/sets', { headers: UA });
@@ -292,6 +313,7 @@ export async function run() {
   const rshards = new Map(Array.from({ length: 256 }, (_, i) => [i.toString(16).padStart(2, '0'), {}]));
   for (const [oid, list] of rulings) rshards.get(oid.slice(0, 2))[oid] = list;
   for (const [k, v] of rshards) await writeFile(`${OUT}/r/${k}.json`, JSON.stringify(v));
+  await writeJudgeCards(rows, text, rulings);
 
   const all = await loadSets().catch(e => { console.warn('sets: ' + e.message); return null; });
   const sets = {};

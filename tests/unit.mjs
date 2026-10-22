@@ -11,6 +11,7 @@ import { parsePolicy, findPdfLink, toBlocks } from '../scripts/policy.mjs';
 import { JUDGE_SETS } from '../worker/judgeset.js';
 import { SEED_NOTES, noteMatches, notesFor, notesText } from '../worker/judgenotes.js';
 import { corpus, withCited } from '../worker/rulesai.js';
+import { findCards, cardsText, judgeName } from '../worker/judgecards.js';
 import * as ai from '../worker/rulesai.js';
 import * as ev from '../scripts/rules-eval.mjs';
 import { d1 } from './d1-shim.mjs';
@@ -1127,6 +1128,20 @@ t('judge notes: matching', () => {
   assert.equal(notesFor([{ ...SEED_NOTES[0], status: 'off' }], 'cr', 'saga under blood moon').length, 0);
   const text = notesText(notesFor(SEED_NOTES, 'cr', 'saga and blood moon'));
   assert.match(text, /^Judge notes/); assert.match(text, /\(CR 305\.7, CR 714\.2b, CR 714\.3, CR 714\.4\)/); assert.match(text, /zero lore counters/);
+});
+
+t('judge cards: finds the cards a question names', () => {
+  const names = new Map([['urzas saga', 'u1'], ['blood moon', 'b1'], ['shock', 's1'], ['fable of the mirror breaker', 'f1'], ['opt', 'o1'], ['counterspell', 'c1'], ['jace the mind sculptor', 'j1']]);
+  const ids = q => findCards(names, q).map(c => c.oid);
+  assert.equal(judgeName('Jace, the Mind Sculptor'), 'jace the mind sculptor');
+  assert.deepEqual(ids("Blood Moon is out and I play Urza’s Saga"), ['b1', 'u1']);
+  assert.deepEqual(ids('blood moon and urzas saga'), ['b1', 'u1']); // multi-word names match in any case
+  assert.deepEqual(ids('I Shock their creature'), ['s1']);
+  assert.deepEqual(ids('how much damage does a shock land deal'), []); // one-word names need a capital
+  assert.deepEqual(ids('Opt then Counterspell'), ['c1']); // too short
+  assert.deepEqual(ids('Jace, the Mind Sculptor and Fable of the Mirror-Breaker'), ['j1', 'f1']);
+  const text = cardsText([{ n: 'Urza’s Saga', m: '', t: 'Enchantment Land — Urza’s Saga', x: '(As this Saga enters…)', r: [['2021-06-18', 'Old ruling.']] }]);
+  assert.match(text, /Official rulings \(Wizards of the Coast/); assert.match(text, /- 2021-06-18: Old ruling\./);
 });
 
 console.log(`\n${n} unit checks passed`);

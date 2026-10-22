@@ -10,6 +10,7 @@
 import { ANSWER_TOOL, LOOKUP_TOOL, SEARCH_TOOL, SYSTEM, ask, cachedAnswer, converse, corpus, cost, passagesText, retrieve, storeAnswer, systemFor, verifyCitations } from './rulesai.js';
 import { JUDGE_SETS } from './judgeset.js';
 import { loadNotes, notesFor, notesText } from './judgenotes.js';
+import { cardContext } from './judgecards.js';
 
 export const CR_SETUP = 'hybrid';
 const PANEL = { model: 'claude-sonnet-5-5', effort: 'medium' };
@@ -31,8 +32,12 @@ export async function loadCorpus(env) {
   if (loaded?.v === m.v) return loaded.c;
   const [cr, policy] = await Promise.all([asset(env, `/data/v/${m.v}/rules.json`), asset(env, `/data/v/${m.v}/policy.json`)]);
   loaded = { v: m.v, c: corpus({ cr, policy }) };
+  loaded.c.dataV = m.v;
   return loaded.c;
 }
+
+/** Oracle text and Wizards' rulings for the cards a question names ('' when none). */
+export const cardsFor = (env, c, text) => cardContext(path => asset(env, path), c.dataV, text);
 
 /* ---------------- settings, budget, log ---------------- */
 
@@ -62,8 +67,8 @@ export async function usage(db) {
 export async function askRules(env, c, question, { setup = CR_SETUP } = {}) {
   const hit = await cachedAnswer(env.DB, c, 'cr', question);
   if (hit) return hit;
-  const notes = notesFor(await loadNotes(env.DB), 'cr', question);
-  const r = await ask(c, question, { scope: 'cr', setup, notes, key: env.ANTHROPIC_API_KEY });
+  const [notes, cards] = await Promise.all([loadNotes(env.DB).then(ns => notesFor(ns, 'cr', question)), cardsFor(env, c, question)]);
+  const r = await ask(c, question, { scope: 'cr', setup, notes, cards, key: env.ANTHROPIC_API_KEY });
   await storeAnswer(env.DB, c, question, r);
   return r;
 }
@@ -113,16 +118,16 @@ const PERSPECTIVES = [
 ];
 
 const facts = (situation, answers) => situation.trim() + (answers?.length ? '\n\nAnswers to the judge’s questions:\n' + answers.map(a => `- ${a.question} ${a.answer}`).join('\n') : '');
-const policyDocs = (c, text, notes = []) => `Passages found for this situation (look up or search for any others you need; the IPG is above):\n\n${passagesText(retrieve(c, text, 'policy').filter(p => p.doc !== 'ipg'))}`
-  + (notes.length ? '\n\n' + notesText(notes) : '');
+const policyDocs = (c, text, notes = [], cards = '') => `Passages found for this situation (look up or search for any others you need; the IPG is above):\n\n${passagesText(retrieve(c, text, 'policy').filter(p => p.doc !== 'ipg'))}`
+  + (cards ? `\n\nCard texts:\n\n${cards}` : '') + (notes.length ? '\n\n' + notesText(notes) : '');
 const step = r => ({ model: r.model, cost: cost(r.model, r.usage), ms: r.ms });
 
 /** Intake: { ready, questions, cost, ms }. */
 export async function intake(env, c, situation, answers = []) {
   const text = facts(situation, answers);
-  const notes = notesFor(await loadNotes(env.DB), 'policy', text);
+  const [notes, cards] = await Promise.all([loadNotes(env.DB).then(ns => notesFor(ns, 'policy', text)), cardsFor(env, c, text)]);
   const r = await converse(c, { key: env.ANTHROPIC_API_KEY, ...INTAKE, scope: 'policy', system: systemFor(c, 'policy'), tools: POLICY_TOOLS, answerTool: CLARIFY_TOOL,
-    content: `${policyDocs(c, text, notes)}\n\nSituation at Competitive REL:\n${text}\n\n${INTAKE_ASK}` });
+    content: `${policyDocs(c, text, notes, cards)}\n\nSituation at Competitive REL:\n${text}\n\n${INTAKE_ASK}` });
   const s = step(r);
   if (r.refused) return { ready: true, questions: [], ...s };
   const qs = (r.input.questions || []).filter(q => q?.question).slice(0, 3).map(q => ({ question: q.question, why: q.why || '', options: (q.options || []).slice(0, 4) }));
@@ -135,7 +140,8 @@ const vote = r => `${normInfraction(r.infraction)}|${String(r.penalty || '').toL
 /** The council: { ...ruling, verified, council: { agreed, votes, chaired }, cost, ms, steps }. */
 export async function council(env, c, situation, answers = []) {
   const text = facts(situation, answers);
-  const docs = policyDocs(c, text, notesFor(await loadNotes(env.DB), 'policy', text));
+  const [notes, cards] = await Promise.all([loadNotes(env.DB).then(ns => notesFor(ns, 'policy', text)), cardsFor(env, c, text)]);
+  const docs = policyDocs(c, text, notes, cards);
   const system = systemFor(c, 'policy');
   const key = env.ANTHROPIC_API_KEY;
   const steps = [];
@@ -244,7 +250,8 @@ export async function examQuestion(env, c, { run, setId, qid }) {
   if (!ref) return null;
   const policy = JUDGE_SETS[setId].kind === 'policy';
   const q = ref.q.question + (ref.q.cards && !/^any /i.test(ref.q.cards) ? `\n(Cards involved: ${ref.q.cards})` : '');
-  const got = policy ? await council(env, c, q) : await ask(c, q, { scope: 'cr', setup: CR_SETUP, notes: notesFor(await loadNotes(env.DB), 'cr', q), key: env.ANTHROPIC_API_KEY });
+  const got = policy ? await council(env, c, q)
+    : await ask(c, q, { scope: 'cr', setup: CR_SETUP, notes: notesFor(await loadNotes(env.DB), 'cr', q), cards: await cardsFor(env, c, q), key: env.ANTHROPIC_API_KEY });
   const g = await grade(env.ANTHROPIC_API_KEY, ref, policy ? `${got.infraction}; ${got.penalty}.\n${got.answer}` : got.answer, citedText(c, ref, got.citations));
   const row = { run, set_id: setId, qid, setup: policy ? 'council' : CR_SETUP, verdict: g.verdict, reason: g.reason, verified: got.verified ? 1 : 0,
     recall: recall(ref, got.citations), cost: got.cost, grade_cost: g.cost, ms: got.ms,
