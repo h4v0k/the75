@@ -62,13 +62,14 @@ export function DeckPage({ id }: { id: string }) {
   // Spicy picks: compare with the closest archetype's winning lists (only decks that closely match one).
   const { db } = useDb();
   const [arch, setArch] = useState<ArchMatch | null>(null);
-  const mainSig = ready ? lines.filter(l => l.b === 'main').map(l => `${l.q} ${l.card?.n || l.n}`).sort().join('|') : '';
+  const mainSig = ready ? lines.filter(l => l.b === 'main' || l.b === 'cmdr').map(l => `${l.b === 'cmdr' ? 'C:' : ''}${l.q} ${l.card?.n || l.n}`).sort().join('|') : '';
   useEffect(() => {
     if (!db || !row || !mainSig || user?.hide_spicy) { setArch(null); return; }
     let live = true;
     const deck = lines.filter(l => l.b === 'main').map(l => ({ name: l.card?.n || l.n, qty: l.q }));
     const colors = [...new Set(deck.flatMap(d => ((lines.find(l => (l.card?.n || l.n) === d.name)?.card?.m || '').match(/\{([WUBRG])\}/g) || []).map(x => x[1])))].join('');
-    const t = setTimeout(() => closestArchetype(db, row.format, deck, colors).then(a => live && setArch(a)), 600);
+    const commanders = lines.filter(l => l.b === 'cmdr').map(l => l.card?.f?.[0] || l.card?.n || l.n);
+    const t = setTimeout(() => closestArchetype(db, row.format, deck, colors, commanders).then(a => live && setArch(a)), 600);
     return () => { live = false; clearTimeout(t); };
   }, [db, row?.format, mainSig, user?.hide_spicy]);
 
@@ -308,7 +309,7 @@ export function DeckPage({ id }: { id: string }) {
   const legal = ready && isLegal(lines, row.format);
   const me = massEntry(lines.filter(l => l.b !== 'maybe'));
   const cardRefs = new Map(lines.filter(l => l.card).map(l => [l.card!.n.toLowerCase(), { name: l.card!.n, image: l.p }]));
-  const spicyNames = arch && !user?.hide_spicy ? spicyCards(arch, lines.filter(l => l.b !== 'maybe').map(l => ({ name: l.card?.n || l.n, board: l.b === 'side' ? 'side' as const : 'main' as const, basic: /\bBasic\b/.test(l.card?.t || '') }))) : new Map<string, number>();
+  const spicyNames = arch && !user?.hide_spicy ? spicyCards(arch, lines.filter(l => l.b !== 'maybe' && l.b !== 'cmdr').map(l => ({ name: l.card?.n || l.n, board: l.b === 'side' ? 'side' as const : 'main' as const, basic: /\bBasic\b/.test(l.card?.t || '') }))) : new Map<string, number>();
   const viewProps = { format: row.format, group, sort, editable, highlight, spicy: spicyNames, spicyArch: arch?.name, onOpen: (l: Line) => setModal({ kind: 'card', key: keyOf(l) }), onQty: (l: Line, q: number) => changeLine(l, { q }) };
   const cmd = isCommander(row.format); // cEDH: commander zone, no sideboard, none of the 60-card tools
   const illegal = ready ? [...new Set(lines.filter(l => l.b !== 'maybe' && cardProblem(l, row.format)?.level === 'bad').map(l => l.card?.n || l.n))] : [];

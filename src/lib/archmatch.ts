@@ -2,13 +2,15 @@
 import { findCard, type Db } from './data';
 import * as ms from './metascout';
 import { archetypeSimilarity } from './mana';
-import type { Format } from './types';
+import { isCommander, type Format } from './types';
 
-export type ArchMatch = { id: number; name: string; similarity: number; decks: number; main: ms.CardStat[]; side: ms.CardStat[] };
+export type ArchMatch = { id: number; name: string; similarity: number; decks: number; main: ms.CardStat[]; side: ms.CardStat[]; cedh?: boolean };
 const cache = new Map<string, Promise<ArchMatch | null>>();
 
-/** The archetype whose winning lists look most like this deck (MetaScout formats only), or null. */
-export function closestArchetype(db: Db, format: Format, deck: { name: string; qty: number }[], colors: string): Promise<ArchMatch | null> {
+/** The archetype whose winning lists look most like this deck (MetaScout formats only), or null. cEDH: the archetype is
+ *  the deck's commander (or pair), as `commanders`; similarity still says how close the 99 are to its lists. */
+export function closestArchetype(db: Db, format: Format, deck: { name: string; qty: number }[], colors: string, commanders: string[] = []): Promise<ArchMatch | null> {
+  if (isCommander(format)) return commanderArchetype(db, deck, commanders);
   if (!ms.META_FORMATS.includes(format) || !deck.length) return Promise.resolve(null);
   const key = `${format}|${deck.map(d => `${d.qty} ${d.name}`).sort().join(';')}`;
   let p = cache.get(key);
@@ -33,10 +35,30 @@ export function closestArchetype(db: Db, format: Format, deck: { name: string; q
   return p;
 }
 
+function commanderArchetype(db: Db, deck: { name: string; qty: number }[], commanders: string[]): Promise<ArchMatch | null> {
+  if (!commanders.length || !deck.length) return Promise.resolve(null);
+  const key = [...commanders].map(n => n.split(' // ')[0]).sort().join(' / ');
+  const ck = `cedh|${key}|${deck.map(d => d.name).sort().join(';')}`;
+  let p = cache.get(ck);
+  if (!p) {
+    p = (async () => {
+      const a = await ms.cedhArchetype(key);
+      if (!a) return null;
+      const d = (await ms.archetype(a.id))?.data;
+      if (!d?.main?.length) return null;
+      const isLand = (n: string) => { const c = findCard(db, n); return !!c && /\bLand\b/.test(c.t.split('//')[0]); };
+      return { id: d.id, name: d.name, similarity: archetypeSimilarity(deck, d.main, isLand), decks: d.count60, main: d.main, side: [], cedh: true };
+    })().catch(() => null);
+    cache.set(ck, p);
+  }
+  return p;
+}
+
 /** A deck counts as a version of an archetype (not a brew) when this much of it matches. */
 export const SPICY_MIN_MATCH = 0.6;
-/** Cards in fewer than this share of the archetype's lists are spicy. */
+/** Cards in fewer than this share of the archetype's lists are spicy. cEDH flex slots vary far more, so it's stricter there. */
 export const SPICY_MAX_INCL = 0.15;
+export const SPICY_MAX_INCL_CEDH = 0.05;
 
 /**
  * Spicy cards: in this deck but rare in the archetype's winning lists. Nothing for brews (decks that don't closely
@@ -52,7 +74,7 @@ export function spicyCards(arch: ArchMatch | null, lines: { name: string; board:
     if (l.basic) continue;
     const k = norm(l.name);
     const incl = l.board === 'main' ? (main.get(k) ?? 0) : Math.max(side.get(k) ?? 0, main.get(k) ?? 0);
-    if (incl < SPICY_MAX_INCL) out.set(l.name, incl);
+    if (incl < (arch.cedh ? SPICY_MAX_INCL_CEDH : SPICY_MAX_INCL)) out.set(l.name, incl);
   }
   return out;
 }

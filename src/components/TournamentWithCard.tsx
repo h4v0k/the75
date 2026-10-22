@@ -23,7 +23,7 @@ export function TournamentWithCard({ card, format }: { card: string; format: For
     const c = findCard(db, card);
     // MetaScout names cards by their front face.
     const name = c?.f && c.k !== 'split' ? c.f[0] : c?.n || card;
-    const formats = ms.META_FORMATS.filter(f => (!format || f === format) && (!c || legality(c, f) !== 'n'));
+    const formats = ms.TOURNAMENT_FORMATS.filter(f => (!format || f === format) && (!c || legality(c, f) !== 'n'));
     Promise.all(formats.map(async f => ({ f, rows: await ms.decksWithCard(f, name).catch(() => []) })))
       .then(r => alive && setRes(r.filter(x => x.rows.length)));
     return () => { alive = false; };

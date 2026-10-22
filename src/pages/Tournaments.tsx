@@ -27,7 +27,7 @@ function useFormat(): [Format, (f: Format) => void] {
   const { query } = useRoute();
   const q = query.get('format') as Format | null;
   const saved = pref<string>('metaFormat', 'modern');
-  const f: Format = q && ms.META_FORMATS.includes(q) ? q : ms.META_FORMATS.includes(saved as Format) ? (saved as Format) : 'modern';
+  const f: Format = q && ms.TOURNAMENT_FORMATS.includes(q) ? q : ms.TOURNAMENT_FORMATS.includes(saved as Format) ? (saved as Format) : 'modern';
   return [f, (next: Format) => { setPref('metaFormat', next); setQuery({ format: next }); }];
 }
 
@@ -35,7 +35,7 @@ export function FormatTabs({ value, onChange }: { value: Format; onChange: (f: F
   return (
     <div className="tabs-scroll" role="tablist" aria-label="Format">
       <div className="tabs">
-        {ms.META_FORMATS.map(f => (
+        {ms.TOURNAMENT_FORMATS.map(f => (
           <button key={f} role="tab" aria-selected={value === f} className={value === f ? 'on' : ''} onClick={() => onChange(f)}>{FORMAT_LABEL[f]}</button>
         ))}
       </div>
@@ -410,7 +410,7 @@ export function EventsPage() {
   const { query } = useRoute();
   const qf = query.get('format') as EvFormat | null;
   const saved = pref<string>('eventsFormat', 'all');
-  const format: EvFormat = qf === 'all' || (qf && ms.META_FORMATS.includes(qf)) ? qf : saved === 'all' || ms.META_FORMATS.includes(saved as Format) ? (saved as EvFormat) : 'all';
+  const format: EvFormat = qf === 'all' || (qf && ms.TOURNAMENT_FORMATS.includes(qf)) ? qf : saved === 'all' || ms.TOURNAMENT_FORMATS.includes(saved as Format) ? (saved as EvFormat) : 'all';
   const [shown, setShown] = useState(30);
   const setFormat = (f: EvFormat) => { setPref('eventsFormat', f); setShown(30); setQuery({ format: f === 'all' ? null : f, page: null }); };
   const days = (['30', '60', '120'].includes(query.get('days') || '') ? query.get('days') : '60') as '30' | '60' | '120';
@@ -451,7 +451,7 @@ export function EventsPage() {
       <div className="page-head"><h1>Tournaments</h1><span className="muted small">MTGO and paper results via MetaScout</span></div>
       <div className="tabs-scroll" role="tablist" aria-label="Format">
         <div className="tabs">
-          {(['all', ...ms.META_FORMATS] as EvFormat[]).map(f => (
+          {(['all', ...ms.TOURNAMENT_FORMATS] as EvFormat[]).map(f => (
             <button key={f} role="tab" aria-selected={format === f} className={format === f ? 'on' : ''} onClick={() => setFormat(f)}>{f === 'all' ? 'All formats' : FORMAT_LABEL[f]}</button>
           ))}
         </div>

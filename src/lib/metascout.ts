@@ -6,6 +6,9 @@ const BASE = 'https://lahrijpkftuyfbkartqs.supabase.co/rest/v1/';
 // MetaScout's public key: it can only read the published tables.
 const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxhaHJpanBrZnR1eWZia2FydHFzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0Mjk2MzksImV4cCI6MjEwNzAwNTYzOX0.KtuA-Pb-7LAxfyAqi55_7zz0KlZxCWSm9fjmDplCIIM';
 export const META_FORMATS: Format[] = ['standard', 'pioneer', 'modern', 'legacy', 'pauper', 'premodern'];
+/** Formats with tournament pages: the 60-card META_FORMATS plus cEDH (TopDeck.gg events, archetype = the commander).
+ *  META_FORMATS stays 60-card only: sideboard guides, the mana tool, reports and the deck-guessing game key on it. */
+export const TOURNAMENT_FORMATS: Format[] = [...META_FORMATS, 'cedh'];
 
 const cache = new Map<string, { at: number; p: Promise<any> }>();
 async function rest<T>(path: string): Promise<T> {
@@ -107,7 +110,7 @@ export async function archetypesById(ids: number[]) {
 /** Finished events (not MTGO leagues) from the last `days` days, newest first. */
 export async function recentEvents(f: Format | 'all', days = 60): Promise<TEvent[]> {
   const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
-  const fmt = f === 'all' ? `format=in.(${META_FORMATS.join(',')})` : `format=eq.${f}`;
+  const fmt = f === 'all' ? `format=in.(${TOURNAMENT_FORMATS.join(',')})` : `format=eq.${f}`;
   const out: TEvent[] = [];
   // MetaScout returns at most 1000 rows per request, so page until a short page comes back.
   for (let page = 0; page < 10; page++) {
@@ -200,10 +203,16 @@ export async function winningLists(archId: number, days = 60): Promise<RankedLis
 const like = (q: string) => enc(`*${q.replace(/[*,()"\\]/g, ' ').trim()}*`);
 /** Finished events (not leagues) whose name matches, newest first. */
 export const searchEvents = (q: string, limit = 6) =>
-  rest<TEvent[]>(`events?name=ilike.${like(q)}&status=eq.done&kind=neq.league&format=in.(${META_FORMATS.join(',')})&select=id,source,format,name,kind,date,players,url&order=date.desc,players.desc.nullslast&limit=${limit}`);
+  rest<TEvent[]>(`events?name=ilike.${like(q)}&status=eq.done&kind=neq.league&format=in.(${TOURNAMENT_FORMATS.join(',')})&select=id,source,format,name,kind,date,players,url&order=date.desc,players.desc.nullslast&limit=${limit}`);
 /** Archetypes whose name matches, in the formats the75 tracks. */
 export const searchArchetypes = (q: string, limit = 8) =>
-  rest<{ id: number; name: string; colors: string; format: Format }[]>(`archetypes?name=ilike.${like(q)}&format=in.(${META_FORMATS.join(',')})&select=id,name,colors,format&order=name.asc&limit=${limit}`);
+  rest<{ id: number; name: string; colors: string; format: Format }[]>(`archetypes?name=ilike.${like(q)}&format=in.(${TOURNAMENT_FORMATS.join(',')})&select=id,name,colors,format&order=name.asc&limit=${limit}`);
+/** A cEDH archetype by its commanders ("Kraum, Ludevic's Opus / Tymna the Weaver"), or null. */
+export const cedhArchetype = async (key: string) => {
+  // Commander names have commas and apostrophes: quote the value, as PostgREST asks for reserved characters.
+  const quoted = '"' + key.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+  return (await rest<{ id: number; name: string }[]>(`archetypes?format=eq.cedh&active=eq.true&name=eq.${enc(quoted)}&select=id,name&limit=1`))[0] || null;
+};
 /** Distinct players whose name matches, each with their latest list. */
 export async function searchPlayers(q: string, limit = 6) {
   const rows = await playerDecks(q);
