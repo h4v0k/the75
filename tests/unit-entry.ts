@@ -19,5 +19,5 @@ export { checkAiRead, typeProblems, resolveName } from '../src/lib/shotflow';
 export { ocelot, permanentsShort } from '../src/lib/ocelot';
 export { guessDeck } from '../src/lib/guessdeck';
 export { cutTable } from '../src/lib/swisscut';
-export { linkRefs, searchRules, chapterOf, parentOf } from '../src/lib/rules';
+export { linkRefs, searchRules, chapterOf, parentOf, termIndex, linkTerms, glossaryId, wordForms } from '../src/lib/rules';
 export { searchPolicy, linkPolicy, citeLabel, sectionUrl } from '../src/lib/policy';
