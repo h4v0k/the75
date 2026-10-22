@@ -40,6 +40,7 @@ const CutTablePage = lazy(() => import('./pages/CutTable').then(m => ({ default:
 const LifeCounterPage = lazy(() => import('./pages/LifeCounter').then(m => ({ default: m.LifeCounterPage })));
 const RulesPage = lazy(() => import('./pages/Rules').then(m => ({ default: m.RulesPage })));
 const RulePage = lazy(() => import('./pages/Rules').then(m => ({ default: m.RulePage })));
+const RulesFullPage = lazy(() => import('./pages/RulesFull').then(m => ({ default: m.RulesFullPage })));
 const GlossaryPage = lazy(() => import('./pages/Rules').then(m => ({ default: m.GlossaryPage })));
 const PolicyDocPage = lazy(() => import('./pages/Policy').then(m => ({ default: m.PolicyDocPage })));
 const JudgePage = lazy(() => import('./pages/Judge').then(m => ({ default: m.JudgePage })));
@@ -112,6 +113,7 @@ const ROUTES: [string, (p: Record<string, string>) => ReactElement][] = [
   ['/tools/life', () => <LifeCounterPage />],
   ['/judge/:id', p => <JudgePage id={p.id} />],
   ['/rules', () => <RulesPage />],
+  ['/rules/full', () => <RulesFullPage />],
   ['/rules/glossary', () => <GlossaryPage />],
   ['/rules/:ref', p => <RulePage key={p.ref.slice(0, 3)} rule={p.ref} />],
   ['/policy', () => <RulesPage />],
@@ -176,7 +178,8 @@ function TopBar() {
             <MenuItem icon="target" onClick={() => navigate('/tools/guess')}>Guess the deck</MenuItem>
             <MenuItem icon="heart" onClick={() => navigate('/tools/life')}>Life counter</MenuItem>
             <MenuItem icon="paw" onClick={() => navigate('/tools/ocelot')}>Ocelot Pride calculator</MenuItem>
-            <MenuItem icon="list" onClick={() => navigate('/rules')}>Rules documents</MenuItem>
+            <MenuItem icon="search" onClick={() => navigate('/rules')}>Rules lookup</MenuItem>
+            <MenuItem icon="list" onClick={() => navigate('/rules/full')}>Hyperlinked rules</MenuItem>
           </Menu>
           {user ? (
             <Menu className="account-btn" label={<><Avatar pid={user.avatar} name={user.username || user.email || '?'} /><span className="hide-sm">{user.username || 'Account'}</span><Icon name="chevron" size={14} /></>}>

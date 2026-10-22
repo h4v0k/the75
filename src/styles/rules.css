@@ -96,3 +96,39 @@
 .docs-group h2 { font-size: 18px; margin: 8px 0 0; }
 .cr-contents h3 { font-size: 16px; margin: 14px 0 6px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* /rules/full: the whole CR on one hyperlinked page (Yawgatog-style) */
+.crf { max-width: 900px; }
+.crf [id] { scroll-margin-top: 84px; }
+.crf :target { background: var(--accent-soft); border-radius: 6px; }
+.crf-jump { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.crf-jump .cr-search { flex: 1 1 240px; margin: 0; }
+.crf-letters { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 18px; line-height: 1.8; }
+.crf-letters a { font-weight: 600; min-width: 1.2em; text-align: center; }
+.crf-sep { color: var(--muted); }
+.crf-toc { border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 16px 12px; margin-bottom: 28px; background: var(--panel); }
+.crf-toc h2 { font-size: 18px; margin: 12px 0 4px; }
+.crf-toc h3 { font-size: 15px; margin: 12px 0 4px; }
+.crf-toc ul { list-style: none; margin: 0; padding: 0 0 0 12px; columns: 2 260px; column-gap: 24px; }
+.crf-toc li { break-inside: avoid; padding: 2px 0; line-height: 1.4; }
+.crf-section > h2 { font-size: 22px; margin: 32px 0 6px; padding-bottom: 6px; border-bottom: 2px solid var(--line2); }
+.crf-chapter > h3 { font-size: 17px; margin: 22px 0 8px; }
+.crf-chapter > h3 > a:first-child { color: inherit; }
+.crf-up { font-size: 12px; text-decoration: none; color: var(--muted); margin-left: 6px; vertical-align: 2px; }
+.crf-rule { padding: 3px 6px; line-height: 1.6; }
+.crf-rule.sub { padding-left: 26px; }
+.crf-rule p { margin: 0 0 4px; overflow-wrap: anywhere; }
+.crf-num { font-weight: 700; font-variant-numeric: tabular-nums; color: inherit; text-decoration: none; }
+.crf-num:hover { text-decoration: underline; }
+.crf-rule .cr-ex { padding-left: 14px; }
+.crf-gloss > h2, .crf-index > h2 { font-size: 22px; margin: 36px 0 6px; padding-bottom: 6px; border-bottom: 2px solid var(--line2); }
+.crf-gloss dl { margin: 0; }
+.crf-letter { font-size: 18px; margin: 20px 0 4px; }
+.crf-gloss dl > div { padding: 6px; line-height: 1.55; }
+.crf-gloss dt { font-weight: 700; }
+.crf-gloss dt a { color: inherit; text-decoration: none; }
+.crf-gloss dd { margin: 2px 0 0 14px; overflow-wrap: anywhere; }
+.crf-index ul { list-style: none; margin: 0; padding: 0; columns: 2 240px; column-gap: 24px; }
+.crf-index li { break-inside: avoid; padding: 2px 0; }
+.crf-index .cr-num { font-size: 13px; margin-left: 4px; }
+@media (max-width: 640px) { .crf-rule.sub { padding-left: 14px; } }

@@ -48,7 +48,7 @@ export function findTxtLink(html) {
 
 /** Parses the Comprehensive Rules text. Throws if it doesn't look like the rules. */
 export function parseRules(text, source = '', { min = 50 } = {}) {
-  const lines = text.replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/\s+$/, ''));
+  const lines = text.replace(/\r\n?/g, '\n').split(/[\n\u2028\u2029]/).map(l => l.replace(/\s+$/, ''));
   const effective = (text.match(/effective as of ([A-Z][a-z]+ \d{1,2}, \d{4})/) || [])[1] || '';
   // The contents list repeats every heading, so the body starts at the second "1. Game Concepts"
   // and the glossary at the last "Glossary" before the last "Credits".

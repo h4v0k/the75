@@ -80,7 +80,7 @@ export function RulesPage() {
   const ready = rules && policy;
   return (
     <div className="wrap page cr pol">
-      <div className="page-head"><h1>Rules documents</h1></div>
+      <div className="page-head"><h1>Rules documents</h1><Link className="btn small" to="/rules/full"><Icon name="list" size={14} />Hyperlinked rules (one page)</Link></div>
       <p className="muted cr-notice">
         <Icon name="info" size={14} /> Copies of the rules and tournament documents Wizards of the Coast publishes, for reading, searching and linking.
         If anything here differs, the official documents (<a href={OFFICIAL} target="_blank" rel="noopener">rules</a>, <a href="https://wpn.wizards.com/en/rules-documents" target="_blank" rel="noopener">tournament documents</a>) are correct.
