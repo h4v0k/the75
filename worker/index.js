@@ -15,7 +15,11 @@ import * as bot from './rulesbot.js';
 import { JUDGE_SETS, VERDICTS } from './judgeset.js';
 import { AT, UP, b64urlDecode, b64urlEncode, cborDecode, checkClientData, coseToJwk, parseAuthData, rpIdHashOk, verifyAssertion } from './webauthn.js';
 
-const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'];
+const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern', 'cedh'];
+// A "complete" deck, for browsing, search engines and profiles: 60+ main for the 75-card formats; 100 (commander
+// included) for cEDH. `a` is the decks table alias with its dot ('d.' or '').
+const COMPLETE = (a = 'd.') => `${a}card_count >= (CASE ${a}format WHEN 'cedh' THEN 100 ELSE 60 END)`;
+const isComplete = d => d.card_count >= (d.format === 'cedh' ? 100 : 60);
 const SESSION_DAYS = 60;
 const REPORTS_CRON = '0 6 * * 1'; // Mondays 06:00 UTC: the weekly meta reports (worker/reports.js)
 const PREVIEWS_CRON = '17 * * * *'; // hourly: new-set previews from Scryfall (worker/previews.js)
@@ -279,7 +283,7 @@ function deckPatch(body) {
       const o = String(e.o || ''), p = String(e.p || ''), n = String(e.n || '').slice(0, 160);
       if (!/^[0-9a-f-]{36}$/.test(o) || (p && !/^[0-9a-f-]{36}$/.test(p))) fail(400, 'Bad card id');
       const q = Math.max(1, Math.min(250, Math.floor(Number(e.q) || 0)));
-      const b = ['main', 'side', 'maybe'].includes(e.b) ? e.b : 'main';
+      const b = ['main', 'side', 'maybe', 'cmdr'].includes(e.b) ? e.b : 'main';
       const entry = { o, p, q, b, n };
       if (e.f === 'f' || e.f === 'e') entry.f = e.f;
       return entry;
@@ -288,7 +292,8 @@ function deckPatch(body) {
     if (text.length > 100000) fail(400, 'Deck is too big');
     out.cards = text;
     out.names = '|' + [...new Set(cards.filter(c => c.b !== 'maybe').map(c => c.n.toLowerCase()))].join('|') + '|';
-    out.card_count = cards.filter(c => c.b === 'main').reduce((n, c) => n + c.q, 0);
+    // The commander zone (cEDH) counts toward the deck's 100.
+    out.card_count = cards.filter(c => c.b === 'main' || c.b === 'cmdr').reduce((n, c) => n + c.q, 0);
     out.side_count = cards.filter(c => c.b === 'side').reduce((n, c) => n + c.q, 0);
   }
   return out;
@@ -306,7 +311,7 @@ async function listDecks(env, url, user) {
   if (q.get('q')) { where.push('(d.name LIKE ? OR d.archetype LIKE ?)'); const s = `%${q.get('q').slice(0, 60).replace(/[%_]/g, '')}%`; args.push(s, s); }
   if (q.get('card')) { where.push('d.names LIKE ?'); args.push(`%|${q.get('card').toLowerCase().slice(0, 160).replace(/[%_]/g, '')}|%`); }
   if (q.get('featured') === '1') where.push('d.featured = 1');
-  if (!mine && q.get('complete') !== '0') where.push('d.card_count >= 60');
+  if (!mine && q.get('complete') !== '0') where.push(COMPLETE());
   const order = { likes: 'd.like_count DESC, d.updated_at DESC, d.id DESC', views: 'd.view_count DESC, d.updated_at DESC, d.id DESC', new: 'd.created_at DESC, d.id DESC' }[q.get('sort')] || 'd.updated_at DESC, d.id DESC';
   const per = Math.min(60, Math.max(1, +q.get('per') || 24));
   const page = Math.max(0, +q.get('page') || 0);
@@ -872,7 +877,7 @@ async function api(req, env, ctx, url) {
     const s = (url.searchParams.get('q') || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 20);
     if (s.length < 2) return json({ users: [] });
     const like = s.replace(/_/g, '\\_');
-    const rows = await env.DB.prepare(`SELECT u.username, u.avatar, COUNT(d.id) AS decks FROM users u JOIN decks d ON d.owner = u.id AND d.is_public = 1 AND d.card_count >= 60
+    const rows = await env.DB.prepare(`SELECT u.username, u.avatar, COUNT(d.id) AS decks FROM users u JOIN decks d ON d.owner = u.id AND d.is_public = 1 AND ${COMPLETE()}
       WHERE u.username LIKE ? ESCAPE '\\' GROUP BY u.id ORDER BY (u.username LIKE ? ESCAPE '\\') DESC, decks DESC, u.username LIMIT 6`).bind(`%${like}%`, `${like}%`).all();
     return json({ users: rows.results }, 200, { 'Cache-Control': 'public, max-age=60' });
   }
@@ -1238,26 +1243,28 @@ async function deckPage(req, env, url, id) {
     await migrate(env.DB);
     const d = await env.DB.prepare('SELECT d.name, d.format, d.description, d.cover, d.card_count, d.side_count, d.cards, u.username FROM decks d JOIN users u ON u.id = d.owner WHERE d.id = ? AND d.is_public = 1').bind(id).first();
     if (!d) return env.ASSETS.fetch(req);
-    const title = `${d.name} · ${cap(d.format)} deck on the75`;
-    const desc = [`${d.card_count}-card ${d.format} deck with a ${d.side_count}-card sideboard by ${d.username}.`, (d.description || '').trim().slice(0, 150)].filter(Boolean).join(' ');
-    const art = /^[0-9a-f]{8}-/.test(d.cover || '') ? `https://cards.scryfall.io/art_crop/front/${d.cover[0]}/${d.cover[1]}/${d.cover}.jpg` : null;
-    // The list as plain HTML for search engines, until the app replaces it.
+    const fmtName = d.format === 'cedh' ? 'cEDH' : cap(d.format);
+    const title = `${d.name} · ${fmtName} deck on the75`;
     let cards = [];
     try { cards = JSON.parse(d.cards || '[]'); } catch {}
+    const commanders = [...new Set(cards.filter(c => c.b === 'cmdr' && c.n).map(c => c.n))];
+    const desc = [commanders.length ? `${fmtName} deck led by ${commanders.join(' and ')}, by ${d.username}.` : `${d.card_count}-card ${d.format} deck with a ${d.side_count}-card sideboard by ${d.username}.`, (d.description || '').trim().slice(0, 150)].filter(Boolean).join(' ');
+    const art = /^[0-9a-f]{8}-/.test(d.cover || '') ? `https://cards.scryfall.io/art_crop/front/${d.cover[0]}/${d.cover[1]}/${d.cover}.jpg` : null;
+    // The list as plain HTML for search engines, until the app replaces it.
     const board = b => { const by = new Map(); for (const c of cards) if (c.b === b && c.n) by.set(c.n, (by.get(c.n) || 0) + (c.q || 0)); return [...by].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])); };
     const list = rows => `<ul>${rows.map(([n, q]) => `<li>${q} ${esc(n)}</li>`).join('')}</ul>`;
-    const main = board('main'), side = board('side');
-    const body = `<div class="wrap page seo"><h1>${esc(d.name)}</h1><p>${esc(cap(d.format))} deck by <a href="/users/${encodeURIComponent(d.username)}">${esc(d.username)}</a></p>`
+    const main = board('main'), side = board('side'), cmdr = board('cmdr');
+    const body = `<div class="wrap page seo"><h1>${esc(d.name)}</h1><p>${esc(fmtName)} deck by <a href="/users/${encodeURIComponent(d.username)}">${esc(d.username)}</a></p>`
       + (d.description ? `<p>${esc(d.description.trim().slice(0, 500))}</p>` : '')
-      + (main.length ? `<h2>Main deck (${d.card_count})</h2>${list(main)}` : '') + (side.length ? `<h2>Sideboard (${d.side_count})</h2>${list(side)}` : '') + '</div>';
+      + (cmdr.length ? `<h2>Commander</h2>${list(cmdr)}` : '') + (main.length ? `<h2>${cmdr.length ? 'Deck' : 'Main deck'} (${cmdr.length ? d.card_count - cmdr.reduce((n, [, q]) => n + q, 0) : d.card_count})</h2>${list(main)}` : '') + (side.length ? `<h2>Sideboard (${d.side_count})</h2>${list(side)}` : '') + '</div>';
     // Short cache, since the deck can go private or change.
     // A deck still being built (under 60 cards) is a thin page: viewable and shareable, but kept out of the index.
-    return await shellPage(req, env, { title, desc, image: art, path: `/decks/${id}`, body, robots: d.card_count >= 60 ? undefined : 'noindex, follow' });
+    return await shellPage(req, env, { title, desc, image: art, path: `/decks/${id}`, body, robots: isComplete(d) ? undefined : 'noindex, follow' });
   } catch (e) { console.error(e); return env.ASSETS.fetch(req); }
 }
 
 /** The newest public, complete decks, for the home page and /decks. */
-const newDecks = (env, n) => env.DB.prepare('SELECT d.id, d.name, d.format, u.username FROM decks d JOIN users u ON u.id = d.owner WHERE d.is_public = 1 AND d.card_count >= 60 ORDER BY d.created_at DESC LIMIT ?').bind(n).all().then(r => r.results);
+const newDecks = (env, n) => env.DB.prepare('SELECT d.id, d.name, d.format, u.username FROM decks d JOIN users u ON u.id = d.owner WHERE d.is_public = 1 AND ' + COMPLETE() + ' ORDER BY d.created_at DESC LIMIT ?').bind(n).all().then(r => r.results);
 
 async function homeRoute(req, env) {
   await migrate(env.DB);
@@ -1271,7 +1278,7 @@ async function userPage(req, env, name) {
   const u = await env.DB.prepare('SELECT id, username, bio FROM users WHERE username = ?').bind(name).first();
   if (!u) return null;
   const decks = (await env.DB.prepare('SELECT id, name, format, card_count FROM decks WHERE owner = ? AND is_public = 1 ORDER BY updated_at DESC LIMIT 100').bind(u.id).all()).results;
-  const done = decks.filter(d => d.card_count >= 60);
+  const done = decks.filter(isComplete);
   const fmts = [...new Set(done.map(d => cap(d.format)))];
   const title = `${u.username}'s Magic decks · the75`;
   const desc = done.length ? `${done.length} public ${fmts.join(', ')} deck${done.length === 1 ? '' : 's'} by ${u.username} on the75.` : `${u.username} on the75.`;
@@ -1340,8 +1347,8 @@ async function storedXml(env, key, { maxAge = 6 * 3600e3 } = {}) {
 const refreshSitemaps = env => Promise.all(Object.keys(STORED_XML).map(k => storedXml(env, k).catch(e => console.error('sitemap refresh', k, e))));
 async function buildSitemap(env) {
   await migrate(env.DB);
-  const rows = await env.DB.prepare('SELECT id, updated_at FROM decks WHERE is_public = 1 AND card_count >= 60 ORDER BY updated_at DESC, id DESC LIMIT 5000').all();
-  const brewers = await env.DB.prepare('SELECT DISTINCT u.username FROM users u JOIN decks d ON d.owner = u.id WHERE d.is_public = 1 AND d.card_count >= 60 LIMIT 5000').all();
+  const rows = await env.DB.prepare(`SELECT id, updated_at FROM decks WHERE is_public = 1 AND ${COMPLETE('')} ORDER BY updated_at DESC, id DESC LIMIT 5000`).all();
+  const brewers = await env.DB.prepare(`SELECT DISTINCT u.username FROM users u JOIN decks d ON d.owner = u.id WHERE d.is_public = 1 AND ${COMPLETE()} LIMIT 5000`).all();
   const reports = await env.DB.prepare('SELECT format, week FROM meta_reports ORDER BY week DESC LIMIT 2000').all();
   const urls = ['/', '/decks', '/cards', '/meta', '/events', '/formats', '/tools/top8', '/tools/events', '/tools/ocelot', '/tools/guess', '/tools/rounds', '/tools/life', '/previews', '/reports', ...META_FORMATS.map(f => `/reports/${f}`)].map(p => `<url><loc>${SITE}${p}</loc></url>`)
     .concat(reports.results.map(r => `<url><loc>${SITE}/reports/${esc(r.format)}/${esc(r.week)}</loc><lastmod>${esc(r.week)}</lastmod></url>`))

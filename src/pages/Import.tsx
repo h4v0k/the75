@@ -89,8 +89,8 @@ export function ImportPage() {
     const decks = await api.importProfile(site, username);
     fetchAll(decks.map(d => {
       const base = stub({ key: `${d.site}:${d.id}`, origin: 'profile', site: d.site, label: d.url, url: d.url, name: d.name, source: `${d.site}:${d.id}` });
-      // Commander decks are known from the listing alone, so they're never fetched.
-      return mapFormat(d.format) === 'other' ? { ...base, status: 'skip' as const, message: 'Commander and other 100-card formats aren’t supported. the75 is for 60-card decks.' } : base;
+      // Formats we don't host (Brawl, Oathbreaker…) are known from the listing alone, so they're never fetched. Commander comes in as cEDH.
+      return mapFormat(d.format) === 'other' ? { ...base, status: 'skip' as const, message: `${d.format} isn’t a format here. the75 hosts the 60-card formats and cEDH.` } : base;
     }));
     return decks.length;
   };
@@ -304,7 +304,7 @@ function ProfileForm({ onLoad, moxfieldOn, toFiles, initialSite, waiting }: { on
   };
   return (
     <form onSubmit={e => { e.preventDefault(); if (!blocked) go(); }}>
-      <p className="muted">Every public deck on your account in one go. Commander decks are left out.</p>
+      <p className="muted">Every public deck on your account in one go. Commander decks come in as cEDH; Brawl, Oathbreaker and other variants are left out.</p>
       <div className="field"><span>Site</span><Segmented label="Site" value={site} onChange={v => { setSite(v); setErr(''); }} options={[{ value: 'archidekt', label: 'Archidekt' }, { value: 'mtggoldfish', label: 'MTGGoldfish' }, { value: 'moxfield', label: 'Moxfield' }]} /></div>
       {site === 'mtggoldfish' && waiting ? <GoldfishSetup waiting /> : blocked ? (
         <div className="import-note">

@@ -2,7 +2,7 @@
 // profiles (read by the Worker, see worker/importers.js), each turned into a deck ready to save.
 import { FORMATS, type DeckEntry, type Format } from './types';
 import { autoCover, deckColors, legality, linePrice } from './cards';
-import { fromText } from './convert';
+import { fitFormat, fromText } from './convert';
 import { printingsFor, type Db } from './data';
 
 export const SITE_LABEL: Record<string, string> = {
@@ -83,10 +83,13 @@ const FORMAT_ALIASES: Record<string, Format> = {
   standard: 'standard', pioneer: 'pioneer', modern: 'modern', legacy: 'legacy', vintage: 'vintage', pauper: 'pauper', premodern: 'premodern',
   'pre-modern': 'premodern', 'old school premodern': 'premodern',
 };
-/** The site's format name as one of ours, 'other' for a format we don't host (Commander and friends), or undefined if unknown. */
+// Plain Commander (EDH) decks come in as cEDH, the Commander format the site hosts; the variants stay 'other'.
+const COMMANDER = /^(commander|edh|cedh|c-?edh|competitive (edh|commander)|commander\s*\/\s*edh|edh\s*\/\s*commander)$/;
+/** The site's format name as one of ours, 'other' for a format we don't host (Brawl, Oathbreaker and friends), or undefined if unknown. */
 export function mapFormat(name: string | undefined): Format | 'other' | undefined {
   const n = (name || '').toLowerCase().trim();
   if (!n) return undefined;
+  if (COMMANDER.test(n)) return 'cedh';
   if (NOT_75.test(n)) return 'other';
   return FORMAT_ALIASES[n];
 }
@@ -136,9 +139,12 @@ export function listHash(entries: DeckEntry[]): string {
 
 /** Turns a fetched or uploaded list into an import row: cards matched, format chosen, Commander decks set aside. */
 export async function buildItem(db: Db, base: Pick<ImportItem, 'key' | 'origin' | 'site' | 'label' | 'url'> & { source?: string; name?: string; format?: string; description?: string; text: string }, fallback: Format): Promise<ImportItem> {
-  const conv = await fromText(db, base.text);
+  const mapped = mapFormat(base.format);
+  // A Commander deck: said so by the site, or a list with a Commander section. Comes in as cEDH.
+  const commander = mapped === 'cedh' || /^\s*commanders?\s*:?\s*(\(\d+\))?\s*$/im.test(base.text) || /\*CMDR\*/.test(base.text);
+  const conv = fitFormat(db, await fromText(db, base.text), commander ? 'cedh' : fallback);
   const entries: DeckEntry[] = conv.entries.map(({ named, ...e }) => e);
-  const main = entries.filter(e => e.b === 'main').reduce((n, e) => n + e.q, 0), side = entries.filter(e => e.b === 'side').reduce((n, e) => n + e.q, 0);
+  const main = entries.filter(e => e.b === 'main' || e.b === 'cmdr').reduce((n, e) => n + e.q, 0), side = entries.filter(e => e.b === 'side').reduce((n, e) => n + e.q, 0);
   const item: ImportItem = {
     key: base.key, origin: base.origin, site: base.site, label: base.label, url: base.url,
     source: base.source || `file:${listHash(entries)}`,
@@ -146,13 +152,15 @@ export async function buildItem(db: Db, base: Pick<ImportItem, 'key' | 'origin' 
     format: fallback, description: (base.description || '').slice(0, 500),
     entries, missing: conv.missing, main, side, status: 'ready', selected: true,
   };
-  const mapped = mapFormat(base.format);
-  const hasCommander = /^\s*commanders?\s*:?\s*$/im.test(base.text);
-  if (mapped === 'other' || hasCommander || main >= 98) {
-    return { ...item, status: 'skip', selected: false, message: 'Commander and other 100-card formats aren’t supported. the75 is for 60-card decks.' };
+  if (mapped === 'other') {
+    return { ...item, status: 'skip', selected: false, message: `${base.format} isn’t a format here. the75 hosts the 60-card formats and cEDH.` };
   }
   if (!entries.length) return { ...item, status: 'error', selected: false, message: conv.missing.length ? 'None of the cards matched our card database.' : 'No cards found in this list.' };
-  if (mapped) { item.format = mapped; item.formatNote = `From ${SITE_LABEL[base.site] || 'the list'}`; }
+  if (commander) { item.format = 'cedh'; item.formatNote = mapped ? `From ${SITE_LABEL[base.site] || 'the list'}` : 'It has a commander'; }
+  else if (main >= 98) {
+    return { ...item, status: 'skip', selected: false, message: 'A 100-card list with no commander. Add a Commander section to bring it in as cEDH.' };
+  }
+  else if (mapped) { item.format = mapped; item.formatNote = `From ${SITE_LABEL[base.site] || 'the list'}`; }
   else {
     const g = guessFormat(db, entries);
     if (g) { item.format = g; item.formatNote = base.format ? `Guessed: “${base.format}” isn’t a format here` : 'Guessed from the cards'; }

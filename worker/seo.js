@@ -9,7 +9,7 @@ const MS = 'https://lahrijpkftuyfbkartqs.supabase.co/rest/v1/';
 // MetaScout's public key (the same one the app ships): it can only read the published tables.
 const MS_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxhaHJpanBrZnR1eWZia2FydHFzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0Mjk2MzksImV4cCI6MjEwNzAwNTYzOX0.KtuA-Pb-7LAxfyAqi55_7zz0KlZxCWSm9fjmDplCIIM';
 export const META_FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'pauper', 'premodern'];
-const LABEL = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper', premodern: 'Premodern' };
+const LABEL = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper', premodern: 'Premodern', cedh: 'cEDH' };
 const fmt = f => LABEL[f] || f;
 const SOURCE = { mtgo: 'MTGO', melee: 'paper', topdeck: 'paper' };
 // Keep in sync with public/_headers (this file builds pages, so it needs the same policy). static.cloudflareinsights.com
@@ -201,7 +201,7 @@ ${cta('Copy this list to the75: price it, tune the mana and print a registration
 
 // Card pages read the per-card files scripts/seo-cards.mjs writes at build time (served from this deploy's assets), so
 // they cost one small file read and no outside call. Each file holds about 1/256 of the cards; kept per instance.
-const FORMAT_ORDER = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'];
+const FORMAT_ORDER = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern', 'cedh']; // the legality string's order
 const LEGAL = { l: 'Legal', b: 'Banned', r: 'Restricted', n: 'Not legal' };
 const seoShards = new Map();
 async function cardSeo(req, env, id) {
@@ -277,7 +277,7 @@ async function topDecks(n) {
 export async function homePage(req, env, { reports = [], decks = [] } = {}) {
   const top = await topDecks(5).catch(() => []);
   const title = 'the75 · MTG deck builder for Modern, Pioneer, Standard and more';
-  const desc = 'A free Magic: The Gathering deck builder for 60-card formats with sideboards. Every printing, format legality, TCGplayer prices, deck import from Moxfield and MTGGoldfish, DCI registration sheets, and MTGO and paper tournament results.';
+  const desc = 'A free Magic: The Gathering deck builder for 60-card formats with sideboards, and cEDH. Every printing, format legality, TCGplayer prices, deck import from Moxfield and MTGGoldfish, DCI registration sheets, and MTGO and paper tournament results.';
   const body = `<div class="wrap page seo">
 <h1>the75: a Magic deck builder for 60-card formats</h1>
 <p>Build, price and share Standard, Pioneer, Modern, Legacy, Vintage, Pauper and Premodern decks with a 15-card sideboard. 60 main, 15 side, 0 excuses.</p>
@@ -329,6 +329,7 @@ const FORMAT_ABOUT = {
   modern: 'Every set from Eighth Edition on, minus a banned list.', legacy: 'Every card ever printed, minus a banned list.',
   vintage: 'Every card ever printed. The most powerful cards are restricted to one copy instead of banned.',
   pauper: 'Only cards printed at common.', premodern: 'Fourth Edition through Scourge (1995–2003), with a community banned list.',
+  cedh: 'Competitive Commander: 100-card singleton decks led by a commander, with the official Commander banned list.',
 };
 async function formatsPage(req, env) {
   const r = await env.ASSETS.fetch(new Request(new URL('/data/seo/formats.json', req.url)));

@@ -12,7 +12,7 @@ import { EXPORT_FILE, exportList, type ExportStyle } from '../../lib/decklist';
 import { Rulings } from '../Rulings';
 import { fromText, type ImportEntry } from '../../lib/convert';
 import { buyUrl } from '../../lib/tcgplayer';
-import { BOARD_LABEL, FINISH_LABEL, FORMATS, FORMAT_LABEL, type Board, type CardText, type DeckEntry, type DeckRow, type Finish, type Format, type Line } from '../../lib/types';
+import { BOARD_LABEL, FINISH_LABEL, FORMATS, FORMAT_LABEL, isCommander, type Board, type CardText, type DeckEntry, type DeckRow, type Finish, type Format, type Line } from '../../lib/types';
 
 export type LinePatch = { q?: number; b?: Board; p?: string; f?: Finish };
 
@@ -40,7 +40,7 @@ export function CardModal({ line, format, editable, isCover, onClose, onChange, 
           {c && <div className="face-line"><span className="face-type">{c.t}</span><Mana cost={c.m} /></div>}
           {tx?.faces ? tx.faces.map((fc, i) => <div key={i} className="card-face"><b>{fc.n}</b> <Mana cost={fc.m} size={13} /><RulesText text={fc.x} /></div>) : <RulesText text={tx?.x} />}
           {c && <Rulings oid={c.i} />}
-          {c && <p className="muted small">{FORMAT_LABEL[format]}: <b className={legality(c, format) === 'l' ? 'ok-text' : 'bad-text'}>{LEGAL_LABEL[legality(c, format)]}</b>{max !== 4 && max !== Infinity ? ` · up to ${max}` : max === Infinity ? ' · any number' : ''}</p>}
+          {c && <p className="muted small">{FORMAT_LABEL[format]}: <b className={legality(c, format) === 'l' ? 'ok-text' : 'bad-text'}>{LEGAL_LABEL[legality(c, format)]}</b>{isCommander(format) ? (max === Infinity ? ' · any number' : max > 1 ? ` · up to ${max}` : ' · singleton') : max !== 4 && max !== Infinity ? ` · up to ${max}` : max === Infinity ? ' · any number' : ''}</p>}
           {editable && (
             <div className="card-modal-edit">
               <div className="qty-row">
@@ -50,7 +50,7 @@ export function CardModal({ line, format, editable, isCover, onClose, onChange, 
                 <button className="btn small" onClick={() => onChange({ q: line.q + 1 })} aria-label="One more"><Icon name="plus" /></button>
                 <button className="btn small danger" onClick={() => { onChange({ q: 0 }); onClose(); }}><Icon name="trash" />Remove</button>
               </div>
-              <Segmented label="Board" value={line.b} onChange={b => onChange({ b })} options={(['main', 'side', 'maybe'] as Board[]).map(b => ({ value: b, label: BOARD_LABEL[b] }))} />
+              <Segmented label="Board" value={line.b} onChange={b => onChange({ b })} options={((isCommander(format) ? ['cmdr', 'main', 'maybe'] : ['main', 'side', 'maybe']) as Board[]).map(b => ({ value: b, label: isCommander(format) && b === 'main' ? 'Deck' : BOARD_LABEL[b] }))} />
               {line.print && line.print.f.length > 1 && (
                 <Segmented label="Finish" value={f} onChange={v => onChange({ f: v })} options={(line.print.f.split('') as Finish[]).map(x => ({ value: x, label: FINISH_LABEL[x] }))} />
               )}
@@ -81,9 +81,9 @@ export function CardModal({ line, format, editable, isCover, onClose, onChange, 
   );
 }
 
-export function ImportModal({ onClose, onApply, defaultMode, initialText = '', title = 'Import a list' }: {
+export function ImportModal({ onClose, onApply, defaultMode, initialText = '', title = 'Import a list', format }: {
   onClose: () => void; onApply: (entries: ImportEntry[], how: 'add' | 'replace', meta: { title?: string }) => void;
-  defaultMode: 'add' | 'replace'; initialText?: string; title?: string;
+  defaultMode: 'add' | 'replace'; initialText?: string; title?: string; format?: Format;
 }) {
   const [text, setText] = useState(initialText);
   const [how, setHow] = useState<'add' | 'replace'>(defaultMode);
@@ -95,7 +95,7 @@ export function ImportModal({ onClose, onApply, defaultMode, initialText = '', t
     setBusy(true); setMissing([]);
     try {
       const db = await loadDb();
-      const r = await fromText(db, text);
+      const r = await fromText(db, text, format);
       if (!r.entries.length) { setMissing(r.missing); toast('No cards found in that list', 'bad'); return; }
       if (r.missing.length && how === 'replace') { setConfirm({ entries: r.entries, missing: r.missing, title: r.title }); return; }
       if (r.missing.length) toast(`Skipped ${r.missing.length} card${r.missing.length > 1 ? 's' : ''} we couldn’t find`, 'bad');

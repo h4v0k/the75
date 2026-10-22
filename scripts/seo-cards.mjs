@@ -75,7 +75,7 @@ export async function writeCardSeo(out, { site = 'https://the75.gg', fetchFn = f
   await mkdir(`${out}/data/seo`, { recursive: true });
   await Promise.all(Object.entries(shards).map(([k, v]) => writeFile(`${out}/data/seo/${k}.json`, JSON.stringify(v))));
   // Banned and restricted names per format, for the crawlable /formats page (same order as src/lib/types.ts FORMATS).
-  const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'];
+  const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern', 'cedh'];
   const pick = (i, v) => cards.filter(c => c.l?.[i] === v).map(c => c.n).sort((a, b) => a.localeCompare(b));
   await writeFile(`${out}/data/seo/formats.json`, JSON.stringify(Object.fromEntries(FORMATS.map((f, i) => [f, { banned: pick(i, 'b'), restricted: pick(i, 'r') }]))));
   const today = new Date().toISOString().slice(0, 10);

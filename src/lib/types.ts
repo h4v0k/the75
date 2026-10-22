@@ -1,10 +1,14 @@
-export const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'] as const;
+// In the order of each card's legality string (scripts/cards.mjs): new formats go on the end.
+export const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern', 'cedh'] as const;
 export type Format = typeof FORMATS[number];
 export const FORMAT_LABEL: Record<Format, string> = {
-  standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper', premodern: 'Premodern',
+  standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper', premodern: 'Premodern', cedh: 'cEDH',
 };
-export type Board = 'main' | 'side' | 'maybe';
-export const BOARD_LABEL: Record<Board, string> = { main: 'Main', side: 'Sideboard', maybe: 'Considering' };
+/** cEDH (competitive Commander): 100-card singleton with a commander zone and no sideboard. */
+export const isCommander = (f: Format | string | null | undefined) => f === 'cedh';
+/** cmdr = the commander zone (cEDH only). */
+export type Board = 'main' | 'side' | 'maybe' | 'cmdr';
+export const BOARD_LABEL: Record<Board, string> = { main: 'Main', side: 'Sideboard', maybe: 'Considering', cmdr: 'Commander' };
 /** n = nonfoil, f = foil, e = etched */
 export type Finish = 'n' | 'f' | 'e';
 export const FINISH_LABEL: Record<Finish, string> = { n: 'Nonfoil', f: 'Foil', e: 'Etched' };
@@ -29,6 +33,8 @@ export type Card = {
   bl?: 1;           // basic land
   rl?: 1;           // reserved list
   pm?: string;      // lands only: colors it can make (Scryfall produced_mana), e.g. "WU" or "C"
+  gc?: 1;           // Commander "game changer"
+  cm?: string;      // commander roles (scripts/cards.mjs commanderTags): "c|p", "c|w:<name>", "B"…
 };
 
 /** Rules text and faces, from text.json. */

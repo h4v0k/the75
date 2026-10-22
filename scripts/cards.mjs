@@ -20,8 +20,11 @@ import { createGunzip } from 'node:zlib';
 const OUT = 'data-build';
 const UA = { 'User-Agent': 'the75/1.0 (deck builder; https://github.com/h4v0k/the75)', Accept: 'application/json' };
 
-// The 75-card formats the site covers, in the order of the legality string.
-export const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'];
+// The formats the site covers, in the order of the legality string: the 75-card formats, then cEDH (competitive
+// Commander, Scryfall's "commander" legality). New formats go on the end so existing positions never move.
+export const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern', 'cedh'];
+const SCRYFALL_KEY = { cedh: 'commander' };
+const legal = (c, f) => c.legalities?.[SCRYFALL_KEY[f] || f];
 const LEGAL_CODE = { legal: 'l', banned: 'b', restricted: 'r', not_legal: 'n' };
 
 const SKIP_LAYOUT = new Set(['token', 'double_faced_token', 'emblem', 'art_series', 'vanguard', 'planar', 'scheme', 'augment', 'host', 'reversible_card_token']);
@@ -96,7 +99,7 @@ export function oracleRows(c) {
     t: c.type_line ?? faces.map(f => f.type_line).join(' // '),
     c: (colors || []).join(''),
     ci: (c.color_identity || []).join(''),
-    l: FORMATS.map(f => LEGAL_CODE[c.legalities?.[f]] || 'n').join(''),
+    l: FORMATS.map(f => LEGAL_CODE[legal(c, f)] || 'n').join(''),
     k: c.layout,
   };
   if (faces.length > 1) core.f = faceNames(c);
@@ -109,6 +112,8 @@ export function oracleRows(c) {
   // Colors a land (or a spell//land MDFC's land face) can make, for the mana optimizer. Lands only, to keep core.json small.
   if ((/\bLand\b/.test(c.type_line || '') || faces.some(f => /\bLand\b/.test(f.type_line || ''))) && c.produced_mana?.length) core.pm = c.produced_mana.join('');
   if (c.game_changer) core.gc = 1;
+  const cm = commanderTags(c, front, faces, text);
+  if (cm) core.cm = cm;
   const tx = {};
   if (faces.length > 1) {
     tx.faces = faces.map(f => {
@@ -132,14 +137,37 @@ export function oracleRows(c) {
   return { core, text: tx };
 }
 
+/**
+ * Commander roles, for the cEDH deck rules: "c" can be a commander, then how it pairs with a second one:
+ * "p" Partner, "w:<name>" Partner with <name>, "g:<group>" Partner—<group>, "f" Friends forever, "b" Choose a Background, "B" a Background,
+ * "d" Doctor's companion, "D" a Doctor. Joined with "|"; absent for cards with no commander role.
+ */
+export function commanderTags(c, front, faces, text) {
+  const type = front.type_line || c.type_line || '';
+  const kw = (c.keywords || []).map(k => k.toLowerCase());
+  const tags = [];
+  if ((/\bLegendary\b/.test(type) && /\bCreature\b/.test(type)) || /can be your commander/i.test(text)) tags.push('c');
+  const pw = text.match(/\bPartner with ([^\n(]+?)(?:\s*\(|\n|$)/);
+  const pg = text.match(/^Partner\s*[—–-]\s*([^\n(]+?)(?:\s*\(|\n|$)/m); // "Partner—Survivors": pairs only within the group
+  if (pw) tags.push('w:' + pw[1].trim());
+  else if (pg) tags.push(/^friends forever$/i.test(pg[1].trim()) ? 'f' : 'g:' + pg[1].trim());
+  else if (kw.includes('partner') || /^Partner(?:\s*\(|$)/m.test(text)) tags.push('p');
+  if (!tags.includes('f') && (kw.includes('friends forever') || /^Friends forever\b/im.test(text))) tags.push('f');
+  if (kw.includes('choose a background') || /\bChoose a Background\b/.test(text)) tags.push('b');
+  if (/\bBackground\b/.test(type) && /\bEnchantment\b/.test(type)) tags.push('B');
+  if (kw.includes("doctor's companion") || /\bDoctor['’]s companion\b/i.test(text)) tags.push('d');
+  if (/\bTime Lord Doctor\b/.test(type)) tags.push('D');
+  return tags.length ? tags.join('|') : undefined;
+}
+
 export function keep(c) {
   if (!c.oracle_id && !c.card_faces?.[0]?.oracle_id) return false;
   if (c.digital) return false;
   if (c.oversized) return false;
   if (SKIP_LAYOUT.has(c.layout)) return false;
   if (SKIP_SET_TYPE.has(c.set_type)) return false;
-  if (c.set_type === 'funny' && !FORMATS.some(f => c.legalities?.[f] && c.legalities[f] !== 'not_legal')) return false;
-  if (!FORMATS.some(f => c.legalities?.[f] && c.legalities[f] !== 'not_legal')) return false;
+  if (c.set_type === 'funny' && !FORMATS.some(f => legal(c, f) && legal(c, f) !== 'not_legal')) return false;
+  if (!FORMATS.some(f => legal(c, f) && legal(c, f) !== 'not_legal')) return false;
   return true;
 }
 

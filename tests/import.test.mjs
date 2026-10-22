@@ -52,8 +52,9 @@ await t('file names become deck names', () => {
 /* ---------- formats ---------- */
 await t('format names from other sites', () => {
   assert.equal(mapFormat('Modern'), 'modern');
-  assert.equal(mapFormat('commander'), 'other');
-  assert.equal(mapFormat('historicBrawl'), 'other');
+  // Commander comes in as cEDH; the variants are still formats we don't host.
+  assert.equal(mapFormat('commander'), 'cedh'); assert.equal(mapFormat('EDH'), 'cedh'); assert.equal(mapFormat('cEDH'), 'cedh');
+  assert.equal(mapFormat('historicBrawl'), 'other'); assert.equal(mapFormat('pauper edh'), 'other'); assert.equal(mapFormat('duel commander'), 'other'); assert.equal(mapFormat('oathbreaker'), 'other');
   assert.equal(mapFormat('Pre-Modern'), 'premodern');
   assert.equal(mapFormat('explorer'), undefined);
   assert.equal(mapFormat(''), undefined);
@@ -75,12 +76,17 @@ await t('buildItem: a 75 ready to save', async () => {
   assert.deepEqual(it.missing, ['Not A Card']); assert.equal(it.source, 'archidekt:1'); assert.ok(it.selected);
   assert.ok(it.entries.every(e => !('named' in e)));
 });
-await t('buildItem: guesses, and sets Commander decks aside', async () => {
+await t('buildItem: guesses, brings Commander decks in as cEDH, sets other 100-card lists aside', async () => {
   const g = await buildItem(db, { key: 'k', origin: 'file', site: 'file', label: 'a.txt', format: 'explorer', text: '4 Fatal Push\n56 Mountain' }, 'modern');
   assert.equal(g.format, 'pioneer'); assert.match(g.formatNote, /explorer/);
   assert.match(g.source, /^file:/); assert.equal(g.source, `file:${listHash(g.entries)}`);
   const cmd = await buildItem(db, { key: 'k', origin: 'link', site: 'moxfield', label: 'x', text: 'Commander\n1 Sol Ring\n\nDeck\n4 Opt' }, 'modern');
-  assert.equal(cmd.status, 'skip'); assert.equal(cmd.selected, false);
+  assert.equal(cmd.status, 'ready'); assert.equal(cmd.format, 'cedh'); assert.equal(cmd.main, 5);
+  assert.deepEqual(cmd.entries.map(e => [e.n, e.b]), [['Sol Ring', 'cmdr'], ['Opt', 'main']]);
+  const named = await buildItem(db, { key: 'k', origin: 'link', site: 'archidekt', label: 'x', format: 'Commander', text: '4 Opt\n56 Mountain' }, 'modern');
+  assert.equal(named.format, 'cedh');
+  const brawl = await buildItem(db, { key: 'k', origin: 'link', site: 'archidekt', label: 'x', format: 'Brawl', text: '1 Opt' }, 'modern');
+  assert.equal(brawl.status, 'skip'); assert.equal(brawl.selected, false);
   const big = await buildItem(db, { key: 'k', origin: 'link', site: 'x', label: 'x', text: '99 Mountain\n1 Opt' }, 'modern');
   assert.equal(big.status, 'skip');
   const none = await buildItem(db, { key: 'k', origin: 'link', site: 'x', label: 'x', text: '4 Nothing Here' }, 'modern');

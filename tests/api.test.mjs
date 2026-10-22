@@ -1184,4 +1184,22 @@ await t('ask a judge: admins only until switched on, settings, exam references f
   assert.equal(adm.data.key, true); assert.equal(adm.data.spent, 0);
   assert.equal((await boss('POST', '/api/admin/rules-ai/exam', { run: 'bad run!', set: 1, qid: 1 })).status, 400);
 });
+await t('cEDH decks: the commander zone is kept and counted, and a deck is complete at 100, not 60', async () => {
+  const c = client('9.9.8.1');
+  await c('POST', '/api/auth/signup', { email: 'cedh@x.com', username: 'cedhplayer', password: 'longenough' });
+  const E = (q, b, n = 'Lightning Bolt') => ({ o: O1, p: P1, q, b, n });
+  const d = (await c('POST', '/api/decks', { name: 'Kinnan', format: 'cedh', is_public: true, cards: [E(1, 'cmdr', 'Kinnan, Bonder Prodigy'), E(80, 'main')] })).data;
+  assert.equal(d.format, 'cedh'); assert.equal(d.card_count, 81);
+  const got = (await c('GET', `/api/decks/${d.id}`)).data;
+  assert.deepEqual(got.cards.map(x => x.b), ['cmdr', 'main']);
+  // 81 cards: past 60, but not a complete cEDH deck, so not in browse or the sitemap.
+  const listed = async () => (await c('GET', '/api/decks?format=cedh')).data.decks.some(x => x.id === d.id);
+  assert.equal(await listed(), false);
+  await c('PATCH', `/api/decks/${d.id}`, { cards: [E(1, 'cmdr', 'Kinnan, Bonder Prodigy'), E(99, 'main')] });
+  assert.equal(await listed(), true);
+  assert.match(await (await worker.fetch(new Request(ORIGIN + '/sitemap.xml'), env, ctx)).text(), new RegExp('/decks/' + d.id));
+  // 60-card formats can't use the commander zone's name for anything else: an unknown board still becomes main.
+  const m = (await c('POST', '/api/decks', { name: 'Burn', format: 'modern', cards: [E(4, 'bogus'), E(56, 'main')] })).data;
+  assert.equal(m.card_count, 60);
+});
 console.log(`\n${n} API checks passed`);

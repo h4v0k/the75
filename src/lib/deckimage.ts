@@ -37,7 +37,7 @@ export type Layout = {
   W: number; H: number; u: number; cw: number; ch: number;
   header: { h: number }; footer: { y: number; h: number };
   items: Placed[];
-  curve: number[]; mainCount: number; sideCount: number; price: number; colors: string;
+  curve: number[]; mainCount: number; sideCount: number; cmdrCount: number; price: number; colors: string;
 };
 
 const CARD_RATIO = 680 / 488;
@@ -58,8 +58,11 @@ function tilesOf(lines: Line[]): Tile[] {
 
 export function sections(lines: Line[], opt: Pick<ImgOptions, 'group' | 'side'>): Section[] {
   const main = lines.filter(l => l.b === 'main');
-  const out: Section[] = groupLines(main, opt.group === 'none' || opt.group === 'rarity' ? 'type' : opt.group, 'mv')
-    .map(g => ({ label: g.name === 'Creature' ? 'Creatures' : g.name === 'Land' ? 'Lands' : pluralType(g.name), count: sum(g.lines, l => l.q), tiles: tilesOf(g.lines), side: false }));
+  // cEDH: the commander leads the picture.
+  const cmdr = lines.filter(l => l.b === 'cmdr');
+  const out: Section[] = cmdr.length ? [{ label: cmdr.length > 1 ? 'Commanders' : 'Commander', count: sum(cmdr, l => l.q), tiles: tilesOf(cmdr), side: false }] : [];
+  out.push(...groupLines(main, opt.group === 'none' || opt.group === 'rarity' ? 'type' : opt.group, 'mv')
+    .map(g => ({ label: g.name === 'Creature' ? 'Creatures' : g.name === 'Land' ? 'Lands' : pluralType(g.name), count: sum(g.lines, l => l.q), tiles: tilesOf(g.lines), side: false })));
   const side = sortLines(lines.filter(l => l.b === 'side'), 'mv');
   if (opt.side && side.length) out.push({ label: 'Sideboard', count: sum(side, l => l.q), tiles: tilesOf(side), side: true });
   return out;
@@ -214,7 +217,7 @@ export function layoutDeck(lines: Line[], opt: ImgOptions): Layout {
     W, H: Math.round(H), u, cw: b.cw, ch: b.cw * CARD_RATIO,
     header: { h: headerH }, footer: { y: Math.round(H) - footerH, h: footerH },
     items: b.items, curve, colors,
-    mainCount: sum(main, l => l.q), sideCount: sum(lines.filter(l => l.b === 'side'), l => l.q),
+    mainCount: sum(main, l => l.q), sideCount: sum(lines.filter(l => l.b === 'side'), l => l.q), cmdrCount: sum(lines.filter(l => l.b === 'cmdr'), l => l.q),
     price: sum(lines.filter(l => l.b !== 'maybe'), l => (linePrice(l) || 0) * l.q),
   };
 }
@@ -322,7 +325,7 @@ export async function renderDeck(canvas: HTMLCanvasElement, lines: Line[], deck:
   ctx.fillText(fit(ctx, kicker, titleMax), pad, titleY - tSize * 1.02);
   ctx.font = `800 ${tSize}px ${FONT}`; ctx.fillStyle = T.text;
   ctx.fillText(fit(ctx, deck.name || 'Untitled deck', titleMax), pad, titleY);
-  const sub = [deck.designer && `by ${deck.designer}`, opt.headline.trim() && FORMAT_LABEL[deck.format], `${L.mainCount} main`, L.sideCount ? `${L.sideCount} side` : '', opt.price && L.price ? `$${L.price.toFixed(2)}` : ''].filter(Boolean).join('  ·  ');
+  const sub = [deck.designer && `by ${deck.designer}`, opt.headline.trim() && FORMAT_LABEL[deck.format], L.cmdrCount ? `${L.mainCount + L.cmdrCount} cards` : `${L.mainCount} main`, L.sideCount ? `${L.sideCount} side` : '', opt.price && L.price ? `$${L.price.toFixed(2)}` : ''].filter(Boolean).join('  ·  ');
   ctx.font = `500 ${sSize}px ${FONT}`; ctx.fillStyle = T.muted;
   ctx.fillText(fit(ctx, sub, tall && opt.curve ? titleMax - 36 * u : titleMax), pad, titleY + sSize * 1.75);
 

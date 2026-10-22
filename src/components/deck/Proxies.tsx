@@ -20,7 +20,7 @@ export function ProxyModal({ lines, deckName, onClose }: { lines: Line[]; deckNa
       const key = `${name}|${pid}`;
       const basic = /\bBasic\b/.test(l.card?.t || '');
       const cur = m.get(key);
-      if (cur) { cur.have += l.q; cur.n += l.q; } else m.set(key, { key, name, pid, have: l.q, n: l.q, on: !basic, board: l.b === 'side' ? 'Sideboard' : 'Main', line: l });
+      if (cur) { cur.have += l.q; cur.n += l.q; } else m.set(key, { key, name, pid, have: l.q, n: l.q, on: !basic, board: l.b === 'side' ? 'Sideboard' : l.b === 'cmdr' ? 'Commander' : 'Main', line: l });
     }
     return [...m.values()].sort((a, b) => a.board.localeCompare(b.board) || a.name.localeCompare(b.name));
   });

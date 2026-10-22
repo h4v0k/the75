@@ -1,6 +1,7 @@
 export { parseList, exportList } from '../src/lib/decklist';
 export { searchCards, parseQuery } from '../src/lib/search';
-export { validateDeck } from '../src/lib/legality';
+export { validateDeck, copyLimit, pairProblem, commanderIdentity } from '../src/lib/legality';
+export { fitFormat } from '../src/lib/convert';
 export { norm, nameIndex, findCard } from '../src/lib/data';
 export { dciPdf } from '../src/lib/dcipdf';
 export { layoutDeck } from '../src/lib/deckimage';

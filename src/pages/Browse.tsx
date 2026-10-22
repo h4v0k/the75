@@ -33,7 +33,7 @@ export function Browse() {
   }, [format, sort, query.get('q'), card, page, n, following]);
   return (
     <div className="wrap page">
-      <div className="page-head"><h1>Decks</h1><span className="muted">Public 60-card decks from the community</span></div>
+      <div className="page-head"><h1>Decks</h1><span className="muted">Public 60-card and cEDH decks from the community</span></div>
       <div className="filters">
         <div className="search-field"><Icon name="search" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Deck or archetype name" aria-label="Search deck names" /></div>
         <select value={format} onChange={e => setQuery({ format: e.target.value || null, page: null })} aria-label="Format">

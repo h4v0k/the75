@@ -10,7 +10,7 @@ import * as api from '../lib/api';
 import { loadDb } from '../lib/data';
 import { fromText } from '../lib/convert';
 import { parseList } from '../lib/decklist';
-import { FORMATS, FORMAT_LABEL, type Format } from '../lib/types';
+import { FORMATS, FORMAT_LABEL, isCommander, type Format } from '../lib/types';
 import { readShotDeck } from '../lib/shotflow';
 import { SITE_LABEL, mapFormat } from '../lib/importers';
 
@@ -69,6 +69,7 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
     if (deckName && !name.trim()) setName(deckName);
     const f = mapFormat(deckFormat);
     if (f && f !== 'other') setFormat(f);
+    else if (parseList(list).lines.some(l => l.board === 'cmdr')) setFormat('cedh'); // a list with a commander is a Commander deck
   };
 
   const readLink = async (value = link) => {
@@ -81,7 +82,7 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
     try {
       const d = await api.importDeck(url);
       if (my !== req.current) return;
-      if (mapFormat(d.format) === 'other') { setErr('That’s a Commander deck. the75 is for 60-card formats.'); return; }
+      if (mapFormat(d.format) === 'other') { setErr(`${d.format} isn’t a format here. the75 hosts the 60-card formats and cEDH.`); return; }
       fill('link', d.text, { source: d.source, note: d.description, label: SITE_LABEL[d.site] || 'that link', url: /^https:\/\//.test(d.url) ? d.url : undefined }, d.name, d.format);
     // Some site messages were written for Bulk import's file drop; here the way round is pasting the export.
     } catch (e: any) { if (my === req.current) setErr(String(e.message).replace(/,?\s*and drop the file here(?: instead)?\.?/i, ', then paste it under Paste a list.')); }
@@ -115,7 +116,9 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
       let cards: api.DeckWrite['cards'] = [], title = '';
       if (mode !== 'empty' && text.trim()) {
         const db = await loadDb();
-        const r = await fromText(db, text);
+        // A list with a commander is a cEDH deck: ask rather than quietly dropping the commander.
+        if (!isCommander(format) && parseList(text).lines.some(l => l.board === 'cmdr')) { setErr('This list has a commander. Pick cEDH as the format, or remove its Commander section.'); return; }
+        const r = await fromText(db, text, format);
         cards = r.entries; title = r.title || '';
         if (!cards.length) { setErr('None of those cards matched. Check the list before creating the deck.'); return; }
         if (r.missing.length) toast(`Couldn’t find ${r.missing.length} card${r.missing.length === 1 ? '' : 's'}: ${r.missing.slice(0, 4).join(', ')}${r.missing.length > 4 ? '…' : ''}`, 'bad');
@@ -133,7 +136,7 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
     if (!text.trim()) return null;
     const lines = parseList(text).lines;
     const n = (b: string) => lines.filter(l => l.board === b).reduce((s, l) => s + l.qty, 0);
-    return { main: n('main'), side: n('side') };
+    return { main: n('main'), side: n('side'), cmdr: n('cmdr') };
   })();
   const listBox = (
     <label className="field nd-list"><span>The list</span>
@@ -147,7 +150,7 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
           setText(v);
         }} autoCapitalize="off" autoCorrect="off"
         placeholder={mode === 'paste' ? '4 Lightning Bolt\n4 Ragavan, Nimble Pilferer\n…\n\nSideboard\n2 Surgical Extraction' : ''} />
-      {counts && <small className="muted">{counts.main} main deck{counts.side ? ` · ${counts.side} sideboard` : ''}</small>}
+      {counts && <small className="muted">{counts.cmdr ? `${counts.cmdr} commander${counts.cmdr > 1 ? 's' : ''} · ${counts.main} in the deck` : <>{counts.main} main deck{counts.side ? ` · ${counts.side} sideboard` : ''}</>}</small>}
     </label>
   );
 

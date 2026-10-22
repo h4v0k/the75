@@ -98,6 +98,65 @@ t('deck rules', () => {
   checks = validateDeck([L(island, 40)], 'modern');
   assert.equal(checks[0].level, 'bad');
 });
+t('cEDH deck rules: commander, 100 cards, singleton, color identity, pairing; 60-card rules unchanged', () => {
+  const { pairProblem, commanderIdentity, copyLimit } = mod;
+  const K = (n, o = {}) => C({ n, l: 'llllllll', ...o });
+  const L = (card, q = 1, b = 'main') => ({ o: card.i, p: '', q, b, n: card.n, card });
+  const kinnan = K('Kinnan, Bonder Prodigy', { t: 'Legendary Creature — Human Druid', c: 'UG', ci: 'UG', extra: { cm: 'c' } });
+  const tymna = K('Tymna the Weaver', { t: 'Legendary Creature — Human Cleric', c: 'WB', ci: 'WB', extra: { cm: 'c|p' } });
+  const kraum = K("Kraum, Ludevic's Opus", { t: 'Legendary Creature — Zombie Horror', c: 'UR', ci: 'UR', extra: { cm: 'c|p' } });
+  const wilson = K('Wilson, Refined Grizzly', { t: 'Legendary Creature — Bear Warrior', c: 'G', ci: 'G', extra: { cm: 'c|b' } });
+  const bg = K('Raised by Giants', { t: 'Legendary Enchantment — Background', c: 'G', ci: 'G', extra: { cm: 'B' } });
+  const solRing = K('Sol Ring', { t: 'Artifact', c: '', ci: '' });
+  const bolt = K('Lightning Bolt', { c: 'R', ci: 'R' });
+  const forest = K('Forest', { t: 'Basic Land — Forest', c: '', ci: 'G', extra: { bl: 1 } });
+  const filler = n => Array.from({ length: n }, (_, i) => L(K('Spell ' + i, { c: 'G', ci: 'G' })));
+  const bad = (checks, re) => checks.find(c => re.test(c.msg))?.level === 'bad';
+  // A legal deck: Kinnan + Sol Ring + 60 Forests + 38 one-ofs = 100.
+  let checks = validateDeck([L(kinnan, 1, 'cmdr'), L(solRing), L(forest, 60), ...filler(38)], 'cedh');
+  assert.ok(checks.every(c => c.level === 'ok'), JSON.stringify(checks.filter(c => c.level !== 'ok')));
+  assert.equal(commanderIdentity([L(kinnan, 1, 'cmdr')]), 'UG');
+  // 99 cards, a second Sol Ring, a red card in a Simic deck, a sideboard: each is its own problem.
+  checks = validateDeck([L(kinnan, 1, 'cmdr'), L(solRing, 2), L(bolt), L(forest, 57), ...filler(38), L(bolt, 1, 'side')], 'cedh');
+  assert.ok(bad(checks, /^99 cards/)); assert.ok(bad(checks, /Singleton/)); assert.ok(bad(checks, /color identity/)); assert.ok(bad(checks, /no sideboard/));
+  assert.ok(bad(validateDeck([L(solRing), L(forest, 99)], 'cedh'), /No commander/));
+  assert.ok(bad(validateDeck([L(solRing, 1, 'cmdr'), L(forest, 99)], 'cedh'), /Not a valid commander/));
+  // Pairing: partners pair, a Background pairs with "Choose a Background", Kinnan pairs with nobody.
+  assert.equal(pairProblem(L(tymna, 1, 'cmdr'), L(kraum, 1, 'cmdr')), null);
+  assert.equal(pairProblem(L(wilson, 1, 'cmdr'), L(bg, 1, 'cmdr')), null);
+  assert.match(pairProblem(L(kinnan, 1, 'cmdr'), L(tymna, 1, 'cmdr')), /can't be commanders together/);
+  checks = validateDeck([L(tymna, 1, 'cmdr'), L(kraum, 1, 'cmdr'), L(solRing), K('Plains') && L(K('Plains', { t: 'Basic Land — Plains', c: '', ci: 'W', extra: { bl: 1 } }), 97)], 'cedh');
+  assert.ok(checks.every(c => c.level === 'ok'), JSON.stringify(checks.filter(c => c.level !== 'ok')));
+  assert.equal(copyLimit(L(solRing), 'cedh'), 1); assert.equal(copyLimit(L(forest), 'cedh'), Infinity);
+  // A card with 7-letter legality (data from before cEDH existed) reads as not legal in cEDH, and 4-of in Modern as before.
+  const old = C({ n: 'Old Card' });
+  assert.equal(copyLimit(L(old), 'modern'), 4);
+  assert.ok(bad(validateDeck([L(kinnan, 1, 'cmdr'), L(old), L(forest, 98)], 'cedh'), /not allowed in cEDH/));
+});
+t('cEDH lists: Commander section and *CMDR* parse to the commander zone, exports put it first, 60-card imports leave it out', () => {
+  const { fitFormat } = mod;
+  const p = parseList('Commander\n1 Kinnan, Bonder Prodigy\n\nDeck\n1 Sol Ring\n60 Forest');
+  assert.deepEqual(p.lines.map(l => [l.name, l.board]), [['Kinnan, Bonder Prodigy', 'cmdr'], ['Sol Ring', 'main'], ['Forest', 'main']]);
+  assert.equal(parseList('1 Tymna the Weaver *CMDR*\n1 Sol Ring').lines[0].board, 'cmdr');
+  // Tokens are still skipped, and lines after a skipped section's next heading still count (the old parser lost them).
+  assert.deepEqual(parseList('Tokens\n1 Treasure\n\nDeck\n4 Opt').lines.map(l => l.name), ['Opt']);
+  const kin = { i: 'k', n: 'Kinnan, Bonder Prodigy', t: 'Legendary Creature', c: 'UG', ci: 'UG', l: 'llllllll', cm: 'c', d: 'p-k' };
+  const Lc = (card, q, b) => ({ o: card.i, p: '', q, b, n: card.n, card });
+  const lines = [Lc(kin, 1, 'cmdr'), Lc(cards[0], 1, 'main')];
+  assert.match(exportList(lines, 'arena'), /^Commander\n1 Kinnan, Bonder Prodigy\n\nDeck\n/);
+  assert.match(exportList(lines, 'moxfield'), /^Commander\n1 Kinnan, Bonder Prodigy\n\nDeck\n1 Lightning Bolt/);
+  assert.match(exportList(lines, 'mtgo'), /^1 Lightning Bolt\n\n1 Kinnan, Bonder Prodigy\n$/);
+  // A 60-card deck: no commander zone, as before.
+  assert.equal(exportList([Lc(cards[0], 4, 'main')], 'moxfield'), '4 Lightning Bolt\n');
+  const db = { byId: new Map([['k', kin]]) };
+  const conv = { entries: [{ o: 'k', p: '', q: 1, b: 'cmdr', n: kin.n }, { o: 'x', p: '', q: 4, b: 'main', n: 'Opt' }], missing: [], skipped: [] };
+  assert.deepEqual(fitFormat(db, conv, 'modern').entries.map(e => e.b), ['main']);
+  assert.match(fitFormat(db, conv, 'modern').skipped[0], /Kinnan.*commander/);
+  assert.deepEqual(fitFormat(db, conv, 'cedh').entries.map(e => e.b), ['cmdr', 'main']);
+  // MTGO-style: the commander as a one-card sideboard becomes the commander zone; anything else in a sideboard goes to Considering.
+  assert.deepEqual(fitFormat(db, { ...conv, entries: [{ o: 'k', p: '', q: 1, b: 'side', n: kin.n }] }, 'cedh').entries.map(e => e.b), ['cmdr']);
+  assert.deepEqual(fitFormat(db, { ...conv, entries: [{ o: 'x', p: '', q: 3, b: 'side', n: 'Opt' }] }, 'cedh').entries.map(e => e.b), ['maybe']);
+});
 t('export formats', () => {
   const lines = [{ o: 'x', p: 'y', q: 4, b: 'main', n: 'Fire // Ice', card: cards[2], print: { s: 'mh2', n: '290', f: 'nf' } }, { o: 'b', p: 'z', q: 2, b: 'side', n: 'Lightning Bolt', f: 'f', card: cards[0], print: { s: '2x2', n: '117', f: 'nf' } }];
   assert.equal(exportList(lines, 'arena'), 'Deck\n4 Fire // Ice (MH2) 290\n\nSideboard\n2 Lightning Bolt (2X2) 117\n');

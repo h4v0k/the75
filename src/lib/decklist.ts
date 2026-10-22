@@ -3,6 +3,7 @@ import type { Board, Card, Line, Printing } from './types';
 import { findCard, type Db } from './data';
 
 export type ParsedLine = { qty: number; name: string; set?: string; num?: string; foil?: boolean; board: Board; raw: string; block?: number };
+// A "Commander" heading or *CMDR* marker puts cards in the commander zone ('cmdr'); fromText keeps them only for cEDH.
 export type Parsed = { lines: ParsedLine[]; title?: string; skipped: string[] };
 
 const HEAD: [RegExp, Board | 'skip' | 'title'][] = [
@@ -11,7 +12,8 @@ const HEAD: [RegExp, Board | 'skip' | 'title'][] = [
   [/^(sideboard|side ?board|side|sb)\s*:?\s*(\(\d+\))?$/i, 'side'],
   [/^companion\s*:?$/i, 'side'],
   [/^(maybeboard|maybe|considering)\s*:?\s*(\(\d+\))?$/i, 'maybe'],
-  [/^(commander|tokens?|attractions|stickers|planes)\s*:?$/i, 'skip'],
+  [/^commanders?\s*:?\s*(\(\d+\))?$/i, 'cmdr'],
+  [/^(tokens?|attractions|stickers|planes)\s*:?$/i, 'skip'],
 ];
 
 export function parseList(text: string): Parsed {
@@ -40,7 +42,7 @@ export function parseList(text: string): Parsed {
     if (!qty) continue;
     if (afterBlank) { block++; afterBlank = false; }
     let foil = false;
-    rest = rest.replace(/\s+\*(F|E|CMDR|f|e)\*\s*$/, (_, f) => { if (/f|e/i.test(f)) foil = true; return ''; }).trim();
+    rest = rest.replace(/\s+\*(F|E|CMDR|f|e)\*\s*$/, (_, f) => { if (/^cmdr$/i.test(f)) b = 'cmdr'; else if (/f|e/i.test(f)) foil = true; return ''; }).trim();
     rest = rest.replace(/\s+#\S.*$/, '').trim();
     let set: string | undefined, num: string | undefined;
     const ps = rest.match(/^(.+?)\s+[([]([A-Za-z0-9]{2,6})[)\]](?:\s+([A-Za-z0-9★†-]+))?\s*$/);
@@ -90,7 +92,7 @@ export const EXPORT_FILE: Record<ExportStyle, { ext: string; type: string }> = {
 };
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const csvCell = (v: string | number) => { const t = String(v); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
-const boardLabel = (b: Line['b']) => (b === 'main' ? 'Main' : b === 'side' ? 'Sideboard' : 'Considering');
+const boardLabel = (b: Line['b']) => (b === 'main' ? 'Main' : b === 'side' ? 'Sideboard' : b === 'cmdr' ? 'Commander' : 'Considering');
 
 export function exportList(lines: Line[], style: ExportStyle, opts: { maybe?: boolean; name?: string } = {}): string {
   const fmt = (l: Line) => {
@@ -102,7 +104,9 @@ export function exportList(lines: Line[], style: ExportStyle, opts: { maybe?: bo
     return `${l.q} ${name}`;
   };
   const main = lines.filter(l => l.b === 'main'), side = lines.filter(l => l.b === 'side'), maybe = lines.filter(l => l.b === 'maybe');
-  const withMaybe = opts.maybe ? [...main, ...side, ...maybe] : [...main, ...side];
+  // The commander zone (cEDH decks only): its own section in every style that has one, listed first.
+  const cmdr = lines.filter(l => l.b === 'cmdr');
+  const withMaybe = opts.maybe ? [...cmdr, ...main, ...side, ...maybe] : [...cmdr, ...main, ...side];
   if (style === 'csv') {
     const rows = [['Count', 'Name', 'Set', 'Collector number', 'Finish', 'Board', 'Price (USD)'].join(',')];
     for (const l of withMaybe) {
@@ -113,24 +117,33 @@ export function exportList(lines: Line[], style: ExportStyle, opts: { maybe?: bo
   }
   if (style === 'cockatrice') {
     const zone = (z: string, ls: Line[]) => ls.length ? `  <zone name="${z}">\n${ls.map(l => `    <card number="${l.q}" name="${xml(listName(l.card, l.n, 'arena'))}"/>`).join('\n')}\n  </zone>\n` : '';
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<cockatrice_deck version="1">\n  <deckname>${xml(opts.name || 'Deck')}</deckname>\n  <comments>Exported from the75.gg</comments>\n${zone('main', main)}${zone('side', side)}</cockatrice_deck>\n`;
+    // Cockatrice keeps the commander in the sideboard zone.
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<cockatrice_deck version="1">\n  <deckname>${xml(opts.name || 'Deck')}</deckname>\n  <comments>Exported from the75.gg</comments>\n${zone('main', main)}${zone('side', [...cmdr, ...side])}</cockatrice_deck>\n`;
   }
   const parts: string[] = [];
   if (style === 'forge') {
     parts.push(`[metadata]\nName=${(opts.name || 'Deck').replace(/[\r\n]/g, ' ')}`);
+    if (cmdr.length) parts.push('[Commander]\n' + cmdr.map(fmt).join('\n'));
     parts.push('[Main]\n' + main.map(fmt).join('\n'));
     if (side.length) parts.push('[Sideboard]\n' + side.map(fmt).join('\n'));
     return parts.join('\n') + '\n';
   }
   if (style === 'tcgplayer') return withMaybe.map(fmt).join('\n') + '\n';
   if (style === 'arena') {
+    if (cmdr.length) parts.push('Commander\n' + cmdr.map(fmt).join('\n'));
     parts.push('Deck\n' + main.map(fmt).join('\n'));
     if (side.length) parts.push('Sideboard\n' + side.map(fmt).join('\n'));
-  } else if (style === 'mtgo' || style === 'plain') {
+  } else if (style === 'mtgo') {
+    // MTGO lists the commander as the sideboard.
     parts.push(main.map(fmt).join('\n'));
-    if (side.length) parts.push((style === 'plain' ? 'Sideboard\n' : '') + side.map(fmt).join('\n'));
+    if (side.length || cmdr.length) parts.push([...cmdr, ...side].map(fmt).join('\n'));
+  } else if (style === 'plain') {
+    if (cmdr.length) parts.push('Commander\n' + cmdr.map(fmt).join('\n'));
+    parts.push((cmdr.length ? 'Deck\n' : '') + main.map(fmt).join('\n'));
+    if (side.length) parts.push('Sideboard\n' + side.map(fmt).join('\n'));
   } else {
-    parts.push(main.map(fmt).join('\n'));
+    if (cmdr.length) parts.push('Commander\n' + cmdr.map(fmt).join('\n'));
+    parts.push((cmdr.length ? 'Deck\n' : '') + main.map(fmt).join('\n'));
     if (side.length) parts.push('SIDEBOARD:\n' + side.map(fmt).join('\n'));
   }
   if (opts.maybe && maybe.length) parts.push('Considering\n' + maybe.map(fmt).join('\n'));

@@ -36,7 +36,7 @@ export function LegalityPanel({ lines, format, onHighlight }: { lines: Line[]; f
 
 export function BuyPanel({ lines }: { lines: Line[] }) {
   const [incSide, setIncSide] = useState(true);
-  const buy = lines.filter(l => l.b === 'main' || (incSide && l.b === 'side'));
+  const buy = lines.filter(l => l.b === 'main' || l.b === 'cmdr' || (incSide && l.b === 'side'));
   const total = sum(buy, l => (linePrice(l) || 0) * l.q);
   const me = massEntry(buy);
   const rest = me.missing.length ? massEntryCheapest(buy.filter(l => me.missing.includes(l.card?.n || l.n) || !l.print?.g)) : null;
@@ -70,7 +70,7 @@ export function BuyPanel({ lines }: { lines: Line[] }) {
 
 const PIP_COLORS: Record<string, string> = { W: '#f3ecd0', U: '#4f8fd6', B: '#6b5f73', R: '#e0573c', G: '#3fa463', C: '#b8b8b8' };
 
-export function StatsPanel({ lines }: { lines: Line[] }) {
+export function StatsPanel({ lines, commander = false }: { lines: Line[]; commander?: boolean }) {
   const main = lines.filter(l => l.b === 'main');
   const N = sum(main, l => l.q);
   const nonland = main.filter(l => mainType(l.card?.t) !== 'Land');
@@ -135,7 +135,7 @@ export function StatsPanel({ lines }: { lines: Line[] }) {
             <div className="odds">
               {turns.map(t => <div key={t}><span>{t === 1 && !onDraw ? 'Opening hand' : `By turn ${t}`}</span><b>{(seeChance(N, pickN, lands, isLand, t, onDraw, Math.min(need, pickN)) * 100).toFixed(1)}%</b></div>)}
             </div>
-            <p className="muted small">Counts mulligans (London, keeping 2–5 lands) and keeps copies of this card when you bottom cards.</p>
+            <p className="muted small">{commander ? 'Your library is the 99 (the commander is always available). Counts mulligans London-style, keeping 2–5 lands; cEDH’s free first mulligan isn’t counted, so real odds are a little better.' : 'Counts mulligans (London, keeping 2–5 lands) and keeps copies of this card when you bottom cards.'}</p>
           </>
         );
       })()}
@@ -149,7 +149,8 @@ export function StatsPanel({ lines }: { lines: Line[] }) {
 }
 
 // A quick goldfish: shuffle, draw 7, mulligan (London style: draw 7, bottom one per mulligan), draw more.
-export function SampleHand({ lines }: { lines: Line[] }) {
+// cEDH: the library is the 99 and the first mulligan is free (multiplayer).
+export function SampleHand({ lines, commander = false }: { lines: Line[]; commander?: boolean }) {
   const deck = useMemo(() => lines.filter(l => l.b === 'main').flatMap(l => Array.from({ length: l.q }, () => l)), [lines]);
   const [state, setState] = useState<{ hand: Line[]; rest: Line[]; mulls: number } | null>(null);
   const shuffle = <T,>(a: T[]) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
@@ -167,7 +168,7 @@ export function SampleHand({ lines }: { lines: Line[] }) {
       </div>
       {!state ? <p className="muted small">Shuffle and draw an opening 7.</p> : (
         <>
-          <p className="muted small">{lands} land{lands === 1 ? '' : 's'} · {state.hand.length} cards{state.mulls ? ` · mulligan to ${7 - state.mulls}: put ${state.mulls} on the bottom` : ''}</p>
+          <p className="muted small">{lands} land{lands === 1 ? '' : 's'} · {state.hand.length} cards{(() => { const bottom = commander ? Math.max(0, state.mulls - 1) : state.mulls; return state.mulls ? (bottom ? ` · mulligan to ${7 - bottom}: put ${bottom} on the bottom` : ' · free mulligan: keep all 7') : ''; })()}</p>
           <div className="hand">{state.hand.map((l, i) => <div key={i} className="hand-card" data-preview={l.p || l.card?.d}><CardImg pid={l.p || l.card?.d} alt={l.n} size="small" /></div>)}</div>
         </>
       )}

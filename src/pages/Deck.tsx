@@ -23,7 +23,7 @@ const ManaModal = lazy(() => import('../components/deck/ManaModal').then(m => ({
 import type { ImportEntry } from '../lib/convert';
 import { cardProblem, isLegal } from '../lib/legality';
 import { massEntry } from '../lib/tcgplayer';
-import { BOARD_LABEL, FORMAT_LABEL, type Board, type Card, type DeckEntry, type DeckRow, type Line } from '../lib/types';
+import { BOARD_LABEL, FORMAT_LABEL, isCommander, type Board, type Card, type DeckEntry, type DeckRow, type Line } from '../lib/types';
 import { sourceLink } from '../lib/importers';
 import { APPROX_LABEL, approxSource } from '../lib/deckshot';
 
@@ -204,8 +204,12 @@ export function DeckPage({ id }: { id: string }) {
 
   /* ---------- edits ---------- */
   const addCard = (c: Card, opts: { qty?: number; side?: boolean }) => {
-    const b: Board = opts.side ? 'side' : board;
-    const qty = opts.qty || 1;
+    const cmd = isCommander(row?.format);
+    const b: Board = opts.side && !cmd ? 'side' : board;
+    // cEDH is singleton: one of each card across the deck and the commander zone, except basics and "any number" cards.
+    if (cmd && b !== 'maybe' && !c.bl && !c.q && entries.some((e: DeckEntry) => e.o === c.i && e.b !== 'maybe')) { toast(`${c.n} is already in the deck (one of each card in cEDH)`, 'bad'); return; }
+    if (cmd && b === 'cmdr' && sum(entries.filter((e: DeckEntry) => e.b === 'cmdr'), (e: DeckEntry) => e.q) >= 2) { toast('A deck has at most two commanders', 'bad'); return; }
+    const qty = cmd && b !== 'maybe' && !c.bl && !c.q ? 1 : opts.qty || 1;
     // Adding a card you already have keeps the printing you picked for it.
     const have = entries.find(e => e.o === c.i && e.b === b) || entries.find(e => e.o === c.i);
     commit([...entries, { o: c.i, p: have?.p || c.d, q: qty, b, n: c.n, ...(have?.f ? { f: have.f } : {}) }]);
@@ -283,7 +287,8 @@ export function DeckPage({ id }: { id: string }) {
 
   const boardLines = useMemo(() => lines.filter(l => l.b === board), [lines, board]);
   const sideLines = useMemo(() => lines.filter(l => l.b === 'side'), [lines]);
-  const counts = useMemo(() => ({ main: sum(lines.filter(l => l.b === 'main'), l => l.q), side: sum(sideLines, l => l.q), maybe: sum(lines.filter(l => l.b === 'maybe'), l => l.q) }), [lines]);
+  const cmdrLines = useMemo(() => lines.filter(l => l.b === 'cmdr'), [lines]);
+  const counts = useMemo(() => ({ main: sum(lines.filter(l => l.b === 'main'), l => l.q), side: sum(sideLines, l => l.q), maybe: sum(lines.filter(l => l.b === 'maybe'), l => l.q), cmdr: sum(cmdrLines, l => l.q) }), [lines]);
 
   // For the deck image: private decks show only the site address, never their link.
   const imgDeck = useMemo(() => ({
@@ -305,6 +310,7 @@ export function DeckPage({ id }: { id: string }) {
   const cardRefs = new Map(lines.filter(l => l.card).map(l => [l.card!.n.toLowerCase(), { name: l.card!.n, image: l.p }]));
   const spicyNames = arch && !user?.hide_spicy ? spicyCards(arch, lines.filter(l => l.b !== 'maybe').map(l => ({ name: l.card?.n || l.n, board: l.b === 'side' ? 'side' as const : 'main' as const, basic: /\bBasic\b/.test(l.card?.t || '') }))) : new Map<string, number>();
   const viewProps = { format: row.format, group, sort, editable, highlight, spicy: spicyNames, spicyArch: arch?.name, onOpen: (l: Line) => setModal({ kind: 'card', key: keyOf(l) }), onQty: (l: Line, q: number) => changeLine(l, { q }) };
+  const cmd = isCommander(row.format); // cEDH: commander zone, no sideboard, none of the 60-card tools
   const illegal = ready ? [...new Set(lines.filter(l => l.b !== 'maybe' && cardProblem(l, row.format)?.level === 'bad').map(l => l.card?.n || l.n))] : [];
 
   return (
@@ -353,12 +359,12 @@ export function DeckPage({ id }: { id: string }) {
             {!isOwner && <button className={`btn ${row.liked ? 'liked' : ''}`} onClick={toggleLike} aria-pressed={!!row.liked}><Icon name="heart" />{row.liked ? 'Liked' : 'Like'}</button>}
             <a className="btn" href={me.url} target="_blank" rel="noopener noreferrer"><Icon name="cart" />Buy</a>
             <button className="btn" onClick={() => setModal({ kind: 'export' })}><Icon name="download" />Export</button>
-            {counts.main > 60
+            {cmd ? null : counts.main > 60
               // Greyed out, but still tappable so phone users get the reason (a disabled button gives no feedback).
               ? <button className="btn" aria-disabled="true" onClick={() => toast(`Mana suggestions are for 60-card decks. This one has ${counts.main} cards in the main deck.`, 'bad')} title="Mana suggestions are for 60-card decks"><Icon name="bolt" />Mana</button>
               : <button className="btn" onClick={() => setModal({ kind: 'mana' })} title="How many lands, and the color sources you need"><Icon name="bolt" />Mana</button>}
             <button className="btn" onClick={() => setModal({ kind: 'image' })} title="A picture of the deck to post or share"><Icon name="image" />Image</button>
-            <button className="btn" onClick={() => setModal({ kind: 'reg' })} title="Wizards deck registration sheet, filled in"><Icon name="list" />Registration sheet</button>
+            {!cmd && <button className="btn" onClick={() => setModal({ kind: 'reg' })} title="Wizards deck registration sheet, filled in"><Icon name="list" />Registration sheet</button>}
             <Menu label={<Icon name="dots" />} className="btn" title="More">
               <MenuItem icon="share" onClick={share}>Copy link</MenuItem>
               <MenuItem icon="copy" onClick={async () => toast((await copyText(exportList(lines, 'arena'))) ? 'Copied for MTG Arena' : 'Couldn’t copy', 'ok')}>Copy for MTG Arena</MenuItem>
@@ -377,9 +383,9 @@ export function DeckPage({ id }: { id: string }) {
 
       <div className="wrap deck-tabs-bar">
         <nav className="tabs" aria-label="Deck sections">
-          <button className={tab === 'deck' ? 'on' : ''} onClick={() => setTab('deck')}>Deck <span className="count">{counts.main}{counts.side ? ` + ${counts.side}` : ''}</span></button>
+          <button className={tab === 'deck' ? 'on' : ''} onClick={() => setTab('deck')}>Deck <span className="count">{cmd ? `${counts.main + counts.cmdr}/100` : <>{counts.main}{counts.side ? ` + ${counts.side}` : ''}</>}</span></button>
           <button className={tab === 'primer' ? 'on' : ''} onClick={() => setTab('primer')}>Primer</button>
-          <button className={tab === 'guide' ? 'on' : ''} onClick={() => setTab('guide')}>Sideboard guide</button>
+          {!cmd && <button className={tab === 'guide' ? 'on' : ''} onClick={() => setTab('guide')}>Sideboard guide</button>}
           {isOwner && <button className={tab === 'log' ? 'on' : ''} onClick={() => setTab('log')}>Match log</button>}
         </nav>
         {isOwner && <span className={`save-state ${status === 'Not saved' ? 'bad' : ''}`} aria-live="polite">{status}{status === 'Not saved' && <button className="link-btn" onClick={() => flush()}>Retry</button>}</span>}
@@ -394,7 +400,11 @@ export function DeckPage({ id }: { id: string }) {
               )}
               {spicyNames.size > 0 && <p className="muted small spicy-legend"><span className="spicy">Spicy</span> {spicyNames.size === 1 ? 'marks a card' : `marks ${spicyNames.size} cards`} few recent {arch?.name} lists play. <Link to="/settings">Turn off</Link></p>}
               <div className="deck-toolbar">
-                <Segmented label="Board" value={board} onChange={setBoard} options={[
+                <Segmented label="Board" value={board} onChange={setBoard} options={cmd ? [
+                  { value: 'cmdr', label: <>Commander <b>{counts.cmdr}</b></> },
+                  { value: 'main', label: <>Deck <b>{counts.main}</b></> },
+                  { value: 'maybe', label: <>Considering <b>{counts.maybe}</b></> },
+                ] : [
                   { value: 'main', label: <>Main <b>{counts.main}</b></> },
                   { value: 'side', label: <>Side <b>{counts.side}</b></> },
                   { value: 'maybe', label: <>Considering <b>{counts.maybe}</b></> },
@@ -420,10 +430,16 @@ export function DeckPage({ id }: { id: string }) {
               </div>
               {editable && (
                 <div className="editor-bar">
-                  <CardPicker format={row.format} onPick={addCard} placeholder={`Add to ${BOARD_LABEL[board].toLowerCase()} (try “4 bolt” or “sb: 2 duress”)`} />
+                  <CardPicker format={row.format} onPick={addCard} placeholder={cmd ? (board === 'cmdr' ? 'Add your commander' : `Add to ${board === 'maybe' ? 'considering' : 'the deck'}`) : `Add to ${BOARD_LABEL[board].toLowerCase()} (try “4 bolt” or “sb: 2 duress”)`} />
                   <button className="btn" onClick={() => setModal({ kind: 'import' })}><Icon name="upload" />Import</button>
                   <button className="btn" onClick={() => setModal({ kind: 'bulk' })}><Icon name="list" />Edit as text</button>
                 </div>
+              )}
+              {cmd && board === 'main' && cmdrLines.length > 0 && ready && (
+                <section className="cmdr-section">
+                  <h2 className="side-head">Commander{counts.cmdr > 1 ? 's' : ''}</h2>
+                  <DeckView mode={mode} lines={cmdrLines} {...viewProps} group="none" />
+                </section>
               )}
               {!ready && entries.length > 0 ? <Spinner label="Loading cards…" /> : boardLines.length ? (
                 <>
@@ -436,7 +452,7 @@ export function DeckPage({ id }: { id: string }) {
                   )}
                 </>
               ) : (
-                <Empty title={board === 'main' ? 'No cards yet' : board === 'side' ? 'No sideboard yet' : 'Nothing in Considering'} icon="grid">
+                <Empty title={board === 'cmdr' ? 'No commander yet' : board === 'main' ? 'No cards yet' : board === 'side' ? 'No sideboard yet' : 'Nothing in Considering'} icon="grid">
                   {isOwner ? <p>{board === 'maybe' ? 'Park cards you’re thinking about here; they don’t count toward the deck.' : 'Add cards above, or import a list.'}</p> : <p>This board is empty.</p>}
                   {isOwner && board === 'main' && <button className="btn primary" onClick={() => { setEditing(true); setModal({ kind: 'import' }); }}><Icon name="upload" />Import a list</button>}
                 </Empty>
@@ -444,7 +460,7 @@ export function DeckPage({ id }: { id: string }) {
             </>
           )}
           {tab === 'primer' && <Primer row={row} editable={isOwner} cards={cardRefs} onSave={primer => patchRow({ primer })} />}
-          {tab === 'guide' && <SbGuidePanel row={row} lines={lines} editable={isOwner} player={user && isOwner ? [user.reg?.first, user.reg?.last].filter(Boolean).join(' ') || user.username || '' : ''} onSave={sbguide => patchRow({ sbguide })} />}
+          {tab === 'guide' && !cmd && <SbGuidePanel row={row} lines={lines} editable={isOwner} player={user && isOwner ? [user.reg?.first, user.reg?.last].filter(Boolean).join(' ') || user.username || '' : ''} onSave={sbguide => patchRow({ sbguide })} />}
           {tab === 'log' && isOwner && <MatchLog deckId={row.id} format={row.format} matchups={(row.sbguide?.rows || []).map(r => r.name)} />}
         </div>
         <aside className="deck-side">
@@ -452,8 +468,8 @@ export function DeckPage({ id }: { id: string }) {
             <>
               <LegalityPanel lines={lines} format={row.format} onHighlight={showProblems} />
               <BuyPanel lines={lines} />
-              <StatsPanel lines={lines} />
-              <SampleHand lines={lines} />
+              <StatsPanel lines={lines} commander={cmd} />
+              <SampleHand lines={lines} commander={cmd} />
             </>
           ) : <Spinner />}
         </aside>
@@ -474,14 +490,22 @@ export function DeckPage({ id }: { id: string }) {
           onClose={() => setModal(null)} onChange={p => { if (!editing) { setEditing(true); setQuery({ edit: '1' }); } changeLine(modalLine, p); }}
           onCover={() => { patchRow({ cover: modalLine.p }); lastSummary.current = ''; toast('Deck cover updated', 'ok'); }} />
       )}
-      {modal?.kind === 'import' && <ImportModal onClose={() => setModal(null)} onApply={applyImport} defaultMode={entries.length ? 'add' : 'replace'} />}
-      {modal?.kind === 'bulk' && <ImportModal title="Edit as text" defaultMode="replace" onClose={() => setModal(null)} onApply={applyImport} initialText={exportList(lines, 'moxfield', { maybe: true }).replace('SIDEBOARD:', 'Sideboard')} />}
+      {modal?.kind === 'import' && <ImportModal format={row.format} onClose={() => setModal(null)} onApply={applyImport} defaultMode={entries.length ? 'add' : 'replace'} />}
+      {modal?.kind === 'bulk' && <ImportModal format={row.format} title="Edit as text" defaultMode="replace" onClose={() => setModal(null)} onApply={applyImport} initialText={exportList(lines, 'moxfield', { maybe: true }).replace('SIDEBOARD:', 'Sideboard')} />}
       {modal?.kind === 'export' && <ExportModal lines={lines} name={row.name} embedId={row.is_public ? row.id : undefined} onClose={() => setModal(null)} />}
       {modal?.kind === 'image' && <DeckImageModal lines={lines} deck={imgDeck} onClose={() => setModal(null)} />}
       {modal?.kind === 'reg' && <RegSheetModal lines={lines} deckName={row.name} designer={row.owner_profile?.username || ''} onClose={() => setModal(null)} />}
       {modal?.kind === 'proxies' && <ProxyModal lines={lines} deckName={row.name} onClose={() => setModal(null)} />}
       {modal?.kind === 'mana' && counts.main <= 60 && <Suspense fallback={null}><ManaModal lines={lines} format={row.format} onClose={() => setModal(null)} /></Suspense>}
-      {modal?.kind === 'settings' && <SettingsModal deck={row} onClose={() => setModal(null)} onSave={patchRow} />}
+      {modal?.kind === 'settings' && <SettingsModal deck={row} onClose={() => setModal(null)} onSave={p => {
+        // Moving between cEDH and a 60-card format: nothing is left in a board the new format doesn't show.
+        if (p.format && isCommander(p.format) !== isCommander(row.format)) {
+          const moved = entries.map((e: DeckEntry) => (isCommander(p.format) ? (e.b === 'side' ? { ...e, b: 'maybe' as const } : e) : (e.b === 'cmdr' ? { ...e, b: 'main' as const } : e)));
+          if (moved.some((e: DeckEntry, i: number) => e.b !== entries[i].b)) { commit(moved); toast(isCommander(p.format) ? 'Sideboard cards moved to Considering' : 'Commanders moved to the main deck', 'ok'); }
+          setBoard('main');
+        }
+        patchRow(p);
+      }} />}
       {modal?.kind === 'delete' && (
         <Modal title="Delete this deck?" onClose={() => setModal(null)} footer={<><button className="btn ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn danger" onClick={remove}>Delete deck</button></>}>
           <p>“{row.name}” and its comments and likes will be deleted. This can’t be undone.</p>

@@ -13,7 +13,7 @@ import { searchCards, type CardSort } from '../lib/search';
 import { SearchForm } from '../components/SearchForm';
 import { LEGAL_LABEL, fmtDate, legality, money, printPrice, RARITY_LABEL } from '../lib/cards';
 import { buyUrl } from '../lib/tcgplayer';
-import { FINISH_LABEL, FORMATS, FORMAT_LABEL, type Board, type Card, type CardText, type DeckRow, type Finish, type Format, type Printing } from '../lib/types';
+import { FINISH_LABEL, FORMATS, FORMAT_LABEL, isCommander, type Board, type Card, type CardText, type DeckRow, type Finish, type Format, type Printing } from '../lib/types';
 
 const PAGE = 60;
 
@@ -221,11 +221,16 @@ function AddToDeck({ card, pid, finish, onClose }: { card: Card; pid: string; fi
       const d = await api.getDeck(deckId);
       const cards = [...(d.cards || [])];
       const f = finish === 'n' ? undefined : finish;
+      // cEDH: one of each card (except basics and "any number" cards), no sideboard.
+      const cmd = isCommander(d.format);
+      if (cmd && board === 'side') { toast('cEDH decks have no sideboard. Choose the deck, the commander zone or Considering.', 'bad'); return; }
+      if (cmd && board !== 'maybe' && !card.bl && !card.q && cards.some(e => e.o === card.i && e.b !== 'maybe')) { toast(`${card.n} is already in ${d.name} (one of each card in cEDH)`, 'bad'); return; }
+      const n = cmd && board !== 'maybe' && !card.bl && !card.q ? 1 : qty;
       const i = cards.findIndex(e => e.o === card.i && e.p === pid && e.b === board && e.f === f);
-      if (i >= 0) cards[i] = { ...cards[i], q: cards[i].q + qty };
-      else cards.push({ o: card.i, p: pid, q: qty, b: board, n: card.n, ...(f ? { f } : {}) });
+      if (i >= 0) cards[i] = { ...cards[i], q: cards[i].q + n };
+      else cards.push({ o: card.i, p: pid, q: n, b: board, n: card.n, ...(f ? { f } : {}) });
       await api.saveDeck(deckId, { cards });
-      toast(`Added ${qty}× ${card.n} to ${d.name}`, 'ok');
+      toast(`Added ${n}× ${card.n} to ${d.name}`, 'ok');
       onClose();
     } catch (e: any) { toast(e.message, 'bad'); } finally { setBusy(false); }
   };
@@ -236,7 +241,7 @@ function AddToDeck({ card, pid, finish, onClose }: { card: Card; pid: string; fi
           <label className="field"><span>Deck</span><select value={deckId} onChange={e => setDeckId(e.target.value)}>{decks.map(d => <option key={d.id} value={d.id}>{d.name} ({FORMAT_LABEL[d.format]})</option>)}</select></label>
           <div className="row-gap">
             <label className="field"><span>Copies</span><input type="number" min={1} max={99} value={qty} onChange={e => setQty(Math.max(1, Math.min(99, +e.target.value || 1)))} /></label>
-            <label className="field"><span>Board</span><select value={board} onChange={e => setBoard(e.target.value as Board)}><option value="main">Main deck</option><option value="side">Sideboard</option><option value="maybe">Considering</option></select></label>
+            <label className="field"><span>Board</span><select value={board} onChange={e => setBoard(e.target.value as Board)}>{isCommander(decks.find(d => d.id === deckId)?.format) ? <><option value="main">Deck</option><option value="cmdr">Commander</option></> : <><option value="main">Main deck</option><option value="side">Sideboard</option></>}<option value="maybe">Considering</option></select></label>
           </div>
         </>
       )}

@@ -1,5 +1,5 @@
 // Turning decklists from elsewhere (pasted text, tournament results) into deck entries.
-import type { DeckEntry, Board } from './types';
+import { isCommander, type DeckEntry, type Board, type Format } from './types';
 import { findCard, printingsFor, type Db } from './data';
 import { parseList, resolveList, type ParsedLine } from './decklist';
 
@@ -17,10 +17,26 @@ function merge(entries: DeckEntry[]): DeckEntry[] {
   return [...out.values()];
 }
 
-/** Pasted text (Arena, MTGO, Moxfield...) to deck entries, keeping the exact printings it names. */
-export async function fromText(db: Db, text: string): Promise<Converted> {
+/**
+ * Pasted text (Arena, MTGO, Moxfield...) to deck entries, keeping the exact printings it names. With `format`, the
+ * commander zone is fitted to it: kept for cEDH (and a 1–2 card "sideboard" of commanders, as MTGO writes it, becomes
+ * the commander zone); left out for the 60-card formats, as before, and listed in `skipped`.
+ */
+export async function fromText(db: Db, text: string, format?: Format): Promise<Converted> {
   const parsed = parseList(text);
-  return fromParsed(db, parsed.lines, parsed.title, parsed.skipped);
+  const r = await fromParsed(db, parsed.lines, parsed.title, parsed.skipped);
+  return format ? fitFormat(db, r, format) : r;
+}
+export function fitFormat(db: Db, r: Converted, format: Format): Converted {
+  if (!isCommander(format)) {
+    const cmdr = r.entries.filter(e => e.b === 'cmdr');
+    return cmdr.length ? { ...r, entries: r.entries.filter(e => e.b !== 'cmdr'), skipped: [...r.skipped, ...cmdr.map(e => `${e.q} ${e.n} (commander)`)] } : r;
+  }
+  const side = r.entries.filter(e => e.b === 'side');
+  if (!side.length) return r;
+  const looksLikeCommanders = !r.entries.some(e => e.b === 'cmdr') && side.reduce((n, e) => n + e.q, 0) <= 2
+    && side.every(e => (db.byId.get(e.o)?.cm || '').split('|').some(t => t === 'c' || t === 'B'));
+  return { ...r, entries: r.entries.map(e => (e.b === 'side' ? { ...e, b: looksLikeCommanders ? 'cmdr' as const : 'maybe' as const } : e)) };
 }
 export async function fromParsed(db: Db, lines: ParsedLine[], title?: string, skipped: string[] = []): Promise<Converted> {
   const ids = lines.map(l => findCard(db, l.name)?.i).filter((x): x is string => !!x);

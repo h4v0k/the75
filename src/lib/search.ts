@@ -20,7 +20,7 @@ const COLOR_WORDS: Record<string, string> = {
   azorius: 'wu', dimir: 'ub', rakdos: 'br', gruul: 'rg', selesnya: 'gw', orzhov: 'wb', izzet: 'ur', golgari: 'bg', boros: 'rw', simic: 'gu',
   esper: 'wub', grixis: 'ubr', jund: 'brg', naya: 'rgw', bant: 'gwu', abzan: 'wbg', jeskai: 'urw', sultai: 'bgu', mardu: 'rwb', temur: 'gur',
 };
-const FORMAT_ALIAS: Record<string, Format> = { std: 'standard', pio: 'pioneer', mod: 'modern', leg: 'legacy', vin: 'vintage', pau: 'pauper', pre: 'premodern' };
+const FORMAT_ALIAS: Record<string, Format> = { std: 'standard', pio: 'pioneer', mod: 'modern', leg: 'legacy', vin: 'vintage', pau: 'pauper', pre: 'premodern', edh: 'cedh', cmdr: 'cedh', commander: 'cedh' };
 
 function tokenize(q: string): string[] {
   const out: string[] = [];

@@ -3,7 +3,7 @@
 // and is tagged utm_source=embed so the traffic can be counted. ?theme=light for light pages.
 import { META_FORMATS, SITE, esc, msGet } from './seo.js';
 
-const LABEL = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper', premodern: 'Premodern' };
+const LABEL = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper', premodern: 'Premodern', cedh: 'cEDH' };
 const enc = encodeURIComponent;
 const pct = x => `${(x * 100).toFixed(1)}%`;
 const tag = (path, what) => `${SITE}${path}${path.includes('?') ? '&' : '?'}utm_source=embed&utm_medium=iframe&utm_campaign=${what}`;
@@ -42,11 +42,11 @@ async function deckEmbed(env, id, theme) {
     return [...by].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
   };
   const list = rows => `<ul>${rows.map(([n, q]) => `<li><span class="q">${q}</span> ${esc(n)}</li>`).join('')}</ul>`;
-  const main = board('main'), side = board('side');
+  const main = board('main'), side = board('side'), cmdr = board('cmdr');
   const link = tag(`/decks/${enc(d.id)}`, 'deck');
   const body = `<h1><a href="${link}" target="_blank" rel="noopener">${esc(d.name)}</a></h1>
-<p class="sub">${esc(LABEL[d.format] || d.format)} · by ${esc(d.username)} · ${d.card_count} main${d.side_count ? ` · ${d.side_count} side` : ''}${d.price ? ` · $${Number(d.price).toFixed(2)}` : ''}</p>
-<h2>Main deck</h2><div class="cols">${list(main)}</div>
+<p class="sub">${esc(LABEL[d.format] || d.format)} · by ${esc(d.username)} · ${cmdr.length ? `${d.card_count} cards` : `${d.card_count} main`}${d.side_count ? ` · ${d.side_count} side` : ''}${d.price ? ` · $${Number(d.price).toFixed(2)}` : ''}</p>
+${cmdr.length ? `<h2>Commander${cmdr.length > 1 ? 's' : ''}</h2><div class="cols">${list(cmdr)}</div>` : ''}<h2>${cmdr.length ? 'Deck' : 'Main deck'}</h2><div class="cols">${list(main)}</div>
 ${side.length ? `<h2>Sideboard</h2><div class="cols">${list(side)}</div>` : ''}
 <div class="foot">${mark}<a href="${link}" target="_blank" rel="noopener">Price, test and copy this deck on the75 &rarr;</a></div>`;
   return page(`${d.name} on the75`, body, theme);
