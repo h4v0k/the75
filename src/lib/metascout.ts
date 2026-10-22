@@ -174,6 +174,13 @@ export function listScore(cat: EventCategory, players: number | null | undefined
   const n = Math.max(players || (cat === 'online' ? 32 : 16), finish, 2);
   return CATEGORY_WEIGHT[cat] * Math.log2(n / finish);
 }
+/** Lists lose half their weight every RECENCY_HALF_LIFE_DAYS, so a fresh Challenge win outranks an older result
+ *  of similar size; only a much bigger finish (an RC or Pro event) from a couple of weeks back can still beat it. */
+export const RECENCY_HALF_LIFE_DAYS = 10;
+export function recencyFactor(date: string, now = Date.now()) {
+  const age = Math.max(0, (now - Date.parse(date + 'T00:00:00Z')) / 864e5);
+  return Number.isFinite(age) ? Math.pow(0.5, age / RECENCY_HALF_LIFE_DAYS) : 0;
+}
 export async function eventsByIds(ids: string[]): Promise<Map<string, TEvent>> {
   const uniq = [...new Set(ids)];
   const out = new Map<string, TEvent>();
@@ -184,7 +191,7 @@ export async function eventsByIds(ids: string[]): Promise<Map<string, TEvent>> {
   return out;
 }
 export type RankedList = { id: string; player: string; finish: number; record: string; date: string; source: Source; event: TEvent; category: EventCategory; score: number };
-/** An archetype's lists from the last `days` days, strongest finishes first. */
+/** An archetype's lists from the last `days` days, best first: finish, field size and event level, weighted toward recent lists. */
 export async function winningLists(archId: number, days = 60): Promise<RankedList[]> {
   const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
   const rows = await rest<Pick<TDeck, 'id' | 'player' | 'finish' | 'record' | 'wins' | 'date' | 'source' | 'event_id'>[]>(
@@ -195,10 +202,15 @@ export async function winningLists(archId: number, days = 60): Promise<RankedLis
     const ev = events.get(r.event_id);
     if (!ev || ev.kind === 'league' || !r.finish) continue;
     const category = categorize(ev);
-    out.push({ id: r.id, player: r.player, finish: r.finish, record: r.record, date: r.date, source: r.source, event: ev, category, score: listScore(category, ev.players, r.finish) });
+    out.push({ id: r.id, player: r.player, finish: r.finish, record: r.record, date: r.date, source: r.source, event: ev, category, score: listScore(category, ev.players, r.finish) * recencyFactor(r.date) });
   }
   return out.sort((a, b) => b.score - a.score || (b.date > a.date ? 1 : -1));
 }
+export const isTop8 = (finish: number | null | undefined) => !!finish && finish <= 8;
+/** Newest first (a list from this week reflects the current metagame better than an older win);
+ *  same-day lists by finish, then by score. */
+export const byRecent = (lists: RankedList[]) =>
+  [...lists].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0) || a.finish - b.finish || b.score - a.score);
 
 /* ---------------- top bar search on tournament pages ---------------- */
 const like = (q: string) => enc(`*${q.replace(/[*,()"\\]/g, ' ').trim()}*`);
