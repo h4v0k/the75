@@ -190,6 +190,8 @@ export async function references(db, setId) {
   set.questions.forEach((q, i) => {
     const qid = q.id ?? i + 1;
     const marks = rows.filter(r => r.qid === qid);
+    // A set marked selfChecked (written from the rules but not yet reviewed) grades against its own answers until a judge reviews it.
+    if (!marks.length && set.selfChecked) { out.push({ qid, q, answer: q.answer, judges: [], marks: 0 }); return; }
     if (!marks.length || marks.some(m => (m.verdict === 'wrong' && !m.corrected.trim()) || (m.verdict === 'fix' && !m.corrected.trim() && !m.notes.trim()))) return;
     const replaced = marks.filter(m => m.verdict === 'wrong').map(m => m.corrected.trim()).at(-1);
     const judges = marks.flatMap(m => [m.verdict === 'fix' ? m.corrected.trim() : '', m.notes.trim()].filter(Boolean));
@@ -214,7 +216,8 @@ async function grade(key, ref, got, rulesText = '') {
   // The rule text cited by the reference and the answer: a short reference ruling leaves details out, and the grader
   // must check an extra claim against the rules, not mark it wrong from memory.
   const rules = rulesText ? `\n\nThe rules text cited by the reference ruling and the answer (authoritative):\n${rulesText}` : '';
-  const content = `Question: ${ref.q.question}\n\nReference ruling (reviewed by judges):\n${ref.answer}${judges}${rules}\n\nAnswer to grade:\n${got || '(no answer)'}\n\nGrade the answer by calling the grade tool. Judge the ruling, not the wording. The reference ruling can be brief: an extra detail in the answer is fine if the rules text above supports it, and wrong only if the rules contradict it. Mark partial when the answer leaves out something the reference or the judges' notes say a player needs.`;
+  const source = ref.marks ? 'reviewed by judges' : 'written from the Comprehensive Rules, Wizards’ update bulletins and Oracle text; not yet reviewed by a judge';
+  const content = `Question: ${ref.q.question}\n\nReference ruling (${source}):\n${ref.answer}${judges}${rules}\n\nAnswer to grade:\n${got || '(no answer)'}\n\nGrade the answer by calling the grade tool. Judge the ruling, not the wording. The reference ruling can be brief: an extra detail in the answer is fine if the rules text above supports it, and wrong only if the rules contradict it. Mark partial when the answer leaves out something the reference or the judges' notes say a player needs.`;
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST', headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({ model: GRADER.model, max_tokens: 4000, tools: [GRADE_TOOL], tool_choice: { type: 'auto' }, output_config: { effort: GRADER.effort }, messages: [{ role: 'user', content }] }),

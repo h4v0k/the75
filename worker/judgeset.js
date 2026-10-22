@@ -2,6 +2,7 @@
 // A judge reviews each one on a private page (/judge/<link>); the reviewed set becomes the bot's exam and its first
 // stored answers. Set 1 was checked against the Comprehensive Rules effective September 25, 2026.
 import { POLICY_SET } from './judgeset-policy.js';
+import { CR_SET_2 } from './judgeset-cr2.js';
 
 export const JUDGE_SETS = {
   1: { id: 1, title: 'Rules test set 1', effective: 'September 25, 2026', questions: [
@@ -609,5 +610,6 @@ export const JUDGE_SETS = {
  }
 ] },
   2: POLICY_SET,
+  3: CR_SET_2,
 };
 export const VERDICTS = ['correct', 'fix', 'wrong', 'unsure'];
