@@ -40,7 +40,7 @@ const snapshot = async key => (await msGet(`snapshots?key=eq.${enc(key)}&select=
  * The app's index.html with this page's title, description, share image, canonical link and JSON-LD (plus `head`, trusted
  * HTML for <head>), and `body` as the pre-rendered content of #root. Security headers are set here because _headers doesn't apply to Worker-built responses.
  */
-export async function shellPage(req, env, { title, desc, image, path, jsonld, head: extra = '', body, status = 200, cache = 'public, max-age=300' }) {
+export async function shellPage(req, env, { title, desc, image, path, jsonld, head: extra = '', body, robots, status = 200, cache = 'public, max-age=300' }) {
   const res = await env.ASSETS.fetch(new Request(new URL('/', req.url)));
   if (!res.ok) return env.ASSETS.fetch(req);
   // Replacer functions, so "$&" and friends in names stay literal.
@@ -61,6 +61,8 @@ export async function shellPage(req, env, { title, desc, image, path, jsonld, he
     html = set(html, /(<meta name="twitter:image" content=")[^"]*(")/, image);
   }
   let head = extra ? extra + '\n' : '';
+  // Thin pages (unplayed cards, unfinished decks, empty profiles) stay out of the index but their links still count.
+  if (robots) head += `<meta name="robots" content="${esc(robots)}">\n`;
   if (path) head += `<link rel="canonical" href="${esc(SITE + path)}">\n<meta property="og:url" content="${esc(SITE + path)}">\n`;
   // JSON-LD is data, not script: browsers never run it, so the CSP doesn't need to allow it. "<" is escaped so no
   // name can close the tag.
@@ -241,22 +243,105 @@ ${use.length ? `<h2>Tournament decks playing ${esc(c.n)}</h2>
 <ul>${use.map(u => `<li><a href="/meta/archetype/${u.a}">${esc(u.n)}</a> (${esc(fmt(u.f))}, ${pct(u.s)} of the meta): ${u.v} ${u.b === 'side' ? 'in the sideboard' : 'in the main deck'} of ${Math.round(u.i * 100)}% of lists</li>`).join('')}</ul>` : ''}
 ${cta(`Add ${c.n} to a deck on the75`)}
 </div>`;
-  return shellPage(req, env, { title, desc, image, path, body, cache: 'public, max-age=3600', jsonld: crumbs([['the75', '/'], ['Cards', '/cards'], [c.n, path]]) });
+  // A card no tournament deck plays is only its rules text, which Scryfall and Gatherer already have: kept out of the index.
+  return shellPage(req, env, { title, desc, image, path, body, robots: use.length ? undefined : 'noindex, follow', cache: 'public, max-age=3600', jsonld: crumbs([['the75', '/'], ['Cards', '/cards'], [c.n, path]]) });
 }
 
-// App pages with no data of their own still get a real title and description.
+// Tool and hub pages: a real title, description and a short crawlable intro that links into the data pages.
 const STATIC = {
-  '/decks': ['Magic: The Gathering decks · the75', 'Browse Standard, Pioneer, Modern, Legacy, Vintage, Pauper and Premodern decks built on the75, with prices, legality and exact printings.'],
   '/cards': ['Magic card search · the75', 'Search every Magic: The Gathering card and printing, with prices, format legality and the tournament decks that play it.'],
-  '/events': ['Magic tournament results and decklists · the75', 'Recent MTGO Challenges, RCQs, Regional Championships and Pro Tours, with every decklist, standings and the field breakdown.'],
-  '/formats': ['Magic formats and ban lists · the75', 'Ban lists and legal sets for Standard, Pioneer, Modern, Legacy, Vintage, Pauper and Premodern.'],
   '/tools/top8': ['Top 8 draw calculator · the75', 'Can you draw into Top 8? Enter the standings and see who is safe to intentionally draw in the last round of Swiss.'],
-  '/tools/events': ['Magic event locator · the75', 'Find Magic: The Gathering tournaments and stores near you.'],
+  '/tools/events': ['Magic event locator: RCQs and Store Championships near you · the75', 'Find Magic: The Gathering RCQs, Store Championships and other tournaments within 25, 50 or 100 miles of you.'],
   '/tools/ocelot': ['Ocelot Pride calculator · the75', 'How many tokens you have after your end step with Ocelot Pride: a calculator for Magic: The Gathering.'],
   '/tools/guess': ['Guess the deck: what is my opponent playing? · the75', 'Type the cards your opponent has shown and see which tournament archetypes fit, and what else to expect from them.'],
   '/tools/rounds': ['Swiss rounds and Top 8 cut table · the75', 'How many Swiss rounds a Magic tournament runs for any number of players, and the record you need to make the cut.'],
   '/tools/life': ['Magic life counter · the75', 'A free life counter for Magic: The Gathering with poison, energy, a storm count and a game history, right in your browser.'],
 };
+const metaLinks = `<p>Metagame: ${META_FORMATS.map(f => `<a href="/meta?format=${f}">${fmt(f)}</a>`).join(' · ')}</p>`;
+const staticPage = (req, env, p) => {
+  const [title, desc] = STATIC[p];
+  const body = `<div class="wrap page seo"><h1>${esc(title.replace(/ · the75$/, ''))}</h1><p>${esc(desc)}</p>${metaLinks}</div>`;
+  return shellPage(req, env, { title, desc, path: p, body, cache: 'public, max-age=3600', jsonld: crumbs([['the75', '/'], [title.replace(/ · the75$/, ''), p]]) });
+};
+
+/** The top archetypes per format from the meta snapshots; a format MetaScout can't answer for is left out. */
+async function topDecks(n) {
+  const snaps = await Promise.all(META_FORMATS.map(f => snapshot(`meta:${f}`).catch(() => null)));
+  return META_FORMATS.map((f, i) => [f, (snaps[i]?.data?.windows?.['30']?.all?.archetypes || []).slice(0, n)]).filter(([, a]) => a.length);
+}
+
+/**
+ * The home page. `reports` is listReports() output and `decks` the newest public, complete decks ({ id, name, format,
+ * username }), both read by worker/index.js since they live in D1.
+ */
+export async function homePage(req, env, { reports = [], decks = [] } = {}) {
+  const top = await topDecks(5).catch(() => []);
+  const title = 'the75 · MTG deck builder for Modern, Pioneer, Standard and more';
+  const desc = 'A free Magic: The Gathering deck builder for 60-card formats with sideboards. Every printing, format legality, TCGplayer prices, deck import from Moxfield and MTGGoldfish, DCI registration sheets, and MTGO and paper tournament results.';
+  const body = `<div class="wrap page seo">
+<h1>the75: a Magic deck builder for 60-card formats</h1>
+<p>Build, price and share Standard, Pioneer, Modern, Legacy, Vintage, Pauper and Premodern decks with a 15-card sideboard. 60 main, 15 side, 0 excuses.</p>
+<ul>
+<li>Every printing with its own art, format legality and TCGplayer prices.</li>
+<li><a href="/import">Move your decks over</a> from Moxfield, Archidekt, MTGGoldfish, TappedOut and more in one go.</li>
+<li>Print a filled-in DCI deck registration sheet and text-only proxies.</li>
+<li>Sideboard guides, a match log and mana base analysis for every deck.</li>
+<li>The <a href="/meta">metagame</a>, <a href="/events">tournament results</a> and <a href="/reports">weekly meta reports</a> from MTGO and paper events.</li>
+</ul>
+${top.map(([f, rows]) => `<h2>Top ${esc(fmt(f))} decks</h2>
+<ol>${rows.map(a => `<li>${a.id != null ? `<a href="/meta/archetype/${a.id}">${esc(a.name)}</a>` : esc(a.name)} (${pct(a.share)})</li>`).join('')}</ol>
+<p><a href="/meta?format=${f}">Full ${esc(fmt(f))} metagame</a></p>`).join('\n')}
+${reports.length ? `<h2>This week's meta reports</h2>\n<ul>${reports.slice(0, 6).map(r => `<li><a href="/reports/${esc(r.format)}/${esc(r.week)}">${esc(r.title)}</a></li>`).join('')}</ul>` : ''}
+${decks.length ? `<h2>New decks</h2>\n<ul>${decks.map(d => `<li><a href="/decks/${esc(d.id)}">${esc(d.name)}</a>: ${esc(fmt(d.format))} by ${esc(d.username)}</li>`).join('')}</ul>\n<p><a href="/decks">Browse all decks</a></p>` : ''}
+<p><a href="/cards">Card search</a> · <a href="/formats">Formats and ban lists</a> · <a href="/previews">Set previews</a> · <a href="/tools/events">Event locator</a> · <a href="/tools/top8">Top 8 calculator</a></p>
+${cta('Build your first deck on the75')}
+</div>`;
+  const jsonld = [
+    { '@context': 'https://schema.org', '@type': 'WebSite', name: 'the75', url: SITE + '/' },
+    { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'the75', url: SITE + '/', applicationCategory: 'GameApplication', operatingSystem: 'Any', description: desc, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } },
+  ];
+  return shellPage(req, env, { title, desc, path: '/', body, jsonld });
+}
+
+/** /decks: the newest public, complete decks (read from D1 by worker/index.js). */
+export async function decksHub(req, env, decks = []) {
+  const title = 'Magic: The Gathering decks · the75';
+  const desc = 'Browse Standard, Pioneer, Modern, Legacy, Vintage, Pauper and Premodern decks built on the75, with prices, legality and exact printings.';
+  const body = `<div class="wrap page seo"><h1>Magic decks</h1><p>${esc(desc)}</p>
+${decks.length ? `<ul>${decks.map(d => `<li><a href="/decks/${esc(d.id)}">${esc(d.name)}</a>: ${esc(fmt(d.format))} by <a href="/users/${enc(d.username)}">${esc(d.username)}</a></li>`).join('')}</ul>` : ''}
+<p>Looking for tournament lists? ${META_FORMATS.map(f => `<a href="/meta?format=${f}">${fmt(f)} metagame</a>`).join(' · ')}</p>
+${cta('Build a deck on the75')}</div>`;
+  return shellPage(req, env, { title, desc, path: '/decks', body, jsonld: crumbs([['the75', '/'], ['Decks', '/decks']]) });
+}
+
+async function eventsHub(req, env) {
+  const rows = await msGet(`events?format=in.(${META_FORMATS.join(',')})&status=eq.done&kind=neq.league&select=id,name,format,date,players,source&order=date.desc,id.asc&limit=60`);
+  const title = 'Magic tournament results and decklists · the75';
+  const desc = 'Recent MTGO Challenges, RCQs, Regional Championships and Pro Tours, with every decklist, standings and the field breakdown.';
+  const body = `<div class="wrap page seo"><h1>Magic tournament results</h1><p>${esc(desc)}</p>
+<ul>${rows.map(e => `<li><a href="/events/${enc(e.id)}">${esc(e.name)}</a>: ${esc(fmt(e.format))}, ${esc(longDate(e.date))}${e.players ? `, ${esc(e.players)} players` : ''} (${esc(SOURCE[e.source] || e.source)})</li>`).join('')}</ul>
+${metaLinks}</div>`;
+  return shellPage(req, env, { title, desc, path: '/events', body, jsonld: crumbs([['the75', '/'], ['Tournaments', '/events']]) });
+}
+
+const FORMAT_ABOUT = {
+  standard: 'The most recent sets, rotating once a year.', pioneer: 'Every set from Return to Theros on, minus a banned list.',
+  modern: 'Every set from Eighth Edition on, minus a banned list.', legacy: 'Every card ever printed, minus a banned list.',
+  vintage: 'Every card ever printed. The most powerful cards are restricted to one copy instead of banned.',
+  pauper: 'Only cards printed at common.', premodern: 'Fourth Edition through Scourge (1995–2003), with a community banned list.',
+};
+async function formatsPage(req, env) {
+  const r = await env.ASSETS.fetch(new Request(new URL('/data/seo/formats.json', req.url)));
+  const lists = r.ok && (r.headers.get('Content-Type') || '').includes('json') ? await r.json() : {};
+  const title = 'Magic formats and ban lists · the75';
+  const desc = 'The current banned and restricted lists for Standard, Pioneer, Modern, Legacy, Vintage, Pauper and Premodern.';
+  const names = xs => xs.map(n => esc(n)).join(', ');
+  const body = `<div class="wrap page seo"><h1>Magic formats and ban lists</h1><p>${esc(desc)}</p>
+${FORMAT_ORDER.map(f => { const l = lists[f] || {}; return `<h2>${esc(fmt(f))}</h2><p>${esc(FORMAT_ABOUT[f])}</p>
+${l.banned?.length ? `<p><b>Banned (${l.banned.length}):</b> ${names(l.banned)}</p>` : ''}${l.restricted?.length ? `<p><b>Restricted (${l.restricted.length}):</b> ${names(l.restricted)}</p>` : ''}${META_FORMATS.includes(f) ? `<p><a href="/meta?format=${f}">${esc(fmt(f))} metagame</a></p>` : ''}`; }).join('\n')}
+</div>`;
+  return shellPage(req, env, { title, desc, path: '/formats', body, cache: 'public, max-age=3600', jsonld: crumbs([['the75', '/'], ['Formats', '/formats']]) });
+}
 
 /** The crawlable page for this URL, or null when the Worker has nothing to add (the static asset is served as is). */
 export async function seoPage(req, env, url) {
@@ -265,10 +350,12 @@ export async function seoPage(req, env, url) {
   try {
     if (p === '/meta') return await metaPage(req, env, url);
     if ((m = p.match(/^\/meta\/archetype\/(\d{1,9})$/))) return await archetypePage(req, env, +m[1]);
+    if (p === '/events') return await eventsHub(req, env);
     if ((m = p.match(/^\/events\/([^/]{1,200})$/))) return await eventPage(req, env, decodeURIComponent(m[1]));
     if ((m = p.match(/^\/lists\/([^/]{1,200})$/))) return await listPage(req, env, decodeURIComponent(m[1]));
     if ((m = p.match(/^\/cards\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/))) return await cardPage(req, env, m[1]);
-    if (STATIC[p]) return await shellPage(req, env, { title: STATIC[p][0], desc: STATIC[p][1], path: p, cache: 'public, max-age=3600' });
+    if (p === '/formats') return await formatsPage(req, env);
+    if (STATIC[p]) return await staticPage(req, env, p);
   } catch (e) {
     // MetaScout down or a bad id: the plain app page still works, it just isn't pre-rendered.
     console.error(e);

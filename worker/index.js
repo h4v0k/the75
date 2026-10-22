@@ -5,7 +5,7 @@ import { confirmEmail, mailOn, passwordChangedEmail, resetEmail, sendMail, valid
 import { ImportError, fetchDeck, listUserDecks, parseLink } from './importers.js';
 import { readShotWithAI, splitUpload } from './shotai.js';
 import { locatorApi } from './locator.js';
-import { CSP, META_FORMATS, SITE, esc, eventsSitemap, metaSitemap, seoPage, shellPage } from './seo.js';
+import { CSP, META_FORMATS, SITE, decksHub, esc, eventsSitemap, homePage, metaSitemap, seoPage, shellPage } from './seo.js';
 import { getReport, listReports, publishReports, reportsRoute } from './reports.js';
 import { priceHistory, snapshotPrices } from './prices.js';
 import { embedRoute } from './embed.js';
@@ -1251,8 +1251,55 @@ async function deckPage(req, env, url, id) {
       + (d.description ? `<p>${esc(d.description.trim().slice(0, 500))}</p>` : '')
       + (main.length ? `<h2>Main deck (${d.card_count})</h2>${list(main)}` : '') + (side.length ? `<h2>Sideboard (${d.side_count})</h2>${list(side)}` : '') + '</div>';
     // Short cache, since the deck can go private or change.
-    return await shellPage(req, env, { title, desc, image: art, path: `/decks/${id}`, body });
+    // A deck still being built (under 60 cards) is a thin page: viewable and shareable, but kept out of the index.
+    return await shellPage(req, env, { title, desc, image: art, path: `/decks/${id}`, body, robots: d.card_count >= 60 ? undefined : 'noindex, follow' });
   } catch (e) { console.error(e); return env.ASSETS.fetch(req); }
+}
+
+/** The newest public, complete decks, for the home page and /decks. */
+const newDecks = (env, n) => env.DB.prepare('SELECT d.id, d.name, d.format, u.username FROM decks d JOIN users u ON u.id = d.owner WHERE d.is_public = 1 AND d.card_count >= 60 ORDER BY d.created_at DESC LIMIT ?').bind(n).all().then(r => r.results);
+
+async function homeRoute(req, env) {
+  await migrate(env.DB);
+  const [reports, decks] = await Promise.all([listReports(env, null, 6).catch(() => []), newDecks(env, 10).catch(() => [])]);
+  return homePage(req, env, { reports, decks });
+}
+
+/** A brewer's profile with their public decks; a profile with no complete public deck stays out of the index. */
+async function userPage(req, env, name) {
+  await migrate(env.DB);
+  const u = await env.DB.prepare('SELECT id, username, bio FROM users WHERE username = ?').bind(name).first();
+  if (!u) return null;
+  const decks = (await env.DB.prepare('SELECT id, name, format, card_count FROM decks WHERE owner = ? AND is_public = 1 ORDER BY updated_at DESC LIMIT 100').bind(u.id).all()).results;
+  const done = decks.filter(d => d.card_count >= 60);
+  const fmts = [...new Set(done.map(d => cap(d.format)))];
+  const title = `${u.username}'s Magic decks · the75`;
+  const desc = done.length ? `${done.length} public ${fmts.join(', ')} deck${done.length === 1 ? '' : 's'} by ${u.username} on the75.` : `${u.username} on the75.`;
+  const path = `/users/${encodeURIComponent(u.username)}`;
+  const body = `<div class="wrap page seo"><h1>${esc(u.username)}</h1>${u.bio ? `<p>${esc(String(u.bio).slice(0, 300))}</p>` : ''}`
+    + (done.length ? `<h2>Decks</h2><ul>${done.map(d => `<li><a href="/decks/${esc(d.id)}">${esc(d.name)}</a> (${esc(cap(d.format))})</li>`).join('')}</ul>` : '') + '</div>';
+  return shellPage(req, env, { title, desc, path, body, robots: done.length ? undefined : 'noindex, follow' });
+}
+
+/** Set preview galleries, rendered from the same data /api/previews serves. */
+async function previewPage(req, env, url, code) {
+  const apiUrl = new URL(code ? `/api/previews/${code}` : '/api/previews', url);
+  const api = await previewsApi(new Request(apiUrl), env, apiUrl);
+  if (!api.ok) return null;
+  const data = await api.json();
+  if (!code) {
+    const sets = data.sets || [];
+    const title = 'Magic set previews and spoilers · the75';
+    const desc = sets.length ? `Every previewed card from ${sets.map(s => s.name).slice(0, 4).join(', ')} and other upcoming Magic sets, updated daily.` : 'Previewed cards from upcoming Magic: The Gathering sets, updated daily.';
+    const body = `<div class="wrap page seo"><h1>Magic set previews</h1><p>${esc(desc)}</p><ul>${sets.map(s => `<li><a href="/previews/${esc(s.code)}">${esc(s.name)}</a>: ${esc(s.cards)} cards previewed, releases ${esc(s.released_at)}</li>`).join('')}</ul></div>`;
+    return shellPage(req, env, { title, desc, path: '/previews', body, cache: 'public, max-age=1800' });
+  }
+  const { set, cards = [] } = data;
+  const title = `${set.name} previews: every card revealed so far · the75`;
+  const desc = `${cards.length} ${set.name} cards previewed so far${cards.length ? `, including ${cards.slice(0, 3).map(c => c.name).join(', ')}` : ''}. Releases ${set.released_at}.`;
+  const body = `<div class="wrap page seo"><p><a href="/previews">&larr; Set previews</a></p><h1>${esc(set.name)} previews</h1><p>${esc(desc)}</p>
+<ul>${cards.map(c => `<li>${esc(c.name)}${c.type_line ? ` · ${esc(c.type_line)}` : ''}${c.rarity ? ` · ${esc(c.rarity)}` : ''}</li>`).join('')}</ul></div>`;
+  return shellPage(req, env, { title, desc, path: `/previews/${set.code}`, body, cache: 'public, max-age=1800' });
 }
 
 /** A sitemap from `build`, kept at the edge for an hour. */
@@ -1293,11 +1340,13 @@ async function storedXml(env, key, { maxAge = 6 * 3600e3 } = {}) {
 const refreshSitemaps = env => Promise.all(Object.keys(STORED_XML).map(k => storedXml(env, k).catch(e => console.error('sitemap refresh', k, e))));
 async function buildSitemap(env) {
   await migrate(env.DB);
-  const rows = await env.DB.prepare('SELECT id, updated_at FROM decks WHERE is_public = 1 ORDER BY updated_at DESC, id DESC LIMIT 5000').all();
+  const rows = await env.DB.prepare('SELECT id, updated_at FROM decks WHERE is_public = 1 AND card_count >= 60 ORDER BY updated_at DESC, id DESC LIMIT 5000').all();
+  const brewers = await env.DB.prepare('SELECT DISTINCT u.username FROM users u JOIN decks d ON d.owner = u.id WHERE d.is_public = 1 AND d.card_count >= 60 LIMIT 5000').all();
   const reports = await env.DB.prepare('SELECT format, week FROM meta_reports ORDER BY week DESC LIMIT 2000').all();
   const urls = ['/', '/decks', '/cards', '/meta', '/events', '/formats', '/tools/top8', '/tools/events', '/tools/ocelot', '/tools/guess', '/tools/rounds', '/tools/life', '/previews', '/reports', ...META_FORMATS.map(f => `/reports/${f}`)].map(p => `<url><loc>${SITE}${p}</loc></url>`)
     .concat(reports.results.map(r => `<url><loc>${SITE}/reports/${esc(r.format)}/${esc(r.week)}</loc><lastmod>${esc(r.week)}</lastmod></url>`))
-    .concat(rows.results.map(d => `<url><loc>${SITE}/decks/${esc(d.id)}</loc><lastmod>${esc(String(d.updated_at).slice(0, 10))}</lastmod></url>`));
+    .concat(rows.results.map(d => `<url><loc>${SITE}/decks/${esc(d.id)}</loc><lastmod>${esc(String(d.updated_at).slice(0, 10))}</lastmod></url>`))
+    .concat(brewers.results.map(u => `<url><loc>${SITE}/users/${esc(encodeURIComponent(u.username))}</loc></url>`));
   return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`,
     { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
 }
@@ -1336,6 +1385,17 @@ export default {
         return new Response('Not found', { status: 404 });
       }
       if (req.method === 'GET' && (m = url.pathname.match(/^\/decks\/([A-Za-z0-9]{6,16})\/?$/))) return deckPage(req, env, url, m[1]);
+      // Crawlable home, decks, profile and preview pages; on any failure the plain app page is served instead.
+      if (req.method === 'GET') {
+        let page = null;
+        try {
+          if (url.pathname === '/') page = await homeRoute(req, env);
+          else if (/^\/decks\/?$/.test(url.pathname)) { await migrate(env.DB); page = await decksHub(req, env, await newDecks(env, 50)); }
+          else if ((m = url.pathname.match(/^\/users\/([A-Za-z0-9_]{1,20})\/?$/))) page = await userPage(req, env, m[1]);
+          else if ((m = url.pathname.match(/^\/previews(?:\/([a-z0-9]{2,8}))?\/?$/))) page = await previewPage(req, env, url, m[1]);
+        } catch (e) { console.error(e); }
+        if (page) return page;
+      }
       if (req.method === 'GET' && (url.pathname === '/reports' || url.pathname.startsWith('/reports/'))) {
         try { await migrate(env.DB); const page = await reportsRoute(req, env, url); if (page) return page; }
         catch (e) { console.error(e); }

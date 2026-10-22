@@ -74,6 +74,10 @@ export async function writeCardSeo(out, { site = 'https://the75.gg', fetchFn = f
   const { shards, played } = buildCardSeo(cards, text, prints, archetypes);
   await mkdir(`${out}/data/seo`, { recursive: true });
   await Promise.all(Object.entries(shards).map(([k, v]) => writeFile(`${out}/data/seo/${k}.json`, JSON.stringify(v))));
+  // Banned and restricted names per format, for the crawlable /formats page (same order as src/lib/types.ts FORMATS).
+  const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'];
+  const pick = (i, v) => cards.filter(c => c.l?.[i] === v).map(c => c.n).sort((a, b) => a.localeCompare(b));
+  await writeFile(`${out}/data/seo/formats.json`, JSON.stringify(Object.fromEntries(FORMATS.map((f, i) => [f, { banned: pick(i, 'b'), restricted: pick(i, 'r') }]))));
   const today = new Date().toISOString().slice(0, 10);
   await writeFile(`${out}/sitemap-cards.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${played.map(id => `<url><loc>${site}/cards/${id}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`);
   console.log(`card pages: ${cards.length} cards in ${Object.keys(shards).length} files, ${played.length} played in tournaments`);
