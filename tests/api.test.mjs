@@ -308,7 +308,7 @@ await t('imports count decks per day', async () => {
   assert.equal((await c('POST', '/api/import/save', { decks: Array.from({ length: 6 }, () => ({})) })).status, 429);
   assert.equal((await c('POST', '/api/import/save', { decks: Array.from({ length: 5 }, () => ({})) })).status, 200);
 });
-await t('deck pages get per-deck previews; sitemap lists public decks', async () => {
+await t('deck pages get per-deck previews; sitemap lists complete public decks and their brewers', async () => {
   const e2 = { ...env, ASSETS: { fetch: r => new Response('<title>the75</title><meta property="og:title" content="the75"><meta property="og:image" content="/x.png"><meta name="twitter:image" content="/x.png">', { headers: { 'Content-Type': 'text/html' } }) } };
   const c = client('10.5.0.1');
   await c('POST', '/api/auth/signup', { email: 'prev@x.com', username: 'previewer', password: 'longenough' });
@@ -319,9 +319,14 @@ await t('deck pages get per-deck previews; sitemap lists public decks', async ()
   await c('PATCH', `/api/decks/${d.id}`, { is_public: false });
   assert.doesNotMatch(await (await worker.fetch(new Request(ORIGIN + '/decks/' + d.id), e2, ctx)).text(), /Pauper/);
   await c('PATCH', `/api/decks/${d.id}`, { is_public: true });
-  const sm = await worker.fetch(new Request(ORIGIN + '/sitemap.xml'), env, ctx);
+  // Only complete public decks (60+ main) go in the sitemap, with their brewers' profiles; thin decks stay out.
+  let sm = await worker.fetch(new Request(ORIGIN + '/sitemap.xml'), env, ctx);
   assert.equal(sm.headers.get('Content-Type').split(';')[0], 'application/xml');
-  assert.match(await sm.text(), new RegExp('/decks/' + d.id));
+  let xml = await sm.text();
+  assert.doesNotMatch(xml, new RegExp('/decks/' + d.id)); assert.doesNotMatch(xml, /\/users\/previewer</);
+  await c('PATCH', `/api/decks/${d.id}`, { cards: [{ o: O1, p: P1, q: 60, b: 'main', n: 'Lightning Bolt' }] });
+  xml = await (await worker.fetch(new Request(ORIGIN + '/sitemap.xml'), env, ctx)).text();
+  assert.match(xml, new RegExp('/decks/' + d.id)); assert.match(xml, /\/users\/previewer</);
   // The Worker builds the preview itself, so _headers can't apply: it must carry the security headers (and a script hash).
   const e3 = { ...env, ASSETS: { fetch: () => new Response('<title>the75</title><script>window.x=1</script>', { headers: { 'Content-Type': 'text/html' } }) } };
   const pr = await worker.fetch(new Request(ORIGIN + '/decks/' + d.id), e3, ctx);
