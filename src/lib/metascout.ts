@@ -142,7 +142,12 @@ export function categorize(e: Pick<TEvent, 'name' | 'source' | 'kind' | 'players
   return 'local';
 }
 
-export const playerDecks = (q: string) => rest<TDeck[]>(`decks?player=ilike.*${enc(q.replace(/[*,()]/g, ''))}*&select=id,player,format,date,record,finish,archetype_id,event_id,source,deck_name&order=date.desc&limit=40`);
+/** Lists by players whose name contains `q`, newest first; deck_name falls back to the archetype's name. */
+export async function playerDecks(q: string): Promise<TDeck[]> {
+  const rows = await rest<TDeck[]>(`decks?player=ilike.*${enc(q.replace(/[*,()]/g, ''))}*&select=id,player,format,date,record,finish,archetype_id,event_id,source,deck_name&order=date.desc&limit=40`);
+  const archs = await archetypesById(rows.map(r => r.archetype_id).filter((x): x is number => x != null)).catch(() => new Map<number, { id: number; name: string; colors: string }>());
+  return rows.map(r => ({ ...r, deck_name: r.deck_name || (r.archetype_id != null ? archs.get(r.archetype_id)?.name || '' : '') }));
+}
 
 export const finishLabel = (n: number | null | undefined) => {
   if (!n) return '';
