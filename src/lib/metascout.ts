@@ -63,6 +63,7 @@ export type TDeck = {
   id: string; event_id: string; source: Source; format: Format; date: string; player: string; deck_name: string;
   main: Record<string, number>; side: Record<string, number>; finish: number | null; wins: number | null; losses: number | null; draws: number | null;
   record: string; archetype_id: number | null; url: string;
+  commanders?: string[] | null; // cEDH only
 };
 export type TEvent = { id: string; source: Source; format: Format; name: string; kind: string; date: string; players: number; url: string };
 const enc = (s: string) => encodeURIComponent(s);

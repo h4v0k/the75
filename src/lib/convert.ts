@@ -55,8 +55,8 @@ export async function fromParsed(db: Db, lines: ParsedLine[], title?: string, sk
   return { entries: merge(entries) as ImportEntry[], missing, title, skipped };
 }
 
-/** A tournament list ({ "Card Name": qty } for main and side) to deck entries, using each card's default printing. */
-export function fromCounts(db: Db, main: Record<string, number>, side: Record<string, number> = {}): Converted {
+/** A tournament list ({ "Card Name": qty } for main and side; cEDH lists also name their commanders) to deck entries, using each card's default printing. */
+export function fromCounts(db: Db, main: Record<string, number>, side: Record<string, number> = {}, commanders: string[] = []): Converted {
   const entries: DeckEntry[] = [], missing: string[] = [];
   const add = (counts: Record<string, number>, b: Board) => {
     for (const [name, q] of Object.entries(counts || {})) {
@@ -65,6 +65,6 @@ export function fromCounts(db: Db, main: Record<string, number>, side: Record<st
       entries.push({ o: c.i, p: c.d, q: Math.max(1, Math.floor(q)), b, n: c.n });
     }
   };
-  add(main, 'main'); add(side, 'side');
+  add(Object.fromEntries(commanders.map(n => [n, 1])), 'cmdr'); add(main, 'main'); add(side, 'side');
   return { entries: merge(entries), missing, skipped: [] };
 }

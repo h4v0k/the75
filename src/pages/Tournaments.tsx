@@ -725,7 +725,7 @@ export function TournamentList({ id, header }: { id: string; header?: (d: { deck
     return { deck, ev, arch: deck.archetype_id != null ? names.get(deck.archetype_id) : undefined };
   }, [id]);
   const deck = r.data?.deck;
-  const conv = useMemo(() => (db && deck ? fromCounts(db, deck.main || {}, deck.side || {}) : { entries: [], missing: [] as string[] }), [db, deck]);
+  const conv = useMemo(() => (db && deck ? fromCounts(db, deck.main || {}, deck.side || {}, deck.commanders || []) : { entries: [], missing: [] as string[] }), [db, deck]);
   const { lines, ready, error: linesError } = useLines(conv.entries);
   const [mode, setMode] = useState<ViewMode>('text');
   const [busy, setBusy] = useState(false);
