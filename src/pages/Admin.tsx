@@ -234,6 +234,64 @@ function RulesAiPanel() {
           <tbody>{x.runs.map(r => <tr key={r.run}><td>{fmtDate(r.at)}</td><td>{r.set_id} ({r.setup})</td><td><b>{pct(r.correct, r.n)}</b> ({r.correct}/{r.n})</td><td>{r.partial}</td><td>{r.wrong}</td><td>{pct(r.verified, r.n)}</td><td>${(r.cost / r.n).toFixed(3)}</td><td>{Math.round(r.ms / 1000)}s</td></tr>)}</tbody>
         </table></div>
       )}
+      <JudgeNotes />
     </section>
+  );
+}
+
+const BLANK_NOTE: Pick<api.JudgeNote, 'key' | 'scope' | 'when' | 'note' | 'cites' | 'status'> = { key: '', scope: 'cr', when: [], note: '', cites: [], status: 'live' };
+const whenText = (w: string[][]) => w.map(g => g.join(', ')).join('\n');
+
+/** Judge notes: rulings the bot gets with any question that matches their trigger terms. */
+function JudgeNotes() {
+  const d = useAsync(() => api.judgeNotes(), []);
+  const [edit, setEdit] = useState<(typeof BLANK_NOTE & { whenText: string; citesText: string }) | null>(null);
+  const [busy, setBusy] = useState(false);
+  const open = (n: typeof BLANK_NOTE) => setEdit({ ...n, whenText: whenText(n.when), citesText: n.cites.join(', ') });
+  const save = async (n: typeof BLANK_NOTE) => {
+    setBusy(true);
+    try {
+      const r = await api.saveJudgeNote(n);
+      toast(r.dropped ? `Saved; ${r.dropped} cached answer${r.dropped === 1 ? '' : 's'} will be re-asked` : 'Saved', 'ok');
+      setEdit(null); d.reload();
+    } catch (e: any) { toast(e.message, 'bad'); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <h3>Judge notes</h3>
+      <p className="muted small">Short rulings the bot gets with every question that matches one of a note’s trigger lines (every term on the line, as whole words; a word of four letters or more also matches longer words it starts). The rules a note cites go along so the bot can quote them. Saving a note clears the cached answers it covers.</p>
+      <div className="row-gap wrap-row"><button className="btn small" onClick={() => open(BLANK_NOTE)}><Icon name="plus" size={14} />Add a note</button></div>
+      {edit && (
+        <div className="ai-note-edit">
+          <div className="row-gap wrap-row">
+            <label className="field inline"><span>Key</span><input value={edit.key} onChange={e => setEdit({ ...edit, key: e.target.value })} placeholder="saga-without-chapters" /></label>
+            <label className="field inline"><span>Scope</span><select value={edit.scope} onChange={e => setEdit({ ...edit, scope: e.target.value as 'cr' | 'policy' })}><option value="cr">Game rules</option><option value="policy">Tournament policy</option></select></label>
+            <label className="mana-check"><input type="checkbox" checked={edit.status === 'live'} onChange={e => setEdit({ ...edit, status: e.target.checked ? 'live' : 'off' })} /> On</label>
+          </div>
+          <label className="field"><span>Trigger terms (one line per group, terms separated by commas)</span><textarea rows={3} value={edit.whenText} onChange={e => setEdit({ ...edit, whenText: e.target.value })} placeholder={'saga, blood moon\nurza’s saga, mountain'} /></label>
+          <label className="field"><span>Note</span><textarea rows={4} value={edit.note} onChange={e => setEdit({ ...edit, note: e.target.value })} /></label>
+          <label className="field"><span>Rules cited (comma separated, like 714.3, 704.5j)</span><input value={edit.citesText} onChange={e => setEdit({ ...edit, citesText: e.target.value })} /></label>
+          <div className="row-gap">
+            <button className="btn primary small" disabled={busy} onClick={() => save({ ...edit, when: edit.whenText.split('\n').map(l => l.split(',').map(t => t.trim()).filter(Boolean)).filter(g => g.length), cites: edit.citesText.split(',').map(t => t.trim()).filter(Boolean) })}>Save</button>
+            <button className="btn small" onClick={() => setEdit(null)}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {d.loading ? <Spinner /> : d.error ? <ErrorBox error={d.error} onRetry={d.reload} /> : (
+        <div className="tbl-wrap"><table className="data-table small">
+          <thead><tr><th>On</th><th>Note</th><th>Triggers</th><th>Source</th><th></th></tr></thead>
+          <tbody>{d.data!.notes.map(n => (
+            <tr key={n.key} className={n.status === 'off' ? 'muted' : ''}>
+              <td><input type="checkbox" aria-label={`Note ${n.key} on`} checked={n.status === 'live'} disabled={busy} onChange={e => save({ ...n, status: e.target.checked ? 'live' : 'off' })} /></td>
+              <td><b>{n.key}</b> <Tag>{n.scope === 'cr' ? 'rules' : 'policy'}</Tag><br />{n.note}{n.cites.length > 0 && <span className="muted"> ({n.cites.join(', ')})</span>}
+                {n.missing.length > 0 && <span className="form-error"> No such rule: {n.missing.join(', ')}</span>}</td>
+              <td>{n.when.map((g, i) => <div key={i}>{g.join(' + ')}</div>)}</td>
+              <td className="muted">{n.source}<br />{ago(n.updated_at)}</td>
+              <td><button className="btn small" onClick={() => open(n)}>Edit</button></td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+    </>
   );
 }

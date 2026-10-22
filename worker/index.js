@@ -12,6 +12,7 @@ import { embedRoute } from './embed.js';
 import { previewsApi, syncPreviews } from './previews.js';
 import { checkFreshness, freshnessAlert } from './freshness.js';
 import * as bot from './rulesbot.js';
+import { listNotes, saveNote } from './judgenotes.js';
 import { JUDGE_SETS, VERDICTS } from './judgeset.js';
 import { AT, UP, b64urlDecode, b64urlEncode, cborDecode, checkClientData, coseToJwk, parseAuthData, rpIdHashOk, verifyAssertion } from './webauthn.js';
 
@@ -1173,6 +1174,11 @@ async function api(req, env, ctx, url) {
       return json(r);
     }
     if ((r = p.match(/^\/api\/admin\/rules-ai\/exam\/([\w:.-]{4,40})$/)) && m === 'GET') return json({ misses: await bot.examMisses(env.DB, r[1]) });
+    // Judge notes (worker/judgenotes.js): list, add or edit (by key; status 'off' switches one off).
+    if (p === '/api/admin/rules-ai/notes' && m === 'GET') return json({ notes: await listNotes(env.DB, await bot.loadCorpus(env).catch(() => null)) });
+    if (p === '/api/admin/rules-ai/notes' && m === 'POST') {
+      try { return json(await saveNote(env.DB, { source: `admin: ${u.username || u.id}`, ...(await readBody(req)) })); } catch (e) { fail(400, e.message); }
+    }
     if (p === '/api/admin/freshness' && m === 'GET') return json(await checkFreshness(), 200, { 'Cache-Control': 'no-store' });
     if (p === '/api/admin/reports' && m === 'GET') {
       const rows = await env.DB.prepare('SELECT r.*, u.username FROM reports r LEFT JOIN users u ON u.id = r.user_id ORDER BY r.id DESC LIMIT 200').all();

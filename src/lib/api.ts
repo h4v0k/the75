@@ -200,4 +200,7 @@ export type ExamResult = { qid: number; verdict: 'correct' | 'partial' | 'wrong'
 export const rulesAiAdmin = () => call<{ key: boolean; settings: AiSettings; spent: number; usage: { today: { scope: string; kind: string; n: number; cached: number; cost: number }[]; week: { n: number; cost: number } }; runs: ExamRun[]; sets: { id: number; title: string; kind: string; total: number; reviewed: number[] }[] }>('GET', '/admin/rules-ai');
 export const saveRulesAi = (patch: Partial<AiSettings>) => call<{ settings: AiSettings }>('PATCH', '/admin/rules-ai', patch);
 export const examQuestion = (run: string, set: number, qid: number) => call<ExamResult>('POST', '/admin/rules-ai/exam', { run, set, qid });
+export type JudgeNote = { id: number; key: string; scope: 'cr' | 'policy'; when: string[][]; note: string; cites: string[]; source: string; status: 'live' | 'off'; updated_at: string; missing: string[] };
+export const judgeNotes = () => call<{ notes: JudgeNote[] }>('GET', '/admin/rules-ai/notes');
+export const saveJudgeNote = (n: Pick<JudgeNote, 'key' | 'scope' | 'when' | 'note' | 'cites' | 'status'> & { source?: string }) => call<{ key: string; dropped: number }>('POST', '/admin/rules-ai/notes', n);
 export const examMisses = (run: string) => call<{ misses: { qid: number; verdict: string; reason: string; answer: ExamResult['answer'] }[] }>('GET', `/admin/rules-ai/exam/${encodeURIComponent(run)}`);

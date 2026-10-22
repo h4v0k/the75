@@ -9,6 +9,10 @@ import { readShotWithAI, splitUpload, countPiles } from '../worker/shotai.js';
 import { parseRules, keywordIndex, findTxtLink, decode } from '../scripts/rules.mjs';
 import { parsePolicy, findPdfLink, toBlocks } from '../scripts/policy.mjs';
 import { JUDGE_SETS } from '../worker/judgeset.js';
+import { SEED_NOTES, noteMatches, notesFor, notesText, saveNote, seedNotes, loadNotes } from '../worker/judgenotes.js';
+import { corpus, withCited } from '../worker/rulesai.js';
+import { d1 } from './d1-shim.mjs';
+import { MIGRATIONS } from '../worker/schema.js';
 import * as ai from '../worker/rulesai.js';
 import * as ev from '../scripts/rules-eval.mjs';
 import { d1 } from './d1-shim.mjs';
@@ -1101,6 +1105,30 @@ await ta('rules eval: judges’ reviews become references, and a dry run produce
   assert.equal((await flaky('u', {})).status, 200); assert.equal(calls, 3);
   const md = ev.scorecard(results);
   assert.match(md, /\| expensive \| 3\/3 \(100%\)/); assert.match(md, /Competitive REL policy test set 1/);
+});
+
+t('judge notes: every cited rule exists in the stored Comprehensive Rules', () => {
+  const cr = parseRules(decode(readFileSync('data-src/comprehensive-rules.txt')), 'src');
+  const c = corpus({ cr });
+  for (const n of SEED_NOTES) for (const ref of n.cites) assert.ok(c.byRef.get('cr/' + ref.toLowerCase()), `${n.key} cites ${ref}`);
+  // a parent rule brings its subrules, so the bot can quote 714.3c from a note citing 714.3
+  const refs = withCited(c, [], [SEED_NOTES.find(n => n.key === 'saga-without-chapters')]).map(p => p.ref);
+  for (const r of ['305.7', '714.3a', '714.3c', '714.4']) assert.ok(refs.includes(r), r);
+});
+t('judge notes: matching', () => {
+  const keys = (scope, q) => notesFor(SEED_NOTES, scope, q).map(n => n.key);
+  assert.deepEqual(keys('cr', "Blood Moon is on the battlefield and I play Urza’s Saga. What happens to it?"), ['saga-without-chapters']);
+  assert.deepEqual(keys('cr', 'Can I equip during my opponent’s turn?'), ['equip-timing']);
+  assert.ok(keys('cr', 'I cascade into a spell with {X} in its mana cost. What is X?').includes('x-without-mana-cost'));
+  assert.ok(keys('cr', 'What happens when I am drawing from an empty library?').includes('empty-library-draw')); // "draw" matches "drawing"
+  assert.deepEqual(keys('cr', 'My attacker is blocked and the blocker is removed before damage.'), []);
+  assert.deepEqual(keys('cr', 'Dark Confidant trigger missed'), []); // policy notes stay out of game rules
+  assert.ok(keys('policy', 'A player forgets their Dark Confidant trigger').includes('detrimental-trigger-whole-card'));
+  assert.equal(noteMatches({ when: [['legendary', 'same name']] }, 'two legendary permanents with the same name'), true);
+  assert.equal(noteMatches({ when: [['legendary', 'same name']] }, 'a legendary creature'), false);
+  assert.equal(notesFor([{ ...SEED_NOTES[0], status: 'off' }], 'cr', 'saga under blood moon').length, 0);
+  const text = notesText(notesFor(SEED_NOTES, 'cr', 'saga and blood moon'));
+  assert.match(text, /^Judge notes/); assert.match(text, /\(CR 305\.7, CR 714\.3, CR 714\.4\)/);
 });
 
 console.log(`\n${n} unit checks passed`);

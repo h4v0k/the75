@@ -7,6 +7,8 @@
 // Answers are cached by question and document versions (rules_answers), so a repeated question is served from the
 // cache and a rules update makes every older answer stale.
 
+import { notesText } from './judgenotes.js';
+
 export const PRICES = { // dollars per million tokens: [input, output]
   'claude-opus-5-5': [4, 20],
   'claude-sonnet-5-5': [2, 10],
@@ -251,6 +253,16 @@ export async function converse(c, { key, fetch: f = fetch, model, effort, system
   throw new Error(`${model} didn't give a ruling in ${MAX_ROUNDS} rounds`);
 }
 
+/** Passages plus the rules that judge notes cite ("714.3" brings its subrules), so the model can quote them. */
+export function withCited(c, passages, notes = []) {
+  const out = new Map(passages.map(p => [`${p.doc}/${p.ref.toLowerCase()}`, p]));
+  for (const n of notes) for (const ref of n.cites || []) {
+    const ps = /^\d{3}\.\d+$/.test(ref) ? family(c, ref, 10) : [c.byRef.get('cr/' + String(ref).toLowerCase())].filter(Boolean);
+    for (const p of ps) out.set(`${p.doc}/${p.ref.toLowerCase()}`, p);
+  }
+  return [...out.values()];
+}
+
 /** The system prompt. Policy questions get the whole Infraction Procedure Guide, cached between questions. */
 export function systemFor(c, scope) {
   if (scope !== 'policy') return SYSTEM.cr;
@@ -262,11 +274,12 @@ export function systemFor(c, scope) {
  * Answers a question with one setup. Returns the answer, its citations and whether they verified, plus which models
  * ran, the tokens, the cost in dollars and the time taken.
  */
-export async function ask(c, question, { scope = 'cr', setup = 'hybrid', cards = '', key, fetch: f } = {}) {
+export async function ask(c, question, { scope = 'cr', setup = 'hybrid', cards = '', notes = [], key, fetch: f } = {}) {
   const s = SETUPS[setup];
   if (!s) throw new Error('unknown setup ' + setup);
-  const passages = retrieve(c, question, scope, { cards }).filter(p => scope !== 'policy' || p.doc !== 'ipg');
-  const docs = `Passages found for this question (look up or search for any others you need):\n\n${passagesText(passages)}` + (cards ? `\n\nCard texts:\n\n${cards}` : '');
+  const passages = withCited(c, retrieve(c, question, scope, { cards }), notes).filter(p => scope !== 'policy' || p.doc !== 'ipg');
+  const docs = `Passages found for this question (look up or search for any others you need):\n\n${passagesText(passages)}` + (cards ? `\n\nCard texts:\n\n${cards}` : '')
+    + (notes.length ? '\n\n' + notesText(notes) : '');
   const system = systemFor(c, scope);
   const steps = [], seen = new Set(passages.map(p => `${p.doc}/${p.ref}`));
   const run = async (step, extra = '') => {

@@ -240,4 +240,19 @@ export const MIGRATIONS = [
      at TEXT NOT NULL
    );
    CREATE INDEX rules_evals_run ON rules_evals(run)`,
+  // Judge notes for the rules assistant (worker/judgenotes.js), and the weekly answer review's marks on cached answers.
+  `CREATE TABLE rules_notes (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     key TEXT NOT NULL UNIQUE,
+     scope TEXT NOT NULL,
+     when_terms TEXT NOT NULL,
+     note TEXT NOT NULL,
+     cites TEXT NOT NULL DEFAULT '[]',
+     source TEXT NOT NULL DEFAULT '',
+     status TEXT NOT NULL DEFAULT 'live',
+     created_at TEXT NOT NULL,
+     updated_at TEXT NOT NULL
+   );
+   ALTER TABLE rules_answers ADD COLUMN reviewed_at TEXT;
+   ALTER TABLE rules_answers ADD COLUMN review TEXT NOT NULL DEFAULT ''`,
 ];
