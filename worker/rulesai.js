@@ -33,7 +33,7 @@ export const ANSWER_TOOL = {
     additionalProperties: false,
     required: ['answer', 'citations', 'confidence', 'in_scope'],
     properties: {
-      answer: { type: 'string', description: 'The ruling in plain English: what happens and why, then what a player would act on next. Two to seven sentences.' },
+      answer: { type: 'string', description: 'The ruling in plain English: what happens, and why. Two to six sentences.' },
       citations: {
         type: 'array',
         items: {
@@ -56,7 +56,6 @@ export const ANSWER_TOOL = {
 export const SYSTEM = {
   cr: `You answer Magic: The Gathering gameplay rules questions for the75.gg, the way a certified judge would.
 Base every answer on Comprehensive Rules text you are given or look up (with look_up and search), not on memory: you may know which rules apply, but look them up and quote them. Quote the rule text that decides the answer, copying the words exactly, and cite each rule by number (or "Glossary: <term>"). If the rules don't settle it, say what is missing and set confidence to low rather than guessing.
-After the ruling, add what a player would act on next, when it applies: triggered abilities that still trigger (dies, landfall, enters), what players can still respond to, counters the object does or doesn't get, and what changes later (for example when an effect ends). Don't add caveats that don't apply to the question.
 Tournament policy (penalties, judges' fixes) is out of scope here; so is anything that isn't a rules question.
 Answer by calling the answer tool once. Don't answer in text.`,
   policy: `You answer Magic: The Gathering tournament policy questions for the75.gg, the way a certified judge would, at Competitive Rules Enforcement Level. Regular REL (Friday Night Magic) and Professional REL are out of scope.
