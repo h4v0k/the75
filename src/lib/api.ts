@@ -180,3 +180,24 @@ export const previewSet = (code: string) => call<{ set: Omit<PreviewSet, 'cards'
 /* top bar search on /decks: brewers with public decks */
 export type Brewer = { username: string; avatar: string; decks: number };
 export const searchBrewers = async (q: string) => (await call<{ users: Brewer[] }>('GET', `/users?q=${encodeURIComponent(q)}`)).users;
+
+/* Ask a judge (worker/rulesbot.js) */
+export type AiCitation = { doc: 'cr' | 'ipg' | 'mtr'; ref: string; quote: string };
+export type AiQuestion = { question: string; why: string; options: string[] };
+export type AiRuling = {
+  answer: string; citations: AiCitation[]; confidence: 'high' | 'medium' | 'low'; in_scope: boolean; verified: boolean; refused?: boolean; cached?: boolean;
+  escalated?: boolean; infraction?: string; penalty?: string; council?: { agreed: boolean; chaired: boolean; votes: { infraction: string; penalty: string }[] };
+  questions?: AiQuestion[]; ready?: boolean; cost?: number;
+};
+export const aiConfig = () => call<{ cr: boolean; policy: boolean; signedIn: boolean; beta: { cr: boolean; policy: boolean } }>('GET', '/rules/ai');
+export const askRules = (question: string) => call<AiRuling>('POST', '/rules/ai/ask', { question });
+export const askPolicy = (situation: string, answers: { question: string; answer: string }[], round: number, skip = false) =>
+  call<AiRuling>('POST', '/rules/ai/policy', { situation, answers, round, skip });
+
+export type AiSettings = { cr_public: string; policy_public: string; daily_budget: string; per_user_daily: string };
+export type ExamRun = { run: string; set_id: number; setup: string; n: number; correct: number; partial: number; wrong: number; verified: number; recall: number; cost: number; grade_cost: number; ms: number; at: string };
+export type ExamResult = { qid: number; verdict: 'correct' | 'partial' | 'wrong'; reason: string; verified: number; cost: number; grade_cost: number; ms: number; question: string; reference: string; answer: { answer: string; infraction?: string; penalty?: string; citations: string[] } };
+export const rulesAiAdmin = () => call<{ key: boolean; settings: AiSettings; spent: number; usage: { today: { scope: string; kind: string; n: number; cached: number; cost: number }[]; week: { n: number; cost: number } }; runs: ExamRun[]; sets: { id: number; title: string; kind: string; total: number; reviewed: number[] }[] }>('GET', '/admin/rules-ai');
+export const saveRulesAi = (patch: Partial<AiSettings>) => call<{ settings: AiSettings }>('PATCH', '/admin/rules-ai', patch);
+export const examQuestion = (run: string, set: number, qid: number) => call<ExamResult>('POST', '/admin/rules-ai/exam', { run, set, qid });
+export const examMisses = (run: string) => call<{ misses: { qid: number; verdict: string; reason: string; answer: ExamResult['answer'] }[] }>('GET', `/admin/rules-ai/exam/${encodeURIComponent(run)}`);

@@ -1,8 +1,8 @@
 // The rules assistant's core: answers a rules question from the stored Comprehensive Rules (and, for tournament
 // policy, the Infraction Procedure Guide and Tournament Rules at Competitive REL), quoting the rules it relies on.
 // The model never answers from memory alone: it gets the passages we found for the question, must quote them, and
-// every quote is checked word for word against the stored documents. Nothing here is wired to a public endpoint yet;
-// scripts/rules-eval.mjs scores the setups below against the judges' answers before one is chosen.
+// every quote is checked word for word against the stored documents. worker/rulesbot.js serves it (and the policy
+// council) at /api/rules/ai; scripts/rules-eval.mjs and Admin → Rules assistant exam score it against the judges' answers.
 //
 // Answers are cached by question and document versions (rules_answers), so a repeated question is served from the
 // cache and a rules update makes every older answer stale.
@@ -24,7 +24,7 @@ export const SETUPS = {
   },
 };
 
-const ANSWER_TOOL = {
+export const ANSWER_TOOL = {
   name: 'answer',
   description: 'Give the ruling, with a quote from each rule or section it relies on.',
   strict: true,
@@ -53,7 +53,7 @@ const ANSWER_TOOL = {
   },
 };
 
-const SYSTEM = {
+export const SYSTEM = {
   cr: `You answer Magic: The Gathering gameplay rules questions for the75.gg, the way a certified judge would.
 Base every answer on Comprehensive Rules text you are given or look up (with look_up and search), not on memory: you may know which rules apply, but look them up and quote them. Quote the rule text that decides the answer, copying the words exactly, and cite each rule by number (or "Glossary: <term>"). If the rules don't settle it, say what is missing and set confidence to low rather than guessing.
 Tournament policy (penalties, judges' fixes) is out of scope here; so is anything that isn't a rules question.
@@ -177,7 +177,7 @@ export function verifyCitations(c, citations) {
 /* ---------------- calling a model ---------------- */
 
 // The model can look rules up by number and search the documents, so it isn't limited to what we found up front.
-const LOOKUP_TOOL = {
+export const LOOKUP_TOOL = {
   name: 'look_up',
   description: 'Get the exact text of rules or sections by number. A CR rule number also returns its subrules ("613.8" gives 613.8, 613.8a, 613.8b…).',
   strict: true,
@@ -186,7 +186,7 @@ const LOOKUP_TOOL = {
     properties: { refs: { type: 'array', items: { type: 'string' }, description: 'Like "CR 613.8", "CR 702.19b", "CR Glossary: Trample", "IPG 2.1", "MTR 4.2".' } },
   },
 };
-const SEARCH_TOOL = {
+export const SEARCH_TOOL = {
   name: 'search',
   description: 'Search the documents by keywords and get the best-matching rules or sections.',
   strict: true,
@@ -219,7 +219,7 @@ function lookUp(c, scope, refs) {
  * One conversation with a model that ends when it calls the answer tool. Look-ups and searches are answered from the
  * stored documents. Returns { input, usage, model, ms, seen } or { refused: true, ... }.
  */
-export async function converse(c, { key, fetch: f = fetch, model, effort, system, content, scope = 'cr' }) {
+export async function converse(c, { key, fetch: f = fetch, model, effort, system, content, scope = 'cr', answerTool = ANSWER_TOOL, tools = [LOOKUP_TOOL, SEARCH_TOOL, answerTool] }) {
   const t0 = Date.now(), usage = {}, seen = [];
   const messages = [{ role: 'user', content }];
   for (let round = 0; round < MAX_ROUNDS; round++) {
@@ -227,14 +227,14 @@ export async function converse(c, { key, fetch: f = fetch, model, effort, system
       method: 'POST',
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       // Forced tool_choice isn't accepted by the current models; the prompt asks for the tool and strict keeps it valid.
-      body: JSON.stringify({ model, max_tokens: 16000, system, tools: [LOOKUP_TOOL, SEARCH_TOOL, ANSWER_TOOL], tool_choice: { type: 'auto' }, output_config: { effort }, messages }),
+      body: JSON.stringify({ model, max_tokens: 16000, system, tools, tool_choice: { type: 'auto' }, output_config: { effort }, messages }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(`${model}: ${data?.error?.message || 'HTTP ' + res.status}`);
     addUsage(usage, data.usage);
     if (data.stop_reason === 'refusal') return { refused: true, usage, model, ms: Date.now() - t0, seen };
     const blocks = data.content || [];
-    const done = blocks.find(b => b.type === 'tool_use' && b.name === 'answer');
+    const done = blocks.find(b => b.type === 'tool_use' && b.name === answerTool.name);
     if (done) return { input: typeof done.input === 'string' ? JSON.parse(done.input) : done.input, usage, model, ms: Date.now() - t0, seen };
     const calls = blocks.filter(b => b.type === 'tool_use');
     // The assistant turn goes back unchanged (thinking blocks included), followed by every tool result in one message.
@@ -252,7 +252,7 @@ export async function converse(c, { key, fetch: f = fetch, model, effort, system
 }
 
 /** The system prompt. Policy questions get the whole Infraction Procedure Guide, cached between questions. */
-function systemFor(c, scope) {
+export function systemFor(c, scope) {
   if (scope !== 'policy') return SYSTEM.cr;
   const ipg = c.passages.filter(p => p.doc === 'ipg');
   return [{ type: 'text', text: SYSTEM.policy }, { type: 'text', text: 'The Infraction Procedure Guide:\n\n' + passagesText(ipg), cache_control: { type: 'ephemeral' } }];

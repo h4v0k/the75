@@ -40,6 +40,7 @@ const CutTablePage = lazy(() => import('./pages/CutTable').then(m => ({ default:
 const LifeCounterPage = lazy(() => import('./pages/LifeCounter').then(m => ({ default: m.LifeCounterPage })));
 const RulesPage = lazy(() => import('./pages/Rules').then(m => ({ default: m.RulesPage })));
 const RulePage = lazy(() => import('./pages/Rules').then(m => ({ default: m.RulePage })));
+const AskJudgePage = lazy(() => import('./pages/AskJudge').then(m => ({ default: m.AskJudgePage })));
 const RulesFullPage = lazy(() => import('./pages/RulesFull').then(m => ({ default: m.RulesFullPage })));
 const GlossaryPage = lazy(() => import('./pages/Rules').then(m => ({ default: m.GlossaryPage })));
 const PolicyDocPage = lazy(() => import('./pages/Policy').then(m => ({ default: m.PolicyDocPage })));
@@ -111,6 +112,7 @@ const ROUTES: [string, (p: Record<string, string>) => ReactElement][] = [
   ['/tools/guess', () => <GuessDeckPage />],
   ['/tools/rounds', () => <CutTablePage />],
   ['/tools/life', () => <LifeCounterPage />],
+  ['/tools/judge', () => <AskJudgePage />],
   ['/judge/:id', p => <JudgePage id={p.id} />],
   ['/rules', () => <RulesPage />],
   ['/rules/full', () => <RulesFullPage />],
@@ -180,6 +182,7 @@ function TopBar() {
             <MenuItem icon="paw" onClick={() => navigate('/tools/ocelot')}>Ocelot Pride calculator</MenuItem>
             <MenuItem icon="search" onClick={() => navigate('/rules')}>Rules lookup</MenuItem>
             <MenuItem icon="list" onClick={() => navigate('/rules/full')}>Hyperlinked rules</MenuItem>
+            <MenuItem icon="shield" onClick={() => navigate('/tools/judge')}>Ask a judge</MenuItem>
           </Menu>
           {user ? (
             <Menu className="account-btn" label={<><Avatar pid={user.avatar} name={user.username || user.email || '?'} /><span className="hide-sm">{user.username || 'Account'}</span><Icon name="chevron" size={14} /></>}>

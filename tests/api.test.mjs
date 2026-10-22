@@ -1155,4 +1155,28 @@ await t('set previews: copied from Scryfall with images, served newest first, fa
   // Without the database the page still answers.
   assert.deepEqual((await worker.fetch(new Request(ORIGIN + '/api/previews'), env, ctx).then(x => x.json())).sets, []);
 });
+await t('ask a judge: admins only until switched on, settings, exam references from judge reviews', async () => {
+  const ek = { ...env, ANTHROPIC_API_KEY: 'test-key' };
+  const boss = client('9.9.9.1', ek), user = client('9.9.9.2', ek);
+  await boss('POST', '/api/auth/signup', { email: 'boss@x.com', username: 'aiboss', password: 'longenough' });
+  await user('POST', '/api/auth/signup', { email: 'aiuser@x.com', username: 'aiuser', password: 'longenough' });
+  env.DB._db.exec("UPDATE users SET is_admin = 1 WHERE username = 'aiboss'");
+  assert.deepEqual((await user('GET', '/api/rules/ai')).data, { cr: false, policy: false, signedIn: true, beta: { cr: true, policy: true } });
+  assert.equal((await boss('GET', '/api/rules/ai')).data.cr, true);
+  assert.equal((await user('POST', '/api/rules/ai/ask', { question: 'Does trample work with deathtouch?' })).status, 503);
+  assert.equal((await user('GET', '/api/admin/rules-ai')).status, 403);
+  const s = await boss('PATCH', '/api/admin/rules-ai', { cr_public: true, daily_budget: '3', bogus: 'x' });
+  assert.equal(s.data.settings.cr_public, '1'); assert.equal(s.data.settings.daily_budget, '3'); assert.equal(s.data.settings.bogus, undefined);
+  assert.deepEqual((await user('GET', '/api/rules/ai')).data, { cr: true, policy: false, signedIn: true, beta: { cr: false, policy: true } });
+  assert.equal((await user('POST', '/api/rules/ai/ask', { question: 'Trample?' })).status, 400);
+  assert.equal((await user('POST', '/api/rules/ai/policy', { situation: 'My opponent drew an extra card.' })).status, 503);
+  // Reviewed questions: approved (1), wrong with no correction (2, left out), fix with a correction (3).
+  const at = new Date().toISOString();
+  env.DB._db.exec(`INSERT INTO judge_reviews (id, name, set_id, created_at) VALUES ('rv1', 'J', 1, '${at}');
+    INSERT INTO judge_answers (review_id, qid, verdict, corrected, notes, updated_at) VALUES ('rv1', 1, 'correct', '', '', '${at}'), ('rv1', 2, 'wrong', '', '', '${at}'), ('rv1', 3, 'fix', 'Say it more plainly.', '', '${at}')`);
+  const adm = await boss('GET', '/api/admin/rules-ai');
+  assert.deepEqual(adm.data.sets.find(x => x.id === 1).reviewed, [1, 3]);
+  assert.equal(adm.data.key, true); assert.equal(adm.data.spent, 0);
+  assert.equal((await boss('POST', '/api/admin/rules-ai/exam', { run: 'bad run!', set: 1, qid: 1 })).status, 400);
+});
 console.log(`\n${n} API checks passed`);

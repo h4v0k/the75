@@ -207,4 +207,37 @@ export const MIGRATIONS = [
      last_hit_at TEXT,
      PRIMARY KEY (key, version)
    )`,
+  // Ask a judge (worker/rulesbot.js): switches and budget (Admin → Rules assistant), a log of every question for the
+  // daily budget, and exam results (each test question answered by the bot and graded against the judges' answer).
+  `CREATE TABLE ai_settings (
+     key TEXT PRIMARY KEY,
+     value TEXT NOT NULL
+   );
+   CREATE TABLE rules_log (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id TEXT,
+     scope TEXT NOT NULL,
+     kind TEXT NOT NULL,
+     cost REAL NOT NULL DEFAULT 0,
+     cached INTEGER NOT NULL DEFAULT 0,
+     at TEXT NOT NULL
+   );
+   CREATE INDEX rules_log_at ON rules_log(at);
+   CREATE TABLE rules_evals (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     run TEXT NOT NULL,
+     set_id INTEGER NOT NULL,
+     qid INTEGER NOT NULL,
+     setup TEXT NOT NULL,
+     verdict TEXT NOT NULL,
+     reason TEXT NOT NULL DEFAULT '',
+     verified INTEGER NOT NULL DEFAULT 0,
+     recall REAL NOT NULL DEFAULT 0,
+     cost REAL NOT NULL DEFAULT 0,
+     grade_cost REAL NOT NULL DEFAULT 0,
+     ms INTEGER NOT NULL DEFAULT 0,
+     answer TEXT NOT NULL DEFAULT '{}',
+     at TEXT NOT NULL
+   );
+   CREATE INDEX rules_evals_run ON rules_evals(run)`,
 ];

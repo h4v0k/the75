@@ -11,6 +11,7 @@ import { priceHistory, snapshotPrices } from './prices.js';
 import { embedRoute } from './embed.js';
 import { previewsApi, syncPreviews } from './previews.js';
 import { checkFreshness, freshnessAlert } from './freshness.js';
+import * as bot from './rulesbot.js';
 import { JUDGE_SETS, VERDICTS } from './judgeset.js';
 import { AT, UP, b64urlDecode, b64urlEncode, cborDecode, checkClientData, coseToJwk, parseAuthData, rpIdHashOk, verifyAssertion } from './webauthn.js';
 
@@ -731,6 +732,44 @@ async function api(req, env, ctx, url) {
 
   if (p.startsWith('/api/passkeys')) return passkeys(req, env, url, p, m, user, need, net);
 
+  // Ask a judge (worker/rulesbot.js). Signed in only; each part has an Admin switch, and a daily budget covers both.
+  if (p === '/api/rules/ai' && m === 'GET') {
+    const st = env.ANTHROPIC_API_KEY ? await bot.settings(env.DB) : null;
+    const on = k => !!st && (st[k] === '1' || !!user?.is_admin);
+    return json({ cr: on('cr_public'), policy: on('policy_public'), signedIn: !!user, beta: { cr: st?.cr_public !== '1', policy: st?.policy_public !== '1' } }, 200, { 'Cache-Control': 'no-store' });
+  }
+  if ((p === '/api/rules/ai/ask' || p === '/api/rules/ai/policy') && m === 'POST') {
+    const u = need();
+    if (!env.ANTHROPIC_API_KEY) fail(503, 'Ask a judge isn’t switched on.');
+    const st = await bot.settings(env.DB);
+    const scope = p.endsWith('/ask') ? 'cr' : 'policy';
+    if (st[scope === 'cr' ? 'cr_public' : 'policy_public'] !== '1' && !u.is_admin) fail(503, 'Ask a judge isn’t switched on yet.');
+    const b = await readBody(req);
+    const question = String((scope === 'cr' ? b.question : b.situation) || '').trim();
+    if (question.length < 12) fail(400, scope === 'cr' ? 'Ask a full question.' : 'Describe what happened.');
+    if (question.length > 2000) fail(400, 'Keep it under 2,000 characters.');
+    const c = await bot.loadCorpus(env);
+    if (scope === 'cr') {
+      const hit = await bot.cachedOnly(env.DB, c, question);
+      if (hit) { await bot.logUse(env.DB, { user: u.id, scope, kind: 'answer', cached: true }); return json(hit); }
+    }
+    const answers = scope === 'policy' && Array.isArray(b.answers) ? b.answers.slice(0, 6).map(a => ({ question: String(a?.question || '').slice(0, 300), answer: String(a?.answer || '').slice(0, 500) })).filter(a => a.answer) : [];
+    const rule = scope === 'cr' || b.skip || Number(b.round) >= 2;
+    const perUser = Math.max(1, Number(st.per_user_daily) || 15);
+    try { await limit(env, `rulesai:${rule ? 'rule' : 'intake'}:${u.id}`, u.is_admin ? 500 : rule ? perUser : perUser * 3, 86400); }
+    catch (e) { if (e instanceof HttpError && e.status === 429) fail(429, `You’ve used today’s ${perUser} questions. Try again tomorrow.`); throw e; }
+    if (!u.is_admin && await bot.spentToday(env.DB) >= Number(st.daily_budget || 5)) fail(503, 'Ask a judge has reached today’s limit. Try again tomorrow.');
+    let r;
+    if (scope === 'cr') r = await bot.askRules(env, c, question);
+    else if (!rule) { r = await bot.intake(env, c, question, answers); if (r.ready) r = { ...(await bot.council(env, c, question, answers)), intakeCost: r.cost }; }
+    else r = await bot.council(env, c, question, answers);
+    const spent = (r.cost || 0) + (r.intakeCost || 0);
+    await bot.logUse(env.DB, { user: u.id, scope, kind: r.questions ? 'intake' : 'answer', cost: spent });
+    const { steps, bad, ...out } = r;
+    return json(u.is_admin ? { ...out, cost: spent, steps, bad } : out);
+  }
+
+
   if (p === '/api/me' && m === 'PATCH') {
     const u = need(); const b = await readBody(req);
     const sets = [], args = [];
@@ -1114,6 +1153,21 @@ async function api(req, env, ctx, url) {
 
   if (p.startsWith('/api/admin/')) {
     const u = need(); if (!u.is_admin) fail(403, 'Admins only');
+    if (p === '/api/admin/rules-ai' && m === 'GET') {
+      const sets = await Promise.all(Object.values(JUDGE_SETS).map(async x => ({ id: x.id, title: x.title, kind: x.kind || 'cr', total: x.questions.length, reviewed: (await bot.references(env.DB, x.id)).map(r => r.qid) })));
+      return json({ key: !!env.ANTHROPIC_API_KEY, settings: await bot.settings(env.DB), spent: await bot.spentToday(env.DB), usage: await bot.usage(env.DB), runs: await bot.examRuns(env.DB), sets });
+    }
+    if (p === '/api/admin/rules-ai' && m === 'PATCH') return json({ settings: await bot.saveSettings(env.DB, await readBody(req)) });
+    if (p === '/api/admin/rules-ai/exam' && m === 'POST') {
+      if (!env.ANTHROPIC_API_KEY) fail(503, 'No ANTHROPIC_API_KEY on the Worker.');
+      const b = await readBody(req);
+      if (!/^[\w:.-]{4,40}$/.test(String(b.run || '')) || !JUDGE_SETS[b.set]) fail(400, 'Bad exam request');
+      const r = await bot.examQuestion(env, await bot.loadCorpus(env), { run: b.run, setId: +b.set, qid: +b.qid });
+      if (!r) fail(404, 'That question hasn’t been reviewed by a judge');
+      await bot.logUse(env.DB, { user: u.id, scope: JUDGE_SETS[b.set].kind === 'policy' ? 'policy' : 'cr', kind: 'exam', cost: r.cost + r.grade_cost });
+      return json(r);
+    }
+    if ((r = p.match(/^\/api\/admin\/rules-ai\/exam\/([\w:.-]{4,40})$/)) && m === 'GET') return json({ misses: await bot.examMisses(env.DB, r[1]) });
     if (p === '/api/admin/freshness' && m === 'GET') return json(await checkFreshness(), 200, { 'Cache-Control': 'no-store' });
     if (p === '/api/admin/reports' && m === 'GET') {
       const rows = await env.DB.prepare('SELECT r.*, u.username FROM reports r LEFT JOIN users u ON u.id = r.user_id ORDER BY r.id DESC LIMIT 200').all();

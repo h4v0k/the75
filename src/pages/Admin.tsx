@@ -20,6 +20,7 @@ export function AdminPage() {
         try { setUser(await api.updateMe({ admin_private: e.target.checked })); } catch (err: any) { toast(err.message, 'bad'); }
       }} /> Show private decks (everyone’s private decks appear in Decks and on profiles, and open for you)</label>
       <StatsPanel />
+      <RulesAiPanel />
       <JudgePanel />
       <ReportsPanel />
     </div>
@@ -148,6 +149,90 @@ function JudgePanel() {
             </li>
           ))}
         </ul>
+      )}
+    </section>
+  );
+}
+
+/* ---------------- Ask a judge: switches, budget and the exam ---------------- */
+// Rough per-question costs for the estimate shown before an exam (answer + Opus grading).
+const EST = { cr: 0.09, policy: 0.2 };
+function RulesAiPanel() {
+  const d = useAsync(() => api.rulesAiAdmin(), []);
+  const [saving, setSaving] = useState(false);
+  const [set, setSet] = useState(1);
+  const [run, setRun] = useState<{ id: string; set: number; total: number; done: api.ExamResult[]; errors: number; running: boolean } | null>(null);
+  if (d.loading) return <Spinner />;
+  if (d.error) return <ErrorBox error={d.error} onRetry={d.reload} />;
+  const x = d.data!;
+  const save = async (patch: Partial<api.AiSettings>) => {
+    setSaving(true);
+    try { await api.saveRulesAi(patch); d.reload(); toast('Saved', 'ok'); } catch (e: any) { toast(e.message, 'bad'); } finally { setSaving(false); }
+  };
+  const chosen = x.sets.find(s => s.id === set);
+  const start = async () => {
+    if (!chosen?.reviewed.length) return;
+    const id = `s${set}-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`;
+    const state = { id, set, total: chosen.reviewed.length, done: [] as api.ExamResult[], errors: 0, running: true };
+    setRun({ ...state });
+    const queue = [...chosen.reviewed];
+    // Two at a time: quick enough, and gentle on the API rate limit.
+    await Promise.all([0, 1].map(async () => {
+      while (queue.length) {
+        const qid = queue.shift()!;
+        try { state.done.push(await api.examQuestion(id, set, qid)); } catch { state.errors++; }
+        setRun({ ...state, done: [...state.done] });
+      }
+    }));
+    setRun({ ...state, done: [...state.done], running: false });
+    d.reload();
+  };
+  const tally = (rs: api.ExamResult[]) => ({ correct: rs.filter(r => r.verdict === 'correct').length, partial: rs.filter(r => r.verdict === 'partial').length, wrong: rs.filter(r => r.verdict === 'wrong').length, verified: rs.filter(r => r.verified).length, cost: rs.reduce((a, r) => a + r.cost + r.grade_cost, 0) });
+  const t = run ? tally(run.done) : null;
+  const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '—');
+  return (
+    <section className="panel">
+      <div className="panel-head"><h2>Ask a judge</h2><button className="btn small" onClick={d.reload}><Icon name="refresh" size={14} />Refresh</button></div>
+      {!x.key && <p className="form-error">The Worker has no ANTHROPIC_API_KEY, so nothing here can run.</p>}
+      <div className="ai-switches">
+        <label className="mana-check"><input type="checkbox" disabled={saving} checked={x.settings.cr_public === '1'} onChange={e => save({ cr_public: e.target.checked ? '1' : '0' })} /> Game rules: open to everyone signed in</label>
+        <label className="mana-check"><input type="checkbox" disabled={saving} checked={x.settings.policy_public === '1'} onChange={e => save({ policy_public: e.target.checked ? '1' : '0' })} /> Tournament policy (IPG council): open to everyone signed in</label>
+        <p className="muted small">Off means admins only (you can try both at <Link to="/tools/judge">/tools/judge</Link>).</p>
+        <div className="row-gap wrap-row">
+          <label className="field inline"><span>Daily budget ($)</span><input type="number" min={0} step={0.5} defaultValue={x.settings.daily_budget} onBlur={e => e.target.value !== x.settings.daily_budget && save({ daily_budget: e.target.value })} /></label>
+          <label className="field inline"><span>Questions per person per day</span><input type="number" min={1} defaultValue={x.settings.per_user_daily} onBlur={e => e.target.value !== x.settings.per_user_daily && save({ per_user_daily: e.target.value })} /></label>
+        </div>
+        <p className="small">Spent today: <b>${x.spent.toFixed(2)}</b> of ${Number(x.settings.daily_budget).toFixed(2)} · last 7 days: {x.usage.week.n} questions, ${x.usage.week.cost.toFixed(2)}{x.usage.today.length ? ' · today: ' + x.usage.today.map(u => `${u.scope} ${u.kind} ${u.n}${u.cached ? ` (${u.cached} cached)` : ''}`).join(', ') : ''}</p>
+      </div>
+
+      <h3>Exam</h3>
+      <p className="muted small">Runs the bot on every judge-reviewed question in a test set (fresh, no cache; the policy council skips its questions because test questions give the facts) and has Opus grade each answer against the judge-approved one.</p>
+      <div className="row-gap wrap-row">
+        <select value={set} onChange={e => setSet(+e.target.value)} aria-label="Test set" disabled={!!run?.running}>
+          {x.sets.map(s => <option key={s.id} value={s.id}>{s.title}: {s.reviewed.length} of {s.total} reviewed</option>)}
+        </select>
+        <button className="btn primary" disabled={!x.key || !chosen?.reviewed.length || !!run?.running} onClick={() => { if (confirm(`Run ${chosen!.reviewed.length} questions? About $${(chosen!.reviewed.length * EST[chosen!.kind === 'policy' ? 'policy' : 'cr']).toFixed(2)} of API credit.`)) start(); }}>
+          {run?.running ? 'Running…' : 'Run exam'}</button>
+        {chosen && <span className="muted small">≈ ${(chosen.reviewed.length * EST[chosen.kind === 'policy' ? 'policy' : 'cr']).toFixed(2)}</span>}
+      </div>
+      {run && t && (
+        <div className="ai-exam">
+          <p><b>{run.done.length + run.errors} / {run.total}</b> {run.running ? 'done so far' : 'done'} · correct {t.correct} ({pct(t.correct, run.done.length)}) · partial {t.partial} · wrong {t.wrong} · quotes verified {pct(t.verified, run.done.length)} · ${t.cost.toFixed(2)}{run.errors ? ` · ${run.errors} failed to run` : ''}</p>
+          {run.done.filter(r => r.verdict !== 'correct').sort((a, b) => a.qid - b.qid).map(r => (
+            <details key={r.qid} className="ai-miss">
+              <summary><Tag tone={r.verdict === 'wrong' ? 'bad' : 'warn'}>{r.verdict}</Tag> Q{r.qid}: {r.question}</summary>
+              <p className="small"><b>Grader:</b> {r.reason}</p>
+              <p className="small"><b>Bot:</b> {r.answer.infraction ? `${r.answer.infraction}; ${r.answer.penalty}. ` : ''}{r.answer.answer}</p>
+              <p className="small"><b>Judges:</b> {r.reference}</p>
+            </details>
+          ))}
+        </div>
+      )}
+      {x.runs.length > 0 && (
+        <div className="tbl-wrap ai-runs"><table className="data-table small">
+          <thead><tr><th>Run</th><th>Set</th><th>Correct</th><th>Partial</th><th>Wrong</th><th>Quotes ok</th><th>Bot cost / q</th><th>Avg time</th></tr></thead>
+          <tbody>{x.runs.map(r => <tr key={r.run}><td>{fmtDate(r.at)}</td><td>{r.set_id} ({r.setup})</td><td><b>{pct(r.correct, r.n)}</b> ({r.correct}/{r.n})</td><td>{r.partial}</td><td>{r.wrong}</td><td>{pct(r.verified, r.n)}</td><td>${(r.cost / r.n).toFixed(3)}</td><td>{Math.round(r.ms / 1000)}s</td></tr>)}</tbody>
+        </table></div>
       )}
     </section>
   );

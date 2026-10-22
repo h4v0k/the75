@@ -136,3 +136,24 @@
 .crf a.crf-t { text-decoration: none; }
 .crf a.crf-t:hover, .crf a.crf-t:focus-visible { text-decoration: underline; }
 .crf-rule a:not(.crf-num), .crf-gloss dd a { text-decoration-thickness: 1px; text-underline-offset: 2px; }
+
+/* /tools/judge: Ask a judge */
+.ask .segmented { margin-bottom: 14px; }
+.ask-form textarea { width: 100%; font: inherit; line-height: 1.5; }
+.ask-questions { margin-top: 14px; }
+.ask-questions h2 { font-size: 18px; margin: 0 0 4px; }
+.ask-q { padding: 10px 0; border-top: 1px solid var(--line); }
+.ask-q p { margin: 0 0 8px; }
+.ask-q input { width: 100%; margin-top: 8px; }
+.ask-ruling { margin-top: 14px; }
+.ask-ruling h2 { font-size: 18px; margin: 0 0 8px; }
+.ask-answer { line-height: 1.6; white-space: pre-wrap; }
+.ask-cites { margin: 12px 0 0; padding-left: 20px; }
+.ask-cites li { margin-bottom: 10px; }
+.ask-cites blockquote { margin: 4px 0 0; padding: 6px 10px; border-left: 3px solid var(--line2); color: var(--muted); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.ai-switches { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.field.inline input { max-width: 120px; }
+.ai-exam { margin-top: 10px; }
+.ai-miss { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.ai-miss p { margin: 6px 0 0 4px; line-height: 1.5; }
+.ai-runs { margin-top: 12px; width: 100%; }
