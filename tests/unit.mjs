@@ -1111,7 +1111,7 @@ t('judge notes: every cited rule exists in the stored Comprehensive Rules', () =
   for (const n of SEED_NOTES) for (const ref of n.cites) assert.ok(c.byRef.get('cr/' + ref.toLowerCase()), `${n.key} cites ${ref}`);
   // a parent rule brings its subrules, so the bot can quote 714.3c from a note citing 714.3
   const refs = withCited(c, [], [SEED_NOTES.find(n => n.key === 'saga-without-chapters')]).map(p => p.ref);
-  for (const r of ['305.7', '714.3a', '714.3c', '714.4']) assert.ok(refs.includes(r), r);
+  for (const r of ['305.7', '714.2b', '714.3a', '714.3c', '714.4']) assert.ok(refs.includes(r), r);
 });
 t('judge notes: matching', () => {
   const keys = (scope, q) => notesFor(SEED_NOTES, scope, q).map(n => n.key);
@@ -1126,7 +1126,7 @@ t('judge notes: matching', () => {
   assert.equal(noteMatches({ when: [['legendary', 'same name']] }, 'a legendary creature'), false);
   assert.equal(notesFor([{ ...SEED_NOTES[0], status: 'off' }], 'cr', 'saga under blood moon').length, 0);
   const text = notesText(notesFor(SEED_NOTES, 'cr', 'saga and blood moon'));
-  assert.match(text, /^Judge notes/); assert.match(text, /\(CR 305\.7, CR 714\.3, CR 714\.4\)/);
+  assert.match(text, /^Judge notes/); assert.match(text, /\(CR 305\.7, CR 714\.2b, CR 714\.3, CR 714\.4\)/); assert.match(text, /zero lore counters/);
 });
 
 console.log(`\n${n} unit checks passed`);

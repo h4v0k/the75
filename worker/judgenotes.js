@@ -11,10 +11,10 @@
 export const SEED_NOTES = [
   // ---------------- game rules (Comprehensive Rules)
   {
-    key: 'saga-without-chapters', scope: 'cr', source: 'judge exam set 1, Q3 (Jackisch)',
+    key: 'saga-without-chapters', scope: 'cr', source: 'judge exam set 1, Q3 (Jackisch); Wizards, Secrets of Strixhaven Update Bulletin (April 15, 2026)',
     when: [['saga', 'blood moon'], ['saga', 'magus of the moon'], ['saga', 'loses all abilities'], ['urza’s saga', 'mountain'], ['saga', 'no chapter abilities']],
-    note: 'A Saga that has lost its chapter abilities (Urza’s Saga under Blood Moon or Magus of the Moon) stays on the battlefield. It is still a Saga, because Blood Moon changes only land types (305.7), and it taps for {R}. With no chapter abilities it gets no lore counter at the start of its controller’s precombat main phase (714.3c) and it is never sacrificed (714.4 applies only to a Saga with one or more chapter abilities). Older rulings that say it is sacrificed are out of date. Say how many lore counters it has and what happens if Blood Moon leaves: it has its chapter abilities again and starts getting lore counters in its controller’s next precombat main phase, triggering each chapter whose number it reaches from then on.',
-    cites: ['305.7', '714.3', '714.4'],
+    note: 'Settled by Wizards’ Secrets of Strixhaven Update Bulletin (April 15, 2026), which made a Saga’s enters-with-lore-counters ability an intrinsic ability and states: “Urza’s Saga will now enter with zero lore counters instead of one while Blood Moon is on the battlefield.” Follow that, even if 714.3a read alone seems to say otherwise, and say it enters with zero lore counters. The same goes for Magus of the Moon. While the Moon effect lasts it is a Mountain that taps for {R} and is still a Saga (305.7 changes only land types); with no chapter abilities it gets no lore counter in its controller’s precombat main phase (714.3c) and is never sacrificed (714.4). Lore counters already on it and abilities it already gained from chapters that resolved earlier stay (305.7 doesn’t remove abilities granted by other effects). If the Moon effect ends, its chapter abilities return with the counters it has: one that entered under Blood Moon has zero, so at its controller’s next precombat main phase it gets its first lore counter and chapter I triggers, then chapters II and III on the following turns, and it is sacrificed after chapter III. Older rulings (sacrificed right away, or entering with one counter) are out of date.',
+    cites: ['305.7', '714.2b', '714.3', '714.4'],
   },
   {
     key: 'equip-timing', scope: 'cr', source: 'judge exam set 1, Q40',
@@ -201,7 +201,7 @@ export function notesFor(notes, scope, text, max = 4) {
 /** The block that goes to the model with the question. */
 export function notesText(notes) {
   if (!notes?.length) return '';
-  return `Judge notes for situations like this one. They come from certified judges’ reviews and are authoritative: follow them, and quote the rules they cite from the passages given.\n${notes.map(n => `- ${n.note}${n.cites?.length ? ` (${n.cites.map(c => (/^\d/.test(c) ? 'CR ' + c : c)).join(', ')})` : ''}`).join('\n')}`;
+  return `Judge notes for situations like this one. They come from certified judges’ reviews and official Wizards of the Coast announcements and are authoritative: follow them, and quote the rules they cite from the passages given.\n${notes.map(n => `- ${n.note}${n.cites?.length ? ` (${n.cites.map(c => (/^\d/.test(c) ? 'CR ' + c : c)).join(', ')})` : ''}`).join('\n')}`;
 }
 
 /* ---------------- D1 ---------------- */
@@ -220,14 +220,23 @@ export async function loadNotes(db, { fresh = false } = {}) {
 export const forgetNotes = () => { cached = null; };
 
 let seeded = false;
-/** Adds any seed note that isn't in the table yet (by key), and drops cached answers the new notes cover. */
+/**
+ * Adds any seed note that isn't in the table yet (by key), and brings seed notes up to date when their text here changes
+ * (unless an admin has edited or switched one off: then the admin's version stays). Drops cached answers they cover.
+ */
 export async function seedNotes(db) {
   if (seeded) return;
-  const have = new Set((await db.prepare('SELECT key FROM rules_notes').all()).results.map(r => r.key));
+  const have = new Map((await db.prepare('SELECT key, when_terms, note, cites, source, status FROM rules_notes').all()).results.map(r => [r.key, r]));
   const now = new Date().toISOString();
-  for (const n of SEED_NOTES.filter(n => !have.has(n.key))) {
-    await db.prepare('INSERT OR IGNORE INTO rules_notes (key, scope, when_terms, note, cites, source, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(n.key, n.scope, JSON.stringify(n.when), n.note, JSON.stringify(n.cites), n.source, 'live', now, now).run();
+  for (const n of SEED_NOTES) {
+    const row = have.get(n.key), when = JSON.stringify(n.when), cites = JSON.stringify(n.cites);
+    if (!row) {
+      await db.prepare('INSERT OR IGNORE INTO rules_notes (key, scope, when_terms, note, cites, source, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(n.key, n.scope, when, n.note, cites, n.source, 'live', now, now).run();
+    } else if (!row.source.startsWith('admin') && row.status === 'live' && (row.note !== n.note || row.when_terms !== when || row.cites !== cites || row.source !== n.source)) {
+      await db.prepare('UPDATE rules_notes SET scope = ?, when_terms = ?, note = ?, cites = ?, source = ?, updated_at = ? WHERE key = ?')
+        .bind(n.scope, when, n.note, cites, n.source, now, n.key).run();
+    } else continue;
     await dropCoveredAnswers(db, n);
   }
   seeded = true;
