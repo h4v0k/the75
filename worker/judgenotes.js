@@ -89,92 +89,157 @@ export const SEED_NOTES = [
     cites: ['613.8'],
   },
 
-  // ---------------- tournament policy (Competitive REL). Judges’ corrections from their review of exam set 2.
+  // ---------------- rules changes from Wizards' update bulletins and release notes (2024-2026). The model's training can
+  // predate these, so each note names the official source and quotes it.
   {
-    key: 'detrimental-trigger-whole-card', scope: 'policy', source: 'judge exam set 2, Q6–7 and Q43 (Mitchell)',
+    key: 'combat-damage-division', scope: 'cr', source: 'Wizards, Foundations Update Bulletin (Nov 14, 2024): https://magic.wizards.com/en/news/announcements/foundations-update-bulletin',
+    when: [['double block'], ['double blocked'], ['damage assignment order'], ['blocked by two'], ['blocked by multiple'], ['two blockers'], ['multiple blockers'], ['order', 'blockers'], ['divide', 'combat damage'], ['assign', 'combat damage'], ['trample', 'blocked'], ['blocked by', 'creatures']],
+    note: 'Wizards’ Foundations Update Bulletin (Nov 14, 2024): “We’ve removed a complex concept known as \"combat damage assignment order\" from the game.” A creature blocked by two or more creatures assigns its combat damage divided as its controller chooses among them (510.1c); it doesn’t have to assign lethal damage to one blocker before assigning any to the next, and nobody orders blockers. Trample is the exception: lethal damage must be assigned to all blockers before any goes to the player, planeswalker or battle (702.19b), and with deathtouch 1 damage counts as lethal (702.2c); the bulletin: “You still need to assign lethal damage to all blockers before trampling over them.” Answers about ordering blockers are out of date.',
+    cites: ['510.1c', '702.19b', '702.2c'],
+  },
+  {
+    key: 'suspend-optional', scope: 'cr', source: 'Wizards, Murders at Karlov Manor Release Notes (Jan 2024): https://magic.wizards.com/en/news/feature/murders-at-karlov-manor-release-notes',
+    when: [['suspend'], ['last time counter'], ['time counter']],
+    note: 'Since Murders at Karlov Manor (2024), casting a suspended card when its last time counter is removed is optional. Wizards: “Due to a recent rules change to suspend, you are no longer required to cast the suspended card.” Per 702.62a, you “may play it without paying its mana cost if able. If you don’t, it remains exiled”, with no time counters, and it is no longer suspended.',
+    cites: ['702.62a'],
+  },
+  {
+    key: 'modified-permanents', scope: 'cr', source: 'Wizards, Foundations Update Bulletin (Nov 14, 2024): https://magic.wizards.com/en/news/announcements/foundations-update-bulletin',
+    when: [['modified']],
+    note: 'Since Foundations (Nov 2024) any permanent, not only a creature, is modified if it has a counter on it, is equipped, or is enchanted by an Aura its controller controls (700.9). Wizards: “Now, any permanent is considered modified if it has a counter on it, is equipped with an Equipment,” or enchanted by an Aura you control.',
+    cites: ['700.9'],
+  },
+  {
+    key: 'mdfc-transform', scope: 'cr', source: 'Wizards, Marvel’s Spider-Man Release Notes (Sep 2025): https://magic.wizards.com/en/news/feature/spider-man-release-notes',
+    when: [['modal double-faced'], ['mdfc'], ['pathway', 'transform'], ['double-faced', 'transform']],
+    note: 'Since Marvel’s Spider-Man (2025), modal double-faced cards can transform. Wizards: “A modal double-faced card can be transformed or be put onto the battlefield transformed.” Any double-faced card can transform (701.27a), but if the face it would transform into is an instant or sorcery face, nothing happens (701.27d). Meld cards can’t be transformed (712.4c). Older answers that say MDFCs can’t transform are out of date.',
+    cites: ['701.27a', '701.27d', '712.3', '712.4c'],
+  },
+  {
+    key: 'saga-doubling-season', scope: 'cr', source: 'Wizards, Secrets of Strixhaven Update Bulletin (Apr 15, 2026): https://magic.wizards.com/en/news/announcements/secrets-of-strixhaven-update-bulletin',
+    when: [['saga', 'doubling season'], ['saga', 'enters with', 'lore'], ['read ahead'], ['saga', 'counters', 'double']],
+    note: 'Since Secrets of Strixhaven (Apr 2026) the ability that makes a Saga enter with lore counters is an intrinsic ability (714.3a; read ahead: 714.3b, 702.155b), so effects that change counters a permanent enters with apply. Wizards: “Doubling Season will now double the number of lore counters a Saga enters with.” A Saga entering with two lore counters triggers both chapter I and chapter II (714.2b).',
+    cites: ['714.3a', '714.3b', '702.155b', '714.2b'],
+  },
+  {
+    key: 'mana-abilities-library', scope: 'cr', source: 'Wizards, The Hobbit Update Bulletin (Aug 10, 2026): https://magic.wizards.com/en/news/announcements/the-hobbit-update-bulletin',
+    when: [['chromatic sphere'], ['chromatic star'], ['millikin'], ['selvala'], ['charmed pendant'], ['deranged assistant'], ['darkwater egg'], ['mossfire egg'], ['shadowblood egg'], ['skycloud egg'], ['sungrass egg'], ['mana ability', 'draw'], ['mana ability', 'mill'], ['mana ability', 'library']],
+    note: 'Since The Hobbit (Aug 2026), an activated ability whose cost or effect moves a card to or from a library is not a mana ability (605.1a: “its cost and effect don’t move any card to or from a library”). It uses the stack, and Wizards: “you can no longer activate abilities like Chromatic Sphere’s during the casting, activating, or resolution of spells and abilities, or to pay costs to attack or block.” The bulletin lists Chromatic Sphere, Selvala, Explorer Returned, Millikin, Deranged Assistant, Charmed Pendant, and Darkwater, Mossfire, Shadowblood, Skycloud and Sungrass Egg. Chromatic Star isn’t on the list: its card draw is a separate triggered ability, not part of the mana ability.',
+    cites: ['605.1a'],
+  },
+  {
+    key: 'enters-attacking', scope: 'cr', source: 'Wizards, Foundations (Nov 2024), Teenage Mutant Ninja Turtles (Mar 11, 2026) and Secrets of Strixhaven (Apr 15, 2026) Update Bulletins',
+    when: [['ninjutsu'], ['enters attacking'], ['enter attacking'], ['onto the battlefield attacking'], ['tapped and attacking'], ['sneak']],
+    note: 'A creature put onto the battlefield attacking is an attacking creature but was never declared as an attacker, so “whenever this attacks” abilities don’t trigger (508.4). Wizards (Teenage Mutant Ninja Turtles bulletin, 2026): “it remains an attacking creature until it is removed from combat or the combat phase ends, whichever comes first.” If the player, planeswalker or battle it would attack is gone (or no longer a defending player’s), it enters but is never an attacking creature (508.4a); this covers ninjutsu and sneak too.',
+    cites: ['508.4', '508.4a'],
+  },
+  {
+    key: 'copy-new-targets', scope: 'cr', source: 'Wizards, Tarkir: Dragonstorm Update Bulletin (Apr 9, 2025): https://magic.wizards.com/en/news/announcements/tarkir-dragonstorm-update-bulletin',
+    when: [['copy', 'new target'], ['anointed procession', 'copy'], ['copy', 'replacement', 'target']],
+    note: 'When an effect copies a spell or ability and specifies a new target, and a replacement effect (like Anointed Procession) makes copies that could target more than one object, the copy’s controller chooses which one each copy targets (707.10e). Wizards: “Hint: the copy’s controller gets to choose.”',
+    cites: ['707.10e'],
+  },
+  {
+    key: 'sacrifice-triggers-look-back', scope: 'cr', source: 'Wizards, Secrets of Strixhaven Update Bulletin (Apr 15, 2026): https://magic.wizards.com/en/news/announcements/secrets-of-strixhaven-update-bulletin',
+    when: [['whenever you sacrifice'], ['whenever a player sacrifices'], ['sacrifice', 'trigger', 'same time'], ['sacrificed', 'trigger', 'look back']],
+    note: 'Abilities that trigger when a player sacrifices a permanent look back in time, like leaves-the-battlefield abilities (603.10a, clarified by Wizards in April 2026). The game checks the permanent as it existed just before it was sacrificed, so such an ability triggers even if its own source is sacrificed at the same time.',
+    cites: ['603.10a'],
+  },
+  {
+    key: 'oracle-wording-renames', scope: 'cr', source: 'Wizards, Bloomburrow Release Notes (2024) and Modern Horizons 3 Mechanics (2024)',
+    when: [['enters the battlefield'], ['etb'], ['tribal'], ['kindred'], ['totem armor'], ['umbra armor']],
+    note: 'Oracle wording changes that don’t change how cards play: “enters the battlefield” is now written “enters” (Bloomburrow, 2024; “This is not a functional change.”); the tribal card type was renamed kindred, and totem armor was renamed umbra armor (Modern Horizons 3, 2024: “a change in vocabulary only”). Treat the old and new words as the same thing (umbra armor: 702.89).',
+    cites: ['702.89a'],
+  },
+
+  // ---------------- tournament policy (Competitive REL). The IPG (effective Sep 23, 2024) and MTR in data-src/policy are the
+  // authority; where a judge reviewer's correction disagreed with them, the note follows the documents.
+  {
+    key: 'detrimental-trigger-whole-card', scope: 'policy', source: 'IPG 2.1 (effective Sep 23, 2024); replaces a reviewer note the IPG text doesn’t support',
     when: [['dark confidant'], ['detrimental'], ['beneficial', 'trigger'], ['missed trigger'], ['exalted'], ['trigger', 'forg']],
-    note: 'Whether a missed trigger is detrimental depends on the whole card, not just whether the trigger costs life. Dark Confidant’s trigger is non-detrimental: a 2/1 for two with no ability wouldn’t be played, so the trigger is the reason the card is played, and there is no upgrade to a Warning. Use the words “detrimental” and “non-detrimental”, not “beneficial”.',
-    cites: [],
+    note: 'Missed Trigger upgrade, IPG 2.1: “If the triggered ability is usually considered detrimental for the controlling player and they own the card responsible for the existence of the trigger, the penalty is a Warning. The current game state is not a factor in determining this.” Judge the triggered ability itself, by what it usually does to its controller, not the current game state and not the card as a whole. A trigger whose effect costs its controller (losing life, sacrificing, discarding), such as Dark Confidant’s, is usually considered detrimental. Use the words “detrimental” and “non-detrimental”, not “beneficial”.',
+    cites: ['IPG 2.1'],
   },
   {
-    key: 'forgot-to-untap', scope: 'policy', source: 'judge exam set 2, Q10 (Mitchell)',
+    key: 'forgot-to-untap', scope: 'policy', source: 'IPG 2.5 (effective Sep 23, 2024); replaces a reviewer note the IPG text doesn’t support',
     when: [['untap'], ['forgot', 'untap']],
-    note: 'Forgetting to untap at the start of a turn is in practice not handled as a Game Rule Violation with a Warning: the players fix it when they notice (untap the permanents if it’s still the same turn) and play continues.',
-    cites: [],
+    note: 'Forgetting to untap permanents at the start of a turn is a Game Rule Violation (IPG 2.5, a Warning at Competitive REL; the opponent may also have Failure to Maintain Game State, IPG 2.6). After considering a simple backup, the listed partial fix applies: “If a player forgot to untap one or more permanents at the start of their turn and it is still the same turn, untap them.”',
+    cites: ['IPG 2.5', 'IPG 2.6'],
   },
   {
-    key: 'finals-prize-split', scope: 'policy', source: 'judge exam set 2, Q28 (Mitchell)',
+    key: 'finals-prize-split', scope: 'policy', source: 'MTR 5.2 Bribery',
     when: [['prize split'], ['split', 'prize'], ['concede', 'prize']],
-    note: 'In the finals of a single-elimination event, players may agree to change how the prizes are split, as long as nothing from outside the given prize pool is added. Offering or asking for prizes or anything else in exchange for a concession, a draw or a result is still Bribery.',
-    cites: [],
+    note: 'MTR 5.2: “Players in the single-elimination rounds of a tournament offering only cash, store credit, prize tickets, and/or unopened product as prizes may, with the permission of the Tournament Organizer, agree to split the prizes evenly,” and all players still in the tournament must agree. In a final, players may agree to split prizes, but the agreement can’t alter the result of the match, and a travel award and invitation are a single item that can’t be split. Offering or accepting a reward to concede, draw or change a result is Bribery.',
+    cites: ['MTR 5.2'],
   },
   {
-    key: 'hidden-card-known-cards', scope: 'policy', source: 'judge exam set 2, Q46 (Mitchell)',
+    key: 'hidden-card-known-cards', scope: 'policy', source: 'IPG 2.3; judge exam set 2, Q46 (Mitchell)',
     when: [['hidden card error'], ['draw', 'instead of'], ['too many cards']],
-    note: 'For a Hidden Card Error, first have the players work out which cards were previously known (to both players) before the opponent chooses from the revealed hand.',
-    cites: [],
+    note: 'For a Hidden Card Error the opponent chooses from previously-unknown cards (IPG 2.3), so first have the players work out which cards were previously known to both of them before the opponent chooses.',
+    cites: ['IPG 2.3'],
   },
   {
-    key: 'deck-problem-extra-copies', scope: 'policy', source: 'judge exam set 2, Q49 (Mitchell)',
+    key: 'deck-problem-extra-copies', scope: 'policy', source: 'IPG 3.5 (effective Sep 23, 2024)',
     when: [['deck problem'], ['sideboard', 'library'], ['registered', 'sideboard'], ['de-sideboard'], ['desideboard']],
-    note: 'Deck Problem upgrade: if the error put more copies of a main-deck card in play than were registered (or than a companion restriction allows), the penalty is a Game Loss unless all copies of that card are still in the random portion of the library. Example: two Shock registered main and two in the sideboard; a search finds two in the library with another already in the graveyard, so the penalty is upgraded.',
-    cites: [],
+    note: 'IPG 3.5 upgrade: “If an error resulted in more copies of a main deck card being played than were registered or allowed by companion restriction, the penalty is a Game Loss unless all copies of the card are still in the random portion of the library.” Example from the IPG: two Shock registered main and two in the sideboard; a search finds two in the library with another already in the graveyard, so the penalty is upgraded. Another IPG 3.5 upgrade: a Game Loss if the opponent may have made strategic decisions based on a sideboard card (such as having seen it).',
+    cites: ['IPG 3.5'],
   },
   {
-    key: 'head-judge-deviation', scope: 'policy', source: 'judge exam set 2, Q45 (Mitchell)',
-    when: [['full backup'], ['deviat'], ['head judge', 'decide'], ['two turns later']],
-    note: 'A Head Judge departing from the IPG’s prescribed handling is a deviation. It is for the most significant and exceptional circumstances, or a situation the IPG’s philosophy gives no guidance for (a table flipping over, a fix that makes no sense in the current game state). Deviations are very rare and made by the most experienced judges; a less experienced judge should get advice from a more experienced one first.',
-    cites: [],
-  },
-  {
-    key: 'play-draw-default', scope: 'policy', source: 'judge exam set 2, Q40 (Mitchell)',
-    when: [['play or draw'], ['on the play'], ['on the draw']],
-    note: 'A player who is entitled to choose play or draw and doesn’t choose before drawing their opening hand has chosen to play.',
-    cites: [],
-  },
-  {
-    key: 'life-total-tracking', scope: 'policy', source: 'judge exam set 2, Q30 (Mitchell)',
-    when: [['life total'], ['life counter'], ['track', 'life']],
-    note: 'Digital life counters (a phone app, for example) are allowed as long as they stay face up and visible to the opponent at all times.',
-    cites: [],
-  },
-  {
-    key: 'floor-judge-small-backups', scope: 'policy', source: 'judge exam set 2, Q5 (Mitchell)',
+    key: 'floor-judge-small-backups', scope: 'policy', source: 'IPG 1.4; judge exam set 2, Q5 (Mitchell)',
     when: [['backup'], ['back up'], ['rewind']],
-    note: 'Floor judges are typically allowed to do small backups on their own, for example rewinding a spell that was just cast and put on the stack with the wrong mana. Larger backups are the Head Judge’s call.',
-    cites: [],
+    note: 'IPG 1.4: “Only the Head Judge may authorize a backup. At large tournaments, they may choose to delegate this responsibility to Team Leaders.” A simple backup (backing up the last action completed or in progress, with no random elements) is part of the remedies that call for it, such as a Game Rule Violation’s “First, consider a simple backup”, so a floor judge applying that remedy can do it (for example, rewinding a spell just cast with the wrong mana). Anything bigger is the Head Judge’s decision.',
+    cites: ['IPG 1.4', 'IPG 2.5'],
   },
   {
-    key: 'immediate-land-correction', scope: 'policy', source: 'judge exam set 2, Q36 (Mitchell)',
-    when: [['meant to play'], ['meant', 'land'], ['sorry', 'meant']],
-    note: 'A player who plays a land and immediately corrects it (“sorry, I meant to play a Swamp”) before anything else has happened is always allowed to change it.',
-    cites: [],
+    key: 'immediate-land-correction', scope: 'policy', source: 'MTR 4.8 Reversing Decisions',
+    when: [['meant to play'], ['meant', 'land'], ['sorry', 'meant'], ['change', 'mind'], ['take back']],
+    note: 'MTR 4.8: if a player “has not gained any information since taking the action and they wish to make a different decision, a judge may allow that player to change their mind”; “If the judge cannot be sure no information was gained, they should not allow the decision to be changed.” The MTR’s own first example is this one: “A player plays an Island and, before anything else happens, says ‘Sorry, I meant to play a Swamp.’”',
+    cites: ['MTR 4.8'],
   },
   {
-    key: 'shuffle-opponent-deck', scope: 'policy', source: 'judge exam set 2, Q31 (Mitchell)',
+    key: 'shuffle-opponent-deck', scope: 'policy', source: 'MTR 3.10 Card Shuffling; replaces a reviewer note the MTR text doesn’t support',
     when: [['shuffle', 'opponent'], ['shuffling', 'opponent']],
-    note: 'Players must shuffle their opponent’s presented deck at Competitive REL, but in practice a player who declines to is not typically penalized.',
-    cites: [],
+    note: 'MTR 3.10: “At Competitive and Professional Rules Enforcement Level tournaments, players are required to shuffle their opponents’ decks after their owners have shuffled them.”',
+    cites: ['MTR 3.10'],
   },
   {
-    key: 'extra-turns-count', scope: 'policy', source: 'judge exam set 2, Q39 (Mitchell)',
+    key: 'extra-turns-count', scope: 'policy', source: 'MTR 2.4; judge exam set 2, Q39 (Mitchell)',
     when: [['time is called'], ['end of round'], ['additional turns'], ['extra turns']],
-    note: 'Spell out the turn count after time is called. If time is called during the opponent’s turn: the opponent’s current turn is turn 0, then you take turn 1, the opponent turn 2, you turn 3, the opponent turn 4, and you turn 5.',
-    cites: [],
+    note: 'MTR 2.4: “the player whose turn it is finishes their turn and five additional turns are played in total.” Spell out the count: if time is called during the opponent’s turn, that turn is turn 0, then you take turn 1, the opponent turn 2, you turn 3, the opponent turn 4 and you turn 5. If the active player had already indicated they’d pass the turn when time was called, that counts as the next turn. A game still unfinished after the additional turns is a draw.',
+    cites: ['MTR 2.4'],
   },
   {
-    key: 'bathroom-common-sense', scope: 'policy', source: 'judge exam set 2, Q15 (Mitchell)',
+    key: 'bathroom-common-sense', scope: 'policy', source: 'IPG 3.1 Tardiness; replaces a reviewer note',
     when: [['bathroom'], ['restroom'], ['emergency']],
-    note: 'Judges should be careful about applying a Match Loss for taking too long in the bathroom; this calls for common sense, case by case, especially in an emergency.',
+    note: 'IPG 3.1: a player who “requests and receives permission from a judge for a delay for a legitimate task, such as a bathroom break”, “has up to 10 minutes to perform that task before they are considered tardy. If the player takes more than 10 minutes, a Match Loss will be applied. Otherwise, no penalty will be applied and a time extension given for the time taken.” Only the Head Judge may deviate, and only in “significant and exceptional circumstances” (IPG introduction).',
+    cites: ['IPG 3.1'],
+  },
+  {
+    key: 'head-judge-deviation', scope: 'policy', source: 'IPG introduction (effective Sep 23, 2024); judge exam set 2, Q45 (Mitchell)',
+    when: [['full backup'], ['deviat'], ['head judge', 'decide'], ['two turns later']],
+    note: 'IPG: “Only the Head Judge is authorized to issue penalties that deviate from these guidelines. The Head Judge may not deviate from this guide’s procedures except in significant and exceptional circumstances or a situation that has no applicable philosophy for guidance. Significant and exceptional circumstances are rare—a table collapses, a booster contains cards from a different set, etc.” The REL, the round, the player’s age or experience, a wish to educate and the judge’s level are not exceptional circumstances; another judge who thinks deviation is appropriate must consult the Head Judge.',
     cites: [],
   },
   {
-    key: 'list-check-timing', scope: 'policy', source: 'judge exam set 2, Q3–4 (Mitchell)',
+    key: 'play-draw-default', scope: 'policy', source: 'MTR 2.2 Play/Draw Rule; judge exam set 2, Q40 (Mitchell)',
+    when: [['play or draw'], ['on the play'], ['on the draw'], ['play first']],
+    note: 'MTR 2.2: the player who chooses play or draw for game 1 “must state this choice before looking at their hand. If they state no choice, it is assumed that they are playing first.” After each game, the loser of that game decides and may wait until after sideboarding; after a drawn game, the player who chose for that game chooses again.',
+    cites: ['MTR 2.2'],
+  },
+  {
+    key: 'life-total-tracking', scope: 'policy', source: 'MTR 1.10 and 4.1',
+    when: [['life total'], ['life counter'], ['track', 'life']],
+    note: 'Life total is status information (MTR 4.1), and MTR 1.10 requires players to bring “A physical, visible, and reliable method to maintain and record game information (tokens, score counters, pen and paper, and so on).” The MTR doesn’t name digital life counters; a judge reviewer’s view is that a phone app is fine if it stays face up and visible to the opponent at all times, but that is the Head Judge’s call, not written policy.',
+    cites: ['MTR 1.10', 'MTR 4.1'],
+  },
+  {
+    key: 'list-check-timing', scope: 'policy', source: 'judge exam set 2, Q3–4 (Mitchell): judge practice, not written policy',
     when: [['decklist', 'counted'], ['lists', 'counted'], ['floor judge', 'told'], ['decklist', 'judge', 'asked']],
-    note: 'Decklists, if they are counted at all, are most often counted during round 1. What the Head Judge can do about a decklist problem can depend on when it came up, for example before the tournament compared with the middle of a match.',
+    note: 'Judge practice (not stated in the IPG or MTR): decklists, if they are counted at all, are most often counted during round 1. What the Head Judge can do about a decklist problem can depend on when it came up, for example before the tournament compared with the middle of a match.',
     cites: [],
   },
 ];
+
 
 /** Lowercase words and spaces only (apostrophes and punctuation dropped), so “Urza’s Saga” matches “urzas saga”. */
 export const normTerms = s => ' ' + String(s || '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9+-]+/g, ' ').trim() + ' ';
@@ -201,7 +266,7 @@ export function notesFor(notes, scope, text, max = 4) {
 /** The block that goes to the model with the question. */
 export function notesText(notes) {
   if (!notes?.length) return '';
-  return `Judge notes for situations like this one. They come from certified judges’ reviews and official Wizards of the Coast announcements and are authoritative: follow them, and quote the rules they cite from the passages given.\n${notes.map(n => `- ${n.note}${n.cites?.length ? ` (${n.cites.map(c => (/^\d/.test(c) ? 'CR ' + c : c)).join(', ')})` : ''}`).join('\n')}`;
+  return `Judge notes for situations like this one. They come from official Wizards of the Coast announcements, the tournament policy documents and certified judges’ reviews, and are authoritative: follow them, and quote the rules they cite from the passages given.\n${notes.map(n => `- ${n.note}${n.cites?.length ? ` (${n.cites.map(c => (/^\d/.test(c) ? 'CR ' + c : c)).join(', ')})` : ''}`).join('\n')}`;
 }
 
 /* ---------------- D1 ---------------- */

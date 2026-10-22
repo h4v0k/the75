@@ -1108,8 +1108,12 @@ await ta('rules eval: judges’ reviews become references, and a dry run produce
 
 t('judge notes: every cited rule exists in the stored Comprehensive Rules', () => {
   const cr = parseRules(decode(readFileSync('data-src/comprehensive-rules.txt')), 'src');
-  const c = corpus({ cr });
-  for (const n of SEED_NOTES) for (const ref of n.cites) assert.ok(c.byRef.get('cr/' + ref.toLowerCase()), `${n.key} cites ${ref}`);
+  const docs = ['ipg', 'mtr'].map(id => parsePolicy(id, readFileSync(`data-src/policy/${id}.txt`, 'utf8')));
+  const c = corpus({ cr, policy: { docs } });
+  for (const n of SEED_NOTES) for (const ref of n.cites) {
+    const m = ref.match(/^(IPG|MTR) (.+)$/);
+    assert.ok(c.byRef.get(m ? `${m[1].toLowerCase()}/${m[2]}` : 'cr/' + ref.toLowerCase()), `${n.key} cites ${ref}`);
+  }
   // a parent rule brings its subrules, so the bot can quote 714.3c from a note citing 714.3
   const refs = withCited(c, [], [SEED_NOTES.find(n => n.key === 'saga-without-chapters')]).map(p => p.ref);
   for (const r of ['305.7', '714.2b', '714.3a', '714.3c', '714.4']) assert.ok(refs.includes(r), r);

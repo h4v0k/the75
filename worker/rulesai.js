@@ -257,7 +257,9 @@ export async function converse(c, { key, fetch: f = fetch, model, effort, system
 export function withCited(c, passages, notes = []) {
   const out = new Map(passages.map(p => [`${p.doc}/${p.ref.toLowerCase()}`, p]));
   for (const n of notes) for (const ref of n.cites || []) {
-    const ps = /^\d{3}\.\d+$/.test(ref) ? family(c, ref, 10) : [c.byRef.get('cr/' + String(ref).toLowerCase())].filter(Boolean);
+    const doc = String(ref).match(/^(IPG|MTR) (.+)$/);
+    const ps = doc ? [c.byRef.get(`${doc[1].toLowerCase()}/${doc[2]}`)].filter(Boolean)
+      : /^\d{3}\.\d+$/.test(ref) ? family(c, ref, 10) : [c.byRef.get('cr/' + String(ref).toLowerCase())].filter(Boolean);
     for (const p of ps) out.set(`${p.doc}/${p.ref.toLowerCase()}`, p);
   }
   return [...out.values()];
