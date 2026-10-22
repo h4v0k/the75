@@ -51,3 +51,81 @@ export function searchRules(doc: RulesDoc, q: string, limit = 60): RuleHit[] {
     .sort((a, b) => Number(b.exact) - Number(a.exact)).map(({ r }) => ({ kind: 'rule' as const, n: r[0], text: r[1] }));
   return [...terms.slice(0, 8), ...chapters.slice(0, 6), ...rules].slice(0, limit);
 }
+
+/* ---------------- glossary-term links (the hyperlinked one-page rules) ---------------- */
+// Like Yawgatog's hyperlinked rules: every glossary term is a link wherever it appears, in any common form
+// ("player's", "cards", "abilities", "tapped", "exiling"), longest term first ("keyword ability" beats "ability").
+
+/** The glossary entry's anchor on the page. */
+export const glossaryId = (t: string) => 'g-' + t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// Terms that would link most of the text, or aren't words: left plain.
+const SKIP_TERMS = new Set(['you', 'your', 'if', 'x', 'y']);
+const norm = (w: string) => w.toLowerCase().replace(/[’‘]/g, "'");
+
+/** Base forms a word could be an inflection of. */
+export function wordForms(w: string): string[] {
+  const out = new Set([w]);
+  const add = (s: string) => { if (s.length >= 2) out.add(s); };
+  if (w.endsWith('ies')) add(w.slice(0, -3) + 'y');
+  if (w.endsWith('es')) add(w.slice(0, -2));
+  if (w.endsWith('s') && !w.endsWith('ss')) add(w.slice(0, -1));
+  if (w.endsWith('ied')) add(w.slice(0, -3) + 'y');
+  if (w.endsWith('ed')) { add(w.slice(0, -2)); add(w.slice(0, -1)); if (w.at(-3) === w.at(-4)) add(w.slice(0, -3)); }
+  if (w.endsWith('ing')) { add(w.slice(0, -3)); add(w.slice(0, -3) + 'e'); if (w.at(-4) === w.at(-5)) add(w.slice(0, -4)); }
+  return [...out];
+}
+
+export type TermIndex = Map<string, { words: string[]; id: string }[]>;
+/** Every linkable name in the glossary (each alias of "Control, Controller"; no obsolete entries), by first word. */
+export function termIndex(glossary: [string, string][]): TermIndex {
+  const idx: TermIndex = new Map();
+  for (const [head] of glossary) {
+    if (/\(obsolete\)/i.test(head)) continue;
+    const id = glossaryId(head);
+    for (const raw of head.replace(/\s*\([^)]*\)/g, '').split(/,\s*/)) {
+      const name = norm(raw.replace(/[“”"]/g, '').trim());
+      if (!name || name.includes('[') || SKIP_TERMS.has(name)) continue;
+      const words = name.split(/\s+/);
+      const list = idx.get(words[0]) || [];
+      if (!list.some(t => t.words.join(' ') === name)) list.push({ words, id });
+      idx.set(words[0], list);
+    }
+  }
+  for (const list of idx.values()) list.sort((a, b) => b.words.length - a.words.length);
+  return idx;
+}
+
+/** Splits text into plain parts and glossary-term links; terms whose id is in `skip` (a term's own entry) stay plain. */
+export function linkTerms(text: string, idx: TermIndex, skip?: string): (string | { id: string; text: string })[] {
+  // Words with their positions; a possessive 's stays outside the word ("player's" links "player").
+  const words: { w: string; start: number; end: number }[] = [];
+  for (const m of text.matchAll(/[A-Za-z]+(?:[-’'][A-Za-z]+)*/g)) {
+    let s = m[0];
+    if (/[’']s$/i.test(s)) s = s.slice(0, -2);
+    words.push({ w: norm(s), start: m.index!, end: m.index! + s.length });
+  }
+  const out: (string | { id: string; text: string })[] = [];
+  let at = 0;
+  for (let i = 0; i < words.length; i++) {
+    let hit: { id: string; n: number } | null = null;
+    for (const first of wordForms(words[i].w)) {
+      for (const t of idx.get(first) || []) {
+        if (hit && hit.n >= t.words.length) break;
+        let ok = i + t.words.length <= words.length;
+        for (let k = 1; ok && k < t.words.length; k++) {
+          const a = words[i + k - 1], b = words[i + k];
+          ok = /^ +$/.test(text.slice(a.end, b.start)) && wordForms(b.w).includes(t.words[k]);
+        }
+        if (ok) { hit = { id: t.id, n: t.words.length }; break; }
+      }
+    }
+    if (!hit || hit.id === skip) continue;
+    const start = words[i].start, end = words[i + hit.n - 1].end;
+    if (start > at) out.push(text.slice(at, start));
+    out.push({ id: hit.id, text: text.slice(start, end) });
+    at = end;
+    i += hit.n - 1;
+  }
+  if (at < text.length) out.push(text.slice(at));
+  return out;
+}

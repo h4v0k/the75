@@ -126,9 +126,13 @@
 .crf-letter { font-size: 18px; margin: 20px 0 4px; }
 .crf-gloss dl > div { padding: 6px; line-height: 1.55; }
 .crf-gloss dt { font-weight: 700; }
-.crf-gloss dt a { color: inherit; text-decoration: none; }
+.crf-gloss dt a { color: var(--accent); text-decoration: none; }
 .crf-gloss dd { margin: 2px 0 0 14px; overflow-wrap: anywhere; }
 .crf-index ul { list-style: none; margin: 0; padding: 0; columns: 2 240px; column-gap: 24px; }
 .crf-index li { break-inside: avoid; padding: 2px 0; }
 .crf-index .cr-num { font-size: 13px; margin-left: 4px; }
 @media (max-width: 640px) { .crf-rule.sub { padding-left: 14px; } }
+/* term links: coloured like every other link but not underlined, so dense rule text stays readable */
+.crf a.crf-t { text-decoration: none; }
+.crf a.crf-t:hover, .crf a.crf-t:focus-visible { text-decoration: underline; }
+.crf-rule a:not(.crf-num), .crf-gloss dd a { text-decoration-thickness: 1px; text-underline-offset: 2px; }

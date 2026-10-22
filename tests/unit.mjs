@@ -832,6 +832,16 @@ t('comprehensive rules: link references and search', () => {
   assert.deepEqual(mod.searchRules(doc, 'two players').filter(h => h.kind === 'rule').map(h => h.n), ['100.1a', '100.1']);
   assert.deepEqual(mod.searchRules(doc, ''), []);
 });
+t('hyperlinked rules: glossary terms link in any common form, longest first, never to themselves', () => {
+  const idx = mod.termIndex([['Player', '…'], ['Card', '…'], ['Keyword Ability', '…'], ['Ability', '…'], ['Tap', '…'], ['Exile', '…'],
+    ['Control, Controller', '…'], ['You, Your', '…'], ['Bury (Obsolete)', '…'], ['Harness', '…']]);
+  const links = (t, skip) => mod.linkTerms(t, idx, skip).filter(p => typeof p !== 'string').map(p => `${p.text}>${p.id}`);
+  assert.deepEqual(links('A player’s cards and abilities: a keyword ability.'), ['player>g-player', 'cards>g-card', 'abilities>g-ability', 'keyword ability>g-keyword-ability']);
+  assert.deepEqual(links('You tapped it, exiling it; its controller buries it.'), ['tapped>g-tap', 'exiling>g-exile', 'controller>g-control-controller']);
+  assert.deepEqual(links('Harness it, then tap it.', 'g-harness'), ['tap>g-tap']);
+  const parts = mod.linkTerms('A player’s card.', idx);
+  assert.equal(parts.map(p => typeof p === 'string' ? p : p.text).join(''), 'A player’s card.');
+});
 t('tournament policy: parse the stored JAR, MTR and IPG', () => {
   const docs = ['jar', 'mtr', 'ipg'].map(id => parsePolicy(id, readFileSync(`data-src/policy/${id}.txt`, 'utf8')));
   const [jar, mtr, ipg] = docs;

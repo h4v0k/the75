@@ -2,24 +2,27 @@
 // know: contents at the top, a glossary letter bar and an index, every rule number a permalink and every reference a
 // jump within the page, so the browser's own find covers everything. The standard lookup (/rules) is the searchable,
 // chapter-at-a-time view; both read the same rules.json.
-import { Fragment, memo, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { memo, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from '../router';
 import { Empty, ErrorBox, Icon, Spinner } from '../components/ui';
 import { loadRules, type RulesDoc } from '../lib/data';
-import { chapterOf, linkRefs } from '../lib/rules';
+import { chapterOf, glossaryId, linkRefs, linkTerms, termIndex, type TermIndex } from '../lib/rules';
 
 const OFFICIAL = 'https://magic.wizards.com/en/rules';
 const ruleId = (n: string) => 'r-' + n;
 const chId = (n: string) => 'c-' + n;
-const termId = (t: string) => 'g-' + t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const termId = glossaryId;
 const letterOf = (t: string) => (/^[a-z]/i.test(t) ? t[0].toUpperCase() : '#');
 
-/** Rule text with each reference as an in-page jump (a bare chapter number goes to the chapter heading). */
-function Text({ text }: { text: string }) {
-  return <>{text.split('\n').map((line, i) => (
-    <Fragment key={i}>{i > 0 && <br />}{linkRefs(line).map((p, j) => typeof p === 'string' ? p : <a key={j} href={'#' + (p.ref.includes('.') ? ruleId(p.ref) : chId(p.ref))}>{p.text}</a>)}</Fragment>
-  ))}</>;
+const escHtml = (t: string) => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+/** Rule text as HTML: rule references jump to the rule (a bare chapter number to its heading), glossary terms to their
+ *  entry. Built as a string, not React elements: the page has tens of thousands of links and phones feel the difference. */
+function textHtml(text: string, idx: TermIndex, skip?: string) {
+  return text.split('\n').map(line => linkRefs(line).map(p => typeof p !== 'string'
+    ? `<a href="#${p.ref.includes('.') ? ruleId(p.ref) : chId(p.ref)}">${escHtml(p.text)}</a>`
+    : linkTerms(p, idx, skip).map(q => typeof q === 'string' ? escHtml(q) : `<a class="crf-t" href="#${q.id}">${escHtml(q.text)}</a>`).join('')).join('')).join('<br>');
 }
+const UP = '<a class="crf-up" href="#top" aria-label="Back to top">▲</a>';
 
 // A rule with a short title-like text and no sentence ("702.2. Deathtouch") is a named rule: those make the index.
 const isTitle = (t: string) => t.length <= 48 && !/[.:;]\s|[.:;]$/.test(t) && !/^\d/.test(t);
@@ -46,6 +49,7 @@ export function RulesFullPage() {
 
 function Full({ doc }: { doc: RulesDoc }) {
   const letters = useMemo(() => [...new Set(doc.glossary.map(([t]) => letterOf(t)))], [doc]);
+  const idx = useMemo(() => termIndex(doc.glossary), [doc]);
   const index = useMemo(() => {
     const out: { name: string; to: string; n: string }[] = doc.chapters.map(([n, t]) => ({ name: t, to: chId(n), n }));
     for (const [n, t] of doc.rules) if (!/[a-z]$/.test(n) && isTitle(t) && ['700', '701', '702'].includes(chapterOf(n))) out.push({ name: t, to: ruleId(n), n });
@@ -62,8 +66,8 @@ function Full({ doc }: { doc: RulesDoc }) {
       <Jump doc={doc} />
       <p className="crf-letters"><b>Glossary</b> {letters.map(l => <a key={l} href={`#gl-${l}`}>{l}</a>)} <span className="crf-sep">·</span> <a href="#index"><b>Index</b></a></p>
       <Contents doc={doc} />
-      <Body doc={doc} />
-      <Glossary doc={doc} />
+      <Body doc={doc} idx={idx} />
+      <Glossary doc={doc} idx={idx} />
       <section id="index" className="crf-index">
         <h2>Index <a className="crf-up" href="#top" aria-label="Back to top">▲</a></h2>
         <p className="muted small">Chapters and named rules (keyword actions and abilities), A to Z.</p>
@@ -111,47 +115,43 @@ const Contents = memo(function Contents({ doc }: { doc: RulesDoc }) {
   );
 });
 
-const Body = memo(function Body({ doc }: { doc: RulesDoc }) {
-  const byChapter = useMemo(() => {
-    const m = new Map<string, RulesDoc['rules']>();
-    for (const r of doc.rules) { const c = chapterOf(r[0]); if (!m.has(c)) m.set(c, []); m.get(c)!.push(r); }
-    return m;
-  }, [doc]);
-  return (
-    <>{doc.sections.map(([s, title]) => (
-      <section key={s} className="crf-section">
-        <h2 id={'s-' + s}>{s}. {title} <a className="crf-up" href="#top" aria-label="Back to top">▲</a></h2>
-        {doc.chapters.filter(c => c[0][0] === s).map(([n, t]) => (
-          <div key={n} className="crf-chapter">
-            <h3 id={chId(n)}><a href={'#' + chId(n)}>{n}.</a> {t} <a className="crf-up" href="#top" aria-label="Back to top">▲</a></h3>
-            {(byChapter.get(n) || []).map(([rn, text, ex]) => (
-              <div key={rn} id={ruleId(rn)} className={`crf-rule${/[a-z]$/.test(rn) ? ' sub' : ''}`}>
-                <p><a className="crf-num" href={'#' + ruleId(rn)}>{rn}.</a> <Text text={text} /></p>
-                {ex?.map((e, j) => <p key={j} className="cr-ex"><i>Example:</i> <Text text={e} /></p>)}
-              </div>
-            ))}
-          </div>
-        ))}
-      </section>
-    ))}</>
-  );
+const Body = memo(function Body({ doc, idx }: { doc: RulesDoc; idx: TermIndex }) {
+  const html = useMemo(() => {
+    const byChapter = new Map<string, RulesDoc['rules']>();
+    for (const r of doc.rules) { const c = chapterOf(r[0]); if (!byChapter.has(c)) byChapter.set(c, []); byChapter.get(c)!.push(r); }
+    let h = '';
+    for (const [s, title] of doc.sections) {
+      h += `<section class="crf-section"><h2 id="s-${s}">${s}. ${escHtml(title)} ${UP}</h2>`;
+      for (const [n, t] of doc.chapters.filter(c => c[0][0] === s)) {
+        h += `<div class="crf-chapter"><h3 id="${chId(n)}"><a href="#${chId(n)}">${n}.</a> ${escHtml(t)} ${UP}</h3>`;
+        for (const [rn, text, ex] of byChapter.get(n) || []) {
+          h += `<div id="${ruleId(rn)}" class="crf-rule${/[a-z]$/.test(rn) ? ' sub' : ''}"><p><a class="crf-num" href="#${ruleId(rn)}">${rn}.</a> ${textHtml(text, idx)}</p>`;
+          for (const e of ex || []) h += `<p class="cr-ex"><i>Example:</i> ${textHtml(e, idx)}</p>`;
+          h += '</div>';
+        }
+        h += '</div>';
+      }
+      h += '</section>';
+    }
+    return h;
+  }, [doc, idx]);
+  return <div dangerouslySetInnerHTML={{ __html: html }} />;
 });
 
-const Glossary = memo(function Glossary({ doc }: { doc: RulesDoc }) {
-  let last = '';
+const Glossary = memo(function Glossary({ doc, idx }: { doc: RulesDoc; idx: TermIndex }) {
+  const html = useMemo(() => {
+    let h = '', last = '';
+    for (const [t, d] of doc.glossary) {
+      const l = letterOf(t), id = termId(t);
+      if (l !== last) { h += `<h3 id="gl-${l}" class="crf-letter">${l} ${UP}</h3>`; last = l; }
+      h += `<div id="${id}"><dt><a href="#${id}">${escHtml(t)}</a></dt><dd>${textHtml(d, idx, id)}</dd></div>`;
+    }
+    return h;
+  }, [doc, idx]);
   return (
     <section id="glossary" className="crf-gloss">
       <h2>Glossary <a className="crf-up" href="#top" aria-label="Back to top">▲</a></h2>
-      <dl>{doc.glossary.map(([t, d]) => {
-        const l = letterOf(t), head = l !== last;
-        last = l;
-        return (
-          <Fragment key={t}>
-            {head && <h3 id={`gl-${l}`} className="crf-letter">{l} <a className="crf-up" href="#top" aria-label="Back to top">▲</a></h3>}
-            <div id={termId(t)}><dt><a href={'#' + termId(t)}>{t}</a></dt><dd><Text text={d} /></dd></div>
-          </Fragment>
-        );
-      })}</dl>
+      <dl dangerouslySetInnerHTML={{ __html: html }} />
     </section>
   );
 });
