@@ -39,8 +39,10 @@ const snapshot = async key => (await msGet(`snapshots?key=eq.${enc(key)}&select=
 /**
  * The app's index.html with this page's title, description, share image, canonical link and JSON-LD (plus `head`, trusted
  * HTML for <head>), and `body` as the pre-rendered content of #root. Security headers are set here because _headers doesn't apply to Worker-built responses.
+ * The page names this deploy's hashed CSS/JS, which the next deploy removes, so by default browsers must check back before
+ * reusing a stored copy (`no-cache`); a stale copy that still slips through reloads itself once (index.html).
  */
-export async function shellPage(req, env, { title, desc, image, path, jsonld, head: extra = '', body, robots, status = 200, cache = 'public, max-age=300' }) {
+export async function shellPage(req, env, { title, desc, image, path, jsonld, head: extra = '', body, robots, status = 200, cache = 'no-cache' }) {
   const res = await env.ASSETS.fetch(new Request(new URL('/', req.url)));
   if (!res.ok) return env.ASSETS.fetch(req);
   // Replacer functions, so "$&" and friends in names stay literal.
