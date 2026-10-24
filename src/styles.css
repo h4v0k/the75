@@ -294,8 +294,10 @@ body.modal-open { overflow: hidden; }
 .visual-card { position: relative; border-radius: 6px; }
 .visual-card > button { position: relative; display: block; width: 100%; border: 0; padding: 0; background: none; cursor: pointer; }
 .visual-card > button:hover .card-img { box-shadow: 0 0 0 2px var(--accent); }
-.qty-badge { position: absolute; top: 6px; left: 6px; min-width: 24px; min-height: 22px; padding: 0 6px; border-radius: 5px; background: rgba(0,0,0,.78); color: #fff; font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; }
-.visual-tags { position: absolute; bottom: 6px; left: 6px; }
+.qty-badge { position: absolute; top: 6px; left: 6px; min-width: 24px; min-height: 22px; padding: 0 7px; border-radius: 999px; background: var(--accent); color: var(--on-accent); box-shadow: 0 1px 4px rgba(0,0,0,.45); font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+/* Image view: the count sits at the bottom center, off the card name; tags stack just above it. */
+.visual-card .qty-badge { top: auto; bottom: 6px; left: 50%; transform: translateX(-50%); }
+.visual-tags { position: absolute; bottom: 32px; left: 6px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .visual-card .qty-ctl { position: absolute; top: 6px; right: 6px; display: none; }
 .visual-card:hover .qty-ctl { display: inline-flex; }
 .visual-view .group { margin-bottom: 20px; }
