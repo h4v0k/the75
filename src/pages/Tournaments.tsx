@@ -489,7 +489,7 @@ export function EventsPage() {
       ) : (
         <div className="ev-list">
           {page.map(e => {
-            const top = winners.data?.byEvent.get(e.id) || [];
+            const top = e.lists_loading ? [] : winners.data?.byEvent.get(e.id) || [];
             const arch = (d: { archetype_id: number | null; deck_name: string }) => (d.archetype_id != null && winners.data?.names.get(d.archetype_id)?.name) || d.deck_name || 'Unclassified';
             const win = top.find(d => d.finish === 1);
             const rest = top.filter(d => d !== win && (d.finish || 99) <= 8);
@@ -512,7 +512,9 @@ export function EventsPage() {
                     {rest.slice(0, 7).map(d => <li key={d.id}><span className="ev-fin">{ms.finishLabel(d.finish)}</span> <Link to={listLink(d.id)}>{arch(d)}</Link> <span className="muted">· {d.player}</span></li>)}
                   </ul>
                 )}
-                {!win && !winners.loading && (e.standings_round
+                {!win && !winners.loading && (e.lists_loading
+                  ? <p className="muted small"><Tag tone="info">Lists loading</Tag> Decklists are out; the results appear here in a few minutes.</p>
+                  : e.standings_round
                   ? <p className="muted small"><Tag tone="warn">{e.status === 'done' ? 'Lists pending' : 'Live'}</Tag> Standings after round {e.standings_round}; decklists aren’t public yet.</p>
                   : <p className="muted small">Standings not published yet.</p>)}
               </article>
@@ -643,7 +645,9 @@ function LiveStandings({ ev }: { ev: ms.TEvent }) {
           Round {ev.meta.standings_round} posted {ago(ev.meta.standings_at)}{ev.meta.checked_at && <> · checked {ago(ev.meta.checked_at)}</>}
         </span>}
       </div>
-      <p className="muted small">Decklists for this event aren’t public yet. Standings update after each round{ev.meta?.main ? ' (checked every couple of minutes)' : ''}, and the decklists replace this table as soon as they’re published.</p>
+      <p className="muted small">{ev.meta?.lists_loading
+        ? 'Decklists are out and loading now. The full results with every list replace this table in a few minutes.'
+        : <>Decklists for this event aren’t public yet. Standings update after each round{ev.meta?.main ? ' (checked every couple of minutes)' : ''}, and the decklists replace this table as soon as they’re published.</>}</p>
       <label className="field"><span>Find a player</span>
         <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Player name" autoComplete="off" />
       </label>
@@ -705,7 +709,9 @@ export function EventPage({ id }: { id: string }) {
       <p className="muted">
         {FORMAT_LABEL[ev.format] || ev.format} · {fmtDate(ev.date)}{ev.players ? ` · ${ev.players.toLocaleString()} players` : ''} · <Tag tone={cat === 'rc' || cat === 'pro' ? 'accent' : ''}>{ms.CATEGORY_LABEL[cat]}</Tag> <Tag>{sourceLabel(ev.source)}</Tag>
       </p>
-      {!decks.length && ev.meta?.live_standings?.length ? <LiveStandings ev={ev} /> : !decks.length ? <section className="panel"><p className="muted">No lists have been published for this event.</p></section> : (
+      {/* While a burst loads the lists (meta.lists_loading), keep the standings so the results appear all at once. */}
+      {(!decks.length || ev.meta?.lists_loading) && ev.meta?.live_standings?.length ? <LiveStandings ev={ev} /> :
+        ev.meta?.lists_loading ? <section className="panel"><p className="muted">Decklists are out and loading now. The full results appear here in a few minutes.</p></section> : !decks.length ? <section className="panel"><p className="muted">No lists have been published for this event.</p></section> : (
         <>
           {top8.length > 0 && (
             <section className="panel">
