@@ -51,8 +51,9 @@ function CardName({ name, db }: { name: string; db: Db | null }) {
   return <button type="button" className="card-name link-btn" data-preview={c?.d || undefined} onClick={() => openCardPreview({ name, card: c })}>{name}</button>;
 }
 
-export function TableWrap({ children }: { children: ReactNode }) {
-  return <div className="tbl-wrap"><table className="data-table">{children}</table></div>;
+/** `compact`: fits a phone at large text sizes (no minimum width, tight cells, names wrap, records never break). */
+export function TableWrap({ children, compact }: { children: ReactNode; compact?: boolean }) {
+  return <div className="tbl-wrap"><table className={compact ? 'data-table compact' : 'data-table'}>{children}</table></div>;
 }
 
 /** Stock-ticker style change: ▲ +1.2 pp in green, ▼ −0.8 pp in red (percentage points vs the period before). */
@@ -651,14 +652,14 @@ function LiveStandings({ ev }: { ev: ms.TEvent }) {
       <label className="field"><span>Find a player</span>
         <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Player name" autoComplete="off" />
       </label>
-      <TableWrap>
-        <thead><tr><th className="num">Rank</th><th>Player</th><th>Record</th><th className="num">Points</th></tr></thead>
+      <TableWrap compact>
+        <thead><tr><th className="num" title="Rank">#</th><th>Player</th><th>Record</th><th className="num" title="Points">Pts</th></tr></thead>
         <tbody>
           {shown.map(s => (
             <tr key={s.r + s.n}>
               <td className="num">{s.r}</td>
               <td className="name"><Link to={`/players/${enc(s.n)}`}>{s.n}</Link></td>
-              <td>{s.rec || <span className="muted">—</span>}</td>
+              <td className="rec num">{s.rec || <span className="muted">—</span>}</td>
               <td className="num">{s.pts ?? '—'}</td>
             </tr>
           ))}
@@ -751,14 +752,14 @@ export function EventPage({ id }: { id: string }) {
               <h2>Standings</h2>
               {archFilter != null && <button className="chip" onClick={() => setArchFilter(null)}>{names.get(archFilter)?.name || 'Deck'} ✕</button>}
             </div>
-            <TableWrap>
+            <TableWrap compact>
               <thead><tr><th>Finish</th><th>Player</th><th>Record</th><th>Deck</th></tr></thead>
               <tbody>
                 {standings.map(d => (
                   <tr key={d.id}>
                     <td>{d.finish ? (d.finish <= 32 ? ms.finishLabel(d.finish) : `#${d.finish}`) : <span className="muted">—</span>}</td>
                     <td className="name"><Link to={listLink(d.id)}>{d.player}</Link></td>
-                    <td>{d.record || <span className="muted">—</span>}</td>
+                    <td className="rec num">{d.record || <span className="muted">—</span>}</td>
                     <td>{d.archetype_id != null ? <Link to={`/meta/archetype/${d.archetype_id}`}>{archName(d)}</Link> : <span className="muted">{archName(d)}</span>}</td>
                   </tr>
                 ))}
