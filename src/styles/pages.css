@@ -8,6 +8,12 @@
 .data-table { min-width: 30rem; }
 .data-table td.name { font-weight: 600; }
 .data-table td, .data-table th { padding: .5em .6em; }
+/* Compact tables (event standings): fit a phone even with enlarged text instead of scrolling sideways and cutting
+   the record off. Names wrap; records and numbers never break. */
+.data-table.compact { min-width: 0; }
+.data-table.compact td, .data-table.compact th { padding: .45em .35em; }
+.data-table.compact td.name { overflow-wrap: anywhere; }
+.data-table.compact .rec, .data-table.compact .num { white-space: nowrap; }
 
 .card-name { cursor: help; border-bottom: 1px dotted var(--faint); }
 
