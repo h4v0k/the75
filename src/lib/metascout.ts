@@ -69,8 +69,8 @@ export type TDeck = {
 export type LiveStanding = { r: number; n: string; u?: string; rec: string; pts: number | null; x?: boolean };
 export type TEvent = {
   id: string; source: Source; format: Format; name: string; kind: string; date: string; players: number; url: string;
-  status?: string; standings_round?: number | null;
-  meta?: { live?: boolean; main?: boolean; live_standings?: LiveStanding[]; standings_round?: number; standings_at?: string; checked_at?: string; awaiting_lists?: boolean } | null;
+  status?: string; standings_round?: number | null; lists_loading?: boolean | null;
+  meta?: { live?: boolean; main?: boolean; live_standings?: LiveStanding[]; standings_round?: number; standings_at?: string; checked_at?: string; awaiting_lists?: boolean; lists_loading?: boolean } | null;
 };
 const enc = (s: string) => encodeURIComponent(s);
 /** Recent lists in a format that contain the most of these cards (an RPC on MetaScout, for screenshot import). */
@@ -122,7 +122,7 @@ export async function recentEvents(f: Format | 'all', days = 60): Promise<TEvent
   const out: TEvent[] = [];
   // MetaScout returns at most 1000 rows per request, so page until a short page comes back.
   for (let page = 0; page < 10; page++) {
-    const rows = await rest<TEvent[]>(`events?${fmt}&or=(status.eq.done,meta->>standings_round.not.is.null)&kind=neq.league&date=gte.${since}&select=id,source,format,name,kind,date,players,url,status,standings_round:meta->standings_round&order=date.desc,players.desc.nullslast,id.asc&limit=1000&offset=${page * 1000}`);
+    const rows = await rest<TEvent[]>(`events?${fmt}&or=(status.eq.done,meta->>standings_round.not.is.null)&kind=neq.league&date=gte.${since}&select=id,source,format,name,kind,date,players,url,status,standings_round:meta->standings_round,lists_loading:meta->lists_loading&order=date.desc,players.desc.nullslast,id.asc&limit=1000&offset=${page * 1000}`);
     out.push(...rows);
     if (rows.length < 1000) break;
   }
