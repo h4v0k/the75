@@ -513,7 +513,9 @@ export function EventsPage() {
                     {rest.slice(0, 7).map(d => <li key={d.id}><span className="ev-fin">{ms.finishLabel(d.finish)}</span> <Link to={listLink(d.id)}>{arch(d)}</Link> <span className="muted">· {d.player}</span></li>)}
                   </ul>
                 )}
-                {!win && !winners.loading && <p className="muted small">Standings not published yet.</p>}
+                {!win && !winners.loading && (e.standings_round
+                  ? <p className="muted small"><Tag tone="warn">{e.status === 'done' ? 'Lists pending' : 'Live'}</Tag> Standings after round {e.standings_round}; decklists aren’t public yet.</p>
+                  : <p className="muted small">Standings not published yet.</p>)}
               </article>
             );
           })}
@@ -626,6 +628,43 @@ export function PlayerPage({ name }: { name: string }) {
 
 /* ---------------- /events/:id ---------------- */
 
+/** Standings for an event whose decklists aren't public yet; the full results page replaces this once they are. */
+function LiveStandings({ ev }: { ev: ms.TEvent }) {
+  const [all, setAll] = useState(false);
+  const [q, setQ] = useState('');
+  const rows = ev.meta?.live_standings || [];
+  const ql = q.trim().toLowerCase();
+  const found = ql ? rows.filter(s => s.n.toLowerCase().includes(ql)) : rows;
+  const shown = all || ql ? found : found.slice(0, 64);
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Standings after round {ev.meta?.standings_round}</h2>
+        {ev.meta?.standings_at && <span className="muted small">Updated {ago(ev.meta.standings_at)}</span>}
+      </div>
+      <p className="muted small">Decklists for this event aren’t public yet. Standings update after each round, and the decklists replace this table as soon as they’re published.</p>
+      <label className="field"><span>Find a player</span>
+        <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Player name" autoComplete="off" />
+      </label>
+      <TableWrap>
+        <thead><tr><th className="num">Rank</th><th>Player</th><th>Record</th><th className="num">Points</th></tr></thead>
+        <tbody>
+          {shown.map(s => (
+            <tr key={s.r + s.n}>
+              <td className="num">{s.r}</td>
+              <td className="name"><Link to={`/players/${enc(s.n)}`}>{s.n}</Link></td>
+              <td>{s.rec || <span className="muted">—</span>}</td>
+              <td className="num">{s.pts ?? '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </TableWrap>
+      {!shown.length && <p className="muted">No player matches “{q}”.</p>}
+      {!all && !ql && found.length > 64 && <div className="pager"><button className="btn" onClick={() => setAll(true)}>Show all {found.length}</button></div>}
+    </section>
+  );
+}
+
 export function EventPage({ id }: { id: string }) {
   const r = useAsync(async () => {
     const ev = await ms.event(id);
@@ -665,7 +704,7 @@ export function EventPage({ id }: { id: string }) {
       <p className="muted">
         {FORMAT_LABEL[ev.format] || ev.format} · {fmtDate(ev.date)}{ev.players ? ` · ${ev.players.toLocaleString()} players` : ''} · <Tag tone={cat === 'rc' || cat === 'pro' ? 'accent' : ''}>{ms.CATEGORY_LABEL[cat]}</Tag> <Tag>{sourceLabel(ev.source)}</Tag>
       </p>
-      {!decks.length ? <section className="panel"><p className="muted">No lists have been published for this event.</p></section> : (
+      {!decks.length && ev.meta?.live_standings?.length ? <LiveStandings ev={ev} /> : !decks.length ? <section className="panel"><p className="muted">No lists have been published for this event.</p></section> : (
         <>
           {top8.length > 0 && (
             <section className="panel">
