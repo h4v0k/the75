@@ -640,9 +640,11 @@ function LiveStandings({ ev }: { ev: ms.TEvent }) {
     <section className="panel">
       <div className="panel-head">
         <h2>Standings after round {ev.meta?.standings_round}</h2>
-        {ev.meta?.standings_at && <span className="muted small">Updated {ago(ev.meta.standings_at)}</span>}
+        {ev.meta?.standings_at && <span className="muted small">
+          Round {ev.meta.standings_round} posted {ago(ev.meta.standings_at)}{ev.meta.checked_at && <> · checked {ago(ev.meta.checked_at)}</>}
+        </span>}
       </div>
-      <p className="muted small">Decklists for this event aren’t public yet. Standings update after each round, and the decklists replace this table as soon as they’re published.</p>
+      <p className="muted small">Decklists for this event aren’t public yet. Standings update after each round{ev.meta?.main ? ' (checked every couple of minutes)' : ''}, and the decklists replace this table as soon as they’re published.</p>
       <label className="field"><span>Find a player</span>
         <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Player name" autoComplete="off" />
       </label>

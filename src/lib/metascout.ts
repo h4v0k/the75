@@ -70,7 +70,7 @@ export type LiveStanding = { r: number; n: string; u?: string; rec: string; pts:
 export type TEvent = {
   id: string; source: Source; format: Format; name: string; kind: string; date: string; players: number; url: string;
   status?: string; standings_round?: number | null;
-  meta?: { live?: boolean; live_standings?: LiveStanding[]; standings_round?: number; standings_at?: string; awaiting_lists?: boolean } | null;
+  meta?: { live?: boolean; main?: boolean; live_standings?: LiveStanding[]; standings_round?: number; standings_at?: string; checked_at?: string; awaiting_lists?: boolean } | null;
 };
 const enc = (s: string) => encodeURIComponent(s);
 /** Recent lists in a format that contain the most of these cards (an RPC on MetaScout, for screenshot import). */
