@@ -65,7 +65,13 @@ export type TDeck = {
   record: string; archetype_id: number | null; url: string;
   commanders?: string[] | null; // cEDH only
 };
-export type TEvent = { id: string; source: Source; format: Format; name: string; kind: string; date: string; players: number; url: string };
+/** Standings MetaScout keeps for an event whose decklists aren't public yet (e.g. a live SCG Spotlight). */
+export type LiveStanding = { r: number; n: string; rec: string; pts: number | null };
+export type TEvent = {
+  id: string; source: Source; format: Format; name: string; kind: string; date: string; players: number; url: string;
+  status?: string; standings_round?: number | null;
+  meta?: { live?: boolean; live_standings?: LiveStanding[]; standings_round?: number; standings_at?: string; awaiting_lists?: boolean } | null;
+};
 const enc = (s: string) => encodeURIComponent(s);
 /** Recent lists in a format that contain the most of these cards (an RPC on MetaScout, for screenshot import). */
 export async function shotCandidates(format: string, cards: string[]) {
@@ -108,14 +114,15 @@ export async function archetypesById(ids: number[]) {
   if (!uniq.length) return new Map<number, { id: number; name: string; colors: string }>();
   return new Map((await rest<{ id: number; name: string; colors: string }[]>(`archetypes?id=in.(${uniq.slice(0, 300).join(',')})&select=id,name,colors`)).map(a => [a.id, a]));
 }
-/** Finished events (not MTGO leagues) from the last `days` days, newest first. */
+/** Finished events (not MTGO leagues) from the last `days` days, newest first, plus events with standings but no public
+ *  decklists yet (standings_round set; their lists replace the standings once published). */
 export async function recentEvents(f: Format | 'all', days = 60): Promise<TEvent[]> {
   const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
   const fmt = f === 'all' ? `format=in.(${TOURNAMENT_FORMATS.join(',')})` : `format=eq.${f}`;
   const out: TEvent[] = [];
   // MetaScout returns at most 1000 rows per request, so page until a short page comes back.
   for (let page = 0; page < 10; page++) {
-    const rows = await rest<TEvent[]>(`events?${fmt}&status=eq.done&kind=neq.league&date=gte.${since}&select=id,source,format,name,kind,date,players,url&order=date.desc,players.desc.nullslast,id.asc&limit=1000&offset=${page * 1000}`);
+    const rows = await rest<TEvent[]>(`events?${fmt}&or=(status.eq.done,meta->>standings_round.not.is.null)&kind=neq.league&date=gte.${since}&select=id,source,format,name,kind,date,players,url,status,standings_round:meta->standings_round&order=date.desc,players.desc.nullslast,id.asc&limit=1000&offset=${page * 1000}`);
     out.push(...rows);
     if (rows.length < 1000) break;
   }
