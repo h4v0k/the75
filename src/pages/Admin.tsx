@@ -77,7 +77,7 @@ function StatsPanel() {
   );
 }
 
-/** Local watch party: players pinned to the top of every tournament page, as their names appear in the results. */
+/** Local watch party: players whose records post to the local Discord after each round, by name as in the results. */
 function WatchPanel() {
   const w = useAsync(() => api.watchPlayers(), []);
   const hook = useAsync(() => api.watchHook(), []);
@@ -90,7 +90,7 @@ function WatchPanel() {
   };
   return (
     <Section id="watch" title="Local watch party">
-      <p className="muted small">Pinned to the top of tournament pages. Use the name exactly as it shows in the results (the player page name).</p>
+      <p className="muted small">Only admins see this list. Use the name exactly as it shows in the results (the player page name).</p>
       {w.loading ? <Spinner /> : w.error ? <ErrorBox error={w.error} onRetry={w.reload} /> : (
         <ul className="plain-list">
           {(w.data || []).map(n => (

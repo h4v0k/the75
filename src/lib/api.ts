@@ -87,8 +87,8 @@ export const sendReport = (r: { message: string; email: string; page: string; we
 export type Report = { id: number; message: string; email: string; page: string; agent: string; username: string | null; status: string; created_at: string };
 export const reports = async () => (await call<{ reports: Report[] }>('GET', '/admin/reports')).reports;
 export const setReport = (id: number, status: 'new' | 'done' | 'ignored') => call('PATCH', `/admin/reports/${id}`, { status });
-/** Local watch party: players pinned to the top of tournament pages. */
-export const watchPlayers = async () => (await call<{ players: string[] }>('GET', '/watch')).players;
+/** Local watch party: players whose records post to the local Discord after each round (admins only). */
+export const watchPlayers = async () => (await call<{ players: string[] }>('GET', '/admin/watch')).players;
 export const addWatch = async (name: string) => (await call<{ players: string[] }>('POST', '/admin/watch', { name })).players;
 export const removeWatch = async (name: string) => (await call<{ players: string[] }>('DELETE', '/admin/watch', { name })).players;
 /** The local Discord's webhook for watch-party round updates (the URL itself never comes back from the server). */
