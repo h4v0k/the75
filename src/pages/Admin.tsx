@@ -80,6 +80,8 @@ function StatsPanel() {
 /** Local watch party: players pinned to the top of every tournament page, as their names appear in the results. */
 function WatchPanel() {
   const w = useAsync(() => api.watchPlayers(), []);
+  const hook = useAsync(() => api.watchHook(), []);
+  const [hookUrl, setHookUrl] = useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<string[]>) => {
@@ -104,6 +106,22 @@ function WatchPanel() {
         <input value={name} onChange={e => setName(e.target.value)} placeholder="Player name" aria-label="Player name" autoComplete="off" />
         <button className="btn primary small" disabled={busy || !name.trim()}>Add</button>
       </form>
+      <h3>Discord updates</h3>
+      <p className="muted small">After each round of a live event, one message to this webhook with the record of every player above who is still in the event, linked to their Melee profile.</p>
+      {hook.loading ? <Spinner /> : hook.data ? (
+        <p className="row-gap"><Tag tone="ok">Connected</Tag>
+          <button className="btn small" disabled={busy} onClick={async () => { setBusy(true); try { await api.clearWatchHook(); hook.reload(); } catch (e: any) { toast(e.message, 'bad'); } finally { setBusy(false); } }}>Disconnect</button>
+        </p>
+      ) : (
+        <form className="row-gap" onSubmit={async e => {
+          e.preventDefault(); setBusy(true);
+          try { await api.setWatchHook(hookUrl); setHookUrl(''); toast('Connected. A test message was posted.', 'ok'); hook.reload(); }
+          catch (err: any) { toast(err.message, 'bad'); } finally { setBusy(false); }
+        }}>
+          <input type="password" value={hookUrl} onChange={e => setHookUrl(e.target.value)} placeholder="https://discord.com/api/webhooks/…" aria-label="Discord webhook URL" autoComplete="off" />
+          <button className="btn primary small" disabled={busy || !hookUrl.trim()}>Connect</button>
+        </form>
+      )}
     </Section>
   );
 }

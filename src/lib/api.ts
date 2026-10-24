@@ -91,6 +91,10 @@ export const setReport = (id: number, status: 'new' | 'done' | 'ignored') => cal
 export const watchPlayers = async () => (await call<{ players: string[] }>('GET', '/watch')).players;
 export const addWatch = async (name: string) => (await call<{ players: string[] }>('POST', '/admin/watch', { name })).players;
 export const removeWatch = async (name: string) => (await call<{ players: string[] }>('DELETE', '/admin/watch', { name })).players;
+/** The local Discord's webhook for watch-party round updates (the URL itself never comes back from the server). */
+export const watchHook = async () => (await call<{ set: boolean }>('GET', '/admin/watch/webhook')).set;
+export const setWatchHook = async (url: string) => (await call<{ set: boolean }>('PUT', '/admin/watch/webhook', { url })).set;
+export const clearWatchHook = async () => (await call<{ set: boolean }>('DELETE', '/admin/watch/webhook', {})).set;
 export const adminStats = () => call<{ users: number; decks: number; public_decks: number; comments: number; open_reports: number; recent_users: { username: string | null; email: string; created_at: string }[] }>('GET', '/admin/stats');
 
 /* judge review of the rules assistant's test sets (worker/judgeset.js) */

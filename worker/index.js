@@ -11,6 +11,7 @@ import { priceHistory, snapshotPrices } from './prices.js';
 import { embedRoute } from './embed.js';
 import { previewsApi, syncPreviews } from './previews.js';
 import { checkFreshness, freshnessAlert } from './freshness.js';
+import { clearHook, getHook, postWatchUpdates, setHook } from './watchparty.js';
 import * as bot from './rulesbot.js';
 import { listNotes, saveNote } from './judgenotes.js';
 import { JUDGE_SETS, VERDICTS } from './judgeset.js';
@@ -1184,6 +1185,16 @@ async function api(req, env, ctx, url) {
     if (p === '/api/admin/rules-ai/notes' && m === 'POST') {
       try { return json(await saveNote(env.DB, { source: `admin: ${u.username || u.id}`, ...(await readBody(req)) })); } catch (e) { fail(400, e.message); }
     }
+    if (p === '/api/admin/watch/webhook') {
+      if (m === 'GET') return json({ set: !!(await getHook(env.DB)) });
+      if (m === 'PUT') {
+        try { await setHook(env.DB, (await readBody(req)).url); } catch (e) { fail(400, e.message); }
+        // Post the current round of any live event right away rather than at the next cron.
+        ctx.waitUntil(postWatchUpdates(env).catch(e => console.error('watch party', e)));
+        return json({ set: true });
+      }
+      if (m === 'DELETE') { await clearHook(env.DB); return json({ set: false }); }
+    }
     if (p === '/api/admin/watch' && (m === 'POST' || m === 'DELETE')) {
       const name = String((await readBody(req)).name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
       if (!name) fail(400, 'Enter a player name');
@@ -1456,6 +1467,8 @@ export default {
       ctx.waitUntil(snapshotPrices(env).catch(e => console.error('price snapshot', e)));
       ctx.waitUntil(migrate(env.DB).then(() => bot.examTick(env)).then(r => r?.run && console.log('exam', JSON.stringify(r))).catch(e => console.error('exam tick', e)));
       ctx.waitUntil(refreshSitemaps(env));
+      // Watch party: one Discord message per finished round of a live event (worker/watchparty.js).
+      ctx.waitUntil(migrate(env.DB).then(() => postWatchUpdates(env)).then(r => r.posted?.length && console.log('watch party', JSON.stringify(r))).catch(e => console.error('watch party', e)));
     }
   },
 };
