@@ -612,6 +612,11 @@ async function api(req, env, ctx, url) {
     const r = await locatorApi(url);
     return json(r.body, r.status, r.status === 200 ? { 'Cache-Control': 'private, max-age=300' } : {});
   }
+  // Local watch party: the players pinned to the top of tournament pages.
+  if (p === '/api/watch' && m === 'GET') {
+    const rows = await env.DB.prepare('SELECT name FROM watch_players ORDER BY name COLLATE NOCASE').all();
+    return json({ players: rows.results.map(r => r.name) }, 200, { 'Cache-Control': 'public, max-age=60' });
+  }
   // Weekly meta reports (worker/reports.js), for the app's /reports pages.
   if (p === '/api/reports' && m === 'GET') {
     const f = url.searchParams.get('format');
@@ -1178,6 +1183,14 @@ async function api(req, env, ctx, url) {
     if (p === '/api/admin/rules-ai/notes' && m === 'GET') return json({ notes: await listNotes(env.DB, await bot.loadCorpus(env).catch(() => null)) });
     if (p === '/api/admin/rules-ai/notes' && m === 'POST') {
       try { return json(await saveNote(env.DB, { source: `admin: ${u.username || u.id}`, ...(await readBody(req)) })); } catch (e) { fail(400, e.message); }
+    }
+    if (p === '/api/admin/watch' && (m === 'POST' || m === 'DELETE')) {
+      const name = String((await readBody(req)).name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (!name) fail(400, 'Enter a player name');
+      if (m === 'POST') await env.DB.prepare('INSERT OR IGNORE INTO watch_players (name, added_at) VALUES (?, ?)').bind(name, new Date().toISOString()).run();
+      else await env.DB.prepare('DELETE FROM watch_players WHERE name = ?').bind(name).run();
+      const rows = await env.DB.prepare('SELECT name FROM watch_players ORDER BY name COLLATE NOCASE').all();
+      return json({ players: rows.results.map(r => r.name) });
     }
     if (p === '/api/admin/freshness' && m === 'GET') return json(await checkFreshness(), 200, { 'Cache-Control': 'no-store' });
     if (p === '/api/admin/reports' && m === 'GET') {

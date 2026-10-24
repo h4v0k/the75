@@ -628,15 +628,42 @@ export function PlayerPage({ name }: { name: string }) {
 
 /* ---------------- /events/:id ---------------- */
 
+/** The local watch party (admins edit it): these players are pinned to the top of tournament pages. */
+function useWatch() {
+  const w = useAsync(() => api.watchPlayers().catch(() => [] as string[]), []);
+  return useMemo(() => new Set((w.data || []).map(n => n.toLowerCase())), [w.data]);
+}
+
 /** Standings for an event whose decklists aren't public yet; the full results page replaces this once they are. */
 function LiveStandings({ ev }: { ev: ms.TEvent }) {
+  const watch = useWatch();
   const [all, setAll] = useState(false);
   const [q, setQ] = useState('');
   const rows = ev.meta?.live_standings || [];
   const ql = q.trim().toLowerCase();
   const found = ql ? rows.filter(s => s.n.toLowerCase().includes(ql)) : rows;
   const shown = all || ql ? found : found.slice(0, 64);
+  const ours = rows.filter(s => watch.has(s.n.toLowerCase()));
   return (
+    <>
+    {ours.length > 0 && (
+      <section className="panel watch-party">
+        <div className="panel-head"><h2>Local watch party</h2></div>
+        <TableWrap>
+          <thead><tr><th className="num">Rank</th><th>Player</th><th>Record</th><th className="num">Points</th></tr></thead>
+          <tbody>
+            {ours.map(s => (
+              <tr key={s.r + s.n}>
+                <td className="num">{s.r}</td>
+                <td className="name"><Link to={`/players/${enc(s.n)}`}><b>{s.n}</b></Link></td>
+                <td>{s.rec || <span className="muted">—</span>}</td>
+                <td className="num">{s.pts ?? '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </TableWrap>
+      </section>
+    )}
     <section className="panel">
       <div className="panel-head">
         <h2>Standings after round {ev.meta?.standings_round}</h2>
@@ -662,6 +689,7 @@ function LiveStandings({ ev }: { ev: ms.TEvent }) {
       {!shown.length && <p className="muted">No player matches “{q}”.</p>}
       {!all && !ql && found.length > 64 && <div className="pager"><button className="btn" onClick={() => setAll(true)}>Show all {found.length}</button></div>}
     </section>
+    </>
   );
 }
 
@@ -674,6 +702,7 @@ export function EventPage({ id }: { id: string }) {
   }, [id]);
   const [all, setAll] = useState(false);
   const [archFilter, setArchFilter] = useState<number | null>(null);
+  const watch = useWatch();
   useTitle(r.data?.ev && `${r.data.ev.name} results`);
 
   if (r.loading) return <Spinner />;
@@ -706,6 +735,27 @@ export function EventPage({ id }: { id: string }) {
       </p>
       {!decks.length && ev.meta?.live_standings?.length ? <LiveStandings ev={ev} /> : !decks.length ? <section className="panel"><p className="muted">No lists have been published for this event.</p></section> : (
         <>
+          {(() => {
+            const ours = decks.filter(d => d.player && watch.has(d.player.toLowerCase()));
+            return ours.length > 0 && (
+              <section className="panel watch-party">
+                <div className="panel-head"><h2>Local watch party</h2></div>
+                <TableWrap>
+                  <thead><tr><th>Finish</th><th>Player</th><th>Record</th><th>Deck</th></tr></thead>
+                  <tbody>
+                    {ours.map(d => (
+                      <tr key={d.id}>
+                        <td>{d.finish ? (d.finish <= 32 ? ms.finishLabel(d.finish) : `#${d.finish}`) : <span className="muted">—</span>}</td>
+                        <td className="name"><Link to={`/players/${enc(d.player)}`}><b>{d.player}</b></Link></td>
+                        <td>{d.record || <span className="muted">—</span>}</td>
+                        <td><Link to={listLink(d.id)}>{archName(d)}</Link></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </TableWrap>
+              </section>
+            );
+          })()}
           {top8.length > 0 && (
             <section className="panel">
               <div className="panel-head"><h2>Top {top8.length}</h2></div>

@@ -20,6 +20,7 @@ export function AdminPage() {
         try { setUser(await api.updateMe({ admin_private: e.target.checked })); } catch (err: any) { toast(err.message, 'bad'); }
       }} /> Show private decks (everyone’s private decks appear in Decks and on profiles, and open for you)</label>
       <StatsPanel />
+      <WatchPanel />
       <RulesAiPanel />
       <JudgePanel />
       <ReportsPanel />
@@ -73,6 +74,37 @@ function StatsPanel() {
         )}
       </Section>
     </>
+  );
+}
+
+/** Local watch party: players pinned to the top of every tournament page, as their names appear in the results. */
+function WatchPanel() {
+  const w = useAsync(() => api.watchPlayers(), []);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const run = async (f: () => Promise<string[]>) => {
+    setBusy(true);
+    try { await f(); setName(''); w.reload(); } catch (e: any) { toast(e.message, 'bad'); } finally { setBusy(false); }
+  };
+  return (
+    <Section id="watch" title="Local watch party">
+      <p className="muted small">Pinned to the top of tournament pages. Use the name exactly as it shows in the results (the player page name).</p>
+      {w.loading ? <Spinner /> : w.error ? <ErrorBox error={w.error} onRetry={w.reload} /> : (
+        <ul className="plain-list">
+          {(w.data || []).map(n => (
+            <li key={n} className="row-gap">
+              <Link to={`/players/${encodeURIComponent(n)}`}>{n}</Link>
+              <button className="btn small" disabled={busy} onClick={() => run(() => api.removeWatch(n))}>Remove</button>
+            </li>
+          ))}
+          {!w.data?.length && <li className="muted">Nobody pinned yet.</li>}
+        </ul>
+      )}
+      <form className="row-gap" onSubmit={e => { e.preventDefault(); if (name.trim()) run(() => api.addWatch(name)); }}>
+        <input value={name} onChange={e => setName(e.target.value)} placeholder="Player name" aria-label="Player name" autoComplete="off" />
+        <button className="btn primary small" disabled={busy || !name.trim()}>Add</button>
+      </form>
+    </Section>
   );
 }
 
