@@ -1,6 +1,6 @@
 // Local watch party → Discord. After each finished round of a live event, one message to the local Discord's webhook
-// with every watch-list player (watch_players) still active in that event: record, rank and a link to their Melee
-// profile. Records come from MetaScout's live standings (events.meta.live_standings, refreshed after each round).
+// with every watch-list player (watch_players) still active in that event: record, rank and a link to their player
+// page on the75. Records come from MetaScout's live standings (events.meta.live_standings, refreshed after each round).
 // Runs on the every-2-minutes cron; watch_posts remembers which event rounds were posted, so each goes out once.
 import { SITE, msGet } from './seo.js';
 
@@ -32,7 +32,7 @@ export const clearHook = db => db.prepare("DELETE FROM watch_settings WHERE key 
 
 // Discord markdown: names like ___OVC___ or [x] must show as typed.
 const md = s => String(s).replace(/([\\_*~|`>\[\]()])/g, '\\$1');
-const profile = s => s.u ? `https://melee.gg/Profile/Index/${encodeURIComponent(s.u)}` : null;
+const profile = s => `${SITE}/players/${encodeURIComponent(s.n)}`;
 const short = name => String(name).replace(/\s+-\s+(Saturday|Sunday|Friday|Monday|Thursday)\b.*$/i, '').trim();
 
 /** The message for one event round, or null when no watch-list player is still active in it. Exported for tests. */
@@ -40,8 +40,7 @@ export function roundMessage(ev, rows, watch) {
   const ours = rows.filter(s => !s.x && watch.has(String(s.n).toLowerCase())).sort((a, b) => a.r - b.r);
   if (!ours.length) return null;
   const lines = ours.map(s => {
-    const u = profile(s);
-    const who = u ? `[${md(s.n)}](<${u}>)` : md(s.n);
+    const who = `[${md(s.n)}](<${profile(s)}>)`;
     return `• ${who}: **${md(s.rec || '—')}** (#${s.r})`;
   });
   return [`**${md(short(ev.name))}**: standings after round ${ev.round}`, ...lines, `[All standings](<${SITE}/events/${encodeURIComponent(ev.id)}>)`].join('\n');
