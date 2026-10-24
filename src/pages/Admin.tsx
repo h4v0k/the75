@@ -107,7 +107,7 @@ function WatchPanel() {
         <button className="btn primary small" disabled={busy || !name.trim()}>Add</button>
       </form>
       <h3>Discord updates</h3>
-      <p className="muted small">After each round of a live event, one message to this webhook with the record of every player above who is still in the event, linked to their Melee profile.</p>
+      <p className="muted small">After each round of a live event, one message to this webhook with the record of every player above who is still in the event, linked to their player page on the75.</p>
       {hook.loading ? <Spinner /> : hook.data ? (
         <p className="row-gap"><Tag tone="ok">Connected</Tag>
           <button className="btn small" disabled={busy} onClick={async () => { setBusy(true); try { await api.clearWatchHook(); hook.reload(); } catch (e: any) { toast(e.message, 'bad'); } finally { setBusy(false); } }}>Disconnect</button>
