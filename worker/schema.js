@@ -264,4 +264,15 @@ export const MIGRATIONS = [
    );
    INSERT OR IGNORE INTO watch_players (name, added_at) VALUES
      ('DomOsaurus', '2026-10-24'), ('Jacob Knight', '2026-10-24'), ('Christian Baker', '2026-10-24'), ('Alexander von Stange', '2026-10-24')`,
+  // Watch party → Discord (worker/watchparty.js): the webhook, and which event rounds were already posted.
+  `CREATE TABLE watch_settings (
+     key TEXT PRIMARY KEY,
+     value TEXT NOT NULL
+   );
+   CREATE TABLE watch_posts (
+     event_id TEXT NOT NULL,
+     round INTEGER NOT NULL,
+     posted_at TEXT NOT NULL,
+     PRIMARY KEY (event_id, round)
+   )`,
 ];

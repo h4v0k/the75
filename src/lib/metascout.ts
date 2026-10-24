@@ -66,7 +66,7 @@ export type TDeck = {
   commanders?: string[] | null; // cEDH only
 };
 /** Standings MetaScout keeps for an event whose decklists aren't public yet (e.g. a live SCG Spotlight). */
-export type LiveStanding = { r: number; n: string; rec: string; pts: number | null };
+export type LiveStanding = { r: number; n: string; u?: string; rec: string; pts: number | null; x?: boolean };
 export type TEvent = {
   id: string; source: Source; format: Format; name: string; kind: string; date: string; players: number; url: string;
   status?: string; standings_round?: number | null;
