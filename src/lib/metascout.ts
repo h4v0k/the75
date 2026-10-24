@@ -148,7 +148,7 @@ export function categorize(e: Pick<TEvent, 'name' | 'source' | 'kind' | 'players
   const n = e.name || '';
   if (e.source === 'mtgo') return 'online';
   if (/\b(pro tour|world championship|worlds|players tour|mythic championship|world magic cup)\b/i.test(n) && !QUALIFIER.test(n)) return 'pro';
-  if (/\b(regional championship|champions cup|north american (magic )?invitational|naic|eternal weekend|magic series - regional|magic spotlight)\b/i.test(n) && !QUALIFIER.test(n) && (e.players || 0) >= 48) return 'rc';
+  if (/\b(regional championships?|champions cup|north american (magic )?invitational|naic|eternal weekend|magic series - regional|magic spotlight)\b/i.test(n) && !QUALIFIER.test(n) && (e.players || 0) >= 48) return 'rc';
   if ((e.players || 0) >= 64) return 'large';
   return 'local';
 }
