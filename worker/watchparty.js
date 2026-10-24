@@ -16,7 +16,7 @@ async function send(hook, content) {
   const res = await fetch(hook + '?wait=true', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     // flags 4 = no link previews (one message, not a wall of Melee embeds); no @mentions from player names.
-    body: JSON.stringify({ username: 'the75', content: content.slice(0, 2000), flags: 4, allowed_mentions: { parse: [] } }),
+    body: JSON.stringify({ username: 'the75.gg', content: content.slice(0, 2000), flags: 4, allowed_mentions: { parse: [] } }),
   });
   if (!res.ok) throw new Error(`Discord refused the message (${res.status}): ${(await res.text()).slice(0, 200)}`);
 }
