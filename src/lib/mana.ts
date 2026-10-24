@@ -629,7 +629,7 @@ export function analyzeMana(deck: DeckCard[], format: Format, pool: PoolLand[], 
       if (info.restricted) mask = info.colorless ? BIT.C : 0;
       else if (info.fetch) {
         let tgt = 0, count = 0;
-        for (const [tn, t] of base) if (!t.info.fetch && (!info.fetch.basicOnly || t.info.basic) && t.info.types.some(x => info.fetch!.types.includes(x))) { tgt |= maskOf(t.info.colors); count += t.qty; }
+        for (const [, t] of base) if (!t.info.fetch && (!info.fetch.basicOnly || t.info.basic) && t.info.types.some(x => info.fetch!.types.includes(x))) { tgt |= maskOf(t.info.colors); count += t.qty; }
         const allowed = Math.max(0, 2 * count - (fetchTargets.get('used') || 0));
         const ok = Math.min(qty, allowed); fetchTargets.set('used', (fetchTargets.get('used') || 0) + ok);
         if (ok) out.push({ mask: tgt, untapped: !info.fetch.tapped, qty: ok });

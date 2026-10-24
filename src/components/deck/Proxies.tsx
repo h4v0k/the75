@@ -25,7 +25,7 @@ export function ProxyModal({ lines, deckName, onClose }: { lines: Line[]; deckNa
     return [...m.values()].sort((a, b) => a.board.localeCompare(b.board) || a.name.localeCompare(b.name));
   });
   const [busy, setBusy] = useState(false);
-  const [style, setStyle] = useState<'text' | 'image'>(pref('proxy:style', 'text') === 'image' ? 'image' : 'text');
+  const [style, setStyle] = useState<'text' | 'image'>(pref<'text' | 'image'>('proxy:style', 'text') === 'image' ? 'image' : 'text');
   const chosen = useMemo(() => picks.filter(p => p.on && p.n > 0), [picks]);
   const count = chosen.reduce((t, p) => t + p.n, 0);
   const set = (key: string, patch: Partial<Pick>) => setPicks(ps => ps.map(p => p.key === key ? { ...p, ...patch } : p));

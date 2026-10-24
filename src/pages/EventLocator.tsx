@@ -72,7 +72,7 @@ export function EventLocatorPage() {
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
     );
   };
-  const toggle = (t: string) => { const next = types.includes(t) ? types.filter(x => x !== t) : [...types, t]; setQuery({ types: next.length === 2 ? null : next.join(',') || 'none' }); };
+  const toggle = (t: 'rcq' | 'sc') => { const next = types.includes(t) ? types.filter(x => x !== t) : [...types, t]; setQuery({ types: next.length === 2 ? null : next.join(',') || 'none' }); };
 
   const formats = useMemo(() => [...new Set((data?.events || []).map(e => e.format).filter(Boolean))].sort(), [data]);
   const shown = (data?.events || []).filter(e => !fmt || e.format === fmt);

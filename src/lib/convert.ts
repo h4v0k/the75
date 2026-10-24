@@ -40,7 +40,7 @@ export function fitFormat(db: Db, r: Converted, format: Format): Converted {
 }
 export async function fromParsed(db: Db, lines: ParsedLine[], title?: string, skipped: string[] = []): Promise<Converted> {
   const ids = lines.map(l => findCard(db, l.name)?.i).filter((x): x is string => !!x);
-  const printings = lines.some(l => l.set || l.foil) ? await printingsFor(ids) : new Map();
+  const printings: Awaited<ReturnType<typeof printingsFor>> = lines.some(l => l.set || l.foil) ? await printingsFor(ids) : new Map();
   const res = resolveList(db, lines, printings);
   const entries: DeckEntry[] = [], missing: string[] = [];
   for (const r of res) {

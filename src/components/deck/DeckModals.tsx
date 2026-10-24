@@ -12,7 +12,7 @@ import { EXPORT_FILE, exportList, type ExportStyle } from '../../lib/decklist';
 import { Rulings } from '../Rulings';
 import { fromText, type ImportEntry } from '../../lib/convert';
 import { buyUrl } from '../../lib/tcgplayer';
-import { BOARD_LABEL, FINISH_LABEL, FORMATS, FORMAT_LABEL, isCommander, type Board, type CardText, type DeckEntry, type DeckRow, type Finish, type Format, type Line } from '../../lib/types';
+import { BOARD_LABEL, FINISH_LABEL, FORMATS, FORMAT_LABEL, isCommander, type Board, type CardText, type DeckRow, type Finish, type Format, type Line } from '../../lib/types';
 
 export type LinePatch = { q?: number; b?: Board; p?: string; f?: Finish };
 

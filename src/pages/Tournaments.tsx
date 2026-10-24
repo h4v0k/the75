@@ -262,7 +262,6 @@ function BreakoutsSection({ format, db }: { format: Format; db: Db | null }) {
 /* ---------------- /meta/archetype/:id ---------------- */
 
 export function ArchetypePage({ id }: { id: number }) {
-  const { user } = useAuth();
   const { db } = useDb();
   const r = useAsync(() => ms.archetype(id), [id]);
   const ranked = useAsync(() => ms.winningLists(id, 60), [id]);

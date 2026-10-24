@@ -91,7 +91,6 @@ function castable(sources: Source[], spells: Cost[], nAmps: number, a0: number, 
     return payable(units, demands);
   }
   // With amps: choose earthbend targets (one land per amp, by source index) and a tap stage for every creature unit.
-  const S = sources.length;
   const tryAssign = (bent: number[]): boolean => {
     // Expand to individual sources with stage choices; stage s = tapped after s amps resolved (pays spells >= s).
     const items: { mask: number; creature: boolean; minStage: number }[] = [];
