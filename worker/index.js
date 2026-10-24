@@ -613,11 +613,6 @@ async function api(req, env, ctx, url) {
     const r = await locatorApi(url);
     return json(r.body, r.status, r.status === 200 ? { 'Cache-Control': 'private, max-age=300' } : {});
   }
-  // Local watch party: the players pinned to the top of tournament pages.
-  if (p === '/api/watch' && m === 'GET') {
-    const rows = await env.DB.prepare('SELECT name FROM watch_players ORDER BY name COLLATE NOCASE').all();
-    return json({ players: rows.results.map(r => r.name) }, 200, { 'Cache-Control': 'public, max-age=60' });
-  }
   // Weekly meta reports (worker/reports.js), for the app's /reports pages.
   if (p === '/api/reports' && m === 'GET') {
     const f = url.searchParams.get('format');
@@ -1194,6 +1189,10 @@ async function api(req, env, ctx, url) {
         return json({ set: true });
       }
       if (m === 'DELETE') { await clearHook(env.DB); return json({ set: false }); }
+    }
+    if (p === '/api/admin/watch' && m === 'GET') {
+      const rows = await env.DB.prepare('SELECT name FROM watch_players ORDER BY name COLLATE NOCASE').all();
+      return json({ players: rows.results.map(r => r.name) });
     }
     if (p === '/api/admin/watch' && (m === 'POST' || m === 'DELETE')) {
       const name = String((await readBody(req)).name || '').replace(/\s+/g, ' ').trim().slice(0, 80);

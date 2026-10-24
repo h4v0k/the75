@@ -257,7 +257,7 @@ export const MIGRATIONS = [
    ALTER TABLE rules_answers ADD COLUMN review TEXT NOT NULL DEFAULT ''`,
   // Card rulings a judge note says a later rules change overturned (regular expressions), left out of the card context.
   `ALTER TABLE rules_notes ADD COLUMN drops TEXT NOT NULL DEFAULT '[]'`,
-  // Local watch party: players pinned to the top of tournament pages (names as Melee/MTGO list them). Admins edit it.
+  // Local watch party: players whose records post to the local Discord (worker/watchparty.js). Admins edit it.
   `CREATE TABLE watch_players (
      name TEXT PRIMARY KEY COLLATE NOCASE,
      added_at TEXT NOT NULL
