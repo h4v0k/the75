@@ -134,11 +134,11 @@ export const topFinishers = (eventIds: string[], maxFinish = 1) =>
 
 /* ---------------- event categories ---------------- */
 export type EventCategory = 'pro' | 'rc' | 'large' | 'online' | 'local';
-export const CATEGORY_LABEL: Record<EventCategory, string> = { pro: 'Pro events', rc: 'Regional Championships', large: 'Large paper', online: 'Online (MTGO)', local: 'Local paper' };
-export const CATEGORY_SHORT: Record<EventCategory, string> = { pro: 'Pro', rc: 'RC', large: 'Large paper', online: 'MTGO', local: 'Local' };
+export const CATEGORY_LABEL: Record<EventCategory, string> = { pro: 'Pro events', rc: 'Regionals & Spotlights', large: 'Large paper', online: 'Online (MTGO)', local: 'Local paper' };
+export const CATEGORY_SHORT: Record<EventCategory, string> = { pro: 'Pro', rc: 'Regional', large: 'Large paper', online: 'MTGO', local: 'Local' };
 export const CATEGORY_ABOUT: Record<EventCategory, string> = {
   pro: 'Pro Tours, the World Championship and other top-level events.',
-  rc: 'Regional Championships and their equivalents (like Champions Cup and the European Magic Series RCs), the events that qualify players for the Pro Tour.',
+  rc: 'Regional Championships and their equivalents (like Champions Cup and the European Magic Series RCs), plus Magic Spotlight events.',
   large: 'Paper events with 64 or more players: RCQs, Opens, cash events and big side events.',
   online: 'MTGO Challenges, Showcases and qualifiers. 5-0 league lists are at the bottom.',
   local: 'Smaller paper events and store leagues.',
@@ -147,8 +147,8 @@ const QUALIFIER = /\b(rcq|lcq|recq|ptq|qualifier|trial|side ?event|last chance|p
 export function categorize(e: Pick<TEvent, 'name' | 'source' | 'kind' | 'players'>): EventCategory {
   const n = e.name || '';
   if (e.source === 'mtgo') return 'online';
-  if (/\b(pro tour|world championship|worlds|players tour|mythic championship|magic spotlight|world magic cup)\b/i.test(n) && !QUALIFIER.test(n)) return 'pro';
-  if (/\b(regional championship|champions cup|north american (magic )?invitational|naic|eternal weekend|magic series - regional)\b/i.test(n) && !QUALIFIER.test(n) && (e.players || 0) >= 48) return 'rc';
+  if (/\b(pro tour|world championship|worlds|players tour|mythic championship|world magic cup)\b/i.test(n) && !QUALIFIER.test(n)) return 'pro';
+  if (/\b(regional championship|champions cup|north american (magic )?invitational|naic|eternal weekend|magic series - regional|magic spotlight)\b/i.test(n) && !QUALIFIER.test(n) && (e.players || 0) >= 48) return 'rc';
   if ((e.players || 0) >= 64) return 'large';
   return 'local';
 }
