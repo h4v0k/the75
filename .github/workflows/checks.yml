@@ -14,6 +14,10 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Site build
+        run: node build.mjs
       - name: Unit tests
         run: node tests/unit.mjs
       - name: API tests
