@@ -1403,9 +1403,25 @@ async function cardImage(req, url) {
   } catch (e) { console.error(e); return new Response('Unavailable', { status: 502 }); }
 }
 
+/**
+ * Any other page (settings, toolbox, legal, ...): the plain app page, plus a canonical link without query or trailing
+ * slash so Google stops picking its own canonical for ?tab= and similar variants. Files and non-GETs pass straight through.
+ */
+async function appPage(req, env, url) {
+  const res = await env.ASSETS.fetch(req);
+  if (req.method !== 'GET' || !res.ok || !(res.headers.get('Content-Type') || '').includes('text/html')) return res;
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+  try { return await shellPage(req, env, { path }); } catch (e) { console.error(e); return res; }
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    // One address for search engines: www and any other host get a permanent redirect to the75.gg (a JS redirect left
+    // Google indexing duplicates). Local dev and Wrangler previews keep their own host.
+    if (url.hostname !== 'the75.gg' && (url.hostname === 'www.the75.gg' || url.hostname.endsWith('.workers.dev') && !url.hostname.includes('-the75.'))) {
+      return Response.redirect(SITE + url.pathname + url.search, 301);
+    }
     if (!url.pathname.startsWith('/api/')) {
       let m;
       if (req.method === 'GET' && url.pathname === '/sitemap.xml') {
@@ -1438,7 +1454,7 @@ export default {
         return env.ASSETS.fetch(req);
       }
       if (req.method === 'GET') { const page = await seoPage(req, env, url); if (page) return page; }
-      return env.ASSETS.fetch(req);
+      return appPage(req, env, url);
     }
     if (url.pathname.startsWith('/api/img/')) return cardImage(req, url);
     if (url.pathname === '/api/previews' || url.pathname.startsWith('/api/previews/')) {

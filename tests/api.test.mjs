@@ -341,6 +341,16 @@ await t('deck pages get per-deck previews; sitemap lists complete public decks a
   const fileCsp = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8').match(/Content-Security-Policy: (.+)/)[1];
   assert.equal(csp.replace(/ 'sha256-[^']+'/, ' %CSP_SCRIPT_HASH%'), fileCsp);
 });
+await t('www and workers.dev get a 301 to the75.gg; plain app pages get a canonical link', async () => {
+  for (const host of ['https://www.the75.gg', 'https://the75.mpr0317.workers.dev']) {
+    const r = await worker.fetch(new Request(host + '/tools/rules?q=1'), env, ctx);
+    assert.equal(r.status, 301); assert.equal(r.headers.get('Location'), 'https://the75.gg/tools/rules?q=1');
+  }
+  const shell = '<!doctype html><html><head><title>the75</title></head><body><div id="root"></div></body></html>';
+  const e2 = { ...env, ASSETS: { fetch: () => new Response(shell, { headers: { 'Content-Type': 'text/html' } }) } };
+  const html = await (await worker.fetch(new Request(ORIGIN + '/settings/?tab=profile'), e2, ctx)).text();
+  assert.match(html, /<link rel="canonical" href="https:\/\/the75.gg\/settings">/);
+});
 /* ---------------- crawlable tournament pages (worker/seo.js) ---------------- */
 await t('meta, archetype, event and list pages are pre-rendered for search engines', async () => {
   const shell = '<!doctype html><html><head><title>the75</title><meta name="description" content="x"><meta property="og:title" content="the75"><meta property="og:description" content="x"><meta name="twitter:title" content="the75"><meta name="twitter:description" content="x"><script>window.t=1</script></head><body><div id="root"></div></body></html>';
@@ -399,9 +409,9 @@ await t('meta, archetype, event and list pages are pre-rendered for search engin
     assert.match(sm, /\/meta\/archetype\/7<\/loc><lastmod>2026-10-19/); assert.doesNotMatch(sm, /archetype\/9/); assert.match(sm, /meta\?format=premodern/);
     const se = await (await worker.fetch(new Request(ORIGIN + '/sitemap-events.xml'), env, ctx)).text();
     assert.match(se, /\/events\/mtgo%3Ap1</); assert.match(se, /\/lists\/mtgo%3A1</);
-    // MetaScout down: the plain app page, not an error.
+    // MetaScout down: the plain app page (still with its canonical link), not an error.
     globalThis.fetch = async () => new Response('nope', { status: 503 });
-    assert.equal((await get('/meta/archetype/7')).html, shell);
+    assert.equal((await get('/meta/archetype/7')).html, shell.replace('</head>', '<link rel="canonical" href="https://the75.gg/meta/archetype/7">\n<meta property="og:url" content="https://the75.gg/meta/archetype/7">\n</head>'));
     // ...and the sitemaps fall back to their last good copy, even once it's due for a rebuild.
     env.DB._db.prepare("UPDATE seo_cache SET updated_at = '2026-01-01T00:00:00Z'").run();
     r = await worker.fetch(new Request(ORIGIN + '/sitemap-events.xml'), env, ctx);
@@ -477,8 +487,8 @@ await t('card pages: build-time data from tournament lists, pre-rendered for sea
   assert.match(r.text, /<li>Standard: Not legal<\/li>/);
   assert.match(r.text, /canonical" href="https:\/\/the75\.gg\/cards\/4457ed35-7c10-48c8-9776-456485fdf070"/);
   assert.equal((await get('/cards/44000000-0000-0000-0000-000000000000')).status, 404);
-  // A shard that isn't there (an id from an older card file): the plain app page.
-  assert.equal((await get('/cards/00000000-0000-0000-0000-000000000000')).text, shell);
+  // A shard that isn't there (an id from an older card file): the plain app page, with its canonical link.
+  assert.equal((await get('/cards/00000000-0000-0000-0000-000000000000')).text, shell.replace('</head>', '<link rel="canonical" href="https://the75.gg/cards/00000000-0000-0000-0000-000000000000">\n<meta property="og:url" content="https://the75.gg/cards/00000000-0000-0000-0000-000000000000">\n</head>'));
 });
 await t('weekly meta reports: written once a week, served as pages, JSON, RSS and in the sitemap', async () => {
   const shell = '<!doctype html><html><head><title>the75</title><meta name="description" content="x"></head><body><div id="root"></div></body></html>';

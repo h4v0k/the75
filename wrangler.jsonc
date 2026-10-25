@@ -4,6 +4,8 @@
   "name": "the75",
   // Deploys from GitHub leave variables set in the Cloudflare dashboard alone (secrets are always kept).
   "keep_vars": true,
+  // Only the75.gg serves the site; the workers.dev copy was a duplicate in Google's eyes (Oct 2026).
+  "workers_dev": false,
   // the75.gg is the real address; www and the old workers.dev address send people there (see index.html).
   "routes": [
     { "pattern": "the75.gg", "custom_domain": true },
@@ -17,8 +19,9 @@
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     // /api/* is the API; /decks/* adds per-deck link previews and the sitemaps are generated. The home, meta, event, list,
-    // deck, profile, preview and tool pages get real titles and a pre-rendered body for search engines (worker/seo.js). Everything else is plain static files.
-    "run_worker_first": ["/", "/api/*", "/decks", "/decks/*", "/sitemap.xml", "/sitemap-*", "/meta", "/meta/*", "/events", "/events/*", "/lists/*", "/cards", "/cards/*", "/formats", "/tools/*", "/reports", "/reports/*", "/embed/*", "/users/*", "/previews", "/previews/*"]
+    // deck, profile, preview and tool pages get real titles and a pre-rendered body for search engines (worker/seo.js). Every other page
+    // also goes through the Worker so it gets a canonical link and www gets a real 301; hashed assets and data stay static.
+    "run_worker_first": ["/*", "!/assets/*", "!/data/*", "!/brand/*", "!/favicon.ico", "!/robots.txt", "!/site.webmanifest"]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "the75", "database_id": "eba8de4b-5e18-4716-8449-a655b2a4e042" },
