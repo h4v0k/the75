@@ -131,7 +131,7 @@ function ReportMatchups({ rep }: { rep: api.MetaReport }) {
   const F = FORMAT_LABEL[rep.format], n = r.data.events.length;
   return <MatchupMatrix m={r.data} title={`${F} matchups`} fileName={`the75-${rep.format}-matchups-${rep.week}.png`}
     subtitle={`${shortDate(rep.from)} to ${shortDate(rep.to, true)}  ·  ${n} event${n === 1 ? '' : 's'} with every round known`}
-    intro={`How the week's most-played decks did against each other, pooled from the ${n} event${n === 1 ? '' : 's'} where every round's pairings and decklists are published. MTGO Challenges only publish their top 8 matches, so they aren't included.`} />;
+    intro={`How the week's most-played decks did against each other, pooled from the ${n} event${n === 1 ? '' : 's'} with 64+ players where every round's pairings and decklists are published. MTGO Challenges only publish their top 8 matches, so they aren't included.`} />;
 }
 
 /** "Image": a 4:5 PNG of the report for posting, shared from the phone's share sheet or downloaded. */

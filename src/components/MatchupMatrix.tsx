@@ -12,14 +12,15 @@ import { renderMatrix } from '../lib/matriximage';
 const enc = encodeURIComponent;
 const shortDate = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-function Cell({ c }: { c: MxCell | null }) {
-  if (!c) return <td><div className="mx-c mirror" aria-label="Mirror match, left out" /></td>;
-  if (!c.n) return <td><div className="mx-c none">–</div></td>;
+function Cell({ c, overall }: { c: MxCell | null; overall?: boolean }) {
+  const td = overall ? 'mx-overall' : undefined;
+  if (!c) return <td className={td}><div className="mx-c mirror" aria-label="Mirror match, left out" /></td>;
+  if (!c.n) return <td className={td}><div className="mx-c none">–</div></td>;
   const thin = c.n < MIN_N, s = lean(c.p);
   const k = Math.abs(s) <= 0.04 ? 0 : 0.14 + 0.86 * Math.abs(s);
   const cls = thin ? 'thin' : `${s > 0 ? 'up' : 'dn'}${k > 0.5 ? ' strong' : ''}`;
   const title = `${c.w}–${c.l}${c.d ? `–${c.d}` : ''} in ${c.n + c.d} matches`;
-  return <td><div className={`mx-c ${cls}`} style={{ '--k': `${Math.round(k * 100)}%` } as CSSProperties} title={title}><b>{pctText(c.p)}</b><small>{c.n.toLocaleString()}</small></div></td>;
+  return <td className={td}><div className={`mx-c ${cls}`} style={{ '--k': `${Math.round(k * 100)}%` } as CSSProperties} title={title}><b>{pctText(c.p)}</b><small>{c.n.toLocaleString()}</small></div></td>;
 }
 
 export function MatchupMatrix({ m, title, subtitle, fileName, intro }: { m: Matrix; title: string; subtitle: string; fileName: string; intro: string }) {
@@ -44,11 +45,10 @@ export function MatchupMatrix({ m, title, subtitle, fileName, intro }: { m: Matr
           <tbody>{m.decks.map((d, i) => (
             <tr key={d.id ?? 'other'} className={d.other ? 'other' : ''}>
               <th className="mx-rh" scope="row">
-                <span className="mx-share">{Math.round(d.share * 100)}%</span>
-                {!d.other && <ColorPips colors={d.colors} />}
-                {d.id != null ? <Link to={`/meta/archetype/${d.id}`}>{d.name}</Link> : <i>{d.name}</i>}
+                {d.id != null ? <Link className="mx-name" to={`/meta/archetype/${d.id}`}>{d.name}</Link> : <span className="mx-name">{d.name}</span>}
+                <span className="mx-sub"><span>{Math.round(d.share * 100)}%</span>{!d.other && <ColorPips colors={d.colors} />}</span>
               </th>
-              <Cell c={m.overall[i]} />
+              <Cell c={m.overall[i]} overall />
               {m.grid[i].map((c, j) => <Cell key={j} c={c} />)}
             </tr>
           ))}</tbody>

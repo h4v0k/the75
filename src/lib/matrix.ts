@@ -7,8 +7,8 @@ import type { Format } from './types';
 
 /** Cells with fewer matches than this are shown greyed out. */
 export const MIN_N = 10;
-/** An event page shows its matrix only from this field size up; smaller fields leave nearly every cell under MIN_N. */
-export const EVENT_MIN_PLAYERS = 32;
+/** Events smaller than this get no matrix and aren't pooled into the weekly one (the site's "large paper" bar). */
+export const MIN_PLAYERS = 64;
 
 export type MxEvent = { id: string; name: string; date: string; players: number; source: string; matches: number };
 type Raw = { pairs: [number, number, number, number, number][]; field: [number, number][]; lists: number; matches: number; unknown: number };
@@ -50,8 +50,8 @@ export function buildMatrix(raw: Raw, names: Map<number, { name: string; colors:
 }
 
 /** Events of `format` between `from` and `to` (inclusive) whose every round is known, oldest first. */
-export const qualifyingEvents = (format: Format | string, from: string, to: string) =>
-  rpc<MxEvent[]>('matrix_events', { p_format: format, p_from: from, p_to: to });
+export const qualifyingEvents = async (format: Format | string, from: string, to: string) =>
+  (await rpc<MxEvent[]>('matrix_events', { p_format: format, p_from: from, p_to: to })).filter(e => (e.players || 0) >= MIN_PLAYERS);
 
 async function load(events: MxEvent[], top: number, other: boolean): Promise<Matrix | null> {
   if (!events.length) return null;
@@ -63,7 +63,7 @@ async function load(events: MxEvent[], top: number, other: boolean): Promise<Mat
 
 /** One event's matrix, or null when it doesn't qualify (incomplete rounds or a small field). */
 export async function eventMatrix(ev: { id: string; format: string; date: string; players?: number | null }, top = 12): Promise<Matrix | null> {
-  if ((ev.players || 0) < EVENT_MIN_PLAYERS) return null;
+  if ((ev.players || 0) < MIN_PLAYERS) return null;
   const evs = (await qualifyingEvents(ev.format, ev.date, ev.date)).filter(e => e.id === ev.id);
   return load(evs, top, true);
 }
