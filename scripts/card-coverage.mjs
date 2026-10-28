@@ -1,0 +1,44 @@
+// Checks that every card name in the tournament decklists (MetaScout) resolves to a card in the site's card data
+// (data-build/core.json from scripts/cards.mjs), using the same lookup the site uses (findCard in src/lib/data.ts).
+// A name that doesn't resolve silently drops out of decklists on the site: a sideboard shows 14 cards, an archetype
+// loses its key card. Run after scripts/cards.mjs:
+//
+//   node scripts/card-coverage.mjs [--days 120]
+//
+// Fails when a name from an MTGO list (official card names) doesn't resolve; names typed by hand on paper decklists
+// (typos, other languages) are reported but don't fail.
+import { readFileSync, writeFileSync, appendFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { build } from 'esbuild';
+
+const days = Number(process.argv[process.argv.indexOf('--days') + 1]) || 120;
+const KEY = readFileSync('src/lib/metascout.ts', 'utf8').match(/const KEY = '([^']+)'/)[1];
+const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+
+// Bundle the site's own lookup so the check can't drift from it.
+const dir = mkdtempSync(join(tmpdir(), 'cov-'));
+await build({ stdin: { contents: "export { nameIndex, findCard } from './src/lib/data';", resolveDir: process.cwd(), loader: 'ts' },
+  bundle: true, format: 'esm', platform: 'node', outfile: join(dir, 'lookup.mjs'), logLevel: 'error' });
+const { nameIndex, findCard } = await import(join(dir, 'lookup.mjs'));
+
+const cards = JSON.parse(readFileSync('data-build/core.json', 'utf8'));
+const db = { byName: nameIndex(cards) };
+
+const res = await fetch('https://lahrijpkftuyfbkartqs.supabase.co/rest/v1/rpc/deck_card_usage', {
+  method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ since }),
+});
+if (!res.ok) { console.log(`::error::card names lookup failed: ${res.status} ${await res.text()}`); process.exit(1); }
+const names = await res.json();
+
+const missing = names.filter(n => !findCard(db, n.name)).sort((a, b) => b.decks - a.decks);
+const official = missing.filter(n => n.sources.includes('mtgo'));
+console.log(`card coverage: ${names.length} names in decklists since ${since}, ${missing.length} unresolved (${official.length} from MTGO lists)`);
+const row = n => `| ${n.name} | ${n.decks} | ${n.last_seen} | ${n.formats.join(', ')} | ${n.sources.join(', ')} | ${n.sample_url || ''} |`;
+const md = [`### Card data coverage`, `${names.length} card names in decklists since ${since}; ${missing.length} don't resolve, ${official.length} of them from MTGO lists.`, '',
+  '| Name | Decks | Last seen | Formats | Sources | Example |', '|---|---|---|---|---|---|', ...missing.slice(0, 300).map(row)].join('\n');
+writeFileSync('card-coverage.md', md + '\n');
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + '\n');
+for (const n of official.slice(0, 40)) console.log(`::error::Card not in card data: "${n.name}" (${n.decks} decks, last ${n.last_seen}, ${n.formats.join('/')})`);
+for (const n of missing.filter(n => !n.sources.includes('mtgo')).slice(0, 20)) console.log(`::warning::Unresolved paper decklist name: "${n.name}" (${n.decks} decks, ${n.sources.join('/')})`);
+process.exit(official.length ? 1 : 0);

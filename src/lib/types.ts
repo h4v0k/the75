@@ -30,6 +30,7 @@ export type Card = {
   k: string;        // layout
   d: string;        // default printing id
   f?: string[];     // face names, for multi-face cards
+  a?: string[];     // other names decklists use for it (Universes Within / printed / flavor names)
   ja?: string;      // Japanese name: set at load time, only when the site is in Japanese (src/lib/data.ts)
   jr?: string;      // its reading in hiragana without voicing marks (kana.js fold), Japanese site only
   ji?: string;      // a Japanese printing's id, for its picture (Japanese site only)
