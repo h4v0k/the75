@@ -12,7 +12,8 @@
 //   r/<xx>.json      official rulings (Wizards and Scryfall), grouped the same way; every shard exists, even if empty
 //   jn.json, j/<xx>.json  the rules assistant's card lookup (worker/judgecards.js): name → oracle id, and each card's
 //                    rules text with Wizards' own rulings
-//   ja.json          oracle id -> Japanese name (from data-src/names-ja.json), loaded only by the Japanese site
+//   ja.json, jr.json, ji.json, kj.json  Japanese names, their readings, Japanese pictures and the kanji table
+//                    (from data-src/, see scripts/names-ja.mjs), loaded only by the Japanese site
 //   meta.json        when the data was made and how big it is
 import { createReadStream, existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -116,6 +117,8 @@ export function oracleRows(c) {
   // Colors a land (or a spell//land MDFC's land face) can make, for the mana optimizer. Lands only, to keep core.json small.
   if ((/\bLand\b/.test(c.type_line || '') || faces.some(f => /\bLand\b/.test(f.type_line || ''))) && c.produced_mana?.length) core.pm = c.produced_mana.join('');
   if (c.game_changer) core.gc = 1;
+  // Popularity (EDHREC rank, lower = more played): the Japanese site's search uses it to put well-known cards first.
+  if (c.edhrec_rank) core.pr = c.edhrec_rank;
   const cm = commanderTags(c, front, faces, text);
   if (cm) core.cm = cm;
   const tx = {};
@@ -299,13 +302,16 @@ export async function run() {
   await writeFile(`${OUT}/core.json`, JSON.stringify(rows));
   // Japanese names (data-src/names-ja.json, kept fresh by scripts/names-ja.mjs) for the cards the site has. The site only
   // downloads this file when it is in Japanese.
-  if (existsSync('data-src/names-ja.json')) {
-    const all = JSON.parse(await readFile('data-src/names-ja.json', 'utf8'));
-    const ja = {};
-    for (const r of rows) if (all[r.i]) ja[r.i] = all[r.i];
-    await writeFile(`${OUT}/ja.json`, JSON.stringify(ja));
-    console.log(`ja.json: ${Object.keys(ja).length} Japanese names`);
+  // Also its readings (jr.json), Japanese pictures (ji.json) and the kanji table search reads queries with (kj.json).
+  for (const [src, out] of [['names-ja', 'ja'], ['readings-ja', 'jr'], ['images-ja', 'ji']]) {
+    if (!existsSync(`data-src/${src}.json`)) continue;
+    const all = JSON.parse(await readFile(`data-src/${src}.json`, 'utf8'));
+    const keep = {};
+    for (const r of rows) if (all[r.i]) keep[r.i] = all[r.i];
+    await writeFile(`${OUT}/${out}.json`, JSON.stringify(keep));
+    console.log(`${out}.json: ${Object.keys(keep).length} cards`);
   }
+  if (existsSync('data-src/kanji-ja.json')) await writeFile(`${OUT}/kj.json`, await readFile('data-src/kanji-ja.json', 'utf8'));
   await writeFile(`${OUT}/text.json`, JSON.stringify(text));
 
   const shards = new Map();

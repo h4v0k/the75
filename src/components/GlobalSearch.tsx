@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { CardImg, Icon, Mana } from './ui';
 import { useDb } from '../state';
 import { searchCards } from '../lib/search';
-import { displayName } from '../lib/data';
+import { displayName, displayPid } from '../lib/data';
 import { match, navigate, useRoute } from '../router';
 import * as api from '../lib/api';
 import * as ms from '../lib/metascout';
@@ -33,8 +33,8 @@ const fmtName = (f: string) => FORMAT_LABEL[f as keyof typeof FORMAT_LABEL] || f
 
 function cardHits(db: Db, q: string, limit: number, to: (name: string, id: string) => string, sub?: string): Hit[] {
   return searchCards(db.cards, q, null, { format: '', limit }).hits.map(c => ({
-    key: `card:${c.i}`, group: 'Cards', to: to(c.n, c.i), label: displayName(c), sub: c.ja ? c.n : (sub || c.t), mana: c.m, preview: c.d,
-    thumb: <CardImg pid={c.d} alt="" size="small" className="picker-thumb" />,
+    key: `card:${c.i}`, group: 'Cards', to: to(c.n, c.i), label: displayName(c), sub: c.ja ? c.n : (sub || c.t), mana: c.m, preview: displayPid(c),
+    thumb: <CardImg pid={displayPid(c)} alt="" size="small" className="picker-thumb" />,
   }));
 }
 

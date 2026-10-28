@@ -31,6 +31,9 @@ export type Card = {
   d: string;        // default printing id
   f?: string[];     // face names, for multi-face cards
   ja?: string;      // Japanese name: set at load time, only when the site is in Japanese (src/lib/data.ts)
+  jr?: string;      // its reading in hiragana (Japanese site only)
+  ji?: string;      // a Japanese printing's id, for its picture (Japanese site only)
+  pr?: number;      // popularity rank (EDHREC; lower = more played)
   p?: string; h?: string; y?: string; // power, toughness, loyalty (front face)
   q?: number;       // copies allowed when not 4 (999 = any number)
   bl?: 1;           // basic land

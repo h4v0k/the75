@@ -214,6 +214,12 @@ export function CreditsPage() {
         <li><Ext href="https://www.tcgplayer.com">TCGplayer</Ext>: market prices, supplied through Scryfall’s card data. Buy links go to TCGplayer.</li>
       </ul>
 
+      <h2>Japanese</h2>
+      <ul>
+        <li>Japanese card names and pictures from <Ext href="https://scryfall.com">Scryfall</Ext>'s Japanese printings.</li>
+        <li>Kanji readings for search from <Ext href="https://www.edrdg.org/wiki/index.php/KANJIDIC_Project">KANJIDIC2</Ext>, the property of the <Ext href="https://www.edrdg.org/">Electronic Dictionary Research and Development Group</Ext>, used under the <Ext href="https://www.edrdg.org/edrdg/licence.html">Creative Commons Attribution-ShareAlike 4.0</Ext> licence. The kanji table the site serves (kj.json) is shared under the same licence.</li>
+        <li>Card name readings produced with <Ext href="https://github.com/takuyaa/kuromoji.js">kuromoji.js</Ext> and its IPADIC dictionary.</li>
+      </ul>
       <h2>Tournaments and meta</h2>
       <ul>
         <li>Results and decklists from <Ext href="https://www.mtgo.com/decklists">Magic Online</Ext> (Wizards of the Coast), <Ext href="https://melee.gg">Melee</Ext> and TopDeck.gg, collected by MetaScout.</li>
