@@ -1,5 +1,5 @@
 // Type-ahead card search over the local card database: the deck editor's "add a card" box and the top bar search.
-import { displayName } from '../lib/data';
+import { displayName, displayPid } from '../lib/data';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { CardImg, Icon, Mana } from './ui';
 import { useDb } from '../state';
@@ -69,8 +69,8 @@ export function CardPicker({ onPick, format, placeholder = t('Add a card…'), a
             const s = format ? legality(c, format) : 'l';
             return (
               <li key={c.i} role="option" aria-selected={i === active}>
-                <button type="button" className={i === active ? 'on' : ''} onMouseEnter={() => setActive(i)} onClick={() => pick(c)} data-preview={c.d}>
-                  <CardImg pid={c.d} alt="" size="small" className="picker-thumb" />
+                <button type="button" className={i === active ? 'on' : ''} onMouseEnter={() => setActive(i)} onClick={() => pick(c)} data-preview={displayPid(c)}>
+                  <CardImg pid={displayPid(c)} alt="" size="small" className="picker-thumb" />
                   <span className="picker-name" lang={c.ja ? 'ja' : undefined}>{displayName(c)}</span>
                   <Mana cost={c.m} size={13} />
                   {/* Japanese site: the English name stays visible, since decklists and tournament lists use it. */}

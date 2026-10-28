@@ -2,6 +2,7 @@
 // and kept in memory. Browsers cache the files for good because each day's data has its own folder.
 import type { Card, CardText, Printing, SetInfo } from './types';
 import { lang } from './i18n';
+import { setKanjiTable } from './search';
 
 declare global { interface Window { __T75_DATA__?: string } }
 let VER = (typeof window !== 'undefined' && window.__T75_DATA__ && window.__T75_DATA__ !== '%DATA%' ? window.__T75_DATA__ : 'none');
@@ -55,6 +56,8 @@ export type Db = {
 /** The name to show for a card: Japanese on the Japanese site when there is one, else English. Decklists, exports and
  *  links always use the English name (c.n). */
 export const displayName = (c: { n: string; ja?: string }) => c.ja || c.n;
+/** The printing to picture a card with: a Japanese printing on the Japanese site when there is one. */
+export const displayPid = (c: { d: string; ji?: string }) => c.ji || c.d;
 
 /** Lowercase, no accents, straight quotes, single spaces: how names are compared. */
 export const norm = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[’‘`]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -87,8 +90,9 @@ export function loadDb(): Promise<Db> {
     // Japanese site only: attach each card's Japanese name (ja.json) so search matches and shows it. The English site
     // never downloads the file. If it's missing (older data), everything still works in English.
     if (lang === 'ja') {
-      const ja = await optionalJson<Record<string, string>>('ja.json') || {};
-      for (const [id, n] of Object.entries(ja)) { const c = byId.get(id); if (c) c.ja = n; }
+      const [ja, jr, ji, kj] = await Promise.all(['ja.json', 'jr.json', 'ji.json', 'kj.json'].map(f => optionalJson<Record<string, any>>(f)));
+      for (const [key, map] of [['ja', ja], ['jr', jr], ['ji', ji]] as const) for (const [id, v] of Object.entries(map || {})) { const c = byId.get(id); if (c) c[key] = v; }
+      if (kj) setKanjiTable(kj);
     }
     const byName = nameIndex(cards);
     dbNow = { cards, byId, byName, sets, meta };

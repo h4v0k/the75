@@ -1193,6 +1193,26 @@ t('judge cards: finds the cards a question names', () => {
   assert.equal(jaName({ card_faces: [{ printed_name: '火' }, { printed_name: '氷' }] }), '火 // 氷');
   const names = addPage({}, [{ oracle_id: 'a', lang: 'ja', printed_name: '新' }, { oracle_id: 'a', lang: 'ja', printed_name: '旧' }, { oracle_id: 'b', lang: 'en', printed_name: 'x' }]);
   assert.deepEqual(names, { a: '新' }); // newest printing (first seen) wins; non-Japanese ignored
+  // readings, pictures, kanji table
+  const { imageScore, parseKanjidic } = await import('../scripts/names-ja.mjs');
+  const imgs = {}; addPage({}, [{ oracle_id: 'p', lang: 'ja', id: 'promo1', promo: true, image_uris: {}, border_color: 'black' }, { oracle_id: 'p', lang: 'ja', id: 'normal1', image_uris: {}, border_color: 'black' }], imgs, {});
+  assert.equal(imgs.p, 'normal1'); assert.equal(imageScore({}), -1);
+  const kd = parseKanjidic('<character><literal>巻</literal><reading r_type="ja_on">カン</reading><reading r_type="ja_kun">ま.く</reading><reading r_type="ja_kun">-まき</reading><misc><grade>6</grade></misc></character><character><literal>鬱</literal><reading r_type="ja_on">ウツ</reading></character>');
+  assert.deepEqual(kd, { 巻: ['かん', 'ま', 'まき', 'まく'] }); // no grade and not in a card name → left out
+  const { readingMatch } = await import('../src/lib/kana.js');
+  const K = { 渦: ['うず'], 巻: ['ま', 'まく'], 知: ['ち'], 識: ['しき'], 稲: ['いな'], 妻: ['つま'] };
+  for (const q of ['渦巻く知識', '渦まく知識', 'うずまく', 'ウズマク', '知識', 'ちしき']) assert.ok(readingMatch(q, 'うずまくちしき', K), q);
+  assert.ok(!readingMatch('渦巻く知恵', 'うずまくちしき', K)); assert.ok(readingMatch('稲妻', 'いなずま', K)); // rendaku
+  // search: reading match + popular cards first among equal matches (Japanese site only)
+  const sb = await build({ entryPoints: ['src/lib/search.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
+  const S = await import('data:text/javascript;base64,' + Buffer.from(sb.outputFiles[0].text).toString('base64'));
+  S.setKanjiTable(K);
+  const mk = (n, ja, jr, pr) => ({ i: n, n, m: '', v: 1, t: 'Instant', c: 'U', ci: 'U', l: 'llllllll', k: 'normal', d: n, ja, jr, pr });
+  const cards = [mk('Ancestral Knowledge', '祖先の知識', 'そせんのちしき', 9000), mk('Brainstorm', '渦まく知識', 'うずまくちしき', 50), mk('Lightning Bolt', '稲妻', 'いなずま', 10)];
+  assert.deepEqual(S.searchCards(cards, '渦巻く知識', null).hits.map(c => c.n), ['Brainstorm']);
+  assert.deepEqual(S.searchCards(cards, '知識', null).hits.map(c => c.n), ['Brainstorm', 'Ancestral Knowledge']);
+  const en = cards.map(c => ({ ...c, ja: undefined, jr: undefined }));
+  assert.deepEqual(S.searchCards(en, 'n', null).hits.map(c => c.n), ['Ancestral Knowledge', 'Brainstorm', 'Lightning Bolt']); // English: alphabetical as before
   n++; console.log('ok', 'japanese translations complete; names helpers');
 }
 

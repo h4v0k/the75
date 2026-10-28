@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['scripts/rules.mjs', 'scripts/policy.mjs', 'scripts/names-ja.mjs']
+    paths: ['scripts/rules.mjs', 'scripts/policy.mjs', 'scripts/names-ja.mjs', 'src/lib/kana.js']
 permissions:
   contents: write
 concurrency:
@@ -32,9 +32,11 @@ jobs:
         run: |
           command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils)
           node scripts/policy.mjs --refresh
-      - name: Refresh the stored Japanese card names
+      - name: Refresh the stored Japanese card data
         continue-on-error: true
-        run: node scripts/names-ja.mjs --refresh
+        run: |
+          npm install --no-save --no-audit --no-fund --omit=optional kuromoji@0.1.2
+          node scripts/names-ja.mjs --refresh
       - name: Record today's date
         run: |
           date -u +%Y-%m-%d > data-stamp.txt
@@ -43,7 +45,7 @@ jobs:
           git add data-stamp.txt
           [ -f data-src/comprehensive-rules.txt ] && git add data-src/comprehensive-rules.txt
           [ -d data-src/policy ] && git add data-src/policy
-          [ -f data-src/names-ja.json ] && git add data-src/names-ja.json
+          for f in names-ja images-ja readings-ja kanji-ja; do [ -f data-src/$f.json ] && git add data-src/$f.json; done
           git diff --cached --quiet && exit 0
           git commit -m "Daily card data refresh"
           # main may have moved while the refreshes ran (they take minutes): rebase onto it and retry.
