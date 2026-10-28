@@ -43,7 +43,7 @@ async function download() {
       if (res.ok || tries >= 3 || (res.status !== 429 && res.status < 500)) break;
       await sleep(2000 * (tries + 1));
     }
-    if (!res.ok) throw new Error(`Scryfall search failed on page ${pages + 1} (${res.status})`);
+    if (!res.ok) throw new Error(`Scryfall search failed on page ${pages + 1} (${res.status}): ${(await res.text()).slice(0, 300)}`);
     const j = await res.json();
     total = j.total_cards || total;
     addPage(names, j.data || []);
@@ -65,6 +65,12 @@ async function refresh() {
   const sorted = Object.fromEntries(Object.entries(names).sort(([a], [b]) => a.localeCompare(b)));
   await writeFile(STORED, JSON.stringify(sorted, null, 0) + '\n');
   console.log(`names-ja: wrote ${n} names to ${STORED}`);
+  if (process.env.GITHUB_ACTIONS) console.log(`::notice title=Japanese card names::wrote ${n} names`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}` && process.argv.includes('--refresh')) refresh().catch(e => { console.error(e.message); process.exit(1); });
+// In GitHub Actions, results and errors also go out as annotations so they show on the run without opening the log.
+if (import.meta.url === `file://${process.argv[1]}` && process.argv.includes('--refresh')) refresh().catch(e => {
+  console.error(e.message);
+  if (process.env.GITHUB_ACTIONS) console.log(`::error title=Japanese card names::${String(e.message).replace(/[\r\n]+/g, ' ').slice(0, 500)}`);
+  process.exit(1);
+});
