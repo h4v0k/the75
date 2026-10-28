@@ -1,38 +1,54 @@
 // The matchup matrix as a table (src/lib/matrix.ts): rows are the deck that won or lost, columns its opponents.
-// Colours come from the theme's CSS variables, so it follows light/dark; on a phone it scrolls sideways with the deck
-// names pinned. The Image button draws the same matrix as a PNG (src/lib/matriximage.ts) in the current theme.
-import { useState, type CSSProperties } from 'react';
+// Cell colours come from the same scale as the PNG (cellColor in src/lib/matrix.ts) for the current theme, so the table
+// and the image never disagree; on a phone it scrolls sideways with the deck names pinned. The Image button draws the same matrix as a PNG (src/lib/matriximage.ts) in the current theme.
+import { useEffect, useState } from 'react';
 import { Link } from '../router';
 import { toast } from '../state';
 import { Icon } from './ui';
 import { ColorPips } from './DeckTile';
-import { MIN_N, lean, pctText, sourceLine, type Matrix, type MxCell } from '../lib/matrix';
+import { MIN_N, SCALE, cellColor, pctText, sourceLine, type Matrix, type MxCell } from '../lib/matrix';
 import { renderMatrix } from '../lib/matriximage';
 
 const enc = encodeURIComponent;
 const shortDate = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-function Cell({ c, overall }: { c: MxCell | null; overall?: boolean }) {
+type Theme = 'light' | 'dark';
+const themeNow = (): Theme => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+/** The site theme, live: the matrix recolours when the toggle flips. */
+function useTheme(): Theme {
+  const [t, set] = useState<Theme>(themeNow);
+  useEffect(() => {
+    const mo = new MutationObserver(() => set(themeNow()));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => mo.disconnect();
+  }, []);
+  return t;
+}
+
+function Cell({ c, overall, theme }: { c: MxCell | null; overall?: boolean; theme: Theme }) {
   const td = overall ? 'mx-overall' : undefined;
   if (!c) return <td className={td}><div className="mx-c mirror" aria-label="Mirror match, left out" /></td>;
   if (!c.n) return <td className={td}><div className="mx-c none">–</div></td>;
-  const thin = c.n < MIN_N, s = lean(c.p);
-  const k = Math.abs(s) <= 0.04 ? 0 : 0.14 + 0.86 * Math.abs(s);
-  const cls = thin ? 'thin' : `${s > 0 ? 'up' : 'dn'}${k > 0.5 ? ' strong' : ''}`;
+  const thin = c.n < MIN_N;
+  const col = thin ? null : cellColor(c.p, theme);
+  const cls = thin ? 'thin' : !col?.fill ? 'even' : col.lightText ? 'on-dark' : 'on-light';
+  const arrow = col?.dir === 'up' ? '▲ ' : col?.dir === 'dn' ? '▼ ' : '';
   const title = `${c.w}–${c.l}${c.d ? `–${c.d}` : ''} in ${c.n + c.d} matches`;
-  return <td className={td}><div className={`mx-c ${cls}`} style={{ '--k': `${Math.round(k * 100)}%` } as CSSProperties} title={title}><b>{pctText(c.p)}</b><small>{c.n.toLocaleString()}</small></div></td>;
+  return <td className={td}><div className={`mx-c ${cls}`} style={col?.fill ? { background: col.fill } : undefined} title={title}><b>{pctText(c.p)}</b><small>{arrow}{c.n.toLocaleString()}</small></div></td>;
 }
 
 export function MatchupMatrix({ m, title, subtitle, fileName, intro }: { m: Matrix; title: string; subtitle: string; fileName: string; intro: string }) {
   const where = m.events.length === 1 ? 'this event' : 'these events';
+  const theme = useTheme();
   return (
     <section className="panel mx-panel" id="matchups">
       <div className="panel-head"><h2>Matchups</h2><MatrixImage m={m} title={title} subtitle={subtitle} fileName={fileName} /></div>
       <p className="muted small">{intro}</p>
       <div className="mx-legend small">
-        <span><i className="mx-sw up" />Row deck won more</span>
-        <span><i className="mx-sw dn" />Row deck lost more</span>
+        <span><i className="mx-sw" style={{ background: SCALE[theme].up[0] }}>▲</i>Row deck won more</span>
+        <span><i className="mx-sw" style={{ background: SCALE[theme].dn[0] }}>▼</i>Row deck lost more</span>
         <span><i className="mx-sw thin" />Under {MIN_N} matches</span>
+        <span>Stronger colour = further from 50%</span>
         <span className="mx-sample"><span className="mx-c"><b>54%</b><small>120</small></span><span>win %<br />matches played</span></span>
       </div>
       <div className="mx-scroll">
@@ -48,8 +64,8 @@ export function MatchupMatrix({ m, title, subtitle, fileName, intro }: { m: Matr
                 {d.id != null ? <Link className="mx-name" to={`/meta/archetype/${d.id}`}>{d.name}</Link> : <span className="mx-name">{d.name}</span>}
                 <span className="mx-sub"><span>{Math.round(d.share * 100)}%</span>{!d.other && <ColorPips colors={d.colors} />}</span>
               </th>
-              <Cell c={m.overall[i]} overall />
-              {m.grid[i].map((c, j) => <Cell key={j} c={c} />)}
+              <Cell c={m.overall[i]} overall theme={theme} />
+              {m.grid[i].map((c, j) => <Cell key={j} c={c} theme={theme} />)}
             </tr>
           ))}</tbody>
         </table>

@@ -2,30 +2,21 @@
 //  - full: every row and column (top 12 + Other), sized to fit, for the site's Image button;
 //  - compact: the top 8 only, 1080 × 1350 (4:5, the size X shows whole), with a "Full breakdown" pointer, for the weekly post.
 // Light and dark themes. Text and shapes only, so the canvas never taints and can always be exported.
-import { MIN_N, lean, pctText, type Matrix } from './matrix';
+import { MIN_N, SCALE, cellColor, pctText, type Matrix } from './matrix';
 
 export type MatrixImageOpts = { theme: 'light' | 'dark'; compact?: boolean; title: string; subtitle: string; link?: string; source?: string };
 
-type Theme = { bg: string; cell: string; line: string; ink: string; muted: string; faint: string; accent: string; onAccent: string; up: number[]; down: number[]; wEdge: string; b: string };
+type Theme = { bg: string; cell: string; line: string; ink: string; muted: string; faint: string; accent: string; onAccent: string; wEdge: string; b: string };
 const THEMES: Record<'light' | 'dark', Theme> = {
-  light: { bg: '#fbfaf7', cell: '#efede8', line: '#dedbd3', ink: '#16181d', muted: '#4f5661', faint: '#8e949c', accent: '#14866f', onAccent: '#ffffff', up: [0x25, 0x63, 0xb0], down: [0xc0, 0x58, 0x1a], wEdge: '#8d8a82', b: '#3a3438' },
-  dark: { bg: '#1b1e24', cell: '#272b33', line: '#3a3f49', ink: '#f2f3f5', muted: '#b4bac4', faint: '#7c838e', accent: '#45d3b2', onAccent: '#0b1a16', up: [0x2f, 0x6f, 0xc4], down: [0xc2, 0x5e, 0x1f], wEdge: '#9aa0a8', b: '#55505a' },
+  light: { bg: '#fbfaf7', cell: '#efede8', line: '#dedbd3', ink: '#16181d', muted: '#4f5661', faint: '#8e949c', accent: '#14866f', onAccent: '#ffffff', wEdge: '#8d8a82', b: '#3a3438' },
+  dark: { bg: '#1b1e24', cell: '#272b33', line: '#3a3f49', ink: '#f2f3f5', muted: '#b4bac4', faint: '#7c838e', accent: '#45d3b2', onAccent: '#0b1a16', wEdge: '#9aa0a8', b: '#55505a' },
 };
 const PIP: Record<string, string> = { W: '#f6efd6', U: '#3d8fd6', R: '#e0533d', G: '#2f9a5c' };
 const FONT = 'Archivo, system-ui, sans-serif', MONO = '"JetBrains Mono", ui-monospace, monospace';
-const hex = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-const rgb = (c: number[]) => `rgb(${c.map(Math.round).join(',')})`;
 
-/** Cell fill for a win rate, and whether its text should be white. */
-function cellFill(p: number | null, t: Theme, dark: boolean): [string, boolean] {
-  const s = lean(p);
-  if (Math.abs(s) <= 0.04) return [t.cell, false];
-  const a = 0.14 + 0.86 * Math.abs(s), base = hex(t.cell), tgt = s > 0 ? t.up : t.down;
-  return [rgb(base.map((v, k) => v * (1 - a) + tgt[k] * a)), a > 0.5 || dark];
-}
 
 export async function renderMatrix(canvas: HTMLCanvasElement, m: Matrix, o: MatrixImageOpts) {
-  const T = THEMES[o.theme], dark = o.theme === 'dark', compact = !!o.compact;
+  const T = THEMES[o.theme], compact = !!o.compact;
   try { await Promise.all([document.fonts.load(`800 40px Archivo`), document.fonts.load(`500 40px Archivo`), document.fonts.load(`700 40px "JetBrains Mono"`)]); } catch {}
   const cols = m.decks.length, rows = m.decks.length, hasOther = m.decks.some(d => d.other);
   const nC = cols + 1; // Overall first
@@ -86,10 +77,12 @@ export async function renderMatrix(canvas: HTMLCanvasElement, m: Matrix, o: Matr
 
   // Legend: won more, lost more, under MIN_N, and a sample cell naming the two numbers.
   let lx = M; const ly = 196;
-  for (const [fill, label] of [[rgb(T.up), 'Row deck won more'], [rgb(T.down), 'Row deck lost more'], [T.cell, `Under ${MIN_N} matches`]] as const) {
+  for (const [sym, fill, label] of [['▲', SCALE[o.theme].up[0], 'Row deck won more'], ['▼', SCALE[o.theme].dn[0], 'Row deck lost more'], ['', T.cell, `Under ${MIN_N} matches`]] as const) {
     box(lx, ly - 9, 18, 18, fill, 4);
+    if (sym) text(sym, lx + 9, ly + 1, 9, '#ffffff', 700, 'center');
     lx += 26 + text(label, lx + 26, ly, 12, T.muted, 500) + 26;
   }
+  text('Stronger colour = further from 50%', lx, ly, 12, T.muted, 500);
   let sx = lx, sy = ly;
   if (compact) { sx = M; sy = 238; }
   box(sx, sy - 22, 58, 44, T.cell, 6);
@@ -114,12 +107,14 @@ export async function renderMatrix(canvas: HTMLCanvasElement, m: Matrix, o: Matr
     if (!c) { hatch(x, y, CW, CH); return; }
     if (!c.n) { box(x, y, CW, CH, T.cell); text('–', x + CW / 2, cy, 14, T.faint, 500, 'center'); return; }
     const thin = c.n < MIN_N;
-    const [fill, light] = thin ? [T.cell, false] : cellFill(c.p, T, dark);
-    const ink = thin ? T.faint : light ? '#ffffff' : T.ink;
+    const col = thin ? null : cellColor(c.p, o.theme);
+    const fill = col?.fill || T.cell;
+    const ink = thin ? T.faint : !col?.fill ? T.ink : col.lightText ? '#ffffff' : '#111317';
     box(x, y, CW, CH, fill);
     text(pctText(c.p), x + CW / 2, cy - CH * 0.15, FS.pct, ink, 800, 'center', FONT, thin);
-    ctx.globalAlpha = thin ? 1 : light ? 0.88 : 0.72;
-    text(c.n.toLocaleString('en-US'), x + CW / 2, cy + CH * 0.24, FS.n, ink, 600, 'center');
+    const arrow = col?.dir === 'up' ? '▲ ' : col?.dir === 'dn' ? '▼ ' : '';
+    ctx.globalAlpha = thin ? 1 : 0.85;
+    text(arrow + c.n.toLocaleString('en-US'), x + CW / 2, cy + CH * 0.24, FS.n, ink, 600, 'center');
     ctx.globalAlpha = 1;
   };
   m.decks.forEach((d, i) => {
