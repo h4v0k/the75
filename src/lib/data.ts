@@ -3,6 +3,7 @@
 import type { Card, CardText, Printing, SetInfo } from './types';
 import { lang } from './i18n';
 import { setKanjiTable } from './search';
+import { fold } from './kana';
 
 declare global { interface Window { __T75_DATA__?: string } }
 let VER = (typeof window !== 'undefined' && window.__T75_DATA__ && window.__T75_DATA__ !== '%DATA%' ? window.__T75_DATA__ : 'none');
@@ -91,7 +92,7 @@ export function loadDb(): Promise<Db> {
     // never downloads the file. If it's missing (older data), everything still works in English.
     if (lang === 'ja') {
       const [ja, jr, ji, kj] = await Promise.all(['ja.json', 'jr.json', 'ji.json', 'kj.json'].map(f => optionalJson<Record<string, any>>(f)));
-      for (const [key, map] of [['ja', ja], ['jr', jr], ['ji', ji]] as const) for (const [id, v] of Object.entries(map || {})) { const c = byId.get(id); if (c) c[key] = v; }
+      for (const [key, map] of [['ja', ja], ['jr', jr], ['ji', ji]] as const) for (const [id, v] of Object.entries(map || {})) { const c = byId.get(id); if (c) c[key] = key === 'jr' ? fold(v) : v; }
       if (kj) setKanjiTable(kj);
     }
     const byName = nameIndex(cards);

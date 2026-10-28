@@ -11,7 +11,7 @@
 //   -t:land                 a leading minus negates, "or" between terms matches either side
 import { FORMATS, type Card, type CardText, type Format } from './types';
 import { norm } from './data';
-import { readingMatch } from './kana';
+import { readingMatcher, wantsReading } from './kana';
 
 /** kanji → readings (kj.json), set by the Japanese site when the card data loads (src/lib/data.ts). */
 let kanjiTable: Record<string, string[]> | null = null;
@@ -76,8 +76,8 @@ function term(raw: string): { pred: Pred; text: boolean } | { error: string } {
     const w = norm(unquote(t));
     if (!w) return wrap(() => true);
     // Japanese site: Japanese names match too (c.ja is only set there), as written or by reading (渦巻く ↔ 渦まく).
-    const raw = unquote(t), kana = /[^\x00-\x7f]/.test(raw);
-    return wrap(c => norm(c.n).includes(w) || (!!c.ja && (norm(c.ja).includes(w) || (kana && !!c.jr && readingMatch(raw, c.jr, kanjiTable)))));
+    const raw = unquote(t), byReading = kanjiTable && wantsReading(raw) ? readingMatcher(raw, kanjiTable) : null;
+    return wrap(c => norm(c.n).includes(w) || (!!c.ja && (norm(c.ja).includes(w) || (!!byReading && !!c.jr && byReading(c.jr)))));
   }
   const key = kv[1].toLowerCase(), op = kv[2], val = unquote(kv[3]);
   const v = val.toLowerCase();
@@ -173,7 +173,8 @@ export function searchCards(cards: Card[], q: string, text: Record<string, CardT
   else if (sort === 'relevance' && plain && !/[:<>=!"]/.test(q)) {
     // Names that start with what was typed come first.
     const one = (n: string) => n === plain ? 0 : n.startsWith(plain) ? 1 : n.split(/[ ,'-]/).some(w => w.startsWith(plain)) ? 2 : 3;
-    const score = (c: Card) => Math.min(one(norm(c.n)), c.ja ? one(norm(c.ja)) : 3);
+    // A card found only through its reading (not its printed name) comes after every name match.
+    const score = (c: Card) => { const s = Math.min(one(norm(c.n)), c.ja ? one(norm(c.ja)) : 3); return s < 3 || norm(c.n).includes(plain) || (!!c.ja && norm(c.ja).includes(plain)) ? s : 4; };
     // Japanese site: among equally good name matches, well-known cards come first (popularity rank), so typing 知識 finds
     // Brainstorm among the 37 names containing it. English keeps its alphabetical order.
     const jaSite = hits.some(c => c.ja);
