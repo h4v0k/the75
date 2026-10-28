@@ -72,6 +72,9 @@ export function nameIndex(cards: Card[]): Map<string, Card> {
     const keys = [c.n, c.n.replace(/ \/\/ /g, '/'), c.n.replace(/ \/\/ /g, ' / ')];
     if (c.f) keys.push(c.f[0]);
     if (c.f && c.k === 'split' && c.f.length === 2) keys.push(`${c.f[0]}/${c.f[1]}`);
+    // A single card whose name has a slash in it ("Summon: Choco/Mog"): tournament data that keeps only the part before
+    // a slash, taking it for a split card, still finds it.
+    if (!c.f && /[^/]\/[^/]/.test(c.n)) keys.push(c.n.split('/')[0]);
     for (const k of keys) { const n = norm(k); if (!byName.has(n)) byName.set(n, c); }
   }
   // Other printed names (MTGO lists Spider-Man cards by their Through the Omenpaths names), never shadowing a real name.
