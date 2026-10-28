@@ -154,7 +154,7 @@ export async function buildItem(db: Db, base: Pick<ImportItem, 'key' | 'origin' 
     entries, missing: conv.missing, main, side, status: 'ready', selected: true,
   };
   if (mapped === 'other') {
-    return { ...item, status: 'skip', selected: false, message: t('{format} isn’t a format here. the75 hosts the 60-card formats and cEDH.', { format: base.format }) };
+    return { ...item, status: 'skip', selected: false, message: t('{format} isn’t a format here. the75 hosts the 60-card formats and cEDH.', { format: base.format ?? '' }) };
   }
   if (!entries.length) return { ...item, status: 'error', selected: false, message: conv.missing.length ? t('None of the cards matched our card database.') : t('No cards found in this list.') };
   if (commander) { item.format = 'cedh'; item.formatNote = mapped ? t('From {site}', { site: SITE_LABEL[base.site] || t('the list') }) : t('It has a commander'); }

@@ -140,7 +140,7 @@ function PreviewModal({ card, others, onPick, onClose }: { card: Card; others: C
               <h3 className="row-gap">{f.name} <Mana cost={f.mana} /></h3>
               <p className="muted">{f.type}</p>
               <RulesText text={f.text} />
-              {(f.pt || f.loyalty) && <p><b>{f.pt || t('Loyalty {n}', { n: f.loyalty })}</b></p>}
+              {(f.pt || f.loyalty) && <p><b>{f.pt || t('Loyalty {n}', { n: f.loyalty ?? '' })}</b></p>}
             </div>
           ))}
           <p className="row-gap small">{RARITY[card.rarity] && <Tag>{RARITY[card.rarity]}</Tag>}<span className="muted">#{card.cn}</span>{card.variant?.map(v => <Tag key={v} tone="info">{v.replace(/_/g, ' ')}</Tag>)}</p>
