@@ -48,6 +48,14 @@ writeFileSync('card-coverage.md', md + '\n');
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + '\n');
 for (const n of official.slice(0, 40)) console.log(`::error::Card not in card data: "${n.name}" (${n.decks} decks, last ${n.last_seen}, ${n.formats.join('/')})`);
 for (const n of missing.filter(n => !n.sources.includes('mtgo')).slice(0, 8)) console.log(`::warning::Unresolved paper decklist name: "${n.name}" (${n.decks} decks, ${n.sources.join('/')})`);
+// Default pictures are the original printing (feedback: a Prowess list showed a white-bordered Dragon's Rage Channeler).
+for (const [name, set] of [['Monastery Swiftspear', 'ths'], ["Dragon's Rage Channeler", 'mh2'], ['Lightning Bolt', 'lea'], ['Ragavan, Nimble Pilferer', 'mh2']]) {
+  const c = findCard(db, name);
+  const shard = c && JSON.parse(readFileSync(`data-build/p/${c.i.slice(0, 2)}.json`, 'utf8'));
+  const got = shard?.[c.i]?.find(p => p.id === c.d)?.s;
+  console.log(got === set ? `::notice::${name} pictured from ${set}` : `::error::${name} pictured from ${got}, expected its original printing (${set})`);
+  if (got !== set) process.exitCode = 1;
+}
 // Spot checks that once failed, so a regression shows by name.
-for (const name of ['Detect Intrusion']) if (!findCard(db, name)) console.log(`::error::Spot check: "${name}" doesn't resolve`);
-process.exit(official.length ? 1 : 0);
+for (const name of ['Detect Intrusion']) if (!findCard(db, name)) { console.log(`::error::Spot check: "${name}" doesn't resolve`); process.exitCode = 1; }
+if (official.length) process.exitCode = 1;

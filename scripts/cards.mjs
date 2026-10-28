@@ -74,7 +74,34 @@ export function printing(c) {
   return p;
 }
 
-/** How good a printing is as the card's default picture: a normal-frame printing from a main set, newest first. */
+// Sets a card can debut in: never Secret Lair / boxed sets (box), promos, reprint-only masters sets, Alchemy or
+// collector products, so a card's original printing is the one from the set it was released in.
+const ORIGINAL_SET_TYPE = new Set(['core', 'expansion', 'draft_innovation', 'commander', 'starter', 'funny']);
+
+/** Whether a printing can be a card's default picture: the plain, black-bordered English printing from the set the card
+ *  was released in, without showcase / borderless / extended-art / full-art treatments or a promo stamp. */
+export function isOriginalCandidate(c) {
+  return c.lang === 'en' && !c.digital && !c.promo && hasImage(c) && ORIGINAL_SET_TYPE.has(c.set_type)
+    && c.border_color === 'black' && !c.full_art && !c.textless
+    && !(c.frame_effects || []).some(f => ['showcase', 'extendedart', 'etched', 'inverted', 'fullart'].includes(f))
+    && !(c.promo_types || []).length;
+}
+
+/** Default-picture choice between two printings (each { q, sc, d, n }): the original printing (first release, then the
+ *  lowest collector number, which is the regular version within a set) beats everything; cards with no such printing
+ *  (promo-only, digital-only) fall back to the best-looking printing by score. True when `a` should replace `b`. */
+export function betterDefault(a, b) {
+  if (!b) return true;
+  if (a.q !== b.q) return a.q;
+  if (a.q) {
+    if (a.d !== b.d) return a.d < b.d;
+    return (parseInt(a.n, 10) || 1e9) < (parseInt(b.n, 10) || 1e9);
+  }
+  return a.sc > b.sc || (a.sc === b.sc && a.d > b.d);
+}
+
+/** How good a printing is as the card's default picture when it has no original printing: a normal-frame printing from
+ *  a main set, newest first. */
 export function defaultScore(c) {
   let s = 0;
   if (MAIN_SET_TYPE.has(c.set_type)) s += 100;
@@ -298,9 +325,8 @@ export async function run() {
   const aliases = new Map(), digitalOnly = new Map();
   const add = (c, oid) => {
     if (!core.has(oid)) { const r = oracleRows({ ...c, oracle_id: oid }); core.set(oid, r.core); text[oid] = r.text; }
-    const sc = defaultScore(c);
-    const b = best.get(oid);
-    if (!b || sc > b.sc || (sc === b.sc && c.released_at > b.d)) best.set(oid, { sc, id: c.id, d: c.released_at });
+    const cand = { q: isOriginalCandidate(c), sc: defaultScore(c), d: c.released_at || '', n: c.collector_number || '', id: c.id };
+    if (betterDefault(cand, best.get(oid))) best.set(oid, cand);
     if (!prints.has(oid)) prints.set(oid, []);
     prints.get(oid).push(printing(c));
     if (!usedSets.has(c.set)) usedSets.set(c.set, { n: c.set_name, t: c.set_type, d: c.released_at });
