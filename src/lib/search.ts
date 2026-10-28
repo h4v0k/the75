@@ -68,16 +68,16 @@ const numOf = (s?: string) => (s == null ? NaN : parseFloat(s.replace(/\*/g, '0'
 const textOf = (c: Card, tx?: CardText) => (tx?.faces ? tx.faces.map(f => f.x).join('\n') : tx?.x || '').toLowerCase();
 
 function term(raw: string): { pred: Pred; text: boolean } | { error: string } {
-  let neg = false, t = raw;
-  if (t.startsWith('-') && t.length > 1) { neg = true; t = t.slice(1); }
+  let neg = false, tok = raw;
+  if (tok.startsWith('-') && tok.length > 1) { neg = true; tok = tok.slice(1); }
   const wrap = (pred: Pred, text = false) => ({ pred: neg ? ((c: Card, x?: CardText) => !pred(c, x)) : pred, text });
-  if (t.startsWith('!')) { const want = norm(unquote(t.slice(1))); return wrap(c => norm(c.n) === want || !!c.f?.some(f => norm(f) === want) || (!!c.ja && (norm(c.ja) === want || c.ja.split(' // ').some(f => norm(f) === want)))); }
-  const kv = t.match(/^([a-z]+)(:|<=|>=|!=|=|<|>)(.*)$/i);
+  if (tok.startsWith('!')) { const want = norm(unquote(tok.slice(1))); return wrap(c => norm(c.n) === want || !!c.f?.some(f => norm(f) === want) || (!!c.ja && (norm(c.ja) === want || c.ja.split(' // ').some(f => norm(f) === want)))); }
+  const kv = tok.match(/^([a-z]+)(:|<=|>=|!=|=|<|>)(.*)$/i);
   if (!kv) {
-    const w = norm(unquote(t));
+    const w = norm(unquote(tok));
     if (!w) return wrap(() => true);
     // Japanese site: Japanese names match too (c.ja is only set there), as written or by reading (渦巻く ↔ 渦まく).
-    const raw = unquote(t), byReading = kanjiTable && wantsReading(raw) ? readingMatcher(raw, kanjiTable) : null;
+    const raw = unquote(tok), byReading = kanjiTable && wantsReading(raw) ? readingMatcher(raw, kanjiTable) : null;
     return wrap(c => norm(c.n).includes(w) || (!!c.ja && (norm(c.ja).includes(w) || (!!byReading && !!c.jr && byReading(c.jr)))));
   }
   const key = kv[1].toLowerCase(), op = kv[2], val = unquote(kv[3]);
@@ -87,7 +87,7 @@ function term(raw: string): { pred: Pred; text: boolean } | { error: string } {
       // "|" means any of these: t:creature|planeswalker
       const alts = v.split('|').map(a => a.trim()).filter(Boolean);
       if (alts.length < 2) { const one = alts[0] || v.replace(/\|/g, "").trim(); if (!one) return wrap(() => true); return wrap(c => c.t.toLowerCase().includes(one)); }
-      return wrap(c => { const t = c.t.toLowerCase(); return alts.some(a => t.includes(a)); });
+      return wrap(c => { const tok = c.t.toLowerCase(); return alts.some(a => tok.includes(a)); });
     }
     case 'o': case 'oracle': case 'text':
       return wrap((c, tx) => {
