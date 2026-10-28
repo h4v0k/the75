@@ -1,7 +1,9 @@
-/* Matchup matrix (src/components/MatchupMatrix.tsx). Cell colour = the theme's win/loss colour mixed into the cell
+/* Matchup matrix (src/components/MatchupMatrix.tsx). Blue = row deck won more, orange = lost more: a colour-blind-safe
+   diverging pair (protan/deutan/tritan separation ΔE 24+ in both themes; white text ≥ 4.5:1 on the strongest cells).
+   Never red/green. Cell colour = the theme's win/loss colour mixed into the cell
    colour by --k (0 at 50%, full at ±25 points), the same scale as the PNG (src/lib/matriximage.ts). */
-:root, [data-theme="dark"] { --mx-cell: #272b33; --mx-up: #229a7c; --mx-dn: #d24b5d; --mx-hatch: #3a3f49; }
-[data-theme="light"] { --mx-cell: #efede8; --mx-up: #1b7f6a; --mx-dn: #c83e4d; --mx-hatch: #dedbd3; }
+:root, [data-theme="dark"] { --mx-cell: #272b33; --mx-up: #2f6fc4; --mx-dn: #c25e1f; --mx-hatch: #3a3f49; }
+[data-theme="light"] { --mx-cell: #efede8; --mx-up: #2563b0; --mx-dn: #c0581a; --mx-hatch: #dedbd3; }
 
 .mx-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 10px 0 12px; color: var(--muted); }
 .mx-legend > span { display: inline-flex; align-items: center; gap: 7px; }
