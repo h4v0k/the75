@@ -7,6 +7,7 @@ import { Link } from '../router';
 import { Rulings } from './Rulings';
 import { cardText } from '../lib/data';
 import type { Card, CardText } from '../lib/types';
+import { t } from '../lib/i18n';
 
 type Preview = { name: string; card?: Card; pid?: string; hasBack?: boolean };
 let show: (p: Preview | null) => void = () => {};
@@ -29,13 +30,13 @@ function CardPreviewModal({ p, onClose }: { p: Preview; onClose: () => void }) {
       <div className="card-modal card-preview">
         <div className="card-modal-art">
           <CardImg pid={p.pid || c?.d} alt={c?.n || p.name} size="normal" back={back} />
-          {p.hasBack && <button className="btn small" onClick={() => setBack(b => !b)}><Icon name="refresh" />Show {back ? 'front' : 'back'}</button>}
+          {p.hasBack && <button className="btn small" onClick={() => setBack(b => !b)}><Icon name="refresh" />{back ? t('Show front') : t('Show back')}</button>}
         </div>
         <div className="card-modal-info">
           {c && <div className="face-line"><span className="face-type">{c.t}</span><Mana cost={c.m} /></div>}
           {tx?.faces ? tx.faces.map((fc, i) => <div key={i} className="card-face"><b>{fc.n}</b> <Mana cost={fc.m} size={13} /><RulesText text={fc.x} /></div>) : <RulesText text={tx?.x} />}
           {c && <Rulings oid={c.i} />}
-          {c && <div className="row-gap wrap-row"><Link className="btn primary" to={`/cards/${c.i}`} onClick={onClose}>Card page</Link></div>}
+          {c && <div className="row-gap wrap-row"><Link className="btn primary" to={`/cards/${c.i}`} onClick={onClose}>{t('Card page')}</Link></div>}
         </div>
       </div>
     </Modal>

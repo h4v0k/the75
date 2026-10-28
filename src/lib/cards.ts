@@ -1,11 +1,11 @@
 // Helpers for showing cards and deck lines: groups, sorting, prices, dates.
 import { FORMATS, type Card, type Finish, type Format, type Legality, type Line, type Printing } from './types';
-import { t } from './i18n';
+import { lang, t } from './i18n';
 
 export const sum = <T,>(a: T[], f: (x: T) => number | null | undefined) => a.reduce((s, x) => s + (f(x) || 0), 0);
 export const money = (n: number | null | undefined) => (n == null || isNaN(n as number) ? '—' : '$' + Number(n).toFixed(2));
 export const fmtDate = (iso: string | null | undefined, opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' }) =>
-  iso ? new Date(iso.length === 10 ? iso + 'T12:00:00' : iso).toLocaleDateString(undefined, opts) : '';
+  iso ? new Date(iso.length === 10 ? iso + 'T12:00:00' : iso).toLocaleDateString(lang === 'ja' ? 'ja-JP' : undefined, opts) : '';
 export function ago(iso: string | null | undefined) {
   if (!iso) return '';
   const s = (Date.now() - new Date(iso).getTime()) / 1000;

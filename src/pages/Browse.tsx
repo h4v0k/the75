@@ -6,6 +6,7 @@ import * as api from '../lib/api';
 import { useAuth } from '../state';
 import { TournamentWithCard } from '../components/TournamentWithCard';
 import { FORMATS, FORMAT_LABEL, type DeckRow, type Format } from '../lib/types';
+import { t } from '../lib/i18n';
 
 const PER = 24;
 export function Browse() {
@@ -33,35 +34,35 @@ export function Browse() {
   }, [format, sort, query.get('q'), card, page, n, following]);
   return (
     <div className="wrap page">
-      <div className="page-head"><h1>Decks</h1><span className="muted">Public 60-card and cEDH decks from the community</span></div>
+      <div className="page-head"><h1>{t('Decks')}</h1><span className="muted">{t('Public 60-card and cEDH decks from the community')}</span></div>
       <div className="filters">
-        <div className="search-field"><Icon name="search" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Deck or archetype name" aria-label="Search deck names" /></div>
-        <select value={format} onChange={e => setQuery({ format: e.target.value || null, page: null })} aria-label="Format">
-          <option value="">All formats</option>{FORMATS.map(f => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}
+        <div className="search-field"><Icon name="search" /><input value={q} onChange={e => setQ(e.target.value)} placeholder={t('Deck or archetype name')} aria-label={t('Search deck names')} /></div>
+        <select value={format} onChange={e => setQuery({ format: e.target.value || null, page: null })} aria-label={t('Format')}>
+          <option value="">{t('All formats')}</option>{FORMATS.map(f => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}
         </select>
-        <select value={sort} onChange={e => setQuery({ sort: e.target.value, page: null })} aria-label="Sort">
-          <option value="likes">Most liked</option><option value="views">Most viewed</option><option value="updated">Recently updated</option><option value="new">Newest</option>
+        <select value={sort} onChange={e => setQuery({ sort: e.target.value, page: null })} aria-label={t('Sort')}>
+          <option value="likes">{t('Most liked')}</option><option value="views">{t('Most viewed')}</option><option value="updated">{t('Recently updated')}</option><option value="new">{t('Newest')}</option>
         </select>
-        {user && <div className="segmented" role="group" aria-label="Whose decks">
-          <button className={!following ? 'on' : ''} onClick={() => setQuery({ following: null, page: null })}>Everyone</button>
-          <button className={following ? 'on' : ''} onClick={() => setQuery({ following: '1', page: null })}>Following</button>
+        {user && <div className="segmented" role="group" aria-label={t('Whose decks')}>
+          <button className={!following ? 'on' : ''} onClick={() => setQuery({ following: null, page: null })}>{t('Everyone')}</button>
+          <button className={following ? 'on' : ''} onClick={() => setQuery({ following: '1', page: null })}>{t('Following')}</button>
         </div>}
-        {card && <button className="chip" onClick={() => setQuery({ card: null, page: null })}>With {card} <Icon name="x" size={12} /></button>}
+        {card && <button className="chip" onClick={() => setQuery({ card: null, page: null })}>{t('With {card}', { card })} <Icon name="x" size={12} /></button>}
       </div>
       {card && <TournamentWithCard card={card} format={format} />}
-      {card && <h2 className="twc-community">Community decks</h2>}
+      {card && <h2 className="twc-community">{t('Community decks')}</h2>}
       {error ? <ErrorBox error={error} onRetry={() => setN(x => x + 1)} /> : !res ? <Spinner /> : res.decks.length ? (
         <>
           <DeckGrid decks={res.decks} />
           {(page > 0 || res.more) && (
             <div className="pager">
-              <button className="btn" disabled={page === 0} onClick={() => setQuery({ page: page - 1 || null })}>Previous</button>
-              <span className="muted">Page {page + 1}</span>
-              <button className="btn" disabled={!res.more} onClick={() => setQuery({ page: page + 1 })}>Next</button>
+              <button className="btn" disabled={page === 0} onClick={() => setQuery({ page: page - 1 || null })}>{t('Previous')}</button>
+              <span className="muted">{t('Page {n}', { n: page + 1 })}</span>
+              <button className="btn" disabled={!res.more} onClick={() => setQuery({ page: page + 1 })}>{t('Next')}</button>
             </div>
           )}
         </>
-      ) : <Empty title={card ? `No community decks with ${card} yet` : 'No decks match'} icon="search"><p>{card ? 'Decks people save on the75 show up here.' : 'Try a different name or filter.'}</p></Empty>}
+      ) : <Empty title={card ? t('No community decks with {card} yet', { card }) : t('No decks match')} icon="search"><p>{card ? t('Decks people save on the75 show up here.') : t('Try a different name or filter.')}</p></Empty>}
     </div>
   );
 }

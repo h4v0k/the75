@@ -7,6 +7,7 @@ import * as api from '../lib/api';
 import { fmtDate } from '../lib/cards';
 import type { Passkey } from '../lib/types';
 import { createPasskey, guessDeviceName, isCancel, passkeysSupported, type CreationOptionsJSON } from '../lib/webauthn';
+import { t, tn } from '../lib/i18n';
 
 export function SettingsPage() {
   const { user, setUser } = useAuth();
@@ -24,119 +25,119 @@ export function SettingsPage() {
   const [del, setDel] = useState(false);
   useEffect(() => { setUsername(user?.username || ''); setBio(user?.bio || ''); }, [user?.id]);
 
-  if (!user) return <div className="wrap page"><Empty title="Sign in to change your settings" icon="user"><Link to="/login?next=%2Fsettings" className="btn primary">Sign in</Link></Empty></div>;
+  if (!user) return <div className="wrap page"><Empty title={t('Sign in to change your settings')} icon="user"><Link to="/login?next=%2Fsettings" className="btn primary">{t('Sign in')}</Link></Empty></div>;
 
   const saveProfile = async () => {
     setProfileErr('');
-    if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) { setProfileErr('Usernames are 3 to 20 letters, numbers or underscores.'); return; }
-    if (bio.length > 300) { setProfileErr('Keep your bio to 300 characters or fewer.'); return; }
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) { setProfileErr(t('Usernames are 3 to 20 letters, numbers or underscores.')); return; }
+    if (bio.length > 300) { setProfileErr(t('Keep your bio to 300 characters or fewer.')); return; }
     setSaving(true);
     try {
       const patch: { username?: string; bio?: string } = { bio };
       if (username !== user.username) patch.username = username;
       setUser(await api.updateMe(patch));
-      toast('Profile saved', 'ok');
+      toast(t('Profile saved'), 'ok');
     } catch (e: any) { setProfileErr(e.message); }
     finally { setSaving(false); }
   };
   const removeAvatar = async () => {
-    try { setUser(await api.updateMe({ avatar: '' })); toast('Picture removed', 'ok'); } catch (e: any) { toast(e.message, 'bad'); }
+    try { setUser(await api.updateMe({ avatar: '' })); toast(t('Picture removed'), 'ok'); } catch (e: any) { toast(e.message, 'bad'); }
   };
   const savePassword = async () => {
     setPwErr(''); setPwMsg(''); setPwReauth(false);
-    if (user.has_password && !cur) { setPwErr('Enter your current password.'); return; }
-    if (pw.length < 8) { setPwErr('Use at least 8 characters for the new password.'); return; }
-    if (pw !== pw2) { setPwErr('The two new passwords don’t match.'); return; }
+    if (user.has_password && !cur) { setPwErr(t('Enter your current password.')); return; }
+    if (pw.length < 8) { setPwErr(t('Use at least 8 characters for the new password.')); return; }
+    if (pw !== pw2) { setPwErr(t('The two new passwords don’t match.')); return; }
     setPwBusy(true);
     try {
       const r = await api.changePassword(user.has_password ? cur : '', pw);
       setCur(''); setPw(''); setPw2('');
       // Passkeys outlive a password change, so an intruder's would too: point them out.
       const n = r.passkeys || 0;
-      setPwMsg((user.has_password ? 'Password changed.' : 'Password set.') + (n > 0 ? ` You have ${n} passkey${n === 1 ? '' : 's'}. Remove any you don’t recognise below.` : ''));
+      setPwMsg((user.has_password ? t('Password changed.') : t('Password set.')) + (n > 0 ? ' ' + tn(n, 'You have {n} passkey. Remove any you don’t recognise below.', 'You have {n} passkeys. Remove any you don’t recognise below.') : ''));
       setUser({ ...user, has_password: true });
-      toast(user.has_password ? 'Password changed' : 'Password set', 'ok');
+      toast(user.has_password ? t('Password changed') : t('Password set'), 'ok');
     } catch (e: any) { setPwErr(e.message); setPwReauth(isReauth(e)); }
     finally { setPwBusy(false); }
   };
 
   return (
     <div className="wrap page narrow">
-      <div className="page-head"><h1>Settings</h1>{user.username && <Link to={`/users/${user.username}`}>View profile</Link>}</div>
+      <div className="page-head"><h1>{t('Settings')}</h1>{user.username && <Link to={`/users/${user.username}`}>{t('View profile')}</Link>}</div>
 
       <section className="panel">
-        <h2>Profile</h2>
+        <h2>{t('Profile')}</h2>
         <EmailStatus />
         <form onSubmit={e => { e.preventDefault(); saveProfile(); }}>
-          <label className="field"><span>Username</span><input value={username} onChange={e => setUsername(e.target.value.trim())} maxLength={20} autoComplete="username" autoCapitalize="none" /></label>
-          <label className="field"><span>Bio</span><textarea value={bio} onChange={e => setBio(e.target.value)} maxLength={300} rows={4} placeholder="What you play, what you’re brewing…" /></label>
+          <label className="field"><span>{t('Username')}</span><input value={username} onChange={e => setUsername(e.target.value.trim())} maxLength={20} autoComplete="username" autoCapitalize="none" /></label>
+          <label className="field"><span>{t('Bio')}</span><textarea value={bio} onChange={e => setBio(e.target.value)} maxLength={300} rows={4} placeholder={t('What you play, what you’re brewing…')} /></label>
           {profileErr && <p className="form-error" role="alert">{profileErr}</p>}
-          <div className="row-end"><span className="muted small">{bio.length}/300</span><button className="btn primary" disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button></div>
+          <div className="row-end"><span className="muted small">{bio.length}/300</span><button className="btn primary" disabled={saving}>{saving ? t('Saving…') : t('Save profile')}</button></div>
         </form>
       </section>
 
       <RegPanel />
 
       <section className="panel">
-        <h2>Picture</h2>
+        <h2>{t('Picture')}</h2>
         <div className="avatar-pick">
           <Avatar pid={user.avatar} name={user.username || user.email || '?'} size={64} />
           <div className="grow">
-            <p className="muted">To change it, open any card and choose “Use as my picture”. The card’s art becomes your avatar.</p>
-            {user.avatar ? <button className="btn small" onClick={removeAvatar}>Remove</button> : <p className="muted small">You haven’t picked one yet.</p>}
+            <p className="muted">{t('To change it, open any card and choose “Use as my picture”. The card’s art becomes your avatar.')}</p>
+            {user.avatar ? <button className="btn small" onClick={removeAvatar}>{t('Remove')}</button> : <p className="muted small">{t('You haven’t picked one yet.')}</p>}
           </div>
         </div>
       </section>
 
       <section className="panel">
-        <h2>Deck pages</h2>
+        <h2>{t('Deck pages')}</h2>
         <label className="mana-check"><input type="checkbox" checked={!user.hide_spicy} onChange={async e => {
           try { setUser(await api.updateMe({ hide_spicy: !e.target.checked })); } catch (err: any) { toast(err.message, 'bad'); }
-        }} /> Mark spicy picks (cards few winning lists of the deck’s archetype play; never on brews)</label>
+        }} /> {t('Mark spicy picks (cards few winning lists of the deck’s archetype play; never on brews)')}</label>
       </section>
 
       {user.is_admin && <section className="panel">
-        <h2>Admin</h2>
+        <h2>{t('Admin')}</h2>
         <label className="mana-check"><input type="checkbox" checked={!!user.admin_private} onChange={async e => {
           try { setUser(await api.updateMe({ admin_private: e.target.checked })); } catch (err: any) { toast(err.message, 'bad'); }
-        }} /> Show private decks (everyone’s private decks appear in Decks and on profiles, and open for you)</label>
+        }} /> {t('Show private decks (everyone’s private decks appear in Decks and on profiles, and open for you)')}</label>
       </section>}
 
       <section className="panel">
-        <h2>Password</h2>
-        <p className="muted">{user.has_password ? 'Change the password you use to sign in.' : 'You sign in with Google. You can also set a password if you’d like to sign in with your email.'}</p>
+        <h2>{t('Password')}</h2>
+        <p className="muted">{user.has_password ? t('Change the password you use to sign in.') : t('You sign in with Google. You can also set a password if you’d like to sign in with your email.')}</p>
         <form onSubmit={e => { e.preventDefault(); savePassword(); }}>
-          {user.has_password && <label className="field"><span>Current password</span><input type="password" value={cur} onChange={e => setCur(e.target.value)} autoComplete="current-password" /></label>}
-          <label className="field"><span>New password (at least 8 characters)</span><input type="password" value={pw} onChange={e => setPw(e.target.value)} autoComplete="new-password" /></label>
-          <label className="field"><span>New password again</span><input type="password" value={pw2} onChange={e => setPw2(e.target.value)} autoComplete="new-password" /></label>
+          {user.has_password && <label className="field"><span>{t('Current password')}</span><input type="password" value={cur} onChange={e => setCur(e.target.value)} autoComplete="current-password" /></label>}
+          <label className="field"><span>{t('New password (at least 8 characters)')}</span><input type="password" value={pw} onChange={e => setPw(e.target.value)} autoComplete="new-password" /></label>
+          <label className="field"><span>{t('New password again')}</span><input type="password" value={pw2} onChange={e => setPw2(e.target.value)} autoComplete="new-password" /></label>
           {pwErr && <p className="form-error" role="alert">{pwErr}</p>}
           {pwMsg && <p className="muted" role="status">{pwMsg}</p>}
-          {pwReauth && <div className="row-end"><button type="button" className="btn" onClick={() => signInAgain(setUser, '/login?next=/settings')}>Sign in again</button></div>}
-          <div className="row-end"><button className="btn primary" disabled={pwBusy}>{pwBusy ? 'Saving…' : user.has_password ? 'Change password' : 'Set password'}</button></div>
+          {pwReauth && <div className="row-end"><button type="button" className="btn" onClick={() => signInAgain(setUser, '/login?next=/settings')}>{t('Sign in again')}</button></div>}
+          <div className="row-end"><button className="btn primary" disabled={pwBusy}>{pwBusy ? t('Saving…') : user.has_password ? t('Change password') : t('Set password')}</button></div>
         </form>
       </section>
 
       <PasskeysPanel />
 
       <section className="panel">
-        <h2>Your data</h2>
-        <p className="muted small">Everything stored about your account (profile, decks including private ones, match log, likes, follows, passkeys and registration details) as one file. See the <Link to="/privacy">privacy policy</Link> for what we keep and why.</p>
+        <h2>{t('Your data')}</h2>
+        <p className="muted small">{t('Everything stored about your account (profile, decks including private ones, match log, likes, follows, passkeys and registration details) as one file. See the')} <Link to="/privacy">{t('privacy policy')}</Link> {t('for what we keep and why.')}</p>
         <div className="row-gap">
-          <a className="btn" href="/api/me/export" download><Icon name="download" />Download my data</a>
+          <a className="btn" href="/api/me/export" download><Icon name="download" />{t('Download my data')}</a>
           <button className="btn" onClick={async () => {
-            if (!confirm('Sign out on every device, including this one?')) return;
-            try { await api.logoutEverywhere(); setUser(null); toast('Signed out everywhere', 'ok'); navigate('/login'); } catch (e: any) { toast(e.message, 'bad'); }
-          }}>Sign out everywhere</button>
+            if (!confirm(t('Sign out on every device, including this one?'))) return;
+            try { await api.logoutEverywhere(); setUser(null); toast(t('Signed out everywhere'), 'ok'); navigate('/login'); } catch (e: any) { toast(e.message, 'bad'); }
+          }}>{t('Sign out everywhere')}</button>
         </div>
       </section>
 
       <section className="panel danger-zone">
-        <h2>Delete account</h2>
-        <p className="muted">This permanently removes your account and everything in it: decks, match log, likes, follows, comments and passkeys. It can’t be undone. Download your data first if you want a copy.</p>
-        <button className="btn danger" onClick={() => setDel(true)}>Delete my account…</button>
+        <h2>{t('Delete account')}</h2>
+        <p className="muted">{t('This permanently removes your account and everything in it: decks, match log, likes, follows, comments and passkeys. It can’t be undone. Download your data first if you want a copy.')}</p>
+        <button className="btn danger" onClick={() => setDel(true)}>{t('Delete my account…')}</button>
       </section>
 
-      {del && <DeleteModal name={user.username || user.email || ''} onClose={() => setDel(false)} onDone={() => { setUser(null); toast('Your account was deleted'); navigate('/'); }} />}
+      {del && <DeleteModal name={user.username || user.email || ''} onClose={() => setDel(false)} onDone={() => { setUser(null); toast(t('Your account was deleted')); navigate('/'); }} />}
     </div>
   );
 }
@@ -149,20 +150,20 @@ function EmailStatus() {
   const [err, setErr] = useState('');
   useEffect(() => { let alive = true; api.authConfig().then(c => alive && setMailOn(!!c.email), () => {}); return () => { alive = false; }; }, []);
   // After sending, the button rests for a minute: the server allows three a hour.
-  useEffect(() => { if (state !== 'sent') return; const t = window.setTimeout(() => setState(''), 60000); return () => clearTimeout(t); }, [state]);
+  useEffect(() => { if (state !== 'sent') return; const timer = window.setTimeout(() => setState(''), 60000); return () => clearTimeout(timer); }, [state]);
   if (!user?.email) return null;
   const send = async () => {
     setErr(''); setState('sending');
     try { await api.resendConfirmation(); setState('sent'); }
-    catch (e) { setErr(e instanceof Error ? e.message : 'Couldn’t send it. Try again.'); setState(''); }
+    catch (e) { setErr(e instanceof Error ? e.message : t('Couldn’t send it. Try again.')); setState(''); }
   };
   return (
     <>
       <p className="email-status">
-        <span className="muted">Email:</span> <span className="addr">{user.email}</span>
+        <span className="muted">{t('Email:')}</span> <span className="addr">{user.email}</span>
         {!user.email_verified && mailOn && <>
-          <span className="muted">Not confirmed —</span>
-          <button type="button" className="btn small" onClick={send} disabled={state !== ''}>{state === 'sending' ? 'Sending…' : state === 'sent' ? 'Sent. Check your inbox' : 'Send confirmation email'}</button>
+          <span className="muted">{t('Not confirmed —')}</span>
+          <button type="button" className="btn small" onClick={send} disabled={state !== ''}>{state === 'sending' ? t('Sending…') : state === 'sent' ? t('Sent. Check your inbox') : t('Send confirmation email')}</button>
         </>}
       </p>
       {err && <p className="form-error" role="alert">{err}</p>}
@@ -181,22 +182,22 @@ function RegPanel() {
   useEffect(() => { setFirst(user?.reg?.first || ''); setLast(user?.reg?.last || ''); setWizards(user?.reg?.wizards || ''); }, [user?.id]);
   const save = async () => {
     setBusy(true); setErr('');
-    try { setUser(await api.updateMe({ reg: { first, last, wizards } })); toast('Registration details saved', 'ok'); }
+    try { setUser(await api.updateMe({ reg: { first, last, wizards } })); toast(t('Registration details saved'), 'ok'); }
     catch (e: any) { setErr(e.message); }
     finally { setBusy(false); }
   };
   return (
     <section className="panel" id="registration">
-      <h2>Tournament registration</h2>
-      <p className="muted">Filled in for you on deck registration sheets. Use your real name as it appears on your Wizards Account. <b>Private:</b> only you see this. It never shows on your profile or decks.</p>
+      <h2>{t('Tournament registration')}</h2>
+      <p className="muted">{t('Filled in for you on deck registration sheets. Use your real name as it appears on your Wizards Account.')} <b>{t('Private:')}</b> {t('only you see this. It never shows on your profile or decks.')}</p>
       <form onSubmit={e => { e.preventDefault(); save(); }}>
         <div className="field-row">
-          <label className="field"><span>First name</span><input value={first} onChange={e => setFirst(e.target.value)} maxLength={40} autoComplete="given-name" /></label>
-          <label className="field"><span>Last name</span><input value={last} onChange={e => setLast(e.target.value)} maxLength={40} autoComplete="family-name" /></label>
+          <label className="field"><span>{t('First name')}</span><input value={first} onChange={e => setFirst(e.target.value)} maxLength={40} autoComplete="given-name" /></label>
+          <label className="field"><span>{t('Last name')}</span><input value={last} onChange={e => setLast(e.target.value)} maxLength={40} autoComplete="family-name" /></label>
         </div>
-        <label className="field"><span>DCI # or Wizards Account email (optional)</span><input value={wizards} onChange={e => setWizards(e.target.value)} maxLength={100} autoComplete="off" autoCapitalize="none" placeholder="Digits fill the DCI # boxes, one per box" /></label>
+        <label className="field"><span>{t('DCI # or Wizards Account email (optional)')}</span><input value={wizards} onChange={e => setWizards(e.target.value)} maxLength={100} autoComplete="off" autoCapitalize="none" placeholder={t('Digits fill the DCI # boxes, one per box')} /></label>
         {err && <p className="form-error" role="alert">{err}</p>}
-        <div className="row-end"><button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save details'}</button></div>
+        <div className="row-end"><button className="btn primary" disabled={busy}>{busy ? t('Saving…') : t('Save details')}</button></div>
       </form>
     </section>
   );
@@ -211,14 +212,14 @@ function DeleteModal({ name, onClose, onDone }: { name: string; onClose: () => v
     try { await api.deleteAccount(); onDone(); } catch (e: any) { setErr(e.message); setBusy(false); }
   };
   return (
-    <Modal title="Delete your account?" onClose={onClose}>
+    <Modal title={t('Delete your account?')} onClose={onClose}>
       <form onSubmit={e => { e.preventDefault(); if (typed === name) go(); }}>
-        <p>This can’t be undone. To confirm, type <b>{name}</b> below.</p>
-        <label className="field"><span>Type “{name}”</span><input value={typed} onChange={e => setTyped(e.target.value)} autoComplete="off" autoCapitalize="none" /></label>
+        <p>{t('This can’t be undone. To confirm, type')} <b>{name}</b> {t('below.')}</p>
+        <label className="field"><span>{t('Type “{name}”', { name })}</span><input value={typed} onChange={e => setTyped(e.target.value)} autoComplete="off" autoCapitalize="none" /></label>
         {err && <p className="form-error" role="alert">{err}</p>}
         <div className="row-end">
-          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-          <button className="btn danger" disabled={busy || typed !== name}>{busy ? 'Deleting…' : 'Delete forever'}</button>
+          <button type="button" className="btn ghost" onClick={onClose}>{t('Cancel')}</button>
+          <button className="btn danger" disabled={busy || typed !== name}>{busy ? t('Deleting…') : t('Delete forever')}</button>
         </div>
       </form>
     </Modal>
@@ -232,7 +233,7 @@ async function signInAgain(setUser: (u: null) => void, to: string) {
   setUser(null);
   navigate(to);
 }
-const REAUTH_MSG = 'For your security, sign in again to add a passkey.';
+const REAUTH_MSG = t('For your security, sign in again to add a passkey.');
 const isReauth = (e: unknown) => e instanceof api.ApiError && e.status === 403 && !!e.body?.reauth;
 
 /** Passkeys on this account: add one from this device, rename or remove the rest. */
@@ -271,58 +272,58 @@ function PasskeysPanel() {
       const id = naming.id;
       await api.renamePasskey(id, name);
       update(list.map(p => (p.id === id ? { ...p, name } : p)));
-      toast('Passkey renamed', 'ok');
+      toast(t('Passkey renamed'), 'ok');
     } else {
       const ready = prepared.current && Date.now() - prepared.current.at < REFRESH_MS ? prepared.current : null;
       prepared.current = null;
       try {
         const cred = await createPasskey(ready?.options ?? await api.passkeyRegOptions());
         update([...list, await api.passkeyRegVerify(cred, name)]);
-        toast('Passkey added', 'ok');
+        toast(t('Passkey added'), 'ok');
       } catch (e) {
         if (isReauth(e)) { needReauth(); return; }
         // A cancelled prompt never reached the server, so its challenge is still good for another try.
         if (isCancel(e)) { prepared.current = ready; return; }
-        if (e instanceof DOMException && e.name === 'InvalidStateError') throw new Error('This device already has a passkey for your account.');
-        throw e instanceof api.ApiError ? e : new Error('Your device couldn’t make a passkey. Try again.');
+        if (e instanceof DOMException && e.name === 'InvalidStateError') throw new Error(t('This device already has a passkey for your account.'));
+        throw e instanceof api.ApiError ? e : new Error(t('Your device couldn’t make a passkey. Try again.'));
       }
     }
     setNaming(null);
   };
   const remove = async (p: Passkey) => {
-    if (!list || !confirm(`Remove the passkey “${p.name}”? You won’t be able to sign in with it any more.`)) return;
-    try { await api.deletePasskey(p.id); update(list.filter(x => x.id !== p.id)); toast('Passkey removed', 'ok'); }
-    catch (e) { toast(e instanceof Error ? e.message : 'Couldn’t remove it', 'bad'); }
+    if (!list || !confirm(t('Remove the passkey “{name}”? You won’t be able to sign in with it any more.', { name: p.name }))) return;
+    try { await api.deletePasskey(p.id); update(list.filter(x => x.id !== p.id)); toast(t('Passkey removed'), 'ok'); }
+    catch (e) { toast(e instanceof Error ? e.message : t('Couldn’t remove it'), 'bad'); }
   };
 
   return (
     <section className="panel" id="passkeys">
-      <h2>Passkeys</h2>
-      <p className="muted">Sign in with Face ID, Touch ID or your phone instead of a password.</p>
+      <h2>{t('Passkeys')}</h2>
+      <p className="muted">{t('Sign in with Face ID, Touch ID or your phone instead of a password.')}</p>
       {err && <p className="form-error" role="alert">{err}</p>}
-      {!list && !err && <p className="muted small" role="status">Loading…</p>}
+      {!list && !err && <p className="muted small" role="status">{t('Loading…')}</p>}
       {list && list.length > 0 && (
         <ul className="passkey-list">
           {list.map(p => (
             <li key={p.id}>
               <div className="grow">
                 <b>{p.name}</b>
-                <span className="muted small">Added {fmtDate(p.created_at)} · {p.last_used_at ? `Last used ${fmtDate(p.last_used_at)}` : 'Not used yet'}</span>
+                <span className="muted small">{t('Added {date} · {used}', { date: fmtDate(p.created_at), used: p.last_used_at ? t('Last used {date}', { date: fmtDate(p.last_used_at) }) : t('Not used yet') })}</span>
               </div>
-              <button className="btn small" onClick={() => setNaming({ id: p.id, name: p.name })}>Rename</button>
-              <button className="btn small danger" onClick={() => remove(p)}>Remove</button>
+              <button className="btn small" onClick={() => setNaming({ id: p.id, name: p.name })}>{t('Rename')}</button>
+              <button className="btn small danger" onClick={() => remove(p)}>{t('Remove')}</button>
             </li>
           ))}
         </ul>
       )}
-      {!supported && <p className="muted small">This browser can’t make passkeys. Try Safari, Chrome, Edge or Firefox on a recent device.</p>}
+      {!supported && <p className="muted small">{t('This browser can’t make passkeys. Try Safari, Chrome, Edge or Firefox on a recent device.')}</p>}
       {reauth ? (
         <>
           <p className="form-error" role="alert">{REAUTH_MSG}</p>
-          <div className="row-end"><button className="btn primary" onClick={() => signInAgain(setUser, '/login?next=/settings%23passkeys')}>Sign in again</button></div>
+          <div className="row-end"><button className="btn primary" onClick={() => signInAgain(setUser, '/login?next=/settings%23passkeys')}>{t('Sign in again')}</button></div>
         </>
       ) : (
-        <div className="row-end"><button className="btn primary" disabled={!supported || !list || list.length >= 10} onClick={() => setNaming({ name: guessDeviceName() })}>Add a passkey</button></div>
+        <div className="row-end"><button className="btn primary" disabled={!supported || !list || list.length >= 10} onClick={() => setNaming({ name: guessDeviceName() })}>{t('Add a passkey')}</button></div>
       )}
       {naming && <PasskeyNameModal adding={adding} initial={naming.name} onClose={() => setNaming(null)} onSave={save} />}
     </section>
@@ -334,20 +335,20 @@ function PasskeyNameModal({ adding, initial, onClose, onSave }: { adding: boolea
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const go = async () => {
-    if (!name.trim()) { setErr('Give the passkey a name.'); return; }
+    if (!name.trim()) { setErr(t('Give the passkey a name.')); return; }
     setBusy(true); setErr('');
-    try { await onSave(name.trim()); } catch (e) { setErr(e instanceof Error ? e.message : 'Something went wrong.'); }
+    try { await onSave(name.trim()); } catch (e) { setErr(e instanceof Error ? e.message : t('Something went wrong.')); }
     finally { setBusy(false); }
   };
   return (
-    <Modal title={adding ? 'Add a passkey' : 'Rename passkey'} onClose={onClose}>
+    <Modal title={adding ? t('Add a passkey') : t('Rename passkey')} onClose={onClose}>
       <form onSubmit={e => { e.preventDefault(); go(); }}>
-        {adding && <p className="muted">Name it after the device or password manager that keeps it, so you can tell your passkeys apart.</p>}
-        <label className="field"><span>Name</span><input value={name} onChange={e => setName(e.target.value)} maxLength={60} autoComplete="off" /></label>
+        {adding && <p className="muted">{t('Name it after the device or password manager that keeps it, so you can tell your passkeys apart.')}</p>}
+        <label className="field"><span>{t('Name')}</span><input value={name} onChange={e => setName(e.target.value)} maxLength={60} autoComplete="off" /></label>
         {err && <p className="form-error" role="alert">{err}</p>}
         <div className="row-end">
-          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-          <button className="btn primary" disabled={busy}>{busy ? 'One moment…' : adding ? 'Continue' : 'Save'}</button>
+          <button type="button" className="btn ghost" onClick={onClose}>{t('Cancel')}</button>
+          <button className="btn primary" disabled={busy}>{busy ? t('One moment…') : adding ? t('Continue') : t('Save')}</button>
         </div>
       </form>
     </Modal>

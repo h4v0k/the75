@@ -9,6 +9,7 @@ import * as api from '../lib/api';
 import * as ms from '../lib/metascout';
 import { ago } from '../lib/cards';
 import { FORMATS, FORMAT_LABEL, type DeckRow, type Format } from '../lib/types';
+import { t } from '../lib/i18n';
 
 export function Home() {
   const { user } = useAuth();
@@ -33,23 +34,23 @@ export function Home() {
           <div>
             <h1 className="hero-title"><Wordmark /><span className="sr-only">the75</span></h1>
             <Slogan className="hero-slogan" />
-            <p className="hero-sub">The Magic deck builder for 60 cards and a sideboard.</p>
-            <p className="lead">Paste a list from Arena, MTGO or Moxfield and get a priced, legality-checked deck in seconds. Pick the exact printing you want with its real art, see what’s winning on MTGO and in paper, and buy the whole 75 on TCGplayer in one click.</p>
+            <p className="hero-sub">{t('The Magic deck builder for 60 cards and a sideboard.')}</p>
+            <p className="lead">{t('Paste a list from Arena, MTGO or Moxfield and get a priced, legality-checked deck in seconds. Pick the exact printing you want with its real art, see what’s winning on MTGO and in paper, and buy the whole 75 on TCGplayer in one click.')}</p>
             <div className="row-gap">
-              <button className="btn primary big" onClick={start}><Icon name="upload" />{user ? 'Build or import a deck' : 'Sign up to build a deck'}</button>
-              <Link to="/meta" className="btn big">See the meta</Link>
+              <button className="btn primary big" onClick={start}><Icon name="upload" />{user ? t('Build or import a deck') : t('Sign up to build a deck')}</button>
+              <Link to="/meta" className="btn big">{t('See the meta')}</Link>
             </div>
             <p className="muted small hero-formats">{FORMATS.map((f, i) => <span key={f}>{i > 0 && ' · '}<Link to={`/decks?format=${f}`}>{FORMAT_LABEL[f]}</Link></span>)}</p>
           </div>
           {top && top.archetypes.length > 0 && (
             <div className="hero-card">
-              <h3><Icon name="bolt" />Top {FORMAT_LABEL[fmt]} decks, last 30 days</h3>
+              <h3><Icon name="bolt" />{t('Top {format} decks, last 30 days', { format: FORMAT_LABEL[fmt] })}</h3>
               <ol className="mini-meta">
                 {top.archetypes.filter(a => a.id != null).slice(0, 8).map(a => (
                   <li key={a.id}><Link to={`/meta/archetype/${a.id}`}><span className="mm-name">{a.name}</span><ColorPips colors={a.colors} /><span className="mm-share">{ms.pct(a.share)}</span></Link></li>
                 ))}
               </ol>
-              <p className="muted small">{top.decks} decks from {top.events} events · updated {ago(meta!.updated_at)} · <Link to={`/meta?format=${fmt}`}>Full meta</Link></p>
+              <p className="muted small">{t('{decks} decks from {events} events · updated {when}', { decks: top.decks, events: top.events, when: ago(meta!.updated_at) })} · <Link to={`/meta?format=${fmt}`}>{t('Full meta')}</Link></p>
             </div>
           )}
         </div>
@@ -58,17 +59,17 @@ export function Home() {
       <div className="wrap page">
         {featured && featured.length > 0 && (
           <section className="home-section">
-            <div className="section-head"><h2><Icon name="star" />Featured</h2></div>
+            <div className="section-head"><h2><Icon name="star" />{t('Featured')}</h2></div>
             <DeckGrid decks={featured} />
           </section>
         )}
         <section className="home-section">
-          <div className="section-head"><h2>Popular decks</h2><Link to="/decks?sort=likes">See all</Link></div>
-          {!popular ? <Spinner /> : popular.length ? <DeckGrid decks={popular} /> : <p className="muted">No public decks yet. <button className="link-btn" onClick={start}>Build the first one.</button></p>}
+          <div className="section-head"><h2>{t('Popular decks')}</h2><Link to="/decks?sort=likes">{t('See all')}</Link></div>
+          {!popular ? <Spinner /> : popular.length ? <DeckGrid decks={popular} /> : <p className="muted">{t('No public decks yet.')} <button className="link-btn" onClick={start}>{t('Build the first one.')}</button></p>}
         </section>
         {recent && recent.length > 0 && (
           <section className="home-section">
-            <div className="section-head"><h2>Recently updated</h2><Link to="/decks?sort=updated">See all</Link></div>
+            <div className="section-head"><h2>{t('Recently updated')}</h2><Link to="/decks?sort=updated">{t('See all')}</Link></div>
             <DeckGrid decks={recent} />
           </section>
         )}

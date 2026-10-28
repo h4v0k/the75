@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Segmented, Spinner } from './ui';
 import { fmtDate, money } from '../lib/cards';
 import type { Finish } from '../lib/types';
+import { t } from '../lib/i18n';
 
 type Point = [string, number | null, number | null, number | null];
 type Range = '30' | '90' | 'all';
@@ -37,12 +38,13 @@ export function PriceHistory({ oid, pid, finish }: { oid: string; pid: string; f
     const cutoff = range === 'all' ? '' : new Date(Date.now() - +range * 864e5).toISOString().slice(0, 10);
     return points.filter(p => p[0] >= cutoff && p[col] != null).map(p => ({ day: p[0], v: p[col] as number }));
   }, [points, range, col]);
-  const fmtV = (v: number) => unit === 'tix' ? `${v.toFixed(2)} tix` : money(v);
+  const fmtV = (v: number) => unit === 'tix' ? t('{n} tix', { n: v.toFixed(2) }) : money(v);
+  const fmtTick = (v: number) => unit === 'tix' ? v.toFixed(2) : money(v);
 
   if (error) return null;
-  if (!points) return <section className="price-history"><Spinner label="Loading price history…" /></section>;
+  if (!points) return <section className="price-history"><Spinner label={t('Loading price history…')} /></section>;
   const hasTix = points.some(p => p[3] != null);
-  const label = unit === 'tix' ? 'MTGO price' : finish === 'n' ? 'Price' : finish === 'f' ? 'Foil price' : 'Etched price';
+  const label = unit === 'tix' ? t('MTGO price') : finish === 'n' ? t('Price') : finish === 'f' ? t('Foil price') : t('Etched price');
 
   let chart = null;
   if (series.length >= 2) {
@@ -65,9 +67,9 @@ export function PriceHistory({ oid, pid, finish }: { oid: string; pid: string; f
     const hp = hover != null ? series[hover] : null;
     chart = (
       <div className="ph-plot">
-        <svg width={w} height={H} role="img" aria-label={`${label} from ${fmtDate(series[0].day)} (${fmtV(series[0].v)}) to ${fmtDate(series.at(-1)!.day)} (${fmtV(series.at(-1)!.v)})`}
+        <svg width={w} height={H} role="img" aria-label={t('{label} from {from} ({fromValue}) to {to} ({toValue})', { label, from: fmtDate(series[0].day), fromValue: fmtV(series[0].v), to: fmtDate(series.at(-1)!.day), toValue: fmtV(series.at(-1)!.v) })}
           onPointerMove={e => pick(e.clientX, e.currentTarget.getBoundingClientRect())} onPointerLeave={() => setHover(null)}>
-          {ticks.map((v, i) => <g key={i}><line className="ph-grid" x1={PAD.l} x2={w - PAD.r} y1={y(v)} y2={y(v)} /><text className="ph-axis" x={PAD.l - 6} y={y(v) + 4} textAnchor="end">{fmtV(v).replace(' tix', '')}</text></g>)}
+          {ticks.map((v, i) => <g key={i}><line className="ph-grid" x1={PAD.l} x2={w - PAD.r} y1={y(v)} y2={y(v)} /><text className="ph-axis" x={PAD.l - 6} y={y(v) + 4} textAnchor="end">{fmtTick(v)}</text></g>)}
           <text className="ph-axis" x={PAD.l} y={H - 6}>{fmtDate(series[0].day, { month: 'short', day: 'numeric' })}</text>
           <text className="ph-axis" x={w - PAD.r} y={H - 6} textAnchor="end">{fmtDate(series.at(-1)!.day, { month: 'short', day: 'numeric' })}</text>
           <path className="ph-line" d={path} />
@@ -84,22 +86,22 @@ export function PriceHistory({ oid, pid, finish }: { oid: string; pid: string; f
   return (
     <section className="price-history">
       <div className="section-head ph-head">
-        <h2>Price history</h2>
+        <h2>{t('Price history')}</h2>
         <div className="row-gap wrap-row">
-          {hasTix && <Segmented label="Currency" value={unit} onChange={v => { setUnit(v); setHover(null); }} options={[{ value: 'usd', label: 'Paper' }, { value: 'tix', label: 'MTGO' }]} />}
-          <Segmented label="Range" value={range} onChange={v => { setRange(v); setHover(null); }} options={[{ value: '30', label: '30 days' }, { value: '90', label: '90 days' }, { value: 'all', label: 'All' }]} />
+          {hasTix && <Segmented label={t('Currency')} value={unit} onChange={v => { setUnit(v); setHover(null); }} options={[{ value: 'usd', label: t('Paper') }, { value: 'tix', label: t('MTGO') }]} />}
+          <Segmented label={t('Range')} value={range} onChange={v => { setRange(v); setHover(null); }} options={[{ value: '30', label: t('30 days') }, { value: '90', label: t('90 days') }, { value: 'all', label: t('All') }]} />
         </div>
       </div>
       {series.length >= 2 && last != null && (
-        <p className="ph-stat"><b>{fmtV(last)}</b> {change != null && <span className={change > 0.005 ? 'ok-text' : change < -0.005 ? 'bad-text' : 'muted'}>{change > 0 ? '+' : ''}{(change * 100).toFixed(1)}% over {range === 'all' ? 'all recorded days' : `${range} days`}</span>}</p>
+        <p className="ph-stat"><b>{fmtV(last)}</b> {change != null && <span className={change > 0.005 ? 'ok-text' : change < -0.005 ? 'bad-text' : 'muted'}>{range === 'all' ? t('{change}% over all recorded days', { change: `${change > 0 ? '+' : ''}${(change * 100).toFixed(1)}` }) : t('{change}% over {n} days', { change: `${change > 0 ? '+' : ''}${(change * 100).toFixed(1)}`, n: range })}</span>}</p>
       )}
       <div ref={box}>
-        {chart || <p className="muted small">{points.length ? 'Not enough days recorded for this printing yet. One price is saved each day, so the chart fills in over time.' : 'No price history for this printing yet. One price is saved each day, so the chart fills in over time.'}</p>}
+        {chart || <p className="muted small">{points.length ? t('Not enough days recorded for this printing yet. One price is saved each day, so the chart fills in over time.') : t('No price history for this printing yet. One price is saved each day, so the chart fills in over time.')}</p>}
       </div>
       {series.length >= 2 && (
         <details className="ph-table">
-          <summary>Show as a table</summary>
-          <table><thead><tr><th scope="col">Day</th><th scope="col">{label}</th></tr></thead>
+          <summary>{t('Show as a table')}</summary>
+          <table><thead><tr><th scope="col">{t('Day')}</th><th scope="col">{label}</th></tr></thead>
             <tbody>{[...series].reverse().map(s => <tr key={s.day}><td>{fmtDate(s.day)}</td><td>{fmtV(s.v)}</td></tr>)}</tbody></table>
         </details>
       )}

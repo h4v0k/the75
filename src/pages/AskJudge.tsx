@@ -8,17 +8,18 @@ import { useAuth } from '../state';
 import { useTitle } from '../hooks';
 import { sectionUrl } from '../lib/policy';
 import * as api from '../lib/api';
+import { t } from '../lib/i18n';
 
 type Scope = 'cr' | 'policy';
-const termId = (t: string) => 'g-' + t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const termId = (s: string) => 'g-' + s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 function citeLink(c: api.AiCitation) {
   if (c.doc !== 'cr') return { to: sectionUrl(c.doc, c.ref), label: `${c.doc.toUpperCase()} ${c.ref}` };
-  if (/^glossary:/i.test(c.ref)) { const t = c.ref.replace(/^glossary:\s*/i, ''); return { to: `/rules/glossary#${termId(t)}`, label: `Glossary: ${t}` }; }
+  if (/^glossary:/i.test(c.ref)) { const term = c.ref.replace(/^glossary:\s*/i, ''); return { to: `/rules/glossary#${termId(term)}`, label: t('Glossary: {term}', { term }) }; }
   return { to: `/rules/${c.ref}`, label: `CR ${c.ref}` };
 }
 
 export function AskJudgePage() {
-  useTitle('Ask a judge');
+  useTitle(t('Ask a judge'));
   const { user } = useAuth();
   const cfg = useAsync(() => api.aiConfig(), [user?.id]);
   const [scope, setScope] = useState<Scope>('cr');
@@ -28,18 +29,18 @@ export function AskJudgePage() {
   const c = cfg.data!;
   return (
     <div className="wrap page cr ask">
-      <div className="page-head"><h1>Ask a judge</h1><Link className="btn small" to="/rules"><Icon name="search" size={14} />Rules lookup</Link></div>
+      <div className="page-head"><h1>{t('Ask a judge')}</h1><Link className="btn small" to="/rules"><Icon name="search" size={14} />{t('Rules lookup')}</Link></div>
       <div className="ai-disclaimer" role="note">
-        <p><Icon name="warn" size={15} /> <b>AI answers, not official rulings.</b> Ask a judge uses AI to read the Comprehensive Rules{c.policy ? ', the Infraction Procedure Guide and the Magic Tournament Rules' : ''} and checks every quote word for word against them, but its answers and reasoning can still be wrong.</p>
-        <p>It does not replace a judge. Don’t use it in place of a judge’s review or ruling: at an event, call a judge, and the judges there decide.</p>
+        <p><Icon name="warn" size={15} /> <b>{t('AI answers, not official rulings.')}</b> {c.policy ? t('Ask a judge uses AI to read the Comprehensive Rules, the Infraction Procedure Guide and the Magic Tournament Rules and checks every quote word for word against them, but its answers and reasoning can still be wrong.') : t('Ask a judge uses AI to read the Comprehensive Rules and checks every quote word for word against them, but its answers and reasoning can still be wrong.')}</p>
+        <p>{t('It does not replace a judge. Don’t use it in place of a judge’s review or ruling: at an event, call a judge, and the judges there decide.')}</p>
       </div>
       {!c.signedIn ? (
-        <Empty title="Sign in to ask" icon="user"><Link className="btn primary" to={`/login?next=${encodeURIComponent('/tools/judge')}`}>Sign in</Link></Empty>
+        <Empty title={t('Sign in to ask')} icon="user"><Link className="btn primary" to={`/login?next=${encodeURIComponent('/tools/judge')}`}>{t('Sign in')}</Link></Empty>
       ) : !c.cr && !c.policy ? (
-        <Empty title="Not switched on yet" icon="info"><p className="muted">Ask a judge is still being tested with local judges.</p></Empty>
+        <Empty title={t('Not switched on yet')} icon="info"><p className="muted">{t('Ask a judge is still being tested with local judges.')}</p></Empty>
       ) : (
         <>
-          {c.cr && c.policy && <Segmented label="Kind of question" value={scope} onChange={v => setScope(v as Scope)} options={[{ value: 'cr', label: 'Game rules' }, { value: 'policy', label: 'Tournament (Competitive REL)' }]} />}
+          {c.cr && c.policy && <Segmented label={t('Kind of question')} value={scope} onChange={v => setScope(v as Scope)} options={[{ value: 'cr', label: t('Game rules') }, { value: 'policy', label: t('Tournament (Competitive REL)') }]} />}
           {scope === 'cr' ? <RulesAsk beta={c.beta.cr} /> : <PolicyAsk beta={c.beta.policy} />}
         </>
       )}
@@ -60,11 +61,11 @@ function RulesAsk({ beta }: { beta: boolean }) {
   return (
     <>
       <form className="ask-form" onSubmit={go}>
-        <label className="field"><span>Your rules question {beta && <Tag tone="warn">Admin preview</Tag>}</span>
-          <textarea value={q} onChange={e => setQ(e.target.value)} rows={4} maxLength={2000} placeholder="e.g. Blood Moon and Urborg, Tomb of Yawgmoth are both out. Are my lands Swamps?" /></label>
-        <div className="row-end"><button className="btn primary" disabled={busy || q.trim().length < 12}>{busy ? 'Looking it up…' : 'Ask'}</button></div>
+        <label className="field"><span>{t('Your rules question')} {beta && <Tag tone="warn">{t('Admin preview')}</Tag>}</span>
+          <textarea value={q} onChange={e => setQ(e.target.value)} rows={4} maxLength={2000} placeholder={t('e.g. Blood Moon and Urborg, Tomb of Yawgmoth are both out. Are my lands Swamps?')} /></label>
+        <div className="row-end"><button className="btn primary" disabled={busy || q.trim().length < 12}>{busy ? t('Looking it up…') : t('Ask')}</button></div>
       </form>
-      {busy && <Spinner label="Reading the rules (this can take 20 seconds)…" />}
+      {busy && <Spinner label={t('Reading the rules (this can take 20 seconds)…')} />}
       {err && <ErrorBox error={err} />}
       {r && <Ruling r={r} />}
     </>
@@ -94,30 +95,30 @@ function PolicyAsk({ beta }: { beta: boolean }) {
   return (
     <>
       <form className="ask-form" onSubmit={e => { e.preventDefault(); reset(); send([], 0); }}>
-        <label className="field"><span>What happened? {beta && <Tag tone="warn">Admin preview</Tag>}</span>
+        <label className="field"><span>{t('What happened?')} {beta && <Tag tone="warn">{t('Admin preview')}</Tag>}</span>
           <textarea value={situation} onChange={e => { setSituation(e.target.value); if (round) reset(); }} rows={5} maxLength={2000}
-            placeholder="e.g. My opponent cast Consider, then noticed they had drawn two cards instead of one. We called a judge right away." /></label>
-        <div className="row-end"><button className="btn primary" disabled={busy || situation.trim().length < 12}>{busy && !asked.length ? 'Thinking…' : 'Get a ruling'}</button></div>
+            placeholder={t('e.g. My opponent cast Consider, then noticed they had drawn two cards instead of one. We called a judge right away.')} /></label>
+        <div className="row-end"><button className="btn primary" disabled={busy || situation.trim().length < 12}>{busy && !asked.length ? t('Thinking…') : t('Get a ruling')}</button></div>
       </form>
       {asked.length > 0 && (
         <section className="panel ask-questions">
-          <h2>The judge has a few questions</h2>
-          <p className="muted small">Answering helps get the ruling right. Skip any you don’t know.</p>
+          <h2>{t('The judge has a few questions')}</h2>
+          <p className="muted small">{t('Answering helps get the ruling right. Skip any you don’t know.')}</p>
           {answers.length > 0 && <ul className="muted small">{answers.map((a, i) => <li key={i}>{a.question} <b>{a.answer}</b></li>)}</ul>}
           {asked.map((q, i) => (
             <div key={i} className="ask-q">
               <p><b>{q.question}</b>{q.why && <span className="muted small"> — {q.why}</span>}</p>
               {q.options.length > 0 && <div className="row-gap wrap-row">{q.options.map(o => <button key={o} type="button" className={`chip ${draft[i] === o ? '' : 'off'}`} aria-pressed={draft[i] === o} onClick={() => setDraft(d => ({ ...d, [i]: d[i] === o ? '' : o }))}>{o}</button>)}</div>}
-              <input value={q.options.includes(draft[i] || '') ? '' : draft[i] || ''} onChange={e => setDraft(d => ({ ...d, [i]: e.target.value }))} placeholder={q.options.length ? 'Or type your own answer' : 'Your answer'} aria-label={q.question} />
+              <input value={q.options.includes(draft[i] || '') ? '' : draft[i] || ''} onChange={e => setDraft(d => ({ ...d, [i]: e.target.value }))} placeholder={q.options.length ? t('Or type your own answer') : t('Your answer')} aria-label={q.question} />
             </div>
           ))}
           <div className="row-end row-gap">
-            <button className="btn" disabled={busy} onClick={() => send(withDraft(), 2, true)}>Rule with what I’ve said</button>
-            <button className="btn primary" disabled={busy || !Object.values(draft as Record<number, string>).some(v => v.trim())} onClick={() => send(withDraft(), round + 1)}>{busy ? 'Thinking…' : 'Continue'}</button>
+            <button className="btn" disabled={busy} onClick={() => send(withDraft(), 2, true)}>{t('Rule with what I’ve said')}</button>
+            <button className="btn primary" disabled={busy || !Object.values(draft as Record<number, string>).some(v => v.trim())} onClick={() => send(withDraft(), round + 1)}>{busy ? t('Thinking…') : t('Continue')}</button>
           </div>
         </section>
       )}
-      {busy && <Spinner label={asked.length ? 'The panel is deliberating (up to a minute)…' : 'Reading the situation…'} />}
+      {busy && <Spinner label={asked.length ? t('The panel is deliberating (up to a minute)…') : t('Reading the situation…')} />}
       {err && <ErrorBox error={err} />}
       {r && <Ruling r={r} />}
     </>
@@ -125,26 +126,26 @@ function PolicyAsk({ beta }: { beta: boolean }) {
 }
 
 function Ruling({ r }: { r: api.AiRuling }) {
-  if (r.refused || !r.answer) return <section className="panel ask-ruling"><p>No ruling this time. Try rewording the question.</p></section>;
+  if (r.refused || !r.answer) return <section className="panel ask-ruling"><p>{t('No ruling this time. Try rewording the question.')}</p></section>;
   if (!r.in_scope) return <section className="panel ask-ruling"><p>{r.answer}</p></section>;
   return (
     <section className="panel ask-ruling">
       {r.infraction && <h2>{r.infraction}{r.penalty ? ` · ${r.penalty}` : ''}</h2>}
       <p className="ask-answer">{r.answer}</p>
       <div className="row-gap wrap-row small">
-        {r.verified ? <Tag tone="ok">Quotes checked against the rules</Tag> : <Tag tone="warn">Some quotes didn’t check out: read the rules below</Tag>}
-        {r.confidence !== 'high' && <Tag tone="warn">{r.confidence === 'low' ? 'Low confidence' : 'Medium confidence'}</Tag>}
-        {r.council && <Tag tone="info">{r.council.agreed ? 'Panel of 3 agreed' : r.council.chaired ? 'Panel split; head judge decided' : 'Panel'}</Tag>}
-        {r.cached && <Tag>Answered before</Tag>}
+        {r.verified ? <Tag tone="ok">{t('Quotes checked against the rules')}</Tag> : <Tag tone="warn">{t('Some quotes didn’t check out: read the rules below')}</Tag>}
+        {r.confidence !== 'high' && <Tag tone="warn">{r.confidence === 'low' ? t('Low confidence') : t('Medium confidence')}</Tag>}
+        {r.council && <Tag tone="info">{r.council.agreed ? t('Panel of 3 agreed') : r.council.chaired ? t('Panel split; head judge decided') : t('Panel')}</Tag>}
+        {r.cached && <Tag>{t('Answered before')}</Tag>}
         {typeof r.cost === 'number' && <span className="muted">${r.cost.toFixed(3)}</span>}
       </div>
       {r.citations?.length > 0 && (
         <ol className="ask-cites">{r.citations.map((c, i) => { const l = citeLink(c); return <li key={i}><Link to={l.to}><b>{l.label}</b></Link><blockquote>{c.quote}</blockquote></li>; })}</ol>
       )}
       {r.council && !r.council.agreed && r.council.votes.length > 0 && (
-        <details className="small"><summary>How the panel ruled</summary><ul>{r.council.votes.map((v, i) => <li key={i}>Judge {i + 1}: {v.infraction}, {v.penalty}</li>)}</ul></details>
+        <details className="small"><summary>{t('How the panel ruled')}</summary><ul>{r.council.votes.map((v, i) => <li key={i}>{t('Judge {n}: {infraction}, {penalty}', { n: i + 1, infraction: v.infraction, penalty: v.penalty })}</li>)}</ul></details>
       )}
-      <p className="muted small ask-disclaimer">AI answer: it can contain errors. Not an official ruling, and not a substitute for a judge’s review or ruling.</p>
+      <p className="muted small ask-disclaimer">{t('AI answer: it can contain errors. Not an official ruling, and not a substitute for a judge’s review or ruling.')}</p>
     </section>
   );
 }

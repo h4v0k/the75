@@ -17,6 +17,7 @@ import { ago, fmtDate, linePrice, money, sum } from '../lib/cards';
 import { massEntry } from '../lib/tcgplayer';
 import { exportList } from '../lib/decklist';
 import { FORMAT_LABEL, type Format, type Line } from '../lib/types';
+import { t, tn } from '../lib/i18n';
 
 /* ---------------- shared bits ---------------- */
 
@@ -35,7 +36,7 @@ function useFormat(): [Format, (f: Format) => void] {
 
 export function FormatTabs({ value, onChange }: { value: Format; onChange: (f: Format) => void }) {
   return (
-    <div className="tabs-scroll" role="tablist" aria-label="Format">
+    <div className="tabs-scroll" role="tablist" aria-label={t('Format')}>
       <div className="tabs">
         {ms.TOURNAMENT_FORMATS.map(f => (
           <button key={f} role="tab" aria-selected={value === f} className={value === f ? 'on' : ''} onClick={() => onChange(f)}>{FORMAT_LABEL[f]}</button>
@@ -62,9 +63,9 @@ export function TableWrap({ children, compact }: { children: ReactNode; compact?
 export function Delta({ value }: { value: number | null | undefined }) {
   if (value == null || !isFinite(value)) return <span className="trend flat">—</span>;
   const pts = value * 100;
-  if (Math.abs(pts) < 0.05) return <span className="trend flat" aria-label="no change">▶ 0.0 pp</span>;
+  if (Math.abs(pts) < 0.05) return <span className="trend flat" aria-label={t('no change')}>▶ 0.0 pp</span>;
   const up = pts > 0;
-  return <span className={`trend ${up ? 'up' : 'down'}`} aria-label={`${up ? 'up' : 'down'} ${Math.abs(pts).toFixed(1)} percentage points`}>{up ? '▲ +' : '▼ −'}{Math.abs(pts).toFixed(1)} pp</span>;
+  return <span className={`trend ${up ? 'up' : 'down'}`} aria-label={up ? t('up {n} percentage points', { n: Math.abs(pts).toFixed(1) }) : t('down {n} percentage points', { n: Math.abs(pts).toFixed(1) })}>{up ? '▲ +' : '▼ −'}{Math.abs(pts).toFixed(1)} pp</span>;
 }
 
 /** A scrolling band of the top decks, like a stock ticker. Pauses on hover or touch; holds still if the phone asks for less motion. */
@@ -83,14 +84,14 @@ function Ticker({ rows }: { rows: ms.ArchShare[] }) {
     </div>
   );
   return (
-    <div className="ticker" role="region" aria-label="Top decks and their change">
+    <div className="ticker" role="region" aria-label={t('Top decks and their change')}>
       <div className="ticker-track" style={{ ['--dur' as any]: `${Math.max(30, items.length * 5)}s` }}>{strip(false)}{strip(true)}</div>
     </div>
   );
 }
 
 function Sparkline({ points }: { points: { week: string; share: number }[] }) {
-  if (points.length < 2) return <span className="muted small">Not enough history yet</span>;
+  if (points.length < 2) return <span className="muted small">{t('Not enough history yet')}</span>;
   const w = 220, h = 48, pad = 4;
   const max = Math.max(...points.map(p => p.share)) || 1;
   const x = (i: number) => pad + (i * (w - pad * 2)) / (points.length - 1);
@@ -98,7 +99,7 @@ function Sparkline({ points }: { points: { week: string; share: number }[] }) {
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.share).toFixed(1)}`).join(' ');
   const last = points[points.length - 1];
   return (
-    <svg className="sparkline" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`Share over time, from ${ms.pct(points[0].share)} to ${ms.pct(last.share)}`}>
+    <svg className="sparkline" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={t('Share over time, from {from} to {to}', { from: ms.pct(points[0].share), to: ms.pct(last.share) })}>
       <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
       <circle cx={x(points.length - 1)} cy={y(last.share)} r="3" fill="currentColor" />
     </svg>
@@ -114,10 +115,10 @@ function MoversRow({ rows }: { rows: ms.ArchShare[] }) {
   const col = (title: string, list: ms.ArchShare[]) => (
     <div className="movers-col">
       <h3>{title}</h3>
-      {list.length ? <ol>{list.map(r => <li key={r.id}><Link to={`/meta/archetype/${r.id}`}>{r.name}</Link><span className="mv-right"><span className="muted">{ms.pct(r.share)}</span> <Delta value={r.delta} /></span></li>)}</ol> : <p className="muted small">None this period.</p>}
+      {list.length ? <ol>{list.map(r => <li key={r.id}><Link to={`/meta/archetype/${r.id}`}>{r.name}</Link><span className="mv-right"><span className="muted">{ms.pct(r.share)}</span> <Delta value={r.delta} /></span></li>)}</ol> : <p className="muted small">{t('None this period.')}</p>}
     </div>
   );
-  return <section className="panel movers">{col('Biggest gainers', up)}{col('Biggest drops', down)}</section>;
+  return <section className="panel movers">{col(t('Biggest gainers'), up)}{col(t('Biggest drops'), down)}</section>;
 }
 
 /* ---------------- /meta ---------------- */
@@ -133,33 +134,33 @@ export function MetaPage() {
   const snap = m.data?.data.windows?.[win]?.[src];
   const rows = snap?.archetypes || [];
   const maxShare = Math.max(0.0001, ...rows.map(r => r.share));
-  useTitle(`${FORMAT_LABEL[format] || format} metagame`);
+  useTitle(t('{format} metagame', { format: FORMAT_LABEL[format] || format }));
 
   return (
     <div className="wrap page">
       <div className="page-head">
-        <h1>Metagame</h1>
-        {m.data && <span className="meta-stats">Updated {ago(m.data.updated_at)}</span>}
+        <h1>{t('Metagame')}</h1>
+        {m.data && <span className="meta-stats">{t('Updated {when}', { when: ago(m.data.updated_at) })}</span>}
       </div>
       <FormatTabs value={format} onChange={setFormat} />
-      <p className="small"><Link to={`/reports/${format}/latest`}>This week's {FORMAT_LABEL[format]} meta report &rarr;</Link></p>
+      <p className="small"><Link to={`/reports/${format}/latest`}>{t("This week's {format} meta report", { format: FORMAT_LABEL[format] })} &rarr;</Link></p>
       <div className="filters">
-        <Segmented label="Time window" value={win} onChange={v => setQuery({ window: v === '30' ? null : v })}
-          options={[{ value: '7', label: 'Last 7 days' }, { value: '30', label: 'Last 30 days' }]} />
-        <Segmented label="Source" value={src} onChange={v => setQuery({ src: v === 'all' ? null : v })}
-          options={[{ value: 'all', label: 'All' }, { value: 'paper', label: 'Paper' }, { value: 'online', label: 'Online' }]} />
+        <Segmented label={t('Time window')} value={win} onChange={v => setQuery({ window: v === '30' ? null : v })}
+          options={[{ value: '7', label: t('Last 7 days') }, { value: '30', label: t('Last 30 days') }]} />
+        <Segmented label={t('Source')} value={src} onChange={v => setQuery({ src: v === 'all' ? null : v })}
+          options={[{ value: 'all', label: t('All') }, { value: 'paper', label: t('Paper') }, { value: 'online', label: t('Online') }]} />
       </div>
 
       {m.loading ? <Spinner /> : m.error ? <ErrorBox error={m.error} onRetry={m.reload} /> : !m.data || !snap || !rows.length ? (
-        <Empty title={`No ${FORMAT_LABEL[format]} results yet`} icon="info"><p className="muted">Nothing has been reported for this format and filter lately. Try a longer window or another source.</p></Empty>
+        <Empty title={t('No {format} results yet', { format: FORMAT_LABEL[format] })} icon="info"><p className="muted">{t('Nothing has been reported for this format and filter lately. Try a longer window or another source.')}</p></Empty>
       ) : (
         <>
           <Ticker rows={rows} />
           <MoversRow rows={rows} />
           <section className="panel">
             <div className="panel-head">
-              <h2>{FORMAT_LABEL[format]} archetypes</h2>
-              <span className="meta-stats">{snap.decks.toLocaleString()} decks · {snap.events.toLocaleString()} events</span>
+              <h2>{t('{format} archetypes', { format: FORMAT_LABEL[format] })}</h2>
+              <span className="meta-stats">{t('{decks} decks · {events} events', { decks: snap.decks.toLocaleString(), events: snap.events.toLocaleString() })}</span>
             </div>
             <div className="quote-rows">
               {rows.map((r, i) => {
@@ -171,12 +172,12 @@ export function MetaPage() {
                       <span className="q-name">{r.name}</span>
                       <span className="q-share">{ms.pct(r.share)}</span>
                     </div>
-                    <div className="q-bar" role="img" aria-label={`Share ${ms.pct(r.share)}`}><i style={{ width: `${Math.max(1.5, (r.share / maxShare) * 100)}%` }} /></div>
+                    <div className="q-bar" role="img" aria-label={t('Share {pct}', { pct: ms.pct(r.share) })}><i style={{ width: `${Math.max(1.5, (r.share / maxShare) * 100)}%` }} /></div>
                     <div className="q-stats">
                       <Delta value={r.delta} />
-                      <span><small>Decks</small><b>{r.count}</b></span>
-                      <span><small>Top 8</small><b>{r.top8}</b></span>
-                      <span><small>1st</small><b>{r.wins}</b></span>
+                      <span><small>{t('Decks')}</small><b>{r.count}</b></span>
+                      <span><small>{t('Top 8')}</small><b>{r.top8}</b></span>
+                      <span><small>{t('1st')}</small><b>{r.wins}</b></span>
                     </div>
                   </>
                 );
@@ -185,7 +186,7 @@ export function MetaPage() {
                   : <div key={`other-${i}`} className="quote other">{body}</div>;
               })}
             </div>
-            <p className="panel-foot">▲▼ is the change in metagame share, in percentage points, against the {win === '7' ? '7' : '30'} days before.</p>
+            <p className="panel-foot">{t('▲▼ is the change in metagame share, in percentage points, against the {days} days before.', { days: win })}</p>
           </section>
         </>
       )}
@@ -203,16 +204,16 @@ function BreakoutsSection({ format, db }: { format: Format; db: Db | null }) {
   if (!d || !(d.newArchetypes?.length || d.rising?.length || d.newCards?.length || d.spicy?.length)) return null;
   return (
     <section className="breakouts">
-      <h2>Breakouts</h2>
+      <h2>{t('Breakouts')}</h2>
       <div className="breakout-grid">
         {!!d.newArchetypes?.length && (
           <div className="panel">
-            <div className="panel-head"><h3>New archetypes</h3></div>
+            <div className="panel-head"><h3>{t('New archetypes')}</h3></div>
             <ul className="plain-list">
               {d.newArchetypes.map(a => (
                 <li key={a.id}>
                   <Link to={`/meta/archetype/${a.id}`}>{a.name}</Link> <ColorPips colors={a.colors} />
-                  <div className="muted small">First seen {fmtDate(a.firstSeen)} · {a.count} deck{a.count === 1 ? '' : 's'} · best finish {ms.finishLabel(a.bestFinish) || '—'} · <Link to={listLink(a.deckId)}>see a list</Link></div>
+                  <div className="muted small">{t('First seen {date}', { date: fmtDate(a.firstSeen) })} · {tn(a.count, '{n} deck', '{n} decks')} · {t('best finish {finish}', { finish: ms.finishLabel(a.bestFinish) || '—' })} · <Link to={listLink(a.deckId)}>{t('see a list')}</Link></div>
                 </li>
               ))}
             </ul>
@@ -220,12 +221,12 @@ function BreakoutsSection({ format, db }: { format: Format; db: Db | null }) {
         )}
         {!!d.rising?.length && (
           <div className="panel">
-            <div className="panel-head"><h3>Rising</h3></div>
+            <div className="panel-head"><h3>{t('Rising')}</h3></div>
             <ul className="plain-list">
               {d.rising.map(a => (
                 <li key={a.id}>
                   <Link to={`/meta/archetype/${a.id}`}>{a.name}</Link> <Delta value={a.delta} />
-                  <div className="muted small">{ms.pct(a.sharePrev)} to {ms.pct(a.share7)} this week · {a.count7} decks</div>
+                  <div className="muted small">{t('{from} to {to} this week', { from: ms.pct(a.sharePrev), to: ms.pct(a.share7) })} · {t('{n} decks', { n: a.count7 })}</div>
                 </li>
               ))}
             </ul>
@@ -233,12 +234,12 @@ function BreakoutsSection({ format, db }: { format: Format; db: Db | null }) {
         )}
         {!!d.newCards?.length && (
           <div className="panel">
-            <div className="panel-head"><h3>New cards</h3></div>
+            <div className="panel-head"><h3>{t('New cards')}</h3></div>
             <ul className="plain-list">
               {d.newCards.map(c => (
                 <li key={c.card}>
                   <b><CardName name={c.card} db={db} /></b>
-                  <div className="muted small">First seen {fmtDate(c.firstSeen)} · {c.decks} deck{c.decks === 1 ? '' : 's'}{c.top8 ? ` · ${c.top8} top 8` : ''}{c.archetypes?.length ? ` · ${c.archetypes.join(', ')}` : ''}</div>
+                  <div className="muted small">{t('First seen {date}', { date: fmtDate(c.firstSeen) })} · {tn(c.decks, '{n} deck', '{n} decks')}{c.top8 ? ` · ${t('{n} top 8', { n: c.top8 })}` : ''}{c.archetypes?.length ? ` · ${c.archetypes.join(', ')}` : ''}</div>
                 </li>
               ))}
             </ul>
@@ -246,12 +247,12 @@ function BreakoutsSection({ format, db }: { format: Format; db: Db | null }) {
         )}
         {!!d.spicy?.length && (
           <div className="panel">
-            <div className="panel-head"><h3>Spicy cards</h3></div>
+            <div className="panel-head"><h3>{t('Spicy cards')}</h3></div>
             <ul className="plain-list">
               {d.spicy.map((c, i) => (
                 <li key={`${c.card}-${i}`}>
-                  <b><CardName name={c.card} db={db} /></b> in <Link to={`/meta/archetype/${c.archId}`}>{c.archName}</Link>
-                  <div className="muted small">Only {ms.pct(c.incl, 0)} play it · <Link to={listLink(c.deckId)}>{c.player}</Link>, {ms.finishLabel(c.finish) || 'played'} at {c.event}</div>
+                  <b><CardName name={c.card} db={db} /></b> {t('in')} <Link to={`/meta/archetype/${c.archId}`}>{c.archName}</Link>
+                  <div className="muted small">{t('Only {pct} play it', { pct: ms.pct(c.incl, 0) })} · <Link to={listLink(c.deckId)}>{c.player}</Link>, {t('{finish} at {event}', { finish: ms.finishLabel(c.finish) || t('played'), event: c.event })}</div>
                 </li>
               ))}
             </ul>
@@ -272,29 +273,29 @@ export function ArchetypePage({ id }: { id: number }) {
   const [more, setMore] = useState(false);
   const [recentMode, setRecentMode] = useState<'top8' | 'all'>('top8');
   const ad = r.data?.data;
-  useTitle(ad && `${ad.name} · ${FORMAT_LABEL[ad.format] || ad.format} deck`);
+  useTitle(ad && t('{name} · {format} deck', { name: ad.name, format: FORMAT_LABEL[ad.format] || ad.format }));
 
   if (r.loading) return <Spinner />;
   if (r.error) return <div className="wrap page"><ErrorBox error={r.error} onRetry={r.reload} /></div>;
   const a = r.data?.data;
-  if (!a) return <div className="wrap page"><Empty title="Archetype not found" icon="info"><Link to="/meta" className="btn primary">Back to the metagame</Link></Empty></div>;
+  if (!a) return <div className="wrap page"><Empty title={t('Archetype not found')} icon="info"><Link to="/meta" className="btn primary">{t('Back to the metagame')}</Link></Empty></div>;
 
   const decks = a.decks || [];
   const shown = more ? decks : decks.slice(0, 20);
   return (
     <div className="wrap page">
-      <p className="small"><Link to={`/meta?format=${a.format}`}>&larr; {FORMAT_LABEL[a.format] || a.format} metagame</Link></p>
+      <p className="small"><Link to={`/meta?format=${a.format}`}>&larr; {t('{format} metagame', { format: FORMAT_LABEL[a.format] || a.format })}</Link></p>
       <div className="page-head">
         <h1>{a.name} <ColorPips colors={a.colors} /></h1>
       </div>
 
       <div className="arch-summary panel">
-        <div><div className="muted small">Metagame share (30 days)</div><div className="big-stat">{ms.pct(a.share30)}</div></div>
-        <div><div className="muted small">Decks (60 days)</div><div className="big-stat">{a.count60}</div></div>
-        <div className="grow"><div className="muted small">Share by week</div><Sparkline points={a.trend || []} /></div>
+        <div><div className="muted small">{t('Metagame share (30 days)')}</div><div className="big-stat">{ms.pct(a.share30)}</div></div>
+        <div><div className="muted small">{t('Decks (60 days)')}</div><div className="big-stat">{a.count60}</div></div>
+        <div className="grow"><div className="muted small">{t('Share by week')}</div><Sparkline points={a.trend || []} /></div>
       </div>
 
-      {ranked.loading ? <Spinner label="Finding the winningest list…" /> : ranked.error ? <ErrorBox error={ranked.error} onRetry={ranked.reload} /> : ranked.data?.length ? (() => {
+      {ranked.loading ? <Spinner label={t('Finding the winningest list…')} /> : ranked.error ? <ErrorBox error={ranked.error} onRetry={ranked.reload} /> : ranked.data?.length ? (() => {
         const lists = ranked.data!;
         const cur = lists.find(l => l.id === pick) || lists[0];
         const best = cur === lists[0];
@@ -303,14 +304,14 @@ export function ArchetypePage({ id }: { id: number }) {
             <section className="panel win-list">
               <div className="panel-head">
                 <div>
-                  <p className="kicker">{best ? 'Best recent list' : 'Selected list'}</p>
-                  <h2>{ms.finishLabel(cur.finish)} at <Link to={eventLink(cur.event.id)}>{cur.event.name}</Link></h2>
-                  <p className="muted small">{cur.player}{cur.record ? ` · ${cur.record}` : ''} · {cur.event.players ? `${cur.event.players.toLocaleString()} players · ` : ''}{fmtDate(cur.date)} · {ms.CATEGORY_LABEL[cur.category]}</p>
+                  <p className="kicker">{best ? t('Best recent list') : t('Selected list')}</p>
+                  <h2>{t('{finish} at', { finish: ms.finishLabel(cur.finish) })} <Link to={eventLink(cur.event.id)}>{cur.event.name}</Link></h2>
+                  <p className="muted small">{cur.player}{cur.record ? ` · ${cur.record}` : ''} · {cur.event.players ? `${t('{n} players', { n: cur.event.players.toLocaleString() })} · ` : ''}{fmtDate(cur.date)} · {ms.CATEGORY_LABEL[cur.category]}</p>
                 </div>
-                {!best && <button className="btn small" onClick={() => setPick(null)}>Back to the best recent list</button>}
+                {!best && <button className="btn small" onClick={() => setPick(null)}>{t('Back to the best recent list')}</button>}
               </div>
               <TournamentList id={cur.id} />
-              <p className="muted small">Ranked by finish, field size, event level (Pro events, then RCs, large paper, local paper and MTGO) and how recent it is: a list counts half as much every 10 days.</p>
+              <p className="muted small">{t('Ranked by finish, field size, event level (Pro events, then RCs, large paper, local paper and MTGO) and how recent it is: a list counts half as much every 10 days.')}</p>
             </section>
             {lists.length > 1 && (() => {
               // Newest first: a Top 8 from this week says more about the current metagame than an older win.
@@ -322,16 +323,16 @@ export function ArchetypePage({ id }: { id: number }) {
                 <section className="panel">
                   <div className="panel-head">
                     <div>
-                      <h2>Recent strong lists</h2>
-                      <p className="muted small">Newest first. Top 8 finishes are marked.</p>
+                      <h2>{t('Recent strong lists')}</h2>
+                      <p className="muted small">{t('Newest first. Top 8 finishes are marked.')}</p>
                     </div>
                     {!!top8.length && top8.length < recent.length && (
-                      <Segmented label="Finishes shown" value={mode} onChange={setRecentMode}
-                        options={[{ value: 'top8', label: `Top 8 (${top8.length})` }, { value: 'all', label: `All (${recent.length})` }]} />
+                      <Segmented label={t('Finishes shown')} value={mode} onChange={setRecentMode}
+                        options={[{ value: 'top8', label: t('Top 8 ({n})', { n: top8.length }) }, { value: 'all', label: t('All ({n})', { n: recent.length }) }]} />
                     )}
                   </div>
                   <TableWrap>
-                    <thead><tr><th>Date</th><th>Finish</th><th>Event</th><th className="num">Players</th><th>Player</th></tr></thead>
+                    <thead><tr><th>{t('Date')}</th><th>{t('Finish')}</th><th>{t('Event')}</th><th className="num">{t('Players')}</th><th>{t('Player')}</th></tr></thead>
                     <tbody>
                       {rows.map(l => (
                         <tr key={l.id} className={l.id === cur.id ? 'hl' : ''}>
@@ -352,16 +353,16 @@ export function ArchetypePage({ id }: { id: number }) {
       })() : null}
 
       <div className="arch-cards">
-        <CardStatsPanel title="Main deck" stats={a.main} db={db} />
-        <CardStatsPanel title="Sideboard" stats={a.side} db={db} />
+        <CardStatsPanel title={t('Main deck')} stats={a.main} db={db} />
+        <CardStatsPanel title={t('Sideboard')} stats={a.side} db={db} />
       </div>
 
       <section className="panel">
-        <div className="panel-head"><h2>Recent lists</h2></div>
-        {!decks.length ? <p className="muted">No lists yet.</p> : (
+        <div className="panel-head"><h2>{t('Recent lists')}</h2></div>
+        {!decks.length ? <p className="muted">{t('No lists yet.')}</p> : (
           <>
             <TableWrap>
-              <thead><tr><th>Player</th><th>Event</th><th>Date</th><th>Finish</th><th>Record</th><th>Source</th></tr></thead>
+              <thead><tr><th>{t('Player')}</th><th>{t('Event')}</th><th>{t('Date')}</th><th>{t('Finish')}</th><th>{t('Record')}</th><th>{t('Source')}</th></tr></thead>
               <tbody>
                 {shown.map(d => (
                   <tr key={d.id}>
@@ -375,20 +376,20 @@ export function ArchetypePage({ id }: { id: number }) {
                 ))}
               </tbody>
             </TableWrap>
-            {decks.length > 20 && <div className="pager"><button className="btn" onClick={() => setMore(m => !m)}>{more ? 'Show fewer' : `Show all ${decks.length}`}</button></div>}
+            {decks.length > 20 && <div className="pager"><button className="btn" onClick={() => setMore(m => !m)}>{more ? t('Show fewer') : t('Show all {n}', { n: decks.length })}</button></div>}
           </>
         )}
       </section>
 
       {!!a.spicy?.length && (
         <section className="panel">
-          <div className="panel-head"><h2>Spicy cards</h2></div>
-          <p className="muted small">Unusual choices that showed up in strong finishes.</p>
+          <div className="panel-head"><h2>{t('Spicy cards')}</h2></div>
+          <p className="muted small">{t('Unusual choices that showed up in strong finishes.')}</p>
           <ul className="plain-list">
             {a.spicy.map((c, i) => (
               <li key={`${c.card}-${i}`}>
-                <b><CardName name={c.card} db={db} /></b> <span className="muted">({ms.pct(c.incl, 0)} play it)</span>
-                <div className="muted small"><Link to={listLink(c.deckId)}>{c.player}</Link>, {ms.finishLabel(c.finish) || 'played'} at {c.event} · {fmtDate(c.date)}</div>
+                <b><CardName name={c.card} db={db} /></b> <span className="muted">({t('{pct} play it', { pct: ms.pct(c.incl, 0) })})</span>
+                <div className="muted small"><Link to={listLink(c.deckId)}>{c.player}</Link>, {t('{finish} at {event}', { finish: ms.finishLabel(c.finish) || t('played'), event: c.event })} · {fmtDate(c.date)}</div>
               </li>
             ))}
           </ul>
@@ -402,9 +403,9 @@ function CardStatsPanel({ title, stats, db }: { title: string; stats: ms.CardSta
   return (
     <section className="panel">
       <div className="panel-head"><h2>{title}</h2></div>
-      {!stats?.length ? <p className="muted">No data.</p> : (
+      {!stats?.length ? <p className="muted">{t('No data.')}</p> : (
         <TableWrap>
-          <thead><tr><th>Card</th><th className="num">In decks</th><th className="num">Avg copies</th></tr></thead>
+          <thead><tr><th>{t('Card')}</th><th className="num">{t('In decks')}</th><th className="num">{t('Avg copies')}</th></tr></thead>
           <tbody>
             {stats.map(s => (
               <tr key={s.card}>
@@ -467,15 +468,15 @@ export function EventsPage() {
 
   return (
     <div className="wrap page">
-      <div className="page-head"><h1>Tournaments</h1><span className="muted small">MTGO and paper results via MetaScout</span></div>
-      <div className="tabs-scroll" role="tablist" aria-label="Format">
+      <div className="page-head"><h1>{t('Tournaments')}</h1><span className="muted small">{t('MTGO and paper results via MetaScout')}</span></div>
+      <div className="tabs-scroll" role="tablist" aria-label={t('Format')}>
         <div className="tabs">
           {(['all', ...ms.TOURNAMENT_FORMATS] as EvFormat[]).map(f => (
-            <button key={f} role="tab" aria-selected={format === f} className={format === f ? 'on' : ''} onClick={() => setFormat(f)}>{f === 'all' ? 'All formats' : FORMAT_LABEL[f]}</button>
+            <button key={f} role="tab" aria-selected={format === f} className={format === f ? 'on' : ''} onClick={() => setFormat(f)}>{f === 'all' ? t('All formats') : FORMAT_LABEL[f]}</button>
           ))}
         </div>
       </div>
-      <div className="ev-cats" role="tablist" aria-label="Event type">
+      <div className="ev-cats" role="tablist" aria-label={t('Event type')}>
         {CATS.map(c => (
           <button key={c} role="tab" aria-selected={cat === c} className={`ev-cat ${cat === c ? 'on' : ''}`} onClick={() => { setShown(30); setQuery({ type: c }); }}>
             <span>{ms.CATEGORY_LABEL[c]}</span><b>{ev.data ? counts[c].length : '…'}</b>
@@ -484,16 +485,16 @@ export function EventsPage() {
       </div>
       <div className="ev-sub">
         <p className="muted small">{ms.CATEGORY_ABOUT[cat]}</p>
-        <Segmented label="Period" value={days} onChange={d => { setShown(30); setQuery({ days: d === '60' ? null : d }); }} options={[{ value: '30', label: '30 days' }, { value: '60', label: '60 days' }, { value: '120', label: '120 days' }]} />
+        <Segmented label={t('Period')} value={days} onChange={d => { setShown(30); setQuery({ days: d === '60' ? null : d }); }} options={[{ value: '30', label: t('30 days') }, { value: '60', label: t('60 days') }, { value: '120', label: t('120 days') }]} />
       </div>
 
       {ev.loading ? <Spinner /> : ev.error ? <ErrorBox error={ev.error} onRetry={ev.reload} /> : !list.length ? (
-        <Empty title={`No ${ms.CATEGORY_LABEL[cat].toLowerCase()} in the last ${days} days`} icon="info"><p className="muted">Try a longer period, another event type or another format.</p></Empty>
+        <Empty title={t('No {type} in the last {days} days', { type: ms.CATEGORY_LABEL[cat].toLowerCase(), days })} icon="info"><p className="muted">{t('Try a longer period, another event type or another format.')}</p></Empty>
       ) : (
         <div className="ev-list">
           {page.map(e => {
             const top = e.lists_loading ? [] : winners.data?.byEvent.get(e.id) || [];
-            const arch = (d: { archetype_id: number | null; deck_name: string }) => (d.archetype_id != null && winners.data?.names.get(d.archetype_id)?.name) || d.deck_name || 'Unclassified';
+            const arch = (d: { archetype_id: number | null; deck_name: string }) => (d.archetype_id != null && winners.data?.names.get(d.archetype_id)?.name) || d.deck_name || t('Unclassified');
             const win = top.find(d => d.finish === 1);
             const rest = top.filter(d => d !== win && (d.finish || 99) <= 8);
             return (
@@ -502,13 +503,13 @@ export function EventsPage() {
                   <h3><Link to={eventLink(e.id)}>{e.name}</Link></h3>
                   <div className="ev-meta">
                     <span>{fmtDate(e.date)}</span>
-                    {e.players > 0 && <span>{e.players.toLocaleString()} players</span>}
+                    {e.players > 0 && <span>{t('{n} players', { n: e.players.toLocaleString() })}</span>}
                     {format === 'all' && <Tag>{FORMAT_LABEL[e.format] || e.format}</Tag>}
                     <Tag tone={cat === 'rc' || cat === 'pro' ? 'accent' : ''}>{ms.CATEGORY_SHORT[cat]}</Tag>
                   </div>
                 </div>
                 {win && (
-                  <p className="ev-winner"><span className="ev-fin">1st</span> <Link to={listLink(win.id)}><b>{arch(win)}</b></Link> <span className="muted">by {win.player}</span></p>
+                  <p className="ev-winner"><span className="ev-fin">{t('1st')}</span> <Link to={listLink(win.id)}><b>{arch(win)}</b></Link> <span className="muted">{t('by {player}', { player: win.player })}</span></p>
                 )}
                 {rest.length > 0 && (
                   <ul className="ev-top8">
@@ -516,22 +517,22 @@ export function EventsPage() {
                   </ul>
                 )}
                 {!win && !winners.loading && (e.lists_loading
-                  ? <p className="muted small"><Tag tone="info">Lists loading</Tag> Decklists are out; the results appear here in a few minutes.</p>
+                  ? <p className="muted small"><Tag tone="info">{t('Lists loading')}</Tag> {t('Decklists are out; the results appear here in a few minutes.')}</p>
                   : e.standings_round
-                  ? <p className="muted small"><Tag tone="warn">{e.status === 'done' ? 'Lists pending' : 'Live'}</Tag> Standings after round {e.standings_round}; decklists aren’t public yet.</p>
-                  : <p className="muted small">Standings not published yet.</p>)}
+                  ? <p className="muted small"><Tag tone="warn">{e.status === 'done' ? t('Lists pending') : t('Live')}</Tag> {t('Standings after round {n}; decklists aren’t public yet.', { n: e.standings_round })}</p>
+                  : <p className="muted small">{t('Standings not published yet.')}</p>)}
               </article>
             );
           })}
-          {list.length > shown && <div className="pager"><button className="btn" onClick={() => setShown(n => n + 30)}>Show more ({list.length - shown} left)</button></div>}
+          {list.length > shown && <div className="pager"><button className="btn" onClick={() => setShown(n => n + 30)}>{t('Show more ({n} left)', { n: list.length - shown })}</button></div>}
         </div>
       )}
 
       {cat === 'online' && leagues.data?.data.leagues?.length ? (
         <section className="panel">
-          <div className="panel-head"><h2>5-0 league lists</h2></div>
+          <div className="panel-head"><h2>{t('5-0 league lists')}</h2></div>
           <TableWrap>
-            <thead><tr><th>Player</th><th>Archetype</th><th>Date</th></tr></thead>
+            <thead><tr><th>{t('Player')}</th><th>{t('Archetype')}</th><th>{t('Date')}</th></tr></thead>
             <tbody>
               {leagues.data.data.leagues.map(l => (
                 <tr key={l.id}>
@@ -546,20 +547,20 @@ export function EventsPage() {
       ) : null}
 
       <section className="panel" id="find-player">
-        <label className="field"><span>Find a player</span>
-          <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Type at least 3 letters of a player name" autoComplete="off" />
+        <label className="field"><span>{t('Find a player')}</span>
+          <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={t('Type at least 3 letters of a player name')} autoComplete="off" />
         </label>
-        {dq.length > 0 && dq.length < 3 && <p className="muted small">Keep typing…</p>}
+        {dq.length > 0 && dq.length < 3 && <p className="muted small">{t('Keep typing…')}</p>}
         {dq.length >= 3 && (search.loading ? <Spinner /> : search.error ? <ErrorBox error={search.error} onRetry={search.reload} /> : !search.data?.length ? (
-          <p className="muted">No lists found for “{dq}”.</p>
+          <p className="muted">{t('No lists found for “{query}”.', { query: dq })}</p>
         ) : (
           <TableWrap>
-            <thead><tr><th>Player</th><th>Deck</th><th>Format</th><th>Date</th><th>Finish</th><th>Record</th></tr></thead>
+            <thead><tr><th>{t('Player')}</th><th>{t('Deck')}</th><th>{t('Format')}</th><th>{t('Date')}</th><th>{t('Finish')}</th><th>{t('Record')}</th></tr></thead>
             <tbody>
               {search.data.map(d => (
                 <tr key={d.id}>
                   <td className="name"><Link to={`/players/${enc(d.player)}`}>{d.player}</Link></td>
-                  <td>{d.deck_name ? <Link to={listLink(d.id)}>{d.deck_name}</Link> : <Link to={listLink(d.id)}>List</Link>}</td>
+                  <td>{d.deck_name ? <Link to={listLink(d.id)}>{d.deck_name}</Link> : <Link to={listLink(d.id)}>{t('List')}</Link>}</td>
                   <td>{FORMAT_LABEL[d.format] || d.format}</td>
                   <td>{fmtDate(d.date)}</td>
                   <td>{ms.finishLabel(d.finish) || <span className="muted">—</span>}</td>
@@ -580,7 +581,7 @@ export function PlayerPage({ name }: { name: string }) {
   const r = useAsync(() => ms.playerResults(name), [name]);
   const rows = r.data || [];
   const shown = rows[0]?.player || name;
-  useTitle(`${shown}: tournament results`);
+  useTitle(t('{player}: tournament results', { player: shown }));
   const [fmt, setFmt] = useState<Format | ''>('');
   const [leagues, setLeagues] = useState(false);
   const list = rows.filter(d => (!fmt || d.format === fmt) && (leagues || d.event?.kind !== 'league'));
@@ -592,25 +593,25 @@ export function PlayerPage({ name }: { name: string }) {
   const decks = [...list.reduce((m, d) => m.set(d.archName + '|' + d.format, { ...(m.get(d.archName + '|' + d.format) || { name: d.archName, format: d.format, id: d.archetype_id, n: 0 }), n: (m.get(d.archName + '|' + d.format)?.n || 0) + 1 }), new Map<string, { name: string; format: Format; id: number | null; n: number }>()).values()].sort((a, b) => b.n - a.n).slice(0, 6);
   return (
     <div className="wrap page">
-      <p className="small"><Link to="/events">&larr; Tournaments</Link></p>
-      <div className="page-head"><div><p className="kicker">Player</p><h1>{shown}</h1></div><span className="muted small">Results from MTGO and paper events via MetaScout</span></div>
+      <p className="small"><Link to="/events">&larr; {t('Tournaments')}</Link></p>
+      <div className="page-head"><div><p className="kicker">{t('Player')}</p><h1>{shown}</h1></div><span className="muted small">{t('Results from MTGO and paper events via MetaScout')}</span></div>
       {r.loading ? <Spinner /> : r.error ? <ErrorBox error={r.error} onRetry={r.reload} /> : !rows.length ? (
-        <Empty title={`No results for “${name}”`} icon="search"><p className="muted">Player names are matched exactly as they appear in event results. Try the player search on <Link to="/events">Tournaments</Link>.</p></Empty>
+        <Empty title={t('No results for “{name}”', { name })} icon="search"><p className="muted">{t('Player names are matched exactly as they appear in event results. Try the player search on')} <Link to="/events">{t('Tournaments')}</Link>.</p></Empty>
       ) : (
         <>
           <div className="admin-tiles player-tiles">
-            <div className="admin-tile"><b>{evs.length}</b><span className="muted small">Events</span></div>
-            <div className="admin-tile"><b>{wins}-{losses}{draws ? `-${draws}` : ''}</b><span className="muted small">Match record</span></div>
-            <div className="admin-tile"><b>{top8s}</b><span className="muted small">Top 8s</span></div>
-            <div className="admin-tile"><b>{best ? ms.finishLabel(best.finish) : '—'}</b><span className="muted small">Best finish{best?.event ? `, ${fmtDate(best.date)}` : ''}</span></div>
+            <div className="admin-tile"><b>{evs.length}</b><span className="muted small">{t('Events')}</span></div>
+            <div className="admin-tile"><b>{wins}-{losses}{draws ? `-${draws}` : ''}</b><span className="muted small">{t('Match record')}</span></div>
+            <div className="admin-tile"><b>{top8s}</b><span className="muted small">{t('Top 8s')}</span></div>
+            <div className="admin-tile"><b>{best ? ms.finishLabel(best.finish) : '—'}</b><span className="muted small">{t('Best finish')}{best?.event ? `, ${fmtDate(best.date)}` : ''}</span></div>
           </div>
-          {decks.length > 0 && <p className="small player-decks"><b>Plays:</b> {decks.map((d, i) => <span key={d.name + d.format}>{i ? ' · ' : ''}{d.id != null ? <Link to={`/meta/archetype/${d.id}`}>{d.name}</Link> : d.name} <span className="muted">({FORMAT_LABEL[d.format] || d.format}, {d.n})</span></span>)}</p>}
+          {decks.length > 0 && <p className="small player-decks"><b>{t('Plays:')}</b> {decks.map((d, i) => <span key={d.name + d.format}>{i ? ' · ' : ''}{d.id != null ? <Link to={`/meta/archetype/${d.id}`}>{d.name}</Link> : d.name} <span className="muted">({FORMAT_LABEL[d.format] || d.format}, {d.n})</span></span>)}</p>}
           <div className="filters">
-            {formats.length > 1 && <select value={fmt} onChange={e => setFmt(e.target.value as Format | '')} aria-label="Format"><option value="">All formats</option>{formats.map(f => <option key={f} value={f}>{FORMAT_LABEL[f] || f}</option>)}</select>}
-            {rows.some(d => d.event?.kind === 'league') && <label className="row-gap small"><input type="checkbox" checked={leagues} onChange={e => setLeagues(e.target.checked)} />Include MTGO leagues</label>}
+            {formats.length > 1 && <select value={fmt} onChange={e => setFmt(e.target.value as Format | '')} aria-label={t('Format')}><option value="">{t('All formats')}</option>{formats.map(f => <option key={f} value={f}>{FORMAT_LABEL[f] || f}</option>)}</select>}
+            {rows.some(d => d.event?.kind === 'league') && <label className="row-gap small"><input type="checkbox" checked={leagues} onChange={e => setLeagues(e.target.checked)} />{t('Include MTGO leagues')}</label>}
           </div>
           <TableWrap>
-            <thead><tr><th>Date</th><th>Event</th><th>Deck</th><th>Finish</th><th>Record</th></tr></thead>
+            <thead><tr><th>{t('Date')}</th><th>{t('Event')}</th><th>{t('Deck')}</th><th>{t('Finish')}</th><th>{t('Record')}</th></tr></thead>
             <tbody>
               {list.map(d => (
                 <tr key={d.id}>
@@ -623,7 +624,7 @@ export function PlayerPage({ name }: { name: string }) {
               ))}
             </tbody>
           </TableWrap>
-          {!list.length && <p className="muted">Nothing with these filters.</p>}
+          {!list.length && <p className="muted">{t('Nothing with these filters.')}</p>}
         </>
       )}
     </div>
@@ -643,19 +644,19 @@ function LiveStandings({ ev }: { ev: ms.TEvent }) {
   return (
     <section className="panel">
       <div className="panel-head">
-        <h2>Standings after round {ev.meta?.standings_round}</h2>
+        <h2>{t('Standings after round {n}', { n: ev.meta?.standings_round ?? '' })}</h2>
         {ev.meta?.standings_at && <span className="muted small">
-          Round {ev.meta.standings_round} posted {ago(ev.meta.standings_at)}{ev.meta.checked_at && <> · checked {ago(ev.meta.checked_at)}</>}
+          {t('Round {n} posted {when}', { n: ev.meta.standings_round ?? '', when: ago(ev.meta.standings_at) })}{ev.meta.checked_at && <> · {t('checked {when}', { when: ago(ev.meta.checked_at) })}</>}
         </span>}
       </div>
       <p className="muted small">{ev.meta?.lists_loading
-        ? 'Decklists are out and loading now. The full results with every list replace this table in a few minutes.'
-        : <>Decklists for this event aren’t public yet. Standings update after each round{ev.meta?.main ? ' (checked every couple of minutes)' : ''}, and the decklists replace this table as soon as they’re published.</>}</p>
-      <label className="field"><span>Find a player</span>
-        <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Player name" autoComplete="off" />
+        ? t('Decklists are out and loading now. The full results with every list replace this table in a few minutes.')
+        : (ev.meta?.main ? t('Decklists for this event aren’t public yet. Standings update after each round (checked every couple of minutes), and the decklists replace this table as soon as they’re published.') : t('Decklists for this event aren’t public yet. Standings update after each round, and the decklists replace this table as soon as they’re published.'))}</p>
+      <label className="field"><span>{t('Find a player')}</span>
+        <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={t('Player name')} autoComplete="off" />
       </label>
       <TableWrap compact>
-        <thead><tr><th className="num" title="Rank">#</th><th>Player</th><th>Record</th><th className="num" title="Points">Pts</th></tr></thead>
+        <thead><tr><th className="num" title={t('Rank')}>#</th><th>{t('Player')}</th><th>{t('Record')}</th><th className="num" title={t('Points')}>{t('Pts')}</th></tr></thead>
         <tbody>
           {shown.map(s => (
             <tr key={s.r + s.n}>
@@ -667,8 +668,8 @@ function LiveStandings({ ev }: { ev: ms.TEvent }) {
           ))}
         </tbody>
       </TableWrap>
-      {!shown.length && <p className="muted">No player matches “{q}”.</p>}
-      {!all && !ql && found.length > 64 && <div className="pager"><button className="btn" onClick={() => setAll(true)}>Show all {found.length}</button></div>}
+      {!shown.length && <p className="muted">{t('No player matches “{query}”.', { query: q })}</p>}
+      {!all && !ql && found.length > 64 && <div className="pager"><button className="btn" onClick={() => setAll(true)}>{t('Show all {n}', { n: found.length })}</button></div>}
     </section>
   );
 }
@@ -686,10 +687,10 @@ export function EventPage({ id }: { id: string }) {
 
   if (r.loading) return <Spinner />;
   if (r.error) return <div className="wrap page"><ErrorBox error={r.error} onRetry={r.reload} /></div>;
-  if (!r.data) return <div className="wrap page"><Empty title="Event not found" icon="info"><Link to="/events" className="btn primary">All tournaments</Link></Empty></div>;
+  if (!r.data) return <div className="wrap page"><Empty title={t('Event not found')} icon="info"><Link to="/events" className="btn primary">{t('All tournaments')}</Link></Empty></div>;
   const { ev, decks, names } = r.data;
   const cat = ms.categorize(ev);
-  const archName = (d: ms.TDeck) => (d.archetype_id != null ? names.get(d.archetype_id)?.name : undefined) || d.deck_name || 'Unclassified';
+  const archName = (d: ms.TDeck) => (d.archetype_id != null ? names.get(d.archetype_id)?.name : undefined) || d.deck_name || t('Unclassified');
   const top8 = decks.filter(d => d.finish && d.finish <= 8).slice(0, 8);
   // The field: how many players brought each deck, and how far its best pilot went.
   const field = new Map<string, { id: number | null; name: string; colors: string; n: number; best: number; top8: number }>();
@@ -707,18 +708,18 @@ export function EventPage({ id }: { id: string }) {
       <p className="small"><Link to={`/events?format=${ev.format}&type=${cat}`}>&larr; {ms.CATEGORY_LABEL[cat]}</Link></p>
       <div className="page-head">
         <h1>{ev.name}</h1>
-        {/^https?:\/\//i.test(ev.url || '') && <a className="btn" href={ev.url} target="_blank" rel="noopener noreferrer">View original</a>}
+        {/^https?:\/\//i.test(ev.url || '') && <a className="btn" href={ev.url} target="_blank" rel="noopener noreferrer">{t('View original')}</a>}
       </div>
       <p className="muted">
-        {FORMAT_LABEL[ev.format] || ev.format} · {fmtDate(ev.date)}{ev.players ? ` · ${ev.players.toLocaleString()} players` : ''} · <Tag tone={cat === 'rc' || cat === 'pro' ? 'accent' : ''}>{ms.CATEGORY_LABEL[cat]}</Tag> <Tag>{sourceLabel(ev.source)}</Tag>
+        {FORMAT_LABEL[ev.format] || ev.format} · {fmtDate(ev.date)}{ev.players ? ` · ${t('{n} players', { n: ev.players.toLocaleString() })}` : ''} · <Tag tone={cat === 'rc' || cat === 'pro' ? 'accent' : ''}>{ms.CATEGORY_LABEL[cat]}</Tag> <Tag>{sourceLabel(ev.source)}</Tag>
       </p>
       {/* While a burst loads the lists (meta.lists_loading), keep the standings so the results appear all at once. */}
       {(!decks.length || ev.meta?.lists_loading) && ev.meta?.live_standings?.length ? <LiveStandings ev={ev} /> :
-        ev.meta?.lists_loading ? <section className="panel"><p className="muted">Decklists are out and loading now. The full results appear here in a few minutes.</p></section> : !decks.length ? <section className="panel"><p className="muted">No lists have been published for this event.</p></section> : (
+        ev.meta?.lists_loading ? <section className="panel"><p className="muted">{t('Decklists are out and loading now. The full results appear here in a few minutes.')}</p></section> : !decks.length ? <section className="panel"><p className="muted">{t('No lists have been published for this event.')}</p></section> : (
         <>
           {top8.length > 0 && (
             <section className="panel">
-              <div className="panel-head"><h2>Top {top8.length}</h2></div>
+              <div className="panel-head"><h2>{t('Top {n}', { n: top8.length })}</h2></div>
               <ol className="ev-top8 big">
                 {top8.map(d => (
                   <li key={d.id}>
@@ -732,9 +733,9 @@ export function EventPage({ id }: { id: string }) {
           )}
           {decks.length >= 16 && (
             <section className="panel">
-              <div className="panel-head"><h2>The field</h2><span className="muted small">{decks.length} lists · tap a deck to filter standings</span></div>
+              <div className="panel-head"><h2>{t('The field')}</h2><span className="muted small">{t('{n} lists · tap a deck to filter standings', { n: decks.length })}</span></div>
               <TableWrap>
-                <thead><tr><th>Deck</th><th className="num">Players</th><th className="num">Share</th><th className="num">Top 8</th><th>Best</th></tr></thead>
+                <thead><tr><th>{t('Deck')}</th><th className="num">{t('Players')}</th><th className="num">{t('Share')}</th><th className="num">{t('Top 8')}</th><th>{t('Best')}</th></tr></thead>
                 <tbody>
                   {breakdown.slice(0, 40).map(f => (
                     <tr key={f.name} className={f.id != null && archFilter === f.id ? 'hl' : ''}>
@@ -752,11 +753,11 @@ export function EventPage({ id }: { id: string }) {
           <EventMatchups ev={ev} />
           <section className="panel">
             <div className="panel-head">
-              <h2>Standings</h2>
-              {archFilter != null && <button className="chip" onClick={() => setArchFilter(null)}>{names.get(archFilter)?.name || 'Deck'} ✕</button>}
+              <h2>{t('Standings')}</h2>
+              {archFilter != null && <button className="chip" onClick={() => setArchFilter(null)}>{names.get(archFilter)?.name || t('Deck')} ✕</button>}
             </div>
             <TableWrap compact>
-              <thead><tr><th>Finish</th><th>Player</th><th>Record</th><th>Deck</th></tr></thead>
+              <thead><tr><th>{t('Finish')}</th><th>{t('Player')}</th><th>{t('Record')}</th><th>{t('Deck')}</th></tr></thead>
               <tbody>
                 {standings.map(d => (
                   <tr key={d.id}>
@@ -768,7 +769,7 @@ export function EventPage({ id }: { id: string }) {
                 ))}
               </tbody>
             </TableWrap>
-            {!all && archFilter == null && filtered.length > 64 && <div className="pager"><button className="btn" onClick={() => setAll(true)}>Show all {filtered.length}</button></div>}
+            {!all && archFilter == null && filtered.length > 64 && <div className="pager"><button className="btn" onClick={() => setAll(true)}>{t('Show all {n}', { n: filtered.length })}</button></div>}
           </section>
         </>
       )}
@@ -783,7 +784,7 @@ function EventMatchups({ ev }: { ev: ms.TEvent }) {
   const F = FORMAT_LABEL[ev.format] || ev.format;
   return <MatchupMatrix m={r.data} title={ev.name} fileName={`the75-matchups-${ev.id.replace(/[^\w-]+/g, '-')}.png`}
     subtitle={`${F}  ·  ${fmtDate(ev.date)}${ev.players ? `  ·  ${ev.players.toLocaleString()} players` : ''}  ·  every round`}
-    intro="How each of the most-played decks did against the others, every round of the event, top cut included." />;
+    intro={t('How each of the most-played decks did against the others, every round of the event, top cut included.')} />;
 }
 
 /* ---------------- /lists/:id ---------------- */
@@ -807,11 +808,11 @@ export function TournamentList({ id, header }: { id: string; header?: (d: { deck
   const [mode, setMode] = useState<ViewMode>('text');
   const [busy, setBusy] = useState(false);
   const tArch = r.data?.arch?.name || deck?.deck_name;
-  useTitle(deck && `${deck.player}'s ${tArch || 'decklist'}`);
+  useTitle(deck && t("{player}'s {deck}", { player: deck.player, deck: tArch || t('decklist') }));
 
   if (r.loading) return <Spinner />;
   if (r.error) return <ErrorBox error={r.error} onRetry={r.reload} />;
-  if (!r.data || !deck) return <Empty title="List not found" icon="info"><Link to="/events" className="btn primary">All tournaments</Link></Empty>;
+  if (!r.data || !deck) return <Empty title={t('List not found')} icon="info"><Link to="/events" className="btn primary">{t('All tournaments')}</Link></Empty>;
   const { ev, arch } = r.data;
   const archName = arch?.name || deck.deck_name || 'Deck';
   const mainLines = lines.filter(l => l.b === 'main');
@@ -821,8 +822,8 @@ export function TournamentList({ id, header }: { id: string; header?: (d: { deck
 
   const copyToMine = async () => {
     if (!user) { navigate(`/login?next=${enc(location.pathname)}`); return; }
-    if (!conv.entries.length) { toast('Card data is still loading. Try again in a moment.'); return; }
-    if (conv.missing.length && !confirm(`${conv.missing.length} card${conv.missing.length > 1 ? 's' : ''} from this list (${conv.missing.join(', ')}) aren't in our card data and will be left out. Copy anyway?`)) return;
+    if (!conv.entries.length) { toast(t('Card data is still loading. Try again in a moment.')); return; }
+    if (conv.missing.length && !confirm(tn(conv.missing.length, "{n} card from this list ({cards}) aren't in our card data and will be left out. Copy anyway?", "{n} cards from this list ({cards}) aren't in our card data and will be left out. Copy anyway?", { cards: conv.missing.join(', ') }))) return;
     setBusy(true);
     try {
       const created = await api.createDeck({ name: `${deck.player} – ${archName}`.slice(0, 80), format: deck.format, cards: conv.entries, archetype: arch?.name || '', source: `metascout:${deck.id}`, is_public: false });
@@ -830,34 +831,34 @@ export function TournamentList({ id, header }: { id: string; header?: (d: { deck
     } catch (e: any) { toast(e.message, 'bad'); setBusy(false); }
   };
   const buy = () => { window.open(massEntry(lines).url, '_blank', 'noopener,noreferrer'); };
-  const copyList = async () => { toast((await copyText(exportList(lines, 'arena'))) ? 'List copied' : 'Couldn’t copy. Select the text and copy it by hand.', 'ok'); };
+  const copyList = async () => { toast((await copyText(exportList(lines, 'arena'))) ? t('List copied') : t('Couldn’t copy. Select the text and copy it by hand.'), 'ok'); };
 
   return (
     <>
       {header?.({ deck, ev, arch })}
       <div className="filters list-actions">
-        <button className="btn primary" onClick={copyToMine} disabled={busy || !ready}>{busy ? 'Copying…' : 'Copy to my decks'}</button>
-        <button className="btn" onClick={buy} disabled={!ready}>Buy on TCGplayer</button>
-        <button className="btn" onClick={copyList} disabled={!ready}>Copy list</button>
-        {/^https?:\/\//i.test(deck.url || '') && <a className="btn ghost" href={deck.url} target="_blank" rel="noopener noreferrer">View original</a>}
+        <button className="btn primary" onClick={copyToMine} disabled={busy || !ready}>{busy ? t('Copying…') : t('Copy to my decks')}</button>
+        <button className="btn" onClick={buy} disabled={!ready}>{t('Buy on TCGplayer')}</button>
+        <button className="btn" onClick={copyList} disabled={!ready}>{t('Copy list')}</button>
+        {/^https?:\/\//i.test(deck.url || '') && <a className="btn ghost" href={deck.url} target="_blank" rel="noopener noreferrer">{t('View original')}</a>}
         <span className="grow" />
-        <Segmented label="View" value={mode === 'visual' ? 'visual' : 'text'} onChange={v => setMode(v)} options={[{ value: 'text', label: 'Text' }, { value: 'visual', label: 'Pictures' }]} />
+        <Segmented label={t('View')} value={mode === 'visual' ? 'visual' : 'text'} onChange={v => setMode(v)} options={[{ value: 'text', label: t('Text') }, { value: 'visual', label: t('Pictures') }]} />
       </div>
       {conv.missing.length > 0 && (
-        <div className="notice warn" role="alert"><span>These cards weren’t found in our card data and are left out: {conv.missing.join(', ')}.</span></div>
+        <div className="notice warn" role="alert"><span>{t('These cards weren’t found in our card data and are left out: {cards}.', { cards: conv.missing.join(', ') })}</span></div>
       )}
       {linesError && <ErrorBox error={linesError} />}
-      {!ready && !linesError ? <Spinner label="Loading cards…" /> : (
+      {!ready && !linesError ? <Spinner label={t('Loading cards…')} /> : (
         <>
-          <div className="list-total muted">{mainCount} main · {sideCount} sideboard · <b>{money(total)}</b> on TCGplayer</div>
+          <div className="list-total muted">{t('{n} main', { n: mainCount })} · {t('{n} sideboard', { n: sideCount })} · <b>{money(total)}</b> {t('on TCGplayer')}</div>
           <div className="list-boards">
             <section>
-              <h3 className="side-head">Main deck <span className="count">{mainCount}</span></h3>
-              {mainLines.length ? <DeckView mode={mode} lines={mainLines} format={deck.format} group="type" sort="mv" onOpen={previewLine} /> : <p className="muted">No main deck cards.</p>}
+              <h3 className="side-head">{t('Main deck')} <span className="count">{mainCount}</span></h3>
+              {mainLines.length ? <DeckView mode={mode} lines={mainLines} format={deck.format} group="type" sort="mv" onOpen={previewLine} /> : <p className="muted">{t('No main deck cards.')}</p>}
             </section>
             {sideLines.length > 0 && (
               <section>
-                <h3 className="side-head">Sideboard <span className="count">{sideCount}</span></h3>
+                <h3 className="side-head">{t('Sideboard')} <span className="count">{sideCount}</span></h3>
                 <DeckView mode={mode} lines={sideLines} format={deck.format} group="none" sort="mv" onOpen={previewLine} />
               </section>
             )}
@@ -873,12 +874,12 @@ export function TournamentDeckPage({ id }: { id: string }) {
     <div className="wrap page">
       <TournamentList id={id} header={({ deck, ev, arch }) => (
         <>
-          <p className="small"><Link to={ev ? `/events/${enc(ev.id)}` : `/events?format=${deck.format}`}>&larr; {ev ? ev.name : 'Tournaments'}</Link></p>
+          <p className="small"><Link to={ev ? `/events/${enc(ev.id)}` : `/events?format=${deck.format}`}>&larr; {ev ? ev.name : t('Tournaments')}</Link></p>
           <div className="page-head">
             <div>
-              <h1>{deck.deck_name || arch?.name || 'Tournament list'}</h1>
+              <h1>{deck.deck_name || arch?.name || t('Tournament list')}</h1>
               <p className="muted list-byline">
-                by <b>{deck.player}</b> · {FORMAT_LABEL[deck.format] || deck.format}
+                {t('by')} <b>{deck.player}</b> · {FORMAT_LABEL[deck.format] || deck.format}
                 {arch && <> · <Link to={`/meta/archetype/${arch.id}`}>{arch.name}</Link></>}
                 {ev && <> · <Link to={eventLink(ev.id)}>{ev.name}</Link></>}
                 {' '}· {fmtDate(deck.date)}

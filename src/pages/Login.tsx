@@ -6,6 +6,7 @@ import * as api from '../lib/api';
 import { Icon } from '../components/ui';
 import { autofillSupported, getPasskey, isCancel, passkeysSupported, type AssertionJSON } from '../lib/webauthn';
 import type { User } from '../lib/types';
+import { t } from '../lib/i18n';
 
 const GoogleMark = () => (
   <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
@@ -17,14 +18,14 @@ const GoogleMark = () => (
 );
 
 // Only the messages the Worker's Google callback can send are shown; anything else gets a generic line.
-const GOOGLE_ERRORS = [
-  'That sign-in link expired. Try again.',
-  'Google sign-in was cancelled.',
-  'Google sign-in failed. Try again.',
-];
-const GOOGLE_FALLBACK = 'Google sign-in didn’t work. Please try again.';
+const GOOGLE_ERRORS: Record<string, string> = {
+  'That sign-in link expired. Try again.': t('That sign-in link expired. Try again.'),
+  'Google sign-in was cancelled.': t('Google sign-in was cancelled.'),
+  'Google sign-in failed. Try again.': t('Google sign-in failed. Try again.'),
+};
+const GOOGLE_FALLBACK = t('Google sign-in didn’t work. Please try again.');
 
-const PASSKEY_FALLBACK = 'That passkey didn’t work. Try again.';
+const PASSKEY_FALLBACK = t('That passkey didn’t work. Try again.');
 // Server challenges last 5 minutes; anything older than this is replaced before it can go stale.
 const REFRESH_MS = 4 * 60 * 1000;
 
@@ -145,7 +146,7 @@ export function LoginPage({ mode }: { mode: 'signin' | 'signup' }) {
   const { query } = useRoute();
   const next = safeNext(query.get('next'));
   const rawError = query.get('error');
-  const urlError = rawError ? (GOOGLE_ERRORS.includes(rawError) ? rawError : GOOGLE_FALLBACK) : '';
+  const urlError = rawError ? (Object.prototype.hasOwnProperty.call(GOOGLE_ERRORS, rawError) ? GOOGLE_ERRORS[rawError] : GOOGLE_FALLBACK) : '';
   const [login, setLogin] = useState('');
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
@@ -163,22 +164,22 @@ export function LoginPage({ mode }: { mode: 'signin' | 'signup' }) {
   useEffect(() => { setErr(''); }, [mode]);
   if (user) return null;
 
-  function signedIn(u: User) { setUser(u); toast('Signed in', 'ok'); navigate(next); }
+  function signedIn(u: User) { setUser(u); toast(t('Signed in'), 'ok'); navigate(next); }
 
   const submit = async () => {
     setErr('');
     if (mode === 'signin') {
-      if (!login.trim() || !pw) { setErr('Enter your email or username and your password.'); return; }
+      if (!login.trim() || !pw) { setErr(t('Enter your email or username and your password.')); return; }
     } else {
-      if (!/^\S+@\S+\.\S+$/.test(email.trim())) { setErr('Enter a valid email address.'); return; }
-      if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) { setErr('Usernames are 3 to 20 letters, numbers or underscores.'); return; }
-      if (pw.length < 8) { setErr('Use at least 8 characters for your password.'); return; }
+      if (!/^\S+@\S+\.\S+$/.test(email.trim())) { setErr(t('Enter a valid email address.')); return; }
+      if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) { setErr(t('Usernames are 3 to 20 letters, numbers or underscores.')); return; }
+      if (pw.length < 8) { setErr(t('Use at least 8 characters for your password.')); return; }
     }
     setBusy(true);
     try {
       const u = mode === 'signin' ? await api.login(login.trim(), pw) : await api.signup(email.trim(), username, pw);
       setUser(u);
-      toast(mode === 'signin' ? 'Signed in' : `Welcome, ${u.username || username}!`, 'ok');
+      toast(mode === 'signin' ? t('Signed in') : t('Welcome, {name}!', { name: u.username || username }), 'ok');
       navigate(next);
     } catch (e: any) { setErr(e.message); }
     finally { setBusy(false); }
@@ -190,43 +191,43 @@ export function LoginPage({ mode }: { mode: 'signin' | 'signup' }) {
   return (
     <div className="wrap page narrow">
       <div className="auth-card">
-        <h1>{mode === 'signin' ? 'Sign in' : 'Create your account'}</h1>
-        <p className="muted">{mode === 'signin' ? 'Welcome back.' : 'Save decks, share them, like and comment on other players’ lists.'}</p>
+        <h1>{mode === 'signin' ? t('Sign in') : t('Create your account')}</h1>
+        <p className="muted">{mode === 'signin' ? t('Welcome back.') : t('Save decks, share them, like and comment on other players’ lists.')}</p>
         {urlError && <p className="form-error" role="alert" id="auth-url-error">{urlError}</p>}
 
         {(google || passkey) && (
           <>
             <div className="auth-quick">
-              {passkey && <button type="button" className="btn block auth-google" onClick={pk.button} disabled={!!pk.busy}><Icon name="key" size={18} />{pk.busy === 'verify' ? 'Signing you in…' : pk.busy === 'wait' ? 'Waiting for your passkey…' : 'Sign in with a passkey'}</button>}
-              {google && <a className="btn block auth-google" href={api.googleUrl(next)}><GoogleMark />Continue with Google</a>}
+              {passkey && <button type="button" className="btn block auth-google" onClick={pk.button} disabled={!!pk.busy}><Icon name="key" size={18} />{pk.busy === 'verify' ? t('Signing you in…') : pk.busy === 'wait' ? t('Waiting for your passkey…') : t('Sign in with a passkey')}</button>}
+              {google && <a className="btn block auth-google" href={api.googleUrl(next)}><GoogleMark />{t('Continue with Google')}</a>}
             </div>
-            <div className="auth-or"><span>or use {mode === 'signin' ? 'your password' : 'email'}</span></div>
+            <div className="auth-or"><span>{mode === 'signin' ? t('or use your password') : t('or use email')}</span></div>
           </>
         )}
 
         <form noValidate onSubmit={e => { e.preventDefault(); submit(); }}>
           {mode === 'signin' ? (
-            <label className="field"><span>Email or username</span><input value={login} onChange={e => setLogin(e.target.value)} autoComplete="username webauthn" autoCapitalize="none" enterKeyHint="next" aria-invalid={bad} aria-describedby={errId} /></label>
+            <label className="field"><span>{t('Email or username')}</span><input value={login} onChange={e => setLogin(e.target.value)} autoComplete="username webauthn" autoCapitalize="none" enterKeyHint="next" aria-invalid={bad} aria-describedby={errId} /></label>
           ) : (
             <>
-              <label className="field"><span>Email</span><input type="email" inputMode="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" autoCapitalize="none" enterKeyHint="next" aria-invalid={bad} aria-describedby={errId} /></label>
-              <label className="field"><span>Username</span><input value={username} onChange={e => setUsername(e.target.value.trim())} maxLength={20} autoComplete="username" autoCapitalize="none" enterKeyHint="next" aria-invalid={bad} aria-describedby={errId} /></label>
+              <label className="field"><span>{t('Email')}</span><input type="email" inputMode="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" autoCapitalize="none" enterKeyHint="next" aria-invalid={bad} aria-describedby={errId} /></label>
+              <label className="field"><span>{t('Username')}</span><input value={username} onChange={e => setUsername(e.target.value.trim())} maxLength={20} autoComplete="username" autoCapitalize="none" enterKeyHint="next" aria-invalid={bad} aria-describedby={errId} /></label>
             </>
           )}
-          <div className="field"><label htmlFor="auth-pw"><span>Password{mode === 'signup' ? ' (at least 8 characters)' : ''}</span></label>
+          <div className="field"><label htmlFor="auth-pw"><span>{mode === 'signup' ? t('Password (at least 8 characters)') : t('Password')}</span></label>
             <div className="pw-wrap">
               <input id="auth-pw" type={showPw ? 'text' : 'password'} value={pw} onChange={e => setPw(e.target.value)} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} enterKeyHint="go" aria-invalid={bad} aria-describedby={errId} />
-              <button type="button" className="icon-btn pw-toggle" aria-label={showPw ? 'Hide password' : 'Show password'} aria-pressed={showPw} onClick={() => setShowPw(v => !v)}><Icon name={showPw ? 'eye-off' : 'eye'} /></button>
+              <button type="button" className="icon-btn pw-toggle" aria-label={showPw ? t('Hide password') : t('Show password')} aria-pressed={showPw} onClick={() => setShowPw(v => !v)}><Icon name={showPw ? 'eye-off' : 'eye'} /></button>
             </div>
           </div>
-          {mode === 'signin' && emailOn && <p className="small auth-forgot"><Link to="/forgot">Forgot password?</Link></p>}
+          {mode === 'signin' && emailOn && <p className="small auth-forgot"><Link to="/forgot">{t('Forgot password?')}</Link></p>}
           {err && <p className="form-error" role="alert" id="auth-error">{err}</p>}
-          <button className="btn primary block" disabled={busy}>{busy ? 'One moment…' : mode === 'signin' ? 'Sign in' : 'Create account'}</button>
+          <button className="btn primary block" disabled={busy}>{busy ? t('One moment…') : mode === 'signin' ? t('Sign in') : t('Create account')}</button>
         </form>
 
-        <p className="muted small auth-legal">{mode === 'signup' ? 'By creating an account' : 'By signing in'}, including with Google or a passkey, you agree to the <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy policy</Link>{mode === 'signup' ? ' and confirm you’re at least 13' : ''}.</p>
-        <p className="auth-alt">{mode === 'signin' ? <>New here? <Link to={other}>Create an account</Link></> : <>Already have an account? <Link to={other}>Sign in</Link></>}</p>
-        {mode === 'signin' && !emailOn && <p className="auth-alt muted small">Forgot your password? Use “Report an issue” at the bottom of the page and we’ll help you get back in.</p>}
+        <p className="muted small auth-legal">{mode === 'signup' ? t('By creating an account, including with Google or a passkey, you agree to the') : t('By signing in, including with Google or a passkey, you agree to the')} <Link to="/terms">{t('Terms')}</Link> {t('and')} <Link to="/privacy">{t('Privacy policy')}</Link>{mode === 'signup' ? t(' and confirm you’re at least 13') : ''}.</p>
+        <p className="auth-alt">{mode === 'signin' ? <>{t('New here?')} <Link to={other}>{t('Create an account')}</Link></> : <>{t('Already have an account?')} <Link to={other}>{t('Sign in')}</Link></>}</p>
+        {mode === 'signin' && !emailOn && <p className="auth-alt muted small">{t('Forgot your password? Use “Report an issue” at the bottom of the page and we’ll help you get back in.')}</p>}
       </div>
     </div>
   );

@@ -5,6 +5,7 @@
 //
 // OCR mangles a letter here and there and runs the two columns together on one line, so each line is split
 // at every count, the section labels are dropped, and every name is matched to the closest real card.
+import { t } from './i18n';
 
 export type ShotEntry = { qty: number; name: string; raw: string; matched: boolean };
 export type DeckShot = {
@@ -204,7 +205,7 @@ export function cardMatcher(db: { cards: { n: string; f?: string[]; k?: string }
   return dbMatcher.m;
 }
 
-export const UNSUPPORTED_SHOT = 'Unsupported screenshot format. the75 reads text decklists: Fireshoes-format posts, MTGO decklist pages, or any screenshot of “4 Card Name” lines. This one couldn’t be read; paste the list or use the deck’s link instead.';
+export const UNSUPPORTED_SHOT = t('Unsupported screenshot format. the75 reads text decklists: Fireshoes-format posts, MTGO decklist pages, or any screenshot of “4 Card Name” lines. This one couldn’t be read; paste the list or use the deck’s link instead.');
 
 /** Whether what we read is really a decklist. Card-picture layouts give OCR mana costs and art to chew on,
  *  which turns into a handful of junk "cards"; those get one clear error instead of a broken deck. */

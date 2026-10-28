@@ -9,6 +9,7 @@
 //   f:modern  banned:legacy  restricted:vintage
 //   is:dfc  is:split  is:basic  is:reserved  is:permanent  is:spell
 //   -t:land                 a leading minus negates, "or" between terms matches either side
+import { t } from './i18n';
 import { FORMATS, type Card, type CardText, type Format } from './types';
 import { norm } from './data';
 import { readingMatcher, wantsReading } from './kana';
@@ -97,7 +98,7 @@ function term(raw: string): { pred: Pred; text: boolean } | { error: string } {
     case 'kw': case 'keyword': return wrap((c, tx) => !!tx?.kw?.some(k => k.toLowerCase() === v), true);
     case 'c': case 'color': case 'id': case 'ci': case 'identity': {
       const set = colorSet(val);
-      if (!set) return { error: `Unknown color "${val}"` };
+      if (!set) return { error: t('Unknown color "{val}"', { val }) };
       const field = key === 'c' || key === 'color' ? 'c' : 'ci';
       if (set === 'm') return wrap(c => c[field].length > 1);
       // For identity, ":" means "fits in" (like Scryfall), which is what people mean by id:.
@@ -106,18 +107,18 @@ function term(raw: string): { pred: Pred; text: boolean } | { error: string } {
     }
     case 'mv': case 'cmc': case 'manavalue': {
       if (v === 'even' || v === 'odd') return wrap(c => (c.v % 2 === 0) === (v === 'even'));
-      const n = Number(v); if (isNaN(n)) return { error: `mana value needs a number` };
+      const n = Number(v); if (isNaN(n)) return { error: t('mana value needs a number') };
       return wrap(c => cmpNum(op, c.v, n));
     }
     case 'pow': case 'power': case 'tou': case 'toughness': case 'loy': case 'loyalty': {
-      const n = Number(v); if (isNaN(n)) return { error: `${key} needs a number` };
+      const n = Number(v); if (isNaN(n)) return { error: t('{key} needs a number', { key }) };
       const pick = (c: Card) => key.startsWith('p') ? c.p : key.startsWith('t') ? c.h : c.y;
       return wrap(c => { const x = pick(c); return x != null && cmpNum(op, numOf(x), n); });
     }
     case 'f': case 'format': case 'legal': case 'banned': case 'restricted': {
       const f = (FORMAT_ALIAS[v] || v) as Format;
       const i = FORMATS.indexOf(f);
-      if (i < 0) return { error: `Unknown format "${val}"` };
+      if (i < 0) return { error: t('Unknown format "{val}"', { val }) };
       const want = key === 'banned' ? 'b' : key === 'restricted' ? 'r' : 'lr';
       return wrap(c => want.includes(c.l[i]));
     }
@@ -135,11 +136,11 @@ function term(raw: string): { pred: Pred; text: boolean } | { error: string } {
                         : v === 'multicolor' ? c => c.c.length > 1
                           : v === 'colorless' ? c => !c.c
                             : null;
-      if (!test) return { error: `Unknown is:${val}` };
+      if (!test) return { error: t('Unknown is:{val}', { val }) };
       return wrap(yes ? test : c => !test(c));
     }
   }
-  return { error: `Unknown search key "${key}:"` };
+  return { error: t('Unknown search key "{key}:"', { key }) };
 }
 
 export function parseQuery(q: string): Query {
