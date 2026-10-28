@@ -25,11 +25,18 @@ const { nameIndex, findCard } = await import(join(dir, 'lookup.mjs'));
 const cards = JSON.parse(readFileSync('data-build/core.json', 'utf8'));
 const db = { byName: nameIndex(cards) };
 
-const res = await fetch('https://lahrijpkftuyfbkartqs.supabase.co/rest/v1/rpc/deck_card_usage', {
-  method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ since }),
-});
-if (!res.ok) { console.log(`::error::card names lookup failed: ${res.status} ${await res.text()}`); process.exit(1); }
-const names = await res.json();
+// The API returns at most 1,000 rows per request: page through them.
+const names = [];
+for (let from = 0; ; from += 1000) {
+  const res = await fetch(`https://lahrijpkftuyfbkartqs.supabase.co/rest/v1/rpc/deck_card_usage?order=name&offset=${from}&limit=1000`, {
+    method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ since }),
+  });
+  if (!res.ok) { console.log(`::error::card names lookup failed: ${res.status} ${await res.text()}`); process.exit(1); }
+  const page = await res.json();
+  names.push(...page);
+  if (page.length < 1000) break;
+}
+if (names.length < 2000) { console.log(`::error::only ${names.length} card names came back; the lookup looks broken`); process.exit(1); }
 
 const missing = names.filter(n => !findCard(db, n.name)).sort((a, b) => b.decks - a.decks);
 const official = missing.filter(n => n.sources.includes('mtgo'));
