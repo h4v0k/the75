@@ -2,7 +2,7 @@
 //  - full: every row and column (top 12 + Other), sized to fit, for the site's Image button;
 //  - compact: the top 8 only, 1080 × 1350 (4:5, the size X shows whole), with a "Full breakdown" pointer, for the weekly post.
 // Light and dark themes. Text and shapes only, so the canvas never taints and can always be exported.
-import { MIN_N, SCALE, cellColor, pctText, type Matrix } from './matrix';
+import { BANDS, MIN_N, cellColor, pctText, type Matrix } from './matrix';
 
 export type MatrixImageOpts = { theme: 'light' | 'dark'; compact?: boolean; title: string; subtitle: string; link?: string; source?: string };
 
@@ -77,12 +77,12 @@ export async function renderMatrix(canvas: HTMLCanvasElement, m: Matrix, o: Matr
 
   // Legend: won more, lost more, under MIN_N, and a sample cell naming the two numbers.
   let lx = M; const ly = 196;
-  for (const [sym, fill, label] of [['▲', SCALE[o.theme].up[1], 'Row deck won more'], ['▼', SCALE[o.theme].dn[1], 'Row deck lost more'], ['', T.cell, `Under ${MIN_N} matches`]] as const) {
+  for (const [sym, fill, label] of [['▲', BANDS[4].fill, 'Row deck won more'], ['▼', BANDS[1].fill, 'Row deck lost more'], ['', T.cell, `Under ${MIN_N} matches`]] as const) {
     box(lx, ly - 9, 18, 18, fill, 4);
     if (sym) text(sym, lx + 9, ly + 1, 9, '#ffffff', 700, 'center');
     lx += 26 + text(label, lx + 26, ly, 12, T.muted, 500) + 26;
   }
-  text('Stronger colour = further from 50%', lx, ly, 12, T.muted, 500);
+  text('Red ≤45%  ·  Amber 46–54%  ·  Green ≥55%', lx, ly, 12, T.muted, 500);
   let sx = lx, sy = ly;
   if (compact) { sx = M; sy = 238; }
   box(sx, sy - 22, 58, 44, T.cell, 6);
@@ -109,7 +109,7 @@ export async function renderMatrix(canvas: HTMLCanvasElement, m: Matrix, o: Matr
     const thin = c.n < MIN_N;
     const col = thin ? null : cellColor(c.p, o.theme);
     const fill = col?.fill || T.cell;
-    const ink = thin ? T.faint : !col?.fill ? T.ink : col.lightText ? '#ffffff' : '#111317';
+    const ink = thin ? T.faint : '#ffffff';
     box(x, y, CW, CH, fill);
     text(pctText(c.p), x + CW / 2, cy - CH * 0.15, FS.pct, ink, 800, 'center', FONT, thin);
     const arrow = col?.dir === 'up' ? '▲ ' : col?.dir === 'dn' ? '▼ ' : '';
