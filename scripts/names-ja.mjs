@@ -40,8 +40,11 @@ async function download() {
     let res;
     for (let tries = 0; ; tries++) {
       res = await fetch(url, { headers: UA });
-      if (res.ok || tries >= 3 || (res.status !== 429 && res.status < 500)) break;
-      await sleep(2000 * (tries + 1));
+      if (res.ok || tries >= 4 || (res.status !== 429 && res.status < 500)) break;
+      // Scryfall says to wait 60 s after a 429 (and blocks clients that don't). Honour Retry-After when given.
+      const wait = res.status === 429 ? Math.max(61, Number(res.headers.get('retry-after')) || 0) * 1000 : 5000 * (tries + 1);
+      console.log(`names-ja: HTTP ${res.status} on page ${pages + 1}, waiting ${wait / 1000}s`);
+      await sleep(wait);
     }
     if (!res.ok) throw new Error(`Scryfall search failed on page ${pages + 1} (${res.status}): ${(await res.text()).slice(0, 300)}`);
     const j = await res.json();
@@ -49,7 +52,7 @@ async function download() {
     addPage(names, j.data || []);
     seen += (j.data || []).length; pages++;
     url = j.has_more ? j.next_page : null;
-    await sleep(120); // Scryfall asks for 50–100 ms between requests
+    await sleep(600); // /cards/search is rate limited much tighter than Scryfall's general 10/s: stay well under it
   }
   console.log(`names-ja: ${pages} pages, ${seen}/${total} Japanese printings, ${Object.keys(names).length} cards`);
   if (seen < total * 0.98) throw new Error(`only got ${seen} of ${total} printings`);
