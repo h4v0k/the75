@@ -46,4 +46,6 @@ jobs:
           [ -f data-src/names-ja.json ] && git add data-src/names-ja.json
           git diff --cached --quiet && exit 0
           git commit -m "Daily card data refresh"
-          git push
+          # main may have moved while the refreshes ran (they take minutes): rebase onto it and retry.
+          for i in 1 2 3; do git push && exit 0; git pull --rebase -q origin main || exit 1; sleep 5; done
+          exit 1
