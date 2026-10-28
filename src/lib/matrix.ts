@@ -76,19 +76,23 @@ export async function windowMatrix(format: Format | string, from: string, to: st
 const SOURCE: Record<string, string> = { melee: 'melee.gg', topdeck: 'TopDeck.gg', mtgo: 'MTGO' };
 /** "Results: melee.gg, TopDeck.gg" for the events in a matrix. */
 export const sourceLine = (m: Matrix) => `Results: ${[...new Set(m.events.map(e => SOURCE[e.source] || e.source))].join(', ')}`;
-/* Cell colour: five flat bands keyed to the displayed percentage (the MTGDecks-style traffic light players already
-   know): deep red ≤39, red 40–45, amber 46–54 (roughly even), dark olive 55–60, olive green 61+. Same colours in both
-   themes (all dark enough for white text). Every cell also carries ▲/▼, so direction never depends on colour. */
+/* Cell colour: seven flat bands keyed to the displayed percentage (the MTGDecks-style traffic light players already
+   know, plus a lighter red and green either side of the neutral band, since 54% is already a real edge): deep red ≤39,
+   red 40–45, light red 46–47, amber 48–52 (roughly even, no arrow), light green 53–54, dark olive 55–60, olive green 61+.
+   Same colours in both themes (all dark enough for white text). Every other cell carries ▲/▼, so direction never
+   depends on colour. */
 export const BANDS: { max: number; fill: string; name: string }[] = [
-  { max: 39, fill: '#5c0a0a', name: 'deep red' }, { max: 45, fill: '#8b1a1a', name: 'red' }, { max: 54, fill: '#b47419', name: 'amber' },
-  { max: 60, fill: '#4d4d12', name: 'dark olive' }, { max: 100, fill: '#696a19', name: 'olive green' },
+  { max: 39, fill: '#5c0a0a', name: 'deep red' }, { max: 45, fill: '#8b1a1a', name: 'red' }, { max: 47, fill: '#b8402f', name: 'light red' },
+  { max: 52, fill: '#b47419', name: 'amber' },
+  { max: 54, fill: '#8a962c', name: 'light green' }, { max: 60, fill: '#4d4d12', name: 'dark olive' }, { max: 100, fill: '#696a19', name: 'olive green' },
 ];
+export const NEUTRAL = 3; // index of the amber band
 export type CellColor = { fill: string | null; dir: 'up' | 'dn' | null; band: number; lightText: boolean };
-/** The colour for a win rate: band fill (null only when there is no rate), direction (from the displayed number), band index 0–4. */
+/** The colour for a win rate: band fill (null only when there is no rate), direction (null inside the neutral band), band index 0–6. */
 export function cellColor(p: number | null, _theme: 'light' | 'dark' = 'dark'): CellColor {
-  if (p == null) return { fill: null, dir: null, band: 2, lightText: false };
+  if (p == null) return { fill: null, dir: null, band: NEUTRAL, lightText: false };
   const shown = Math.round(p * 100), band = BANDS.findIndex(b => shown <= b.max);
-  return { fill: BANDS[band].fill, dir: shown > 50 ? 'up' : shown < 50 ? 'dn' : null, band, lightText: true };
+  return { fill: BANDS[band].fill, dir: band > NEUTRAL ? 'up' : band < NEUTRAL ? 'dn' : null, band, lightText: true };
 }
 /** "54%" or "–". */
 export const pctText = (p: number | null) => (p == null ? '–' : `${Math.round(p * 100)}%`);
