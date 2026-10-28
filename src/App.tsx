@@ -176,7 +176,6 @@ function TopBar() {
         <div className="topbar-actions">
           <NewDeckButton />
           <button className="icon-btn theme-btn" aria-label={theme === 'dark' ? t('Use light theme') : t('Use dark theme')} title={t('Theme')} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
-          <LangButton />
           <Menu className="icon-btn toolbox-btn" title={t('Toolbox')} label={<Icon name="toolbox" size={18} />}>
             <MenuItem icon="trophy" onClick={() => navigate('/tools/top8')}>{t('Top 8 draw calculator')}</MenuItem>
             <MenuItem icon="pin" onClick={() => navigate('/tools/events')}>{t('Event locator')}</MenuItem>
@@ -194,6 +193,7 @@ function TopBar() {
               <MenuItem icon="folder" onClick={() => navigate('/my/decks')}>{t('My decks')}</MenuItem>
               <MenuItem icon="upload" onClick={() => navigate('/import')}>{t('Bulk import')}</MenuItem>
               <MenuItem icon="edit" onClick={() => navigate('/settings')}>{t('Settings')}</MenuItem>
+              <MenuItem icon="globe" onClick={() => setLang(otherLang.code)}><span lang={otherLang.code}>{otherLang.label}</span></MenuItem>
               {user.is_admin && <MenuItem icon="shield" onClick={() => navigate('/admin')}>{t('Admin')}</MenuItem>}
               <MenuItem icon="back" onClick={async () => { await signOut(); navigate('/'); toast(t('Signed out')); }}>{t('Sign out')}</MenuItem>
             </Menu>
@@ -206,18 +206,15 @@ function TopBar() {
   );
 }
 
-/** Language switch: the other language's name, in that language, so anyone can find their way back. */
-function LangButton() {
-  const other = LANGS.find(l => l.code !== lang)!;
-  return <button className="btn ghost lang-btn" lang={other.code} title={t('Language')} aria-label={`${t('Language')}: ${other.label}`} onClick={() => setLang(other.code)}>{other.code === 'ja' ? '日本語' : 'EN'}</button>;
-}
+/** The language the switch offers: the other one, named in its own language so anyone can find their way back. */
+const otherLang = LANGS.find(l => l.code !== lang)!;
 
 function Footer() {
   return (
     <footer className="foot">
       <div className="wrap foot-inner">
         <div className="foot-top"><div className="foot-brand"><Wordmark /><Slogan /></div><div className="foot-links"><a className="link-btn foot-report" href="https://x.com/the75gg" target="_blank" rel="noopener noreferrer"><Icon name="xlogo" size={14} />{t('Follow on X')}</a><SupportButton /><ReportIssueButton /></div></div>
-        <nav className="foot-legal" aria-label={t('Legal')}><Link to="/privacy">{t('Privacy')}</Link><Link to="/terms">{t('Terms')}</Link><Link to="/copyright">{t('Copyright')}</Link><Link to="/accessibility">{t('Accessibility')}</Link><Link to="/credits">{t('Data credits')}</Link><a href="mailto:legal@the75.gg">{t('Contact')}</a></nav>
+        <nav className="foot-legal" aria-label={t('Legal')}><Link to="/privacy">{t('Privacy')}</Link><Link to="/terms">{t('Terms')}</Link><Link to="/copyright">{t('Copyright')}</Link><Link to="/accessibility">{t('Accessibility')}</Link><Link to="/credits">{t('Data credits')}</Link><a href="mailto:legal@the75.gg">{t('Contact')}</a><button type="button" className="link-btn" lang={otherLang.code} onClick={() => setLang(otherLang.code)}>{otherLang.label}</button></nav>
         <p className="muted foot-credit">{t('Card data and images from Scryfall; prices from TCGplayer via Scryfall. Tournament results from Magic Online, Melee and TopDeck.gg.')} <Link to="/credits">{t('All data credits')}</Link></p>
         <p className="muted foot-credit">the75 is unofficial Fan Content permitted under the <a href="https://company.wizards.com/en/legal/fancontentpolicy" target="_blank" rel="noopener noreferrer">Fan Content Policy</a>. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</p>
       </div>

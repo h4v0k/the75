@@ -35,6 +35,15 @@ async function getJson<T>(path: string, retry = true): Promise<T> {
   throw new Error(`Couldn't load card data (${res.status})`);
 }
 
+/** A data file that may not exist (e.g. ja.json before the first Japanese-names fetch): null when missing. Never goes
+ *  through getJson's "the site was updated" reload, which would loop forever on a file that simply isn't there. */
+async function optionalJson<T>(path: string): Promise<T | null> {
+  try {
+    const res = await fetch(`/data/v/${VER}/${path}`);
+    return res.ok && (res.headers.get('content-type') || '').includes('json') ? await res.json() : null;
+  } catch { return null; }
+}
+
 export type Db = {
   cards: Card[];
   byId: Map<string, Card>;
@@ -78,7 +87,7 @@ export function loadDb(): Promise<Db> {
     // Japanese site only: attach each card's Japanese name (ja.json) so search matches and shows it. The English site
     // never downloads the file. If it's missing (older data), everything still works in English.
     if (lang === 'ja') {
-      const ja = await getJson<Record<string, string>>('ja.json').catch(() => ({} as Record<string, string>));
+      const ja = await optionalJson<Record<string, string>>('ja.json') || {};
       for (const [id, n] of Object.entries(ja)) { const c = byId.get(id); if (c) c.ja = n; }
     }
     const byName = nameIndex(cards);
