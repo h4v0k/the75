@@ -4,6 +4,8 @@ import { Link, navigate, setQuery, useRoute } from '../router';
 import { pref, setPref, toast, useAuth, useDb } from '../state';
 import { Empty, ErrorBox, Segmented, Spinner, Tag, copyText, useAsync, useDebounced } from '../components/ui';
 import { ColorPips } from '../components/DeckTile';
+import { MatchupMatrix } from '../components/MatchupMatrix';
+import { eventMatrix } from '../lib/matrix';
 import { DeckView, type ViewMode } from '../components/deck/Views';
 import { openCardPreview } from '../components/CardPreview';
 import { useLines, useTitle } from '../hooks';
@@ -747,6 +749,7 @@ export function EventPage({ id }: { id: string }) {
               </TableWrap>
             </section>
           )}
+          <EventMatchups ev={ev} />
           <section className="panel">
             <div className="panel-head">
               <h2>Standings</h2>
@@ -771,6 +774,16 @@ export function EventPage({ id }: { id: string }) {
       )}
     </div>
   );
+}
+
+/** The event's matchup matrix, shown only when every round's pairings and decklists are known (src/lib/matrix.ts). */
+function EventMatchups({ ev }: { ev: ms.TEvent }) {
+  const r = useAsync(() => eventMatrix(ev).catch(() => null), [ev.id]);
+  if (!r.data) return null;
+  const F = FORMAT_LABEL[ev.format] || ev.format;
+  return <MatchupMatrix m={r.data} title={ev.name} fileName={`the75-matchups-${ev.id.replace(/[^\w-]+/g, '-')}.png`}
+    subtitle={`${F}  ·  ${fmtDate(ev.date)}${ev.players ? `  ·  ${ev.players.toLocaleString()} players` : ''}  ·  every round`}
+    intro="How each of the most-played decks did against the others, every round of the event, top cut included." />;
 }
 
 /* ---------------- /lists/:id ---------------- */

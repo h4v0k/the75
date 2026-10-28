@@ -163,19 +163,55 @@ async function renderCard(report) {
   } finally { await browser.close(); }
 }
 
+/** The week's top-8 matchup matrix (src/lib/matriximage.ts, compact + dark), or null when no event that week has every
+ *  round's pairings and decklists. Rendered in headless Chromium like the report card, pulling MetaScout data there. */
+async function renderMatrixCard(report, link) {
+  const bundle = await build({
+    stdin: { contents: "export { windowMatrix } from './src/lib/matrix'; export { renderMatrix, matrixAlt } from './src/lib/matriximage';", resolveDir: process.cwd(), loader: 'ts' },
+    bundle: true, format: 'iife', globalName: 'MX', platform: 'browser', write: false, logLevel: 'silent' });
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=block">
+</head><body></body></html>`, { waitUntil: 'networkidle' });
+    await page.addScriptTag({ content: bundle.outputFiles[0].text });
+    const out = await page.evaluate(async ({ rep, link, label }) => {
+      await document.fonts.ready;
+      const m = await window.MX.windowMatrix(rep.format, rep.from, rep.to, 8, false);
+      if (!m) return null;
+      const day = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+      const n = m.events.length, title = `${label} Weekly Matchups`;
+      const c = document.createElement('canvas');
+      await window.MX.renderMatrix(c, m, { theme: 'dark', compact: true, title, link,
+        subtitle: `${day(rep.from)}–${day(rep.to)}  ·  ${n} event${n === 1 ? '' : 's'} with every round known  ·  ${m.decided.toLocaleString('en-US')} matches` });
+      return { png: c.toDataURL('image/png'), alt: window.MX.matrixAlt(m, title), events: m.events.map(e => e.name) };
+    }, { rep: report, link, label: LABEL[report.format] });
+    if (!out) return null;
+    const fontsOk = await page.evaluate(() => ['Archivo', 'JetBrains Mono'].every(fam => [...document.fonts].some(f => f.family.replace(/["']/g, '') === fam && f.status === 'loaded')));
+    if (!fontsOk) throw new Error('Matrix fonts did not load; refusing to post a card in fallback fonts');
+    return { png: Buffer.from(out.png.split(',')[1], 'base64'), alt: out.alt, events: out.events };
+  } finally { await browser.close(); }
+}
+
 function altText(r) {
   const f = facts(r);
   return `${f.format} meta report card for ${r.from} to ${r.to} from the75. Top decks by share of the field: ${(r.top || []).slice(0, 8).map(a => `${a.name} ${pct(a.share)}`).join(', ')}.`.slice(0, 1000);
 }
 
-async function postToX(text, png, alt, replyText) {
+async function postToX(text, images, replyText) {
   const need = ['X_API_KEY', 'X_API_SECRET', 'X_ACCESS_TOKEN', 'X_ACCESS_SECRET'].filter(k => !process.env[k]);
   if (need.length) throw new Error(`Missing secrets: ${need.join(', ')}`);
   const { TwitterApi } = await import('twitter-api-v2');
   const client = new TwitterApi({ appKey: process.env.X_API_KEY, appSecret: process.env.X_API_SECRET, accessToken: process.env.X_ACCESS_TOKEN, accessSecret: process.env.X_ACCESS_SECRET });
-  const mediaId = await client.v2.uploadMedia(png, { media_type: 'image/png' });
-  try { await client.v2.createMediaMetadata(mediaId, { alt_text: { text: alt } }); } catch (e) { console.warn(`alt text not set: ${e.message}`); }
-  const res = await client.v2.tweet({ text, media: { media_ids: [mediaId] } });
+  const mediaIds = [];
+  for (const { png, alt } of images) {
+    const mediaId = await client.v2.uploadMedia(png, { media_type: 'image/png' });
+    try { await client.v2.createMediaMetadata(mediaId, { alt_text: { text: alt } }); } catch (e) { console.warn(`alt text not set: ${e.message}`); }
+    mediaIds.push(mediaId);
+  }
+  const res = await client.v2.tweet({ text, media: { media_ids: mediaIds } });
   const id = res.data?.id;
   // The link goes in a reply so the main post gets the full text space (and link posts reportedly get less reach).
   let replyError = null;
@@ -227,17 +263,23 @@ async function main() {
   const ai = await haikuCaption(report);
   const caption = ai || fallbackCaption(report);
   const text = `${caption}\n\n${POINTER}`;
-  const replyText = `The full ${LABEL[format]} meta report, decklists included: ${link}`;
+  const replyText = `The full ${LABEL[format]} meta report, decklists and matchups included: ${link}`;
   const png = await renderCard(report);
   await writeFile(`${OUT}/card.png`, png);
+  // Second image: the week's top-8 matchup matrix, when any event that week has every round known. Never blocks the post.
+  let matrix = null;
+  try { matrix = await renderMatrixCard(report, `the75.gg/reports/${format}/${week}`); }
+  catch (e) { console.log(`::warning::Matchup matrix skipped: ${String(e.message).slice(0, 200)}`); }
+  if (matrix) await writeFile(`${OUT}/matrix.png`, matrix.png);
   await writeFile(`${OUT}/tweet.txt`, `${text}\n\n--- reply ---\n${replyText}`);
   const alt = altText(report);
 
-  let note = `**Format:** ${LABEL[format]} (${s.round.name}${s.inRound ? '' : ', between rounds'})  \n**Report:** ${link}  \n**Caption source:** ${ai ? 'Haiku' : 'template'}\n\n> ${text.replace(/\n/g, '\n> ')}\n\nReply: ${replyText}`;
+  let note = `**Format:** ${LABEL[format]} (${s.round.name}${s.inRound ? '' : ', between rounds'})  \n**Report:** ${link}  \n**Caption source:** ${ai ? 'Haiku' : 'template'}  \n**Matchup image:** ${matrix ? `yes (${matrix.events.length} events: ${matrix.events.join('; ')})` : 'no qualifying events'}\n\n> ${text.replace(/\n/g, '\n> ')}\n\nReply: ${replyText}`;
   if (DRY) { console.log(`::notice title=Dry-run tweet (${ai ? 'Haiku' : 'template'})::${text.replace(/\n/g, ' ⏎ ')} ⏎ REPLY: ${replyText}`); await summary(`### X post (dry run, not posted)\n${note}`); return; }
   const log = await postLog(), key = `${format}/${week}`;
   if (log.has(key)) { await summary(`### Skipped: already posted ${key}\n${note}`); return; }
-  const { id, replyError } = await postToX(text, png, alt, replyText);
+  const images = [{ png, alt }, ...(matrix ? [{ png: matrix.png, alt: matrix.alt }] : [])];
+  const { id, replyError } = await postToX(text, images, replyText);
   const url = `https://x.com/the75gg/status/${id}`;
   try { await log.add(`posted:${key} ${url}${replyError ? ' (link reply FAILED)' : ''}`); } catch (e) { console.log(`::warning::Posted but could not log it: ${e.message}`); }
   if (replyError) { console.log(`::error title=Link reply failed::Main post is up (${url}) but the link reply failed twice: ${String(replyError.message).slice(0, 200)} ${replyError.data ? JSON.stringify(replyError.data).slice(0, 300) : ''}. Reply with ${link} by hand.`); process.exitCode = 1; }
