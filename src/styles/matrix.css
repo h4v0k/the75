@@ -1,5 +1,5 @@
 /* Matchup matrix (src/components/MatchupMatrix.tsx). Cell fills are set inline from cellColor() in src/lib/matrix.ts
-   (five flat bands: deep red ≤39, red 40–45, amber 46–54, dark olive 55–60, olive green 61+), so the table and the PNG
+   (seven flat bands: reds ≤47, amber 48–52, greens 53+), so the table and the PNG
    share one scale. Every cell also carries ▲/▼, so direction never depends on colour. */
 :root, [data-theme="dark"] { --mx-cell: #272b33; --mx-hatch: #3a3f49; }
 [data-theme="light"] { --mx-cell: #efede8; --mx-hatch: #dedbd3; }
