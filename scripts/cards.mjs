@@ -87,12 +87,13 @@ export function isOriginalCandidate(c) {
     && !(c.promo_types || []).length;
 }
 
-/** Default-picture choice between two printings (each { q, sc, d, n }): the original printing (first release, then the
- *  lowest collector number, which is the regular version within a set) beats everything; cards with no such printing
+/** Default-picture choice between two printings (each { q, sc, d, n }): the earliest plain printing in the modern frame
+ *  (2003 on), so Lightning Bolt shows from Magic 2010 rather than Alpha, then the earliest old-frame one for cards never
+ *  printed in the modern frame (first release, then the lowest collector number, the regular version within a set); cards with no such printing
  *  (promo-only, digital-only) fall back to the best-looking printing by score. True when `a` should replace `b`. */
 export function betterDefault(a, b) {
   if (!b) return true;
-  if (a.q !== b.q) return a.q;
+  if (a.q !== b.q) return a.q > b.q;
   if (a.q) {
     if (a.d !== b.d) return a.d < b.d;
     return (parseInt(a.n, 10) || 1e9) < (parseInt(b.n, 10) || 1e9);
@@ -325,7 +326,8 @@ export async function run() {
   const aliases = new Map(), digitalOnly = new Map();
   const add = (c, oid) => {
     if (!core.has(oid)) { const r = oracleRows({ ...c, oracle_id: oid }); core.set(oid, r.core); text[oid] = r.text; }
-    const cand = { q: isOriginalCandidate(c), sc: defaultScore(c), d: c.released_at || '', n: c.collector_number || '', id: c.id };
+    // 2: original-style printing in the modern frame (2003+); 1: one in the old frame; 0: neither.
+    const cand = { q: isOriginalCandidate(c) ? (c.frame === '1993' || c.frame === '1997' ? 1 : 2) : 0, sc: defaultScore(c), d: c.released_at || '', n: c.collector_number || '', id: c.id };
     if (betterDefault(cand, best.get(oid))) best.set(oid, cand);
     if (!prints.has(oid)) prints.set(oid, []);
     prints.get(oid).push(printing(c));

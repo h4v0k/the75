@@ -1223,7 +1223,7 @@ t('judge cards: finds the cards a question names', () => {
   // Channeler from Modern Horizons 2, not a white-bordered or Secret Lair copy.
   const C = await import('../scripts/cards.mjs');
   const pr = (o) => ({ lang: 'en', digital: false, promo: false, image_uris: { normal: 'x' }, set_type: 'expansion', border_color: 'black', frame_effects: [], ...o });
-  const cand = c => ({ q: C.isOriginalCandidate(c), sc: C.defaultScore(c), d: c.released_at, n: c.collector_number, id: c.id });
+  const cand = c => ({ q: C.isOriginalCandidate(c) ? (c.frame === '1993' || c.frame === '1997' ? 1 : 2) : 0, sc: C.defaultScore(c), d: c.released_at, n: c.collector_number, id: c.id });
   const pick = list => list.map(cand).reduce((b, a) => (C.betterDefault(a, b) ? a : b), undefined).id;
   assert.equal(pick([pr({ id: 'dmr', set_type: 'masters', released_at: '2022-12-02', collector_number: '1' }),
     pr({ id: 'ktk', released_at: '2014-09-26', collector_number: '151' }), pr({ id: 'sld', set_type: 'box', released_at: '2021-01-01', collector_number: '9' })]), 'ktk');
@@ -1232,6 +1232,9 @@ t('judge cards: finds the cards a question names', () => {
     pr({ id: 'mh2-show', set_type: 'draft_innovation', released_at: '2021-06-18', collector_number: '330', frame_effects: ['showcase'] })]), 'mh2');
   assert.equal(pick([pr({ id: 'same-set-high', released_at: '2020-01-01', collector_number: '300' }), pr({ id: 'same-set-low', released_at: '2020-01-01', collector_number: '12' })]), 'same-set-low');
   assert.equal(pick([pr({ id: 'promo-old', promo: true, released_at: '2019-01-01' }), pr({ id: 'promo-new', promo: true, released_at: '2021-01-01' })]), 'promo-new'); // no original: best-looking, newest
+  assert.equal(pick([pr({ id: 'lea', set_type: 'core', frame: '1993', released_at: '1993-08-05', collector_number: '161' }),
+    pr({ id: 'm10', set_type: 'core', frame: '2003', released_at: '2009-07-17', collector_number: '146' }), pr({ id: 'm11', set_type: 'core', frame: '2003', released_at: '2010-07-16', collector_number: '149' })]), 'm10'); // modern frame first
+  assert.equal(pick([pr({ id: 'leg', frame: '1993', released_at: '1994-06-01', collector_number: '1' }), pr({ id: 'chr', frame: '1993', released_at: '1995-07-01', collector_number: '1' })]), 'leg'); // old-frame only: earliest
   n++; console.log('ok', 'default picture is the original printing');
 }
 
