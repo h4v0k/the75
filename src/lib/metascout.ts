@@ -25,6 +25,22 @@ async function rest<T>(path: string): Promise<T> {
   p.catch(() => cache.delete(path));
   return p;
 }
+/** Calls one of MetaScout's read-only SQL functions (POST /rpc/fn), cached like rest(). */
+export async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
+  const key = `rpc:${fn}:${JSON.stringify(args)}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < 5 * 60e3) return hit.p;
+  const p = (async () => {
+    let res: Response;
+    try { res = await fetch(BASE + 'rpc/' + fn, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args) }); }
+    catch { throw new Error('Can’t reach tournament data right now. Try again in a moment.'); }
+    if (!res.ok) throw new Error(`Tournament data isn’t available right now (${res.status}).`);
+    return res.json();
+  })();
+  cache.set(key, { at: Date.now(), p });
+  p.catch(() => cache.delete(key));
+  return p;
+}
 async function snapshot<T>(key: string): Promise<{ data: T; updated_at: string } | null> {
   const rows = await rest<{ data: T; updated_at: string }[]>(`snapshots?key=eq.${encodeURIComponent(key)}&select=data,updated_at`);
   return rows[0] || null;

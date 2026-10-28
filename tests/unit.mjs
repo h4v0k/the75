@@ -1153,5 +1153,27 @@ t('judge cards: finds the cards a question names', () => {
   assert.doesNotMatch(r.text, /can’t be transformed/); assert.match(r.text, /Another ruling/); assert.deepEqual(r.dropped, ['mdfc-transform']);
 });
 
+{ // matchup matrix: mirrors left out, small decks fold into Other, Overall counts every opponent
+  const mx = await build({ entryPoints: ['src/lib/matrix.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
+  const { buildMatrix, lean, pctText } = await import('data:text/javascript;base64,' + Buffer.from(mx.outputFiles[0].text).toString('base64'));
+  // decks 1 (6 lists), 2 (3), 3 (1); top 2 → 3 is Other. pairs are [a, b, wins_a, losses_a, draws], both directions.
+  const pairs = [[1, 2, 3, 1, 0], [2, 1, 1, 3, 0], [1, 1, 2, 2, 1], [1, 3, 0, 2, 0], [3, 1, 2, 0, 0], [2, 3, 1, 0, 1], [3, 2, 0, 1, 1]];
+  const names = new Map([[1, { name: 'A', colors: 'G' }], [2, { name: 'B', colors: 'UB' }], [3, { name: 'C', colors: 'R' }]]);
+  const m = buildMatrix({ pairs, field: [[2, 3], [1, 6], [3, 1]], lists: 10, matches: 9, unknown: 0 }, names, [], 2, true);
+  assert.deepEqual(m.decks.map(d => d.name), ['A', 'B', 'Other']);
+  assert.equal(m.decks[2].other, true); assert.ok(Math.abs(m.decks[2].share - 0.1) < 1e-9);
+  assert.equal(m.grid[0][0], null);                                   // mirror cell
+  assert.deepEqual([m.grid[0][1].w, m.grid[0][1].l, m.grid[0][1].n], [3, 1, 4]);
+  assert.deepEqual([m.grid[0][2].w, m.grid[0][2].l], [0, 2]);         // A vs Other (C)
+  assert.deepEqual([m.overall[0].w, m.overall[0].l, m.overall[0].d], [3, 3, 0]); // A's mirror (2-2-1) is left out
+  assert.equal(m.overall[0].p, 0.5);
+  assert.equal(m.decided, 3 + 1 + 2 + 0 + 2 + 1 + 0);                 // sum of wins over both directions = decided matches
+  const compact = buildMatrix({ pairs, field: [[2, 3], [1, 6], [3, 1]], lists: 10, matches: 9, unknown: 0 }, names, [], 2, false);
+  assert.equal(compact.decks.length, 2); assert.equal(compact.grid[0].length, 2); assert.equal(compact.overall[0].n, 6); // Overall still counts Other
+  assert.equal(lean(0.5), 0); assert.equal(lean(0.9), 1); assert.equal(lean(0.375), -0.5);
+  assert.equal(pctText(0.534), '53%'); assert.equal(pctText(null), '–');
+  n++; console.log('ok', 'matchup matrix: mirrors left out, Other grouping, Overall counts every opponent');
+}
+
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');

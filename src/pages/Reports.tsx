@@ -5,6 +5,8 @@ import { toast } from '../state';
 import { renderReport, reportImageName } from '../lib/reportimage';
 import { Empty, ErrorBox, Icon, Spinner, useAsync } from '../components/ui';
 import { ColorPips } from '../components/DeckTile';
+import { MatchupMatrix } from '../components/MatchupMatrix';
+import { windowMatrix } from '../lib/matrix';
 import { Delta, FormatTabs, TableWrap } from './Tournaments';
 import { useTitle } from '../hooks';
 import * as api from '../lib/api';
@@ -93,6 +95,8 @@ export function ReportPage({ format, week }: { format: string; week: string }) {
         </TableWrap>
       </section>
 
+      <ReportMatchups rep={rep} />
+
       <div className="breakout-grid">
         {rep.risers.length > 0 && <section className="panel"><h2>Rising</h2><ol>{rep.risers.map(a => <li key={a.id}>{archLink(a.id, a.name)} <span className="muted">{ms.pct(a.share)}</span> <Delta value={a.delta} /></li>)}</ol></section>}
         {rep.fallers.length > 0 && <section className="panel"><h2>Falling</h2><ol>{rep.fallers.map(a => <li key={a.id}>{archLink(a.id, a.name)} <span className="muted">{ms.pct(a.share)}</span> <Delta value={a.delta} /></li>)}</ol></section>}
@@ -118,6 +122,16 @@ export function ReportPage({ format, week }: { format: string; week: string }) {
       )}
     </div>
   );
+}
+
+/** The week's matchup matrix: every event in the window with complete pairings and decklists, pooled. */
+function ReportMatchups({ rep }: { rep: api.MetaReport }) {
+  const r = useAsync(() => windowMatrix(rep.format, rep.from, rep.to).catch(() => null), [rep.format, rep.from, rep.to]);
+  if (!r.data) return null;
+  const F = FORMAT_LABEL[rep.format], n = r.data.events.length;
+  return <MatchupMatrix m={r.data} title={`${F} matchups`} fileName={`the75-${rep.format}-matchups-${rep.week}.png`}
+    subtitle={`${shortDate(rep.from)} to ${shortDate(rep.to, true)}  ·  ${n} event${n === 1 ? '' : 's'} with every round known`}
+    intro={`How the week's most-played decks did against each other, pooled from the ${n} event${n === 1 ? '' : 's'} where every round's pairings and decklists are published. MTGO Challenges only publish their top 8 matches, so they aren't included.`} />;
 }
 
 /** "Image": a 4:5 PNG of the report for posting, shared from the phone's share sheet or downloaded. */
