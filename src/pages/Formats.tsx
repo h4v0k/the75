@@ -4,6 +4,7 @@ import { CardImg, ErrorBox, Spinner } from '../components/ui';
 import { Link, setQuery, useRoute } from '../router';
 import { useDb } from '../state';
 import { fmtDate } from '../lib/cards';
+import { displayPid } from '../lib/data';
 import { FORMATS, FORMAT_LABEL, isCommander, type Format } from '../lib/types';
 import { t } from '../lib/i18n';
 
@@ -63,7 +64,7 @@ function BanList({ title, cards }: { title: string; cards: { i: string; n: strin
       <div className="section-head"><h2>{title} <span className="count">{cards.length}</span></h2></div>
       {cards.length ? (
         <div className="card-grid small">
-          {cards.map(c => <Link key={c.i} to={`/cards/${c.i}`} className="card-cell" data-preview={c.d} title={c.n}><CardImg pid={c.d} alt={c.n} size="small" /></Link>)}
+          {cards.map(c => <Link key={c.i} to={`/cards/${c.i}`} className="card-cell" data-preview={displayPid(c)} title={c.n}><CardImg pid={displayPid(c)} alt={c.n} size="small" /></Link>)}
         </div>
       ) : <p className="muted">{t('Nothing banned.')}</p>}
     </section>

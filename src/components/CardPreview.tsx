@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { CardImg, Icon, Mana, Modal, RulesText } from './ui';
 import { Link } from '../router';
 import { Rulings } from './Rulings';
-import { cardText } from '../lib/data';
+import { cardText, displayPid } from '../lib/data';
 import type { Card, CardText } from '../lib/types';
 import { t } from '../lib/i18n';
 
@@ -29,7 +29,7 @@ function CardPreviewModal({ p, onClose }: { p: Preview; onClose: () => void }) {
     <Modal title={c?.n || p.name} onClose={onClose} wide>
       <div className="card-modal card-preview">
         <div className="card-modal-art">
-          <CardImg pid={p.pid || c?.d} alt={c?.n || p.name} size="normal" back={back} />
+          <CardImg pid={p.pid || (c && displayPid(c))} alt={c?.n || p.name} size="normal" back={back} />
           {p.hasBack && <button className="btn small" onClick={() => setBack(b => !b)}><Icon name="refresh" />{back ? t('Show front') : t('Show back')}</button>}
         </div>
         <div className="card-modal-info">

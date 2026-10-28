@@ -8,7 +8,7 @@ import { PriceHistory } from '../components/PriceHistory';
 import { toast, useAuth, useDb } from '../state';
 import { usePrintings } from '../hooks';
 import * as api from '../lib/api';
-import { cardText, loadText, setIcon } from '../lib/data';
+import { cardText, displayName, displayPid, loadText, setIcon } from '../lib/data';
 import { searchCards, type CardSort } from '../lib/search';
 import { SearchForm } from '../components/SearchForm';
 import { LEGAL_LABEL, fmtDate, legality, money, printPrice, RARITY_LABEL } from '../lib/cards';
@@ -59,8 +59,8 @@ export function CardsPage() {
           <p className="muted small">{tn(res.total, '{n} card', '{n} cards', { n: res.total.toLocaleString() })}</p>
           <div className="card-grid">
             {res.hits.slice(0, shown).map(c => (
-              <Link key={c.i} to={`/cards/${c.i}`} className="card-cell" data-preview={c.d}>
-                <CardImg pid={c.d} alt={c.n} />
+              <Link key={c.i} to={`/cards/${c.i}`} className="card-cell" data-preview={displayPid(c)}>
+                <CardImg pid={displayPid(c)} alt={c.n} />
               </Link>
             ))}
           </div>
@@ -105,12 +105,15 @@ export function CardPage({ id }: { id: string }) {
   const prints = usePrintings(card ? id : undefined);
   const [tx, setTx] = useState<CardText | undefined>();
   const [pid, setPid] = useState<string>('');
+  // On the Japanese site the picture starts as a Japanese printing; picking a printing below shows that one.
+  const [picked, setPicked] = useState(false);
   const [finish, setFinish] = useState<Finish>('n');
   const [back, setBack] = useState(false);
   const [adding, setAdding] = useState(false);
   const [sortBy, setSortBy] = useState<'new' | 'old' | 'price'>('new');
   useEffect(() => { if (card) cardText(card.i).then(setTx).catch(() => {}); setBack(false); }, [card?.i]);
   useEffect(() => { if (card && prints && !prints.some(p => p.id === pid)) setPid(card.d); }, [card?.i, prints]);
+  useEffect(() => setPicked(false), [card?.i]);
   const print = prints?.find(p => p.id === pid);
   useEffect(() => { if (print && !print.f.includes(finish)) setFinish((print.f[0] as Finish) || 'n'); }, [print?.id]);
   const sorted = useMemo(() => {
@@ -134,11 +137,11 @@ export function CardPage({ id }: { id: string }) {
     <div className="wrap page">
       <div className="card-page">
         <div className="card-page-art">
-          <CardImg pid={pid || card.d} alt={card.n} size="large" back={back} className={finish !== 'n' ? 'foil-shine' : ''} />
+          <CardImg pid={(picked && pid) || displayPid(card)} alt={card.n} size="large" back={back} className={finish !== 'n' ? 'foil-shine' : ''} />
           {dfc && <button className="btn small" onClick={() => setBack(b => !b)}><Icon name="refresh" />{back ? t('Show front') : t('Show back')}</button>}
         </div>
         <div className="card-page-info">
-          <h1 className="card-title">{card.n}</h1>
+          <h1 className="card-title">{displayName(card)}</h1>{displayName(card) !== card.n && <p className="muted" lang="en">{card.n}</p>}
           {(faces || [{ n: card.n, m: card.m, t: card.t, x: tx?.x || '', p: tx?.p, h: tx?.h, y: tx?.y, df: tx?.df }]).map((f, i) => (
             <section key={i} className="card-face">
               {faces && <h2 className="face-name">{f.n}</h2>}
@@ -182,7 +185,7 @@ export function CardPage({ id }: { id: string }) {
         </div>
         {!prints ? <Spinner /> : (
           <div className="print-grid">
-            {sorted.map(p => <PrintTile key={p.id} p={p} card={card} on={p.id === pid} sets={db.sets} onPick={() => { setPid(p.id); setBack(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />)}
+            {sorted.map(p => <PrintTile key={p.id} p={p} card={card} on={p.id === pid} sets={db.sets} onPick={() => { setPid(p.id); setPicked(true); setBack(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />)}
           </div>
         )}
       </section>
