@@ -8,8 +8,8 @@ export type MatrixImageOpts = { theme: 'light' | 'dark'; compact?: boolean; titl
 
 type Theme = { bg: string; cell: string; line: string; ink: string; muted: string; faint: string; accent: string; onAccent: string; up: number[]; down: number[]; wEdge: string; b: string };
 const THEMES: Record<'light' | 'dark', Theme> = {
-  light: { bg: '#fbfaf7', cell: '#efede8', line: '#dedbd3', ink: '#16181d', muted: '#4f5661', faint: '#8e949c', accent: '#14866f', onAccent: '#ffffff', up: [0x1b, 0x7f, 0x6a], down: [0xc8, 0x3e, 0x4d], wEdge: '#8d8a82', b: '#3a3438' },
-  dark: { bg: '#1b1e24', cell: '#272b33', line: '#3a3f49', ink: '#f2f3f5', muted: '#b4bac4', faint: '#7c838e', accent: '#45d3b2', onAccent: '#0b1a16', up: [0x22, 0x9a, 0x7c], down: [0xd2, 0x4b, 0x5d], wEdge: '#9aa0a8', b: '#55505a' },
+  light: { bg: '#fbfaf7', cell: '#efede8', line: '#dedbd3', ink: '#16181d', muted: '#4f5661', faint: '#8e949c', accent: '#14866f', onAccent: '#ffffff', up: [0x25, 0x63, 0xb0], down: [0xc0, 0x58, 0x1a], wEdge: '#8d8a82', b: '#3a3438' },
+  dark: { bg: '#1b1e24', cell: '#272b33', line: '#3a3f49', ink: '#f2f3f5', muted: '#b4bac4', faint: '#7c838e', accent: '#45d3b2', onAccent: '#0b1a16', up: [0x2f, 0x6f, 0xc4], down: [0xc2, 0x5e, 0x1f], wEdge: '#9aa0a8', b: '#55505a' },
 };
 const PIP: Record<string, string> = { W: '#f6efd6', U: '#3d8fd6', R: '#e0533d', G: '#2f9a5c' };
 const FONT = 'Archivo, system-ui, sans-serif', MONO = '"JetBrains Mono", ui-monospace, monospace';
