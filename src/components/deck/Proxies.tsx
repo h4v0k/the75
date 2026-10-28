@@ -8,6 +8,7 @@ import { proxyFaces, textProxyPdf } from '../../lib/textproxy';
 import { loadText } from '../../lib/data';
 import { pref, setPref } from '../../state';
 import type { Line } from '../../lib/types';
+import { t, tn } from '../../lib/i18n';
 
 type Pick = { key: string; name: string; pid: string; have: number; n: number; on: boolean; board: string; line: Line };
 
@@ -40,7 +41,7 @@ export function ProxyModal({ lines, deckName, onClose }: { lines: Line[]; deckNa
         const texts = await loadText();
         const cards = chosen.flatMap(p => { const c = p.line.card; const faces = c ? proxyFaces(c, texts[c.i]) : [{ name: p.name, cost: '', type: '', text: '' }]; return Array.from({ length: p.n }, () => faces); });
         openPdf(textProxyPdf(cards, `${deckName} - Proxies`), `${deckName} - Proxies.pdf`);
-      } catch (e: any) { toast(e.message || 'Couldn’t make the PDF', 'bad'); }
+      } catch (e: any) { toast(e.message || t('Couldn’t make the PDF'), 'bad'); }
       finally { setBusy(false); }
       return;
     }
@@ -56,37 +57,37 @@ export function ProxyModal({ lines, deckName, onClose }: { lines: Line[]; deckNa
       const missing = chosen.filter(p => !got.get(p.pid)).length;
       const pdf = proxyPdf(cards, `${deckName} - Proxies`);
       openPdf(pdf, `${deckName} - Proxies.pdf`);
-      if (missing) toast(`${missing} card image${missing === 1 ? '' : 's'} couldn’t load and print as a name box.`, 'bad');
-    } catch (e: any) { toast(e.message || 'Couldn’t make the PDF', 'bad'); }
+      if (missing) toast(tn(missing, '{n} card image couldn’t load and prints as a name box.', '{n} card images couldn’t load and print as a name box.'), 'bad');
+    } catch (e: any) { toast(e.message || t('Couldn’t make the PDF'), 'bad'); }
     finally { setBusy(false); }
   };
 
   return (
-    <Modal title="Print proxies" onClose={onClose} wide footer={<>
-      <span className="muted small">{count} card{count === 1 ? '' : 's'} · {Math.ceil(count / 9) || 0} page{Math.ceil(count / 9) === 1 ? '' : 's'}</span>
-      <button className="btn ghost" onClick={onClose}>Close</button>
-      <button className="btn primary" onClick={make} disabled={!count || busy}><Icon name="download" />{busy ? 'Making PDF…' : 'Open PDF to print'}</button>
+    <Modal title={t('Print proxies')} onClose={onClose} wide footer={<>
+      <span className="muted small">{tn(count, '{n} card', '{n} cards')} · {tn(Math.ceil(count / 9) || 0, '{n} page', '{n} pages')}</span>
+      <button className="btn ghost" onClick={onClose}>{t('Close')}</button>
+      <button className="btn primary" onClick={make} disabled={!count || busy}><Icon name="download" />{busy ? t('Making PDF…') : t('Open PDF to print')}</button>
     </>}>
-      <div className="segmented" role="group" aria-label="Proxy style">
-        <button className={style === 'text' ? 'on' : ''} onClick={() => setStyle('text')}>Text only</button>
-        <button className={style === 'image' ? 'on' : ''} onClick={() => setStyle('image')}>Card images</button>
+      <div className="segmented" role="group" aria-label={t('Proxy style')}>
+        <button className={style === 'text' ? 'on' : ''} onClick={() => setStyle('text')}>{t('Text only')}</button>
+        <button className={style === 'image' ? 'on' : ''} onClick={() => setStyle('image')}>{t('Card images')}</button>
       </div>
       <p className="muted small">{style === 'text'
-        ? 'Black and white, 85% of card size: name, mana cost, type, rules text and power/toughness, nine to a Letter page with cut marks. Sleeve it in front of any card.'
-        : 'Card images at real card size, nine to a Letter page, with cut lines.'} Print at 100% (“Actual size”), not “Fit to page”. For playtesting only.</p>
+        ? t('Black and white, 85% of card size: name, mana cost, type, rules text and power/toughness, nine to a Letter page with cut marks. Sleeve it in front of any card.')
+        : t('Card images at real card size, nine to a Letter page, with cut lines.')} {t('Print at 100% (“Actual size”), not “Fit to page”. For playtesting only.')}</p>
       <div className="row-gap px-tools">
-        <button className="btn small" onClick={() => all(true)}>All</button>
-        <button className="btn small" onClick={() => all(false)}>None</button>
-        <button className="btn small" onClick={() => all(false, p => p.board === 'Sideboard')}>No sideboard</button>
+        <button className="btn small" onClick={() => all(true)}>{t('All')}</button>
+        <button className="btn small" onClick={() => all(false)}>{t('None')}</button>
+        <button className="btn small" onClick={() => all(false, p => p.board === 'Sideboard')}>{t('No sideboard')}</button>
       </div>
       <ul className="px-list">
         {picks.map(p => (
           <li key={p.key} className={p.on ? '' : 'off'}>
-            <label className="px-check"><input type="checkbox" checked={p.on} onChange={e => set(p.key, { on: e.target.checked })} /> <span>{p.name}</span> <span className="muted small">{p.board}</span></label>
+            <label className="px-check"><input type="checkbox" checked={p.on} onChange={e => set(p.key, { on: e.target.checked })} /> <span>{p.name}</span> <span className="muted small">{p.board === 'Sideboard' ? t('Sideboard') : p.board === 'Commander' ? t('Commander') : t('Main')}</span></label>
             <span className="px-qty">
-              <button className="mini" onClick={() => set(p.key, { n: Math.max(0, p.n - 1), on: true })} aria-label={`Fewer ${p.name}`}>−</button>
+              <button className="mini" onClick={() => set(p.key, { n: Math.max(0, p.n - 1), on: true })} aria-label={t('Fewer {name}', { name: p.name })}>−</button>
               <b>{p.n}</b>
-              <button className="mini" onClick={() => set(p.key, { n: Math.min(99, p.n + 1), on: true })} aria-label={`More ${p.name}`}>+</button>
+              <button className="mini" onClick={() => set(p.key, { n: Math.min(99, p.n + 1), on: true })} aria-label={t('More {name}', { name: p.name })}>+</button>
             </span>
           </li>
         ))}

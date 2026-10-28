@@ -4,6 +4,7 @@ import { CardImg, Icon, Mana, Tag } from '../ui';
 import { FINISH_LABEL, type Format, type Line } from '../../lib/types';
 import { finishOf, groupLines, linePrice, mainType, money, printLabel, RARITY_LABEL, sum, type GroupMode, type SortKey } from '../../lib/cards';
 import { cardProblem } from '../../lib/legality';
+import { t } from '../../lib/i18n';
 
 export type ViewMode = 'text' | 'visual' | 'stacks' | 'table';
 
@@ -28,7 +29,7 @@ function Spicy({ p, l }: { p: ViewProps; l: Line }) {
   const n = l.card?.n || l.n;
   if (!p.spicy?.has(n)) return null;
   const incl = p.spicy.get(n)!;
-  return <span className="spicy" title={`Spicy: in ${incl ? `${Math.round(incl * 100)}%` : 'none'} of recent ${p.spicyArch || 'archetype'} lists`} aria-label="Spicy pick">Spicy</span>;
+  return <span className="spicy" title={t('Spicy: in {share} of recent {archetype} lists', { share: incl ? `${Math.round(incl * 100)}%` : t('none'), archetype: p.spicyArch || t('archetype') })} aria-label={t('Spicy pick')}>{t('Spicy')}</span>;
 }
 
 function Problem({ l, format }: { l: Line; format: Format }) {
@@ -44,8 +45,8 @@ const FinishTag = ({ l }: { l: Line }) => {
 function QtyControls({ l, onQty }: { l: Line; onQty: (l: Line, q: number) => void }) {
   return (
     <span className="qty-ctl" onClick={e => e.stopPropagation()}>
-      <button className="mini" aria-label={`One fewer ${l.n}`} onClick={() => onQty(l, l.q - 1)}><Icon name="minus" size={12} /></button>
-      <button className="mini" aria-label={`One more ${l.n}`} onClick={() => onQty(l, l.q + 1)}><Icon name="plus" size={12} /></button>
+      <button className="mini" aria-label={t('One fewer {name}', { name: l.n })} onClick={() => onQty(l, l.q - 1)}><Icon name="minus" size={12} /></button>
+      <button className="mini" aria-label={t('One more {name}', { name: l.n })} onClick={() => onQty(l, l.q + 1)}><Icon name="plus" size={12} /></button>
     </span>
   );
 }
@@ -133,7 +134,7 @@ export function TableView(p: ViewProps) {
   return (
     <div className="table-view">
       <table>
-        <thead><tr><th className="num">Qty</th><th>Name</th><th>Cost</th><th>Type</th><th>Printing</th><th>Rarity</th><th>Legality</th><th className="num">Total</th>{p.editable && <th aria-label="Change quantity" />}</tr></thead>
+        <thead><tr><th className="num">{t('Qty')}</th><th>{t('Name')}</th><th>{t('Cost')}</th><th>{t('Type')}</th><th>{t('Printing')}</th><th>{t('Rarity')}</th><th>{t('Legality')}</th><th className="num">{t('Total')}</th>{p.editable && <th aria-label={t('Change quantity')} />}</tr></thead>
         {groups.map(g => (
           <tbody key={g.name}>
             {p.group !== 'none' && <tr className="table-group"><td colSpan={cols}>{g.name} · {sum(g.lines, l => l.q)}</td></tr>}
@@ -145,7 +146,7 @@ export function TableView(p: ViewProps) {
                 <td>{mainType(l.card?.t)}</td>
                 <td>{printLabel(l.print) || '—'}{finishOf(l) !== 'n' && <span className="muted"> · {FINISH_LABEL[finishOf(l)]}</span>}</td>
                 <td>{RARITY_LABEL[l.print?.r || ''] || '—'}</td>
-                <td>{cardProblem(l, p.format)?.label || <span className="ok-text">Legal</span>}</td>
+                <td>{cardProblem(l, p.format)?.label || <span className="ok-text">{t('Legal')}</span>}</td>
                 <td className="num">{money(linePrice(l) == null ? null : (linePrice(l) || 0) * l.q)}</td>
                 {p.editable && p.onQty && <td onClick={e => e.stopPropagation()}><QtyControls l={l} onQty={p.onQty} /></td>}
               </tr>

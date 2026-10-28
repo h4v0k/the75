@@ -26,6 +26,7 @@ import { massEntry } from '../lib/tcgplayer';
 import { BOARD_LABEL, FORMAT_LABEL, isCommander, type Board, type Card, type DeckEntry, type DeckRow, type Line } from '../lib/types';
 import { sourceLink } from '../lib/importers';
 import { APPROX_LABEL, approxSource } from '../lib/deckshot';
+import { t, tn } from '../lib/i18n';
 
 const slim = (e: DeckEntry): DeckEntry => ({ o: e.o, p: e.p, q: e.q, b: e.b, n: e.n, ...(e.f ? { f: e.f } : {}) });
 const sameLine = (a: DeckEntry, b: DeckEntry) => a.o === b.o && a.p === b.p && a.b === b.b && (a.f || '') === (b.f || '');
@@ -121,7 +122,7 @@ export function DeckPage({ id }: { id: string }) {
         if (e.status === 409 && e.body?.conflict) { conflictRef.current = true; clearTimeout(timer.current); setConflict(true); return; }
         setStatus('Not saved');
         stuckRef.current = !!e.status && e.status < 500 && e.status !== 429;
-        if (!toasted.current) { toasted.current = true; toast(`Couldn’t save: ${e.message}`, 'bad'); }
+        if (!toasted.current) { toasted.current = true; toast(t('Couldn’t save: {message}', { message: e.message }), 'bad'); }
         // Only a dropped connection or a server error is worth retrying; a 4xx will fail the same way again.
         if ((!e.status || e.status >= 500 || e.status === 429) && !dead.current) {
           const ra = Number(e.body?.retry_after ?? e.body?.retryAfter ?? e.retryAfter);
@@ -208,13 +209,13 @@ export function DeckPage({ id }: { id: string }) {
     const cmd = isCommander(row?.format);
     const b: Board = opts.side && !cmd ? 'side' : board;
     // cEDH is singleton: one of each card across the deck and the commander zone, except basics and "any number" cards.
-    if (cmd && b !== 'maybe' && !c.bl && !c.q && entries.some((e: DeckEntry) => e.o === c.i && e.b !== 'maybe')) { toast(`${c.n} is already in the deck (one of each card in cEDH)`, 'bad'); return; }
-    if (cmd && b === 'cmdr' && sum(entries.filter((e: DeckEntry) => e.b === 'cmdr'), (e: DeckEntry) => e.q) >= 2) { toast('A deck has at most two commanders', 'bad'); return; }
+    if (cmd && b !== 'maybe' && !c.bl && !c.q && entries.some((e: DeckEntry) => e.o === c.i && e.b !== 'maybe')) { toast(t('{name} is already in the deck (one of each card in cEDH)', { name: c.n }), 'bad'); return; }
+    if (cmd && b === 'cmdr' && sum(entries.filter((e: DeckEntry) => e.b === 'cmdr'), (e: DeckEntry) => e.q) >= 2) { toast(t('A deck has at most two commanders'), 'bad'); return; }
     const qty = cmd && b !== 'maybe' && !c.bl && !c.q ? 1 : opts.qty || 1;
     // Adding a card you already have keeps the printing you picked for it.
     const have = entries.find(e => e.o === c.i && e.b === b) || entries.find(e => e.o === c.i);
     commit([...entries, { o: c.i, p: have?.p || c.d, q: qty, b, n: c.n, ...(have?.f ? { f: have.f } : {}) }]);
-    toast(`Added ${qty}× ${c.n}${b !== 'main' ? ` to ${BOARD_LABEL[b].toLowerCase()}` : ''}`, 'ok');
+    toast(b !== 'main' ? t('Added {qty}× {name} to {board}', { qty, name: c.n, board: BOARD_LABEL[b].toLowerCase() }) : t('Added {qty}× {name}', { qty, name: c.n }), 'ok');
   };
   const keyOf = (e: DeckEntry) => `${e.o}|${e.p}|${e.b}|${e.f || ''}`;
   const changeLine = (l: DeckEntry, patch: LinePatch) => {
@@ -252,7 +253,7 @@ export function DeckPage({ id }: { id: string }) {
     commit(next);
     if (meta.title && row && /^untitled deck$/i.test(row.name)) patchRow({ name: meta.title.slice(0, 80) });
     setModal(null);
-    toast(how === 'replace' ? 'Deck replaced' : `Added ${sum(incoming, e => e.q)} cards`, 'ok');
+    toast(how === 'replace' ? t('Deck replaced') : tn(sum(incoming, e => e.q), 'Added {n} card', 'Added {n} cards'), 'ok');
   };
 
   /* ---------- actions ---------- */
@@ -263,22 +264,22 @@ export function DeckPage({ id }: { id: string }) {
     setRow(r => r && { ...r, liked: on, like_count: Math.max(0, r.like_count + (on ? 1 : -1)) });
     try { await api.setLike(row.id, on); } catch (e: any) { setRow(r => r && { ...r, liked: !on, like_count: Math.max(0, r.like_count + (on ? -1 : 1)) }); toast(e.message, 'bad'); }
   };
-  const share = async () => { const ok = await copyText(location.origin + `/decks/${id}`); toast(ok ? (row?.is_public ? 'Link copied' : 'Link copied. This deck is private, so only you can open it.') : 'Couldn’t copy the link', ok ? 'ok' : 'bad'); };
+  const share = async () => { const ok = await copyText(location.origin + `/decks/${id}`); toast(ok ? (row?.is_public ? t('Link copied') : t('Link copied. This deck is private, so only you can open it.')) : t('Couldn’t copy the link'), ok ? 'ok' : 'bad'); };
   const clone = async () => {
     if (!user?.username) { navigate(`/login?next=/decks/${id}`); return; }
     if (!row) return;
     try {
       const d = await api.createDeck({ name: `Copy of ${row.name}`.slice(0, 80), format: row.format, cards: entries.map(slim), cover: row.cover, price: row.price, colors: row.colors, description: row.description, archetype: row.archetype, is_public: false });
-      toast('Copied to your decks', 'ok'); navigate(`/decks/${d.id}?edit=1`);
+      toast(t('Copied to your decks'), 'ok'); navigate(`/decks/${d.id}?edit=1`);
     } catch (e: any) { toast(e.message, 'bad'); }
   };
   const remove = async () => {
     dead.current = true; clearTimeout(timer.current); pending.current = {};
-    try { await api.deleteDeck(id); toast('Deck deleted'); navigate('/my/decks'); } catch (e: any) { dead.current = false; toast(e.message, 'bad'); }
+    try { await api.deleteDeck(id); toast(t('Deck deleted')); navigate('/my/decks'); } catch (e: any) { dead.current = false; toast(e.message, 'bad'); }
   };
   const feature = async () => {
     if (!row) return;
-    try { await api.setFeatured(row.id, !row.featured); setRow({ ...row, featured: !row.featured }); toast(row.featured ? 'Removed from featured' : 'Featured on the home page', 'ok'); } catch (e: any) { toast(e.message, 'bad'); }
+    try { await api.setFeatured(row.id, !row.featured); setRow({ ...row, featured: !row.featured }); toast(row.featured ? t('Removed from featured') : t('Featured on the home page'), 'ok'); } catch (e: any) { toast(e.message, 'bad'); }
   };
   const showProblems = (names: string[]) => {
     setHighlight(new Set(names)); setTab('deck');
@@ -297,10 +298,10 @@ export function DeckPage({ id }: { id: string }) {
     url: row?.is_public ? `the75.gg/decks/${row.id}` : 'the75.gg',
     cover: (row?.cover && lines.some(l => l.p === row.cover) ? row.cover : autoCover(lines)) || '',
   }), [row?.name, row?.format, row?.owner_profile?.username, row?.is_public, row?.id, row?.cover, lines]);
-  if (loading) return <Spinner label="Loading deck…" />;
+  if (loading) return <Spinner label={t('Loading deck…')} />;
   if (error) return <div className="wrap page"><ErrorBox error={error} onRetry={load} /></div>;
   if (linesError) return <div className="wrap page"><ErrorBox error={linesError} onRetry={retryLines} /></div>;
-  if (!row) return <div className="wrap page"><Empty title="Deck not found" icon="warn"><p>It may have been deleted or made private.</p><Link to="/decks" className="btn">Browse decks</Link></Empty></div>;
+  if (!row) return <div className="wrap page"><Empty title={t('Deck not found')} icon="warn"><p>{t('It may have been deleted or made private.')}</p><Link to="/decks" className="btn">{t('Browse decks')}</Link></Empty></div>;
 
   const cover = imgUrl(row.cover || autoCover(lines), 'art_crop');
   // Scryfall asks that cropped art keeps its artist and copyright credit somewhere on the same screen.
@@ -321,25 +322,25 @@ export function DeckPage({ id }: { id: string }) {
           <div className="deck-hero-text">
             <div className="deck-badges">
               <span className={`fmt-badge ${row.format}`}>{FORMAT_LABEL[row.format]}</span>
-              {ready && <span className={`fmt-badge ${legal ? 'legal' : 'illegal'}`}>{legal ? 'Legal' : 'Not legal'}</span>}
-              {!row.is_public && <span className="fmt-badge private" title={user && user.id !== row.owner ? 'Private deck. You can see it because Show private decks is on in your admin settings.' : 'Only you can see this deck'}>Private</span>}
-              {row.featured && <span className="fmt-badge featured"><Icon name="star" size={11} />Featured</span>}
+              {ready && <span className={`fmt-badge ${legal ? 'legal' : 'illegal'}`}>{legal ? t('Legal') : t('Not legal')}</span>}
+              {!row.is_public && <span className="fmt-badge private" title={user && user.id !== row.owner ? t('Private deck. You can see it because Show private decks is on in your admin settings.') : t('Only you can see this deck')}>{t('Private')}</span>}
+              {row.featured && <span className="fmt-badge featured"><Icon name="star" size={11} />{t('Featured')}</span>}
               {row.archetype && <span className="fmt-badge">{row.archetype}</span>}
               <ColorPips colors={row.colors} />
             </div>
             {editable && <h1 className="sr-only">{row.name}</h1>}
             {editable ? (
-              <input className="deck-title-input" value={row.name} maxLength={80} aria-label="Deck name" onChange={e => patchRow({ name: e.target.value })} onBlur={e => { if (!e.target.value.trim()) patchRow({ name: 'Untitled deck' }); }} />
+              <input className="deck-title-input" value={row.name} maxLength={80} aria-label={t('Deck name')} onChange={e => patchRow({ name: e.target.value })} onBlur={e => { if (!e.target.value.trim()) patchRow({ name: 'Untitled deck' }); }} />
             ) : <h1 className="deck-title">{row.name}</h1>}
             <div className="deck-byline">
               {row.owner_profile && <Link to={`/users/${row.owner_profile.username}`} className="author"><Avatar pid={row.owner_profile.avatar} name={row.owner_profile.username} size={22} />{row.owner_profile.username}</Link>}
-              <span title={fmtDate(row.updated_at)}>Updated {ago(row.updated_at)}</span>
-              {coverArtist && <span className="art-credit">Cover art: {coverArtist} · © Wizards of the Coast</span>}
+              <span title={fmtDate(row.updated_at)}>{t('Updated {when}', { when: ago(row.updated_at) })}</span>
+              {coverArtist && <span className="art-credit">{t('Cover art: {artist} · © Wizards of the Coast', { artist: coverArtist })}</span>}
               <span className="stat"><Icon name="heart" size={13} />{row.like_count}</span>
               <span className="stat"><Icon name="eye" size={13} />{row.view_count}</span>
-              {(() => { const a = approxSource(row.source); return a && <Link to={`/lists/${encodeURIComponent(a.listId)}`} className="stat"><Icon name="link" size={13} />Source list</Link>; })()}
-              {row.source?.startsWith('metascout:') && <Link to={`/lists/${encodeURIComponent(row.source.slice(10))}`} className="stat"><Icon name="link" size={13} />Tournament list</Link>}
-              {(() => { const src = sourceLink(row.source); return src && <a href={src.url} target="_blank" rel="noopener noreferrer" className="stat"><Icon name="external" size={13} />From {src.site}</a>; })()}
+              {(() => { const a = approxSource(row.source); return a && <Link to={`/lists/${encodeURIComponent(a.listId)}`} className="stat"><Icon name="link" size={13} />{t('Source list')}</Link>; })()}
+              {row.source?.startsWith('metascout:') && <Link to={`/lists/${encodeURIComponent(row.source.slice(10))}`} className="stat"><Icon name="link" size={13} />{t('Tournament list')}</Link>}
+              {(() => { const src = sourceLink(row.source); return src && <a href={src.url} target="_blank" rel="noopener noreferrer" className="stat"><Icon name="external" size={13} />{t('From {site}', { site: src.site })}</a>; })()}
             </div>
             {(() => {
               const a = approxSource(row.source);
@@ -349,47 +350,47 @@ export function DeckPage({ id }: { id: string }) {
               const dismiss = () => {
                 const auto = /^(Matched to .+ in MTGO’s results|We couldn’t find this exact list)/.test(row.description || '');
                 patchRow({ source: `metascout:${a.listId}`, ...(auto ? { description: '' } : {}) });
-                toast('Got it. The note won’t show on this deck again.', 'ok');
+                toast(t('Got it. The note won’t show on this deck again.'), 'ok');
               };
-              return <div className="approx-note" role="note"><Icon name="info" size={14} /> <span className="grow"><strong>{APPROX_LABEL}.</strong> {a.kind === 'player' ? 'Imported from a card-picture screenshot the75 can’t read, so this list was matched from MTGO’s tournament results instead.' : 'Imported from a card-picture screenshot the75 can’t read, so this is the closest list from recent tournament results, not the list in the picture.'}</span>{isOwner && <button type="button" className="btn small ghost approx-dismiss" onClick={dismiss}>Dismiss</button>}</div>;
+              return <div className="approx-note" role="note"><Icon name="info" size={14} /> <span className="grow"><strong>{APPROX_LABEL}.</strong> {a.kind === 'player' ? t('Imported from a card-picture screenshot the75 can’t read, so this list was matched from MTGO’s tournament results instead.') : t('Imported from a card-picture screenshot the75 can’t read, so this is the closest list from recent tournament results, not the list in the picture.')}</span>{isOwner && <button type="button" className="btn small ghost approx-dismiss" onClick={dismiss}>{t('Dismiss')}</button>}</div>;
             })()}
             {row.description && <p className="deck-desc">{row.description}</p>}
           </div>
           <div className="deck-actions">
-            {isOwner && <button className={`btn ${editing ? 'primary' : ''}`} onClick={() => { setEditing(e => !e); setQuery({ edit: editing ? null : '1' }); }}><Icon name={editing ? 'check' : 'edit'} />{editing ? 'Done' : 'Edit'}</button>}
-            {!isOwner && <button className={`btn ${row.liked ? 'liked' : ''}`} onClick={toggleLike} aria-pressed={!!row.liked}><Icon name="heart" />{row.liked ? 'Liked' : 'Like'}</button>}
-            <a className="btn" href={me.url} target="_blank" rel="noopener noreferrer"><Icon name="cart" />Buy</a>
-            <button className="btn" onClick={() => setModal({ kind: 'export' })}><Icon name="download" />Export</button>
+            {isOwner && <button className={`btn ${editing ? 'primary' : ''}`} onClick={() => { setEditing(e => !e); setQuery({ edit: editing ? null : '1' }); }}><Icon name={editing ? 'check' : 'edit'} />{editing ? t('Done') : t('Edit')}</button>}
+            {!isOwner && <button className={`btn ${row.liked ? 'liked' : ''}`} onClick={toggleLike} aria-pressed={!!row.liked}><Icon name="heart" />{row.liked ? t('Liked') : t('Like')}</button>}
+            <a className="btn" href={me.url} target="_blank" rel="noopener noreferrer"><Icon name="cart" />{t('Buy')}</a>
+            <button className="btn" onClick={() => setModal({ kind: 'export' })}><Icon name="download" />{t('Export')}</button>
             {cmd ? null : counts.main > 60
               // Greyed out, but still tappable so phone users get the reason (a disabled button gives no feedback).
-              ? <button className="btn" aria-disabled="true" onClick={() => toast(`Mana suggestions are for 60-card decks. This one has ${counts.main} cards in the main deck.`, 'bad')} title="Mana suggestions are for 60-card decks"><Icon name="bolt" />Mana</button>
-              : <button className="btn" onClick={() => setModal({ kind: 'mana' })} title="How many lands, and the color sources you need"><Icon name="bolt" />Mana</button>}
-            <button className="btn" onClick={() => setModal({ kind: 'image' })} title="A picture of the deck to post or share"><Icon name="image" />Image</button>
-            {!cmd && <button className="btn" onClick={() => setModal({ kind: 'reg' })} title="Wizards deck registration sheet, filled in"><Icon name="list" />Registration sheet</button>}
-            <Menu label={<Icon name="dots" />} className="btn" title="More">
-              <MenuItem icon="share" onClick={share}>Copy link</MenuItem>
-              <MenuItem icon="copy" onClick={async () => toast((await copyText(exportList(lines, 'arena'))) ? 'Copied for MTG Arena' : 'Couldn’t copy', 'ok')}>Copy for MTG Arena</MenuItem>
-              <MenuItem icon="copy" onClick={async () => toast((await copyText(exportList(lines, 'mtgo'))) ? 'Copied for MTGO' : 'Couldn’t copy', 'ok')}>Copy for MTGO</MenuItem>
-              <MenuItem icon="copy" onClick={clone}>Copy to my decks</MenuItem>
-              <MenuItem icon="image" onClick={() => setModal({ kind: 'proxies' })}>Print proxies</MenuItem>
-              {isOwner && <MenuItem icon="upload" onClick={() => { setEditing(true); setModal({ kind: 'import' }); }}>Import cards</MenuItem>}
-              {isOwner && <MenuItem icon="list" onClick={() => { setEditing(true); setModal({ kind: 'bulk' }); }}>Edit as text</MenuItem>}
-              {isOwner && <MenuItem icon="edit" onClick={() => setModal({ kind: 'settings' })}>Deck settings</MenuItem>}
-              {user?.is_admin && row.is_public && <MenuItem icon="star" onClick={feature}>{row.featured ? 'Unfeature' : 'Feature on home page'}</MenuItem>}
-              {isOwner && <MenuItem icon="trash" danger onClick={() => setModal({ kind: 'delete' })}>Delete deck</MenuItem>}
+              ? <button className="btn" aria-disabled="true" onClick={() => toast(t('Mana suggestions are for 60-card decks. This one has {n} cards in the main deck.', { n: counts.main }), 'bad')} title={t('Mana suggestions are for 60-card decks')}><Icon name="bolt" />{t('Mana')}</button>
+              : <button className="btn" onClick={() => setModal({ kind: 'mana' })} title={t('How many lands, and the color sources you need')}><Icon name="bolt" />{t('Mana')}</button>}
+            <button className="btn" onClick={() => setModal({ kind: 'image' })} title={t('A picture of the deck to post or share')}><Icon name="image" />{t('Image')}</button>
+            {!cmd && <button className="btn" onClick={() => setModal({ kind: 'reg' })} title={t('Wizards deck registration sheet, filled in')}><Icon name="list" />{t('Registration sheet')}</button>}
+            <Menu label={<Icon name="dots" />} className="btn" title={t('More')}>
+              <MenuItem icon="share" onClick={share}>{t('Copy link')}</MenuItem>
+              <MenuItem icon="copy" onClick={async () => toast((await copyText(exportList(lines, 'arena'))) ? t('Copied for MTG Arena') : t('Couldn’t copy'), 'ok')}>{t('Copy for MTG Arena')}</MenuItem>
+              <MenuItem icon="copy" onClick={async () => toast((await copyText(exportList(lines, 'mtgo'))) ? t('Copied for MTGO') : t('Couldn’t copy'), 'ok')}>{t('Copy for MTGO')}</MenuItem>
+              <MenuItem icon="copy" onClick={clone}>{t('Copy to my decks')}</MenuItem>
+              <MenuItem icon="image" onClick={() => setModal({ kind: 'proxies' })}>{t('Print proxies')}</MenuItem>
+              {isOwner && <MenuItem icon="upload" onClick={() => { setEditing(true); setModal({ kind: 'import' }); }}>{t('Import cards')}</MenuItem>}
+              {isOwner && <MenuItem icon="list" onClick={() => { setEditing(true); setModal({ kind: 'bulk' }); }}>{t('Edit as text')}</MenuItem>}
+              {isOwner && <MenuItem icon="edit" onClick={() => setModal({ kind: 'settings' })}>{t('Deck settings')}</MenuItem>}
+              {user?.is_admin && row.is_public && <MenuItem icon="star" onClick={feature}>{row.featured ? t('Unfeature') : t('Feature on home page')}</MenuItem>}
+              {isOwner && <MenuItem icon="trash" danger onClick={() => setModal({ kind: 'delete' })}>{t('Delete deck')}</MenuItem>}
             </Menu>
           </div>
         </div>
       </header>
 
       <div className="wrap deck-tabs-bar">
-        <nav className="tabs" aria-label="Deck sections">
-          <button className={tab === 'deck' ? 'on' : ''} onClick={() => setTab('deck')}>Deck <span className="count">{cmd ? `${counts.main + counts.cmdr}/100` : <>{counts.main}{counts.side ? ` + ${counts.side}` : ''}</>}</span></button>
-          <button className={tab === 'primer' ? 'on' : ''} onClick={() => setTab('primer')}>Primer</button>
-          {!cmd && <button className={tab === 'guide' ? 'on' : ''} onClick={() => setTab('guide')}>Sideboard guide</button>}
-          {isOwner && <button className={tab === 'log' ? 'on' : ''} onClick={() => setTab('log')}>Match log</button>}
+        <nav className="tabs" aria-label={t('Deck sections')}>
+          <button className={tab === 'deck' ? 'on' : ''} onClick={() => setTab('deck')}>{t('Deck')} <span className="count">{cmd ? `${counts.main + counts.cmdr}/100` : <>{counts.main}{counts.side ? ` + ${counts.side}` : ''}</>}</span></button>
+          <button className={tab === 'primer' ? 'on' : ''} onClick={() => setTab('primer')}>{t('Primer')}</button>
+          {!cmd && <button className={tab === 'guide' ? 'on' : ''} onClick={() => setTab('guide')}>{t('Sideboard guide')}</button>}
+          {isOwner && <button className={tab === 'log' ? 'on' : ''} onClick={() => setTab('log')}>{t('Match log')}</button>}
         </nav>
-        {isOwner && <span className={`save-state ${status === 'Not saved' ? 'bad' : ''}`} aria-live="polite">{status}{status === 'Not saved' && <button className="link-btn" onClick={() => flush()}>Retry</button>}</span>}
+        {isOwner && <span className={`save-state ${status === 'Not saved' ? 'bad' : ''}`} aria-live="polite">{status === 'Saving…' ? t('Saving…') : status === 'Saved' ? t('Saved') : status === 'Not saved' ? t('Not saved') : status}{status === 'Not saved' && <button className="link-btn" onClick={() => flush()}>{t('Retry')}</button>}</span>}
       </div>
 
       <div className="wrap deck-layout">
@@ -397,65 +398,65 @@ export function DeckPage({ id }: { id: string }) {
           {tab === 'deck' && (
             <>
               {illegal.length > 0 && (
-                <div className="notice bad" role="status"><Icon name="warn" size={16} /> {illegal.length === 1 ? `${illegal[0]} isn’t` : `${illegal.slice(0, 4).join(', ')}${illegal.length > 4 ? ` and ${illegal.length - 4} more` : ''} aren’t`} legal in {FORMAT_LABEL[row.format]} anymore (banned or rotated out).</div>
+                <div className="notice bad" role="status"><Icon name="warn" size={16} /> {illegal.length === 1 ? t('{names} isn’t legal in {format} anymore (banned or rotated out).', { names: illegal[0], format: FORMAT_LABEL[row.format] }) : illegal.length > 4 ? t('{names} and {n} more aren’t legal in {format} anymore (banned or rotated out).', { names: illegal.slice(0, 4).join(', '), n: illegal.length - 4, format: FORMAT_LABEL[row.format] }) : t('{names} aren’t legal in {format} anymore (banned or rotated out).', { names: illegal.join(', '), format: FORMAT_LABEL[row.format] })}</div>
               )}
-              {spicyNames.size > 0 && <p className="muted small spicy-legend"><span className="spicy">Spicy</span> {spicyNames.size === 1 ? 'marks a card' : `marks ${spicyNames.size} cards`} few recent {arch?.name} lists play. <Link to="/settings">Turn off</Link></p>}
+              {spicyNames.size > 0 && <p className="muted small spicy-legend"><span className="spicy">{t('Spicy')}</span> {spicyNames.size === 1 ? t('marks a card few recent {archetype} lists play.', { archetype: arch?.name ?? '' }) : t('marks {n} cards few recent {archetype} lists play.', { n: spicyNames.size, archetype: arch?.name ?? '' })} <Link to="/settings">{t('Turn off')}</Link></p>}
               <div className="deck-toolbar">
-                <Segmented label="Board" value={board} onChange={setBoard} options={cmd ? [
-                  { value: 'cmdr', label: <>Commander <b>{counts.cmdr}</b></> },
-                  { value: 'main', label: <>Deck <b>{counts.main}</b></> },
-                  { value: 'maybe', label: <>Considering <b>{counts.maybe}</b></> },
+                <Segmented label={t('Board')} value={board} onChange={setBoard} options={cmd ? [
+                  { value: 'cmdr', label: <>{t('Commander')} <b>{counts.cmdr}</b></> },
+                  { value: 'main', label: <>{t('Deck')} <b>{counts.main}</b></> },
+                  { value: 'maybe', label: <>{t('Considering')} <b>{counts.maybe}</b></> },
                 ] : [
-                  { value: 'main', label: <>Main <b>{counts.main}</b></> },
-                  { value: 'side', label: <>Side <b>{counts.side}</b></> },
-                  { value: 'maybe', label: <>Considering <b>{counts.maybe}</b></> },
+                  { value: 'main', label: <>{t('Main')} <b>{counts.main}</b></> },
+                  { value: 'side', label: <>{t('Side')} <b>{counts.side}</b></> },
+                  { value: 'maybe', label: <>{t('Considering')} <b>{counts.maybe}</b></> },
                 ]} />
                 <div className="toolbar-right">
-                  <Segmented label="View" value={mode} onChange={v => { setMode(v); setPref('view', v); }} options={[
-                    { value: 'text', label: <Icon name="list" />, title: 'Text' },
-                    { value: 'visual', label: <Icon name="grid" />, title: 'Visual' },
-                    { value: 'stacks', label: <Icon name="stack" />, title: 'Stacks' },
-                    { value: 'table', label: <Icon name="table" />, title: 'Table' },
+                  <Segmented label={t('View')} value={mode} onChange={v => { setMode(v); setPref('view', v); }} options={[
+                    { value: 'text', label: <Icon name="list" />, title: t('Text') },
+                    { value: 'visual', label: <Icon name="grid" />, title: t('Visual') },
+                    { value: 'stacks', label: <Icon name="stack" />, title: t('Stacks') },
+                    { value: 'table', label: <Icon name="table" />, title: t('Table') },
                   ]} />
-                  <label className="select-inline"><span>Group</span>
+                  <label className="select-inline"><span>{t('Group')}</span>
                     <select value={group} onChange={e => { setGroup(e.target.value as GroupMode); setPref('group', e.target.value); }}>
-                      <option value="type">Type</option><option value="color">Color</option><option value="mv">Mana value</option><option value="rarity">Rarity</option><option value="none">None</option>
+                      <option value="type">{t('Type')}</option><option value="color">{t('Color')}</option><option value="mv">{t('Mana value')}</option><option value="rarity">{t('Rarity')}</option><option value="none">{t('None')}</option>
                     </select>
                   </label>
-                  <label className="select-inline"><span>Sort</span>
+                  <label className="select-inline"><span>{t('Sort')}</span>
                     <select value={sort} onChange={e => { setSort(e.target.value as SortKey); setPref('sort', e.target.value); }}>
-                      <option value="mv">Mana value</option><option value="name">Name</option><option value="qty">Quantity</option><option value="price">Price</option>
+                      <option value="mv">{t('Mana value')}</option><option value="name">{t('Name')}</option><option value="qty">{t('Quantity')}</option><option value="price">{t('Price')}</option>
                     </select>
                   </label>
                 </div>
               </div>
               {editable && (
                 <div className="editor-bar">
-                  <CardPicker format={row.format} onPick={addCard} placeholder={cmd ? (board === 'cmdr' ? 'Add your commander' : `Add to ${board === 'maybe' ? 'considering' : 'the deck'}`) : `Add to ${BOARD_LABEL[board].toLowerCase()} (try “4 bolt” or “sb: 2 duress”)`} />
-                  <button className="btn" onClick={() => setModal({ kind: 'import' })}><Icon name="upload" />Import</button>
-                  <button className="btn" onClick={() => setModal({ kind: 'bulk' })}><Icon name="list" />Edit as text</button>
+                  <CardPicker format={row.format} onPick={addCard} placeholder={cmd ? (board === 'cmdr' ? t('Add your commander') : board === 'maybe' ? t('Add to considering') : t('Add to the deck')) : t('Add to {board} (try “4 bolt” or “sb: 2 duress”)', { board: BOARD_LABEL[board].toLowerCase() })} />
+                  <button className="btn" onClick={() => setModal({ kind: 'import' })}><Icon name="upload" />{t('Import')}</button>
+                  <button className="btn" onClick={() => setModal({ kind: 'bulk' })}><Icon name="list" />{t('Edit as text')}</button>
                 </div>
               )}
               {cmd && board === 'main' && cmdrLines.length > 0 && ready && (
                 <section className="cmdr-section">
-                  <h2 className="side-head">Commander{counts.cmdr > 1 ? 's' : ''}</h2>
+                  <h2 className="side-head">{counts.cmdr > 1 ? t('Commanders') : t('Commander')}</h2>
                   <DeckView mode={mode} lines={cmdrLines} {...viewProps} group="none" />
                 </section>
               )}
-              {!ready && entries.length > 0 ? <Spinner label="Loading cards…" /> : boardLines.length ? (
+              {!ready && entries.length > 0 ? <Spinner label={t('Loading cards…')} /> : boardLines.length ? (
                 <>
                   <DeckView mode={mode} lines={boardLines} {...viewProps} />
                   {board === 'main' && sideLines.length > 0 && (
                     <section className="side-section">
-                      <h2 className="side-head">Sideboard <span className="count">{counts.side}</span></h2>
+                      <h2 className="side-head">{t('Sideboard')} <span className="count">{counts.side}</span></h2>
                       <DeckView mode={mode} lines={sideLines} {...viewProps} group="none" />
                     </section>
                   )}
                 </>
               ) : (
-                <Empty title={board === 'cmdr' ? 'No commander yet' : board === 'main' ? 'No cards yet' : board === 'side' ? 'No sideboard yet' : 'Nothing in Considering'} icon="grid">
-                  {isOwner ? <p>{board === 'maybe' ? 'Park cards you’re thinking about here; they don’t count toward the deck.' : 'Add cards above, or import a list.'}</p> : <p>This board is empty.</p>}
-                  {isOwner && board === 'main' && <button className="btn primary" onClick={() => { setEditing(true); setModal({ kind: 'import' }); }}><Icon name="upload" />Import a list</button>}
+                <Empty title={board === 'cmdr' ? t('No commander yet') : board === 'main' ? t('No cards yet') : board === 'side' ? t('No sideboard yet') : t('Nothing in Considering')} icon="grid">
+                  {isOwner ? <p>{board === 'maybe' ? t('Park cards you’re thinking about here; they don’t count toward the deck.') : t('Add cards above, or import a list.')}</p> : <p>{t('This board is empty.')}</p>}
+                  {isOwner && board === 'main' && <button className="btn primary" onClick={() => { setEditing(true); setModal({ kind: 'import' }); }}><Icon name="upload" />{t('Import a list')}</button>}
                 </Empty>
               )}
             </>
@@ -477,22 +478,22 @@ export function DeckPage({ id }: { id: string }) {
       </div>
 
       {conflict && (
-        <Modal title="This deck was changed on another device or tab." onClose={() => {}} footer={<><button className="btn" onClick={keepMine}>Keep mine</button><button className="btn primary" onClick={loadLatest}>Load the latest</button></>}>
-          <p>“Load the latest” drops your unsaved changes and shows the newest version. “Keep mine” saves your version over it.</p>
+        <Modal title={t('This deck was changed on another device or tab.')} onClose={() => {}} footer={<><button className="btn" onClick={keepMine}>{t('Keep mine')}</button><button className="btn primary" onClick={loadLatest}>{t('Load the latest')}</button></>}>
+          <p>{t('“Load the latest” drops your unsaved changes and shows the newest version. “Keep mine” saves your version over it.')}</p>
         </Modal>
       )}
       {stashed && !conflict && (
-        <Modal title="You have unsaved changes from earlier. Restore them?" onClose={() => settleStash(false)} footer={<><button className="btn" onClick={() => settleStash(false)}>Discard</button><button className="btn primary" onClick={() => settleStash(true)}>Restore</button></>}>
-          <p>These edits couldn’t be saved last time. Restoring puts them back and saves them over the current version.</p>
+        <Modal title={t('You have unsaved changes from earlier. Restore them?')} onClose={() => settleStash(false)} footer={<><button className="btn" onClick={() => settleStash(false)}>{t('Discard')}</button><button className="btn primary" onClick={() => settleStash(true)}>{t('Restore')}</button></>}>
+          <p>{t('These edits couldn’t be saved last time. Restoring puts them back and saves them over the current version.')}</p>
         </Modal>
       )}
       {modal?.kind === 'card' && modalLine && (
         <CardModal line={modalLine} format={row.format} editable={isOwner} isCover={row.cover === modalLine.p}
           onClose={() => setModal(null)} onChange={p => { if (!editing) { setEditing(true); setQuery({ edit: '1' }); } changeLine(modalLine, p); }}
-          onCover={() => { patchRow({ cover: modalLine.p }); lastSummary.current = ''; toast('Deck cover updated', 'ok'); }} />
+          onCover={() => { patchRow({ cover: modalLine.p }); lastSummary.current = ''; toast(t('Deck cover updated'), 'ok'); }} />
       )}
       {modal?.kind === 'import' && <ImportModal format={row.format} onClose={() => setModal(null)} onApply={applyImport} defaultMode={entries.length ? 'add' : 'replace'} />}
-      {modal?.kind === 'bulk' && <ImportModal format={row.format} title="Edit as text" defaultMode="replace" onClose={() => setModal(null)} onApply={applyImport} initialText={exportList(lines, 'moxfield', { maybe: true }).replace('SIDEBOARD:', 'Sideboard')} />}
+      {modal?.kind === 'bulk' && <ImportModal format={row.format} title={t('Edit as text')} defaultMode="replace" onClose={() => setModal(null)} onApply={applyImport} initialText={exportList(lines, 'moxfield', { maybe: true }).replace('SIDEBOARD:', 'Sideboard')} />}
       {modal?.kind === 'export' && <ExportModal lines={lines} name={row.name} embedId={row.is_public ? row.id : undefined} onClose={() => setModal(null)} />}
       {modal?.kind === 'image' && <DeckImageModal lines={lines} deck={imgDeck} onClose={() => setModal(null)} />}
       {modal?.kind === 'reg' && <RegSheetModal lines={lines} deckName={row.name} designer={row.owner_profile?.username || ''} onClose={() => setModal(null)} />}
@@ -502,14 +503,14 @@ export function DeckPage({ id }: { id: string }) {
         // Moving between cEDH and a 60-card format: nothing is left in a board the new format doesn't show.
         if (p.format && isCommander(p.format) !== isCommander(row.format)) {
           const moved = entries.map((e: DeckEntry) => (isCommander(p.format) ? (e.b === 'side' ? { ...e, b: 'maybe' as const } : e) : (e.b === 'cmdr' ? { ...e, b: 'main' as const } : e)));
-          if (moved.some((e: DeckEntry, i: number) => e.b !== entries[i].b)) { commit(moved); toast(isCommander(p.format) ? 'Sideboard cards moved to Considering' : 'Commanders moved to the main deck', 'ok'); }
+          if (moved.some((e: DeckEntry, i: number) => e.b !== entries[i].b)) { commit(moved); toast(isCommander(p.format) ? t('Sideboard cards moved to Considering') : t('Commanders moved to the main deck'), 'ok'); }
           setBoard('main');
         }
         patchRow(p);
       }} />}
       {modal?.kind === 'delete' && (
-        <Modal title="Delete this deck?" onClose={() => setModal(null)} footer={<><button className="btn ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn danger" onClick={remove}>Delete deck</button></>}>
-          <p>“{row.name}” and its comments and likes will be deleted. This can’t be undone.</p>
+        <Modal title={t('Delete this deck?')} onClose={() => setModal(null)} footer={<><button className="btn ghost" onClick={() => setModal(null)}>{t('Cancel')}</button><button className="btn danger" onClick={remove}>{t('Delete deck')}</button></>}>
+          <p>{t('“{name}” and its comments and likes will be deleted. This can’t be undone.', { name: row.name })}</p>
         </Modal>
       )}
     </div>
@@ -521,15 +522,15 @@ function Primer({ row, editable, cards, onSave }: { row: DeckRow; editable: bool
   const [text, setText] = useState(row.primer || '');
   if (edit) return (
     <div className="primer-edit">
-      <textarea value={text} onChange={e => setText(e.target.value)} rows={18} maxLength={20000} aria-label="Primer"
-        placeholder={'Explain how the deck plays.\n\n## Game plan\nUse **bold**, *italics*, lists, links and [[Card Name]] to link a card.'} />
-      <div className="row-end"><span className="muted small">{text.length}/20000</span><button className="btn ghost" onClick={() => { setText(row.primer || ''); setEdit(false); }}>Cancel</button><button className="btn primary" onClick={() => { onSave(text); setEdit(false); }}>Save primer</button></div>
+      <textarea value={text} onChange={e => setText(e.target.value)} rows={18} maxLength={20000} aria-label={t('Primer')}
+        placeholder={t('Explain how the deck plays.\n\n## Game plan\nUse **bold**, *italics*, lists, links and [[Card Name]] to link a card.')} />
+      <div className="row-end"><span className="muted small">{text.length}/20000</span><button className="btn ghost" onClick={() => { setText(row.primer || ''); setEdit(false); }}>{t('Cancel')}</button><button className="btn primary" onClick={() => { onSave(text); setEdit(false); }}>{t('Save primer')}</button></div>
     </div>
   );
   return (
     <div className="primer">
-      {row.primer ? <Markdown text={row.primer} cards={cards} /> : <p className="muted">{editable ? 'No primer yet. Write up how the deck plays, matchups and sideboard plans.' : 'No primer for this deck.'}</p>}
-      {editable && <button className="btn" onClick={() => setEdit(true)}><Icon name="edit" />{row.primer ? 'Edit primer' : 'Write a primer'}</button>}
+      {row.primer ? <Markdown text={row.primer} cards={cards} /> : <p className="muted">{editable ? t('No primer yet. Write up how the deck plays, matchups and sideboard plans.') : t('No primer for this deck.')}</p>}
+      {editable && <button className="btn" onClick={() => setEdit(true)}><Icon name="edit" />{row.primer ? t('Edit primer') : t('Write a primer')}</button>}
     </div>
   );
 }

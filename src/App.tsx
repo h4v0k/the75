@@ -1,4 +1,5 @@
 import { Component, Suspense, lazy, useEffect, useState, type ErrorInfo, type ReactElement, type ReactNode } from 'react';
+import { LANGS, lang, setLang, t } from './lib/i18n';
 import { AuthProvider, Toasts, toast, useAuth, useTheme } from './state';
 import { Link, match, navigate, useRoute } from './router';
 import { Avatar, HoverPreview, Icon, Menu, MenuItem, Modal, Slogan, Spinner, Wordmark } from './components/ui';
@@ -132,7 +133,7 @@ function Shell() {
   for (const [pattern, render] of ROUTES) { const m = match(pattern, path); if (m) { page = render(m); break; } }
   return (
     <>
-      <a className="skip" href="#main">Skip to content</a>
+      <a className="skip" href="#main">{t('Skip to content')}</a>
       <TopBar />
       <main id="main" tabIndex={-1}>
         {!ready ? <Spinner /> : <PageBoundary key={path}><Suspense fallback={<Spinner />}>{page || <NotFound />}</Suspense></PageBoundary>}
@@ -154,49 +155,50 @@ function TopBar() {
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
   const nav = [
-    ['/decks', 'Decks'],
-    ['/cards', 'Cards'],
-    ['/previews', 'Previews'],
-    ['/meta', 'Meta'],
-    ['/reports', 'Reports'],
-    ['/events', 'Tournaments'],
-    ['/formats', 'Formats & bans'],
-    ...(user ? [['/my/decks', 'My decks']] : []),
+    ['/decks', t('Decks')],
+    ['/cards', t('Cards')],
+    ['/previews', t('Previews')],
+    ['/meta', t('Meta')],
+    ['/reports', t('Reports')],
+    ['/events', t('Tournaments')],
+    ['/formats', t('Formats & bans')],
+    ...(user ? [['/my/decks', t('My decks')]] : []),
   ];
   return (
     <header className="topbar">
       <div className="topbar-inner wrap">
-        <Link to="/" className="brand" aria-label="the75 home"><Wordmark /></Link>
-        <button className="icon-btn nav-toggle" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen(o => !o)}><Icon name="list" /></button>
-        <nav className={`nav ${open ? 'open' : ''}`} aria-label="Main">
+        <Link to="/" className="brand" aria-label={t('the75 home')}><Wordmark /></Link>
+        <button className="icon-btn nav-toggle" aria-label={open ? t('Close menu') : t('Open menu')} aria-expanded={open} onClick={() => setOpen(o => !o)}><Icon name="list" /></button>
+        <nav className={`nav ${open ? 'open' : ''}`} aria-label={t('Main')}>
           {nav.map(([to, label]) => <Link key={to} to={to} className={path === to || (to !== '/' && path.startsWith(to + '/')) ? 'active' : ''}>{label}</Link>)}
         </nav>
         <GlobalSearch />
         <div className="topbar-actions">
           <NewDeckButton />
-          <button className="icon-btn theme-btn" aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'} title="Theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
-          <Menu className="icon-btn toolbox-btn" title="Toolbox" label={<Icon name="toolbox" size={18} />}>
-            <MenuItem icon="trophy" onClick={() => navigate('/tools/top8')}>Top 8 draw calculator</MenuItem>
-            <MenuItem icon="pin" onClick={() => navigate('/tools/events')}>Event locator</MenuItem>
-            <MenuItem icon="table" onClick={() => navigate('/tools/rounds')}>Rounds and cut table</MenuItem>
-            <MenuItem icon="target" onClick={() => navigate('/tools/guess')}>Guess the deck</MenuItem>
-            <MenuItem icon="heart" onClick={() => navigate('/tools/life')}>Life counter</MenuItem>
-            <MenuItem icon="paw" onClick={() => navigate('/tools/ocelot')}>Ocelot Pride calculator</MenuItem>
-            <MenuItem icon="search" onClick={() => navigate('/rules')}>Rules lookup</MenuItem>
-            <MenuItem icon="list" onClick={() => navigate('/rules/full')}>Hyperlinked rules</MenuItem>
-            <MenuItem icon="shield" onClick={() => navigate('/tools/judge')}>Ask a judge</MenuItem>
+          <button className="icon-btn theme-btn" aria-label={theme === 'dark' ? t('Use light theme') : t('Use dark theme')} title={t('Theme')} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
+          <LangButton />
+          <Menu className="icon-btn toolbox-btn" title={t('Toolbox')} label={<Icon name="toolbox" size={18} />}>
+            <MenuItem icon="trophy" onClick={() => navigate('/tools/top8')}>{t('Top 8 draw calculator')}</MenuItem>
+            <MenuItem icon="pin" onClick={() => navigate('/tools/events')}>{t('Event locator')}</MenuItem>
+            <MenuItem icon="table" onClick={() => navigate('/tools/rounds')}>{t('Rounds and cut table')}</MenuItem>
+            <MenuItem icon="target" onClick={() => navigate('/tools/guess')}>{t('Guess the deck')}</MenuItem>
+            <MenuItem icon="heart" onClick={() => navigate('/tools/life')}>{t('Life counter')}</MenuItem>
+            <MenuItem icon="paw" onClick={() => navigate('/tools/ocelot')}>{t('Ocelot Pride calculator')}</MenuItem>
+            <MenuItem icon="search" onClick={() => navigate('/rules')}>{t('Rules lookup')}</MenuItem>
+            <MenuItem icon="list" onClick={() => navigate('/rules/full')}>{t('Hyperlinked rules')}</MenuItem>
+            <MenuItem icon="shield" onClick={() => navigate('/tools/judge')}>{t('Ask a judge')}</MenuItem>
           </Menu>
           {user ? (
-            <Menu className="account-btn" label={<><Avatar pid={user.avatar} name={user.username || user.email || '?'} /><span className="hide-sm">{user.username || 'Account'}</span><Icon name="chevron" size={14} /></>}>
-              {user.username && <MenuItem icon="user" onClick={() => navigate(`/users/${user.username}`)}>Profile</MenuItem>}
-              <MenuItem icon="folder" onClick={() => navigate('/my/decks')}>My decks</MenuItem>
-              <MenuItem icon="upload" onClick={() => navigate('/import')}>Bulk import</MenuItem>
-              <MenuItem icon="edit" onClick={() => navigate('/settings')}>Settings</MenuItem>
-              {user.is_admin && <MenuItem icon="shield" onClick={() => navigate('/admin')}>Admin</MenuItem>}
-              <MenuItem icon="back" onClick={async () => { await signOut(); navigate('/'); toast('Signed out'); }}>Sign out</MenuItem>
+            <Menu className="account-btn" label={<><Avatar pid={user.avatar} name={user.username || user.email || '?'} /><span className="hide-sm">{user.username || t('Account')}</span><Icon name="chevron" size={14} /></>}>
+              {user.username && <MenuItem icon="user" onClick={() => navigate(`/users/${user.username}`)}>{t('Profile')}</MenuItem>}
+              <MenuItem icon="folder" onClick={() => navigate('/my/decks')}>{t('My decks')}</MenuItem>
+              <MenuItem icon="upload" onClick={() => navigate('/import')}>{t('Bulk import')}</MenuItem>
+              <MenuItem icon="edit" onClick={() => navigate('/settings')}>{t('Settings')}</MenuItem>
+              {user.is_admin && <MenuItem icon="shield" onClick={() => navigate('/admin')}>{t('Admin')}</MenuItem>}
+              <MenuItem icon="back" onClick={async () => { await signOut(); navigate('/'); toast(t('Signed out')); }}>{t('Sign out')}</MenuItem>
             </Menu>
           ) : (
-            <><Link to={/^\/(login|signup|forgot|reset|verify-email)(?=[/?#]|$)/.test(path) ? '/login' : `/login?next=${encodeURIComponent(path)}`} className="btn ghost">Sign in</Link><Link to="/signup" className="btn primary">Sign up</Link></>
+            <><Link to={/^\/(login|signup|forgot|reset|verify-email)(?=[/?#]|$)/.test(path) ? '/login' : `/login?next=${encodeURIComponent(path)}`} className="btn ghost">{t('Sign in')}</Link><Link to="/signup" className="btn primary">{t('Sign up')}</Link></>
           )}
         </div>
       </div>
@@ -204,13 +206,19 @@ function TopBar() {
   );
 }
 
+/** Language switch: the other language's name, in that language, so anyone can find their way back. */
+function LangButton() {
+  const other = LANGS.find(l => l.code !== lang)!;
+  return <button className="btn ghost lang-btn" lang={other.code} title={t('Language')} aria-label={`${t('Language')}: ${other.label}`} onClick={() => setLang(other.code)}>{other.code === 'ja' ? '日本語' : 'EN'}</button>;
+}
+
 function Footer() {
   return (
     <footer className="foot">
       <div className="wrap foot-inner">
-        <div className="foot-top"><div className="foot-brand"><Wordmark /><Slogan /></div><div className="foot-links"><a className="link-btn foot-report" href="https://x.com/the75gg" target="_blank" rel="noopener noreferrer"><Icon name="xlogo" size={14} />Follow on X</a><SupportButton /><ReportIssueButton /></div></div>
-        <nav className="foot-legal" aria-label="Legal"><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/copyright">Copyright</Link><Link to="/accessibility">Accessibility</Link><Link to="/credits">Data credits</Link><a href="mailto:legal@the75.gg">Contact</a></nav>
-        <p className="muted foot-credit">Card data and images from <a href="https://scryfall.com" target="_blank" rel="noopener noreferrer">Scryfall</a>; prices from TCGplayer via Scryfall. Tournament results from Magic Online, <a href="https://melee.gg" target="_blank" rel="noopener noreferrer">Melee</a> and TopDeck.gg. Data provided by <a href="https://topdeck.gg" target="_blank" rel="noopener noreferrer">TopDeck.gg</a>. <Link to="/credits">All data credits</Link>.</p>
+        <div className="foot-top"><div className="foot-brand"><Wordmark /><Slogan /></div><div className="foot-links"><a className="link-btn foot-report" href="https://x.com/the75gg" target="_blank" rel="noopener noreferrer"><Icon name="xlogo" size={14} />{t('Follow on X')}</a><SupportButton /><ReportIssueButton /></div></div>
+        <nav className="foot-legal" aria-label={t('Legal')}><Link to="/privacy">{t('Privacy')}</Link><Link to="/terms">{t('Terms')}</Link><Link to="/copyright">{t('Copyright')}</Link><Link to="/accessibility">{t('Accessibility')}</Link><Link to="/credits">{t('Data credits')}</Link><a href="mailto:legal@the75.gg">{t('Contact')}</a></nav>
+        <p className="muted foot-credit">{t('Card data and images from Scryfall; prices from TCGplayer via Scryfall. Tournament results from Magic Online, Melee and TopDeck.gg.')} <Link to="/credits">{t('All data credits')}</Link></p>
         <p className="muted foot-credit">the75 is unofficial Fan Content permitted under the <a href="https://company.wizards.com/en/legal/fancontentpolicy" target="_blank" rel="noopener noreferrer">Fan Content Policy</a>. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</p>
       </div>
     </footer>
@@ -218,7 +226,7 @@ function Footer() {
 }
 
 function NotFound() {
-  return <div className="wrap page"><div className="empty"><h1>Page not found</h1><p>That link doesn't go anywhere.</p><Link to="/" className="btn primary">Go home</Link></div></div>;
+  return <div className="wrap page"><div className="empty"><h1>{t('Page not found')}</h1><p>{t("That link doesn't go anywhere.")}</p><Link to="/" className="btn primary">{t('Go home')}</Link></div></div>;
 }
 
 function UsernameModal() {
@@ -231,19 +239,19 @@ function UsernameModal() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const save = async () => {
-    if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) { setErr('3 to 20 letters, numbers or underscores.'); return; }
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) { setErr(t('3 to 20 letters, numbers or underscores.')); return; }
     setBusy(true); setErr('');
-    try { setUser(await api.updateMe({ username: name })); toast(`Welcome, ${name}!`, 'ok'); }
+    try { setUser(await api.updateMe({ username: name })); toast(t('Welcome, {name}!', { name }), 'ok'); }
     catch (e: any) { setErr(e.message); }
     finally { setBusy(false); }
   };
   return (
-    <Modal title="Pick a username" onClose={() => signOut()}>
-      <p className="muted">This is how other players see you and the address of your profile.</p>
+    <Modal title={t('Pick a username')} onClose={() => signOut()}>
+      <p className="muted">{t('This is how other players see you and the address of your profile.')}</p>
       <form onSubmit={e => { e.preventDefault(); save(); }}>
-        <label className="field"><span>Username</span><input value={name} onChange={e => setName(e.target.value.trim())} autoComplete="username" maxLength={20} placeholder="e.g. havok" /></label>
+        <label className="field"><span>{t('Username')}</span><input value={name} onChange={e => setName(e.target.value.trim())} autoComplete="username" maxLength={20} placeholder="e.g. havok" /></label>
         {err && <p className="form-error">{err}</p>}
-        <div className="row-end"><button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Continue'}</button></div>
+        <div className="row-end"><button className="btn primary" disabled={busy}>{busy ? t('Saving…') : t('Continue')}</button></div>
       </form>
     </Modal>
   );
@@ -258,5 +266,5 @@ function ToTop() {
     return () => window.removeEventListener('scroll', on);
   }, []);
   if (!show) return null;
-  return <button className="to-top" aria-label="Back to top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}><span style={{ display: 'inline-flex', transform: 'rotate(180deg)' }}><Icon name="chevron" /></span></button>;
+  return <button className="to-top" aria-label={t('Back to top')} onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}><span style={{ display: 'inline-flex', transform: 'rotate(180deg)' }}><Icon name="chevron" /></span></button>;
 }

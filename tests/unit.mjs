@@ -1178,5 +1178,23 @@ t('judge cards: finds the cards a question names', () => {
   n++; console.log('ok', 'matchup matrix: mirrors left out, Other grouping, Overall counts every opponent');
 }
 
+{ // Japanese: every t()/tn() string has a translation, placeholders survive, and the names helpers behave
+  const { missing, extract, loadDict } = await import('../scripts/i18n-check.mjs');
+  const gaps = await missing('ja');
+  assert.deepEqual(gaps, [], `untranslated strings (run node scripts/i18n-check.mjs): ${gaps.slice(0, 10).join(' | ')}`);
+  const ja = await loadDict('ja');
+  for (const [en, tr] of Object.entries(ja)) {
+    const want = [...en.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(','), got = [...tr.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
+    assert.equal(got, want, `placeholders differ in Japanese for "${en}"`);
+  }
+  assert.deepEqual([...extract(`t('Save deck'); t("Don't"); tn(n, '{n} card', '{n} cards'); t('It\\'s')`)].sort(), ["Don't", "It's", 'Save deck', '{n} card', '{n} cards']);
+  const { jaName, addPage } = await import('../scripts/names-ja.mjs');
+  assert.equal(jaName({ printed_name: '稲妻' }), '稲妻');
+  assert.equal(jaName({ card_faces: [{ printed_name: '火' }, { printed_name: '氷' }] }), '火 // 氷');
+  const names = addPage({}, [{ oracle_id: 'a', lang: 'ja', printed_name: '新' }, { oracle_id: 'a', lang: 'ja', printed_name: '旧' }, { oracle_id: 'b', lang: 'en', printed_name: 'x' }]);
+  assert.deepEqual(names, { a: '新' }); // newest printing (first seen) wins; non-Japanese ignored
+  n++; console.log('ok', 'japanese translations complete; names helpers');
+}
+
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');
