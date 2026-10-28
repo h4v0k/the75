@@ -167,6 +167,20 @@ export function commanderTags(c, front, faces, text) {
   return tags.length ? tags.join('|') : undefined;
 }
 
+/** Names a printing shows other than the card's own: a Universes Within name (Through the Omenpaths' "Detect Intrusion" for
+ *  Spider-Sense, which is what MTGO lists it as), a printed name, or a flavor name (Godzilla series). English only. */
+export function printedAliases(c) {
+  if (c.lang && c.lang !== 'en') return [];
+  const out = new Set();
+  for (const x of [c, ...(c.card_faces || [])]) for (const k of ['printed_name', 'flavor_name']) if (x[k] && x[k] !== x.name) out.add(x[k]);
+  if (c.card_faces?.length > 1) for (const k of ['printed_name', 'flavor_name']) {
+    const names = c.card_faces.map(f => f[k]);
+    if (names.every(Boolean)) out.add(names.join(' // '));
+  }
+  out.delete(c.name);
+  return [...out];
+}
+
 export function keep(c) {
   if (!c.oracle_id && !c.card_faces?.[0]?.oracle_id) return false;
   if (c.digital) return false;
@@ -280,11 +294,9 @@ export async function run() {
   const { stream, updated } = await openBulk();
   const core = new Map(), text = {}, best = new Map(), prints = new Map(), usedSets = new Map();
   let seen = 0, kept = 0;
-  for await (const c of cardsFrom(stream)) {
-    seen++;
-    if (!keep(c)) continue;
-    kept++;
-    const oid = c.oracle_id || c.card_faces[0].oracle_id;
+  // Other names a decklist may use for a card (see printedAliases), and cards that exist only on MTGO/Arena.
+  const aliases = new Map(), digitalOnly = new Map();
+  const add = (c, oid) => {
     if (!core.has(oid)) { const r = oracleRows({ ...c, oracle_id: oid }); core.set(oid, r.core); text[oid] = r.text; }
     const sc = defaultScore(c);
     const b = best.get(oid);
@@ -292,7 +304,30 @@ export async function run() {
     if (!prints.has(oid)) prints.set(oid, []);
     prints.get(oid).push(printing(c));
     if (!usedSets.has(c.set)) usedSets.set(c.set, { n: c.set_name, t: c.set_type, d: c.released_at });
+  };
+  for await (const c of cardsFrom(stream)) {
+    seen++;
+    const oid = c.oracle_id || c.card_faces?.[0]?.oracle_id;
+    if (oid && !SKIP_LAYOUT.has(c.layout)) for (const a of printedAliases(c)) { if (!aliases.has(oid)) aliases.set(oid, new Set()); aliases.get(oid).add(a); }
+    if (!keep(c)) {
+      // A digital-only card (Through the Omenpaths, MTGO/Arena-only designs) is still a real tournament card: keep it
+      // when no paper printing of it turns up.
+      if (c.digital && keep({ ...c, digital: false })) { if (!digitalOnly.has(oid)) digitalOnly.set(oid, []); digitalOnly.get(oid).push(c); }
+      continue;
+    }
+    kept++;
+    add(c, oid);
   }
+  let digital = 0;
+  for (const [oid, list] of digitalOnly) if (!core.has(oid)) { digital++; for (const c of list) add(c, oid); }
+  for (const [oid, set] of aliases) {
+    const row = core.get(oid);
+    if (!row) continue;
+    const own = new Set([row.n, ...(row.f || [])]);
+    const a = [...set].filter(x => !own.has(x));
+    if (a.length) row.a = a;
+  }
+  console.log(`cards: ${digital} digital-only cards, ${[...core.values()].filter(r => r.a).length} cards with other printed names`);
   if (kept < (process.argv.includes("--file") ? 1 : 1000)) throw new Error(`only ${kept} cards kept out of ${seen}; refusing to ship a broken card database`);
   for (const [oid, row] of core) row.d = best.get(oid).id;
 

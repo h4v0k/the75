@@ -1,0 +1,24 @@
+# Daily (and on demand): builds the real card data and checks that every card name in the tournament decklists resolves
+# to a card, so a new set, a renamed card or an MTGO-only name can't silently drop out of decklists on the site.
+name: Card data coverage
+on:
+  schedule:
+    - cron: '41 11 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/cards.mjs', 'scripts/card-coverage.mjs', 'src/lib/data.ts']
+  pull_request:
+    paths: ['scripts/cards.mjs', 'scripts/card-coverage.mjs', 'src/lib/data.ts']
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - name: Build card data
+        run: node scripts/cards.mjs --force
+      - name: Check every decklist card name resolves
+        run: node scripts/card-coverage.mjs --days 120

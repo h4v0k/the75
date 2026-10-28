@@ -74,6 +74,8 @@ export function nameIndex(cards: Card[]): Map<string, Card> {
     if (c.f && c.k === 'split' && c.f.length === 2) keys.push(`${c.f[0]}/${c.f[1]}`);
     for (const k of keys) { const n = norm(k); if (!byName.has(n)) byName.set(n, c); }
   }
+  // Other printed names (MTGO lists Spider-Man cards by their Through the Omenpaths names), never shadowing a real name.
+  for (const c of cards) if (c.a) for (const k of c.a) { const n = norm(k); if (!byName.has(n)) byName.set(n, c); }
   // Japanese site: Japanese names (whole, and each face) resolve too, never shadowing an English name.
   for (const c of cards) if (c.ja) for (const k of [c.ja, ...c.ja.split(' // ')]) { const n = norm(k); if (!byName.has(n)) byName.set(n, c); }
   // A front face that's also its own card name (rare) keeps the card of that exact name.
