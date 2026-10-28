@@ -16,7 +16,8 @@ async function walk(dir) {
 }
 
 const STR = String.raw`'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"`;
-const unq = (a, b) => (a ?? b).replace(/\\(.)/g, '$1');
+const ESC = { n: '\n', t: '\t', r: '\r' };
+const unq = (a, b) => (a ?? b).replace(/\\(.)/g, (_, c) => ESC[c] ?? c);
 
 /** Every English string given to t() or tn() in the source text. */
 export function extract(src) {

@@ -7,11 +7,13 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { CardImg, Icon, Mana } from './ui';
 import { useDb } from '../state';
 import { searchCards } from '../lib/search';
+import { displayName } from '../lib/data';
 import { match, navigate, useRoute } from '../router';
 import * as api from '../lib/api';
 import * as ms from '../lib/metascout';
 import { FORMAT_LABEL } from '../lib/types';
 import type { Db } from '../lib/data';
+import { t, tn } from '../lib/i18n';
 
 type Hit = { key: string; group: string; to: string; label: string; sub?: string; thumb?: ReactNode; mana?: string; preview?: string };
 type Mode = {
@@ -31,7 +33,7 @@ const fmtName = (f: string) => FORMAT_LABEL[f as keyof typeof FORMAT_LABEL] || f
 
 function cardHits(db: Db, q: string, limit: number, to: (name: string, id: string) => string, sub?: string): Hit[] {
   return searchCards(db.cards, q, null, { format: '', limit }).hits.map(c => ({
-    key: `card:${c.i}`, group: 'Cards', to: to(c.n, c.i), label: c.n, sub: sub || c.t, mana: c.m, preview: c.d,
+    key: `card:${c.i}`, group: 'Cards', to: to(c.n, c.i), label: displayName(c), sub: c.ja ? c.n : (sub || c.t), mana: c.m, preview: c.d,
     thumb: <CardImg pid={c.d} alt="" size="small" className="picker-thumb" />,
   }));
 }
@@ -84,10 +86,10 @@ async function tournamentHits(q: string): Promise<Hit[]> {
   ]);
   return [
     ...players.map(p => ({ key: `pl:${p.player}`, group: 'Players', to: `/players/${enc(p.player)}`, label: p.player, thumb: icon('user'),
-      sub: `${p.lists >= 40 ? '40+' : p.lists} list${p.lists === 1 ? '' : 's'} · latest ${[p.deck_name, fmtName(p.format), fmtDate(p.date)].filter(Boolean).join(', ')}` })),
+      sub: (p.lists >= 40 ? t('40+ lists') : tn(p.lists, '{n} list', '{n} lists')) + ' · ' + t('latest {what}', { what: [p.deck_name, fmtName(p.format), fmtDate(p.date)].filter(Boolean).join(', ') }) })),
     ...events.map(e => ({ key: `ev:${e.id}`, group: 'Events', to: `/events/${enc(e.id)}`, label: e.name, thumb: icon('trophy'),
-      sub: [fmtName(e.format), fmtDate(e.date), e.players ? `${e.players.toLocaleString()} players` : '', ms.CATEGORY_SHORT[ms.categorize(e)]].filter(Boolean).join(' · ') })),
-    ...archs.map(a => ({ key: `ar:${a.id}`, group: 'Decks', to: `/meta/archetype/${a.id}`, label: a.name, sub: `${fmtName(a.format)} archetype`, thumb: icon('list') })),
+      sub: [fmtName(e.format), fmtDate(e.date), e.players ? t('{n} players', { n: e.players.toLocaleString() }) : '', ms.CATEGORY_SHORT[ms.categorize(e)]].filter(Boolean).join(' · ') })),
+    ...archs.map(a => ({ key: `ar:${a.id}`, group: 'Decks', to: `/meta/archetype/${a.id}`, label: a.name, sub: t('{format} archetype', { format: fmtName(a.format) }), thumb: icon('list') })),
   ];
 }
 
@@ -96,38 +98,40 @@ async function deckHits(q: string): Promise<Hit[]> {
   const [archs, brewers] = await Promise.all([ms.searchArchetypes(q, 12).catch(() => []), api.searchBrewers(q).catch(() => [])]);
   const names = [...new Set(archs.map(a => a.name))].slice(0, 5);
   return [
-    ...names.map(n => ({ key: `da:${n}`, group: 'Archetypes', to: `/decks?q=${enc(n)}`, label: n, sub: 'Community decks of this archetype', thumb: icon('list') })),
-    ...brewers.map(b => ({ key: `br:${b.username}`, group: 'Brewers', to: `/users/${enc(b.username)}`, label: b.username, sub: `${b.decks} public deck${b.decks === 1 ? '' : 's'}`, thumb: icon('user') })),
+    ...names.map(n => ({ key: `da:${n}`, group: 'Archetypes', to: `/decks?q=${enc(n)}`, label: n, sub: t('Community decks of this archetype'), thumb: icon('list') })),
+    ...brewers.map(b => ({ key: `br:${b.username}`, group: 'Brewers', to: `/users/${enc(b.username)}`, label: b.username, sub: tn(b.decks, '{n} public deck', '{n} public decks'), thumb: icon('user') })),
   ];
 }
 
 function modeFor(path: string): Mode {
   if (path === '/previews' || path.startsWith('/previews/')) {
     const code = match('/previews/:code', path)?.code || null;
-    return { id: `previews:${code || ''}`, placeholder: code ? 'Search this set’s previews' : 'Search preview cards', later: q => previewHits(q, code) };
+    return { id: `previews:${code || ''}`, placeholder: code ? t('Search this set’s previews') : t('Search preview cards'), later: q => previewHits(q, code) };
   }
   if (/^\/(events|lists|meta|reports|players)(\/|$)/.test(path)) {
     return {
-      id: 'tournaments', placeholder: 'Player, event, deck or card',
+      id: 'tournaments', placeholder: t('Player, event, deck or card'),
       later: tournamentHits,
-      now: (q, db) => cardHits(db, q, 4, n => `/decks?card=${enc(n)}`, 'Tournament lists that play it'),
+      now: (q, db) => cardHits(db, q, 4, n => `/decks?card=${enc(n)}`, t('Tournament lists that play it')),
     };
   }
   if (path === '/decks') {
     return {
-      id: 'decks', placeholder: 'Archetype, card or brewer',
+      id: 'decks', placeholder: t('Archetype, card or brewer'),
       now: (q, db) => [
-        { key: 'dq', group: 'Archetypes', to: `/decks?q=${enc(q)}`, label: `Decks named “${q}”`, thumb: icon('search') },
-        ...cardHits(db, q, 4, n => `/decks?card=${enc(n)}`, 'Decks that play it'),
+        { key: 'dq', group: 'Archetypes', to: `/decks?q=${enc(q)}`, label: t('Decks named “{q}”', { q }), thumb: icon('search') },
+        ...cardHits(db, q, 4, n => `/decks?card=${enc(n)}`, t('Decks that play it')),
       ],
       later: deckHits,
       enter: q => `/decks?q=${enc(q)}`,
     };
   }
-  return { id: 'cards', placeholder: 'Search cards', now: (q, db) => cardHits(db, q, 12, (_, id) => `/cards/${id}`), enter: q => `/cards?q=${enc(q)}` };
+  return { id: 'cards', placeholder: t('Search cards'), now: (q, db) => cardHits(db, q, 12, (_, id) => `/cards/${id}`), enter: q => `/cards?q=${enc(q)}` };
 }
 
 const GROUP_ORDER = ['Preview cards', 'Players', 'Events', 'Decks', 'Archetypes', 'Cards', 'Brewers'];
+// Group names double as sort keys, so they are translated only where shown.
+const GROUP_LABEL: Record<string, string> = { 'Preview cards': t('Preview cards'), Players: t('Players'), Events: t('Events'), Decks: t('Decks'), Archetypes: t('Archetypes'), Cards: t('Cards'), Brewers: t('Brewers') };
 
 export function GlobalSearch() {
   const { path } = useRoute();
@@ -180,7 +184,7 @@ export function GlobalSearch() {
   };
 
   const showList = open && text.length >= 2;
-  const placeholder = mode.now && !db ? 'Loading cards…' : mode.placeholder;
+  const placeholder = mode.now && !db ? t('Loading cards…') : mode.placeholder;
   let lastGroup = '';
   return (
     <div className="global-search" ref={box}>
@@ -193,13 +197,13 @@ export function GlobalSearch() {
             aria-activedescendant={hits[active] ? `gs-${active}` : undefined} />
         </div>
         {showList && (hits.length > 0 || !busy) && (
-          <ul className="picker-list gs-list" id="global-search-list" role="listbox" aria-label="Search results">
+          <ul className="picker-list gs-list" id="global-search-list" role="listbox" aria-label={t('Search results')}>
             {hits.map((h, i) => {
               const head = h.group !== lastGroup && hits.some(x => x.group !== h.group) ? h.group : '';
               lastGroup = h.group;
               return (
                 <li key={h.key} role="presentation">
-                  {head && <div className="gs-group" role="presentation">{head}</div>}
+                  {head && <div className="gs-group" role="presentation">{GROUP_LABEL[head] || head}</div>}
                   <button type="button" id={`gs-${i}`} role="option" aria-selected={i === active} className={i === active ? 'on' : ''}
                     onMouseEnter={() => setActive(i)} onClick={() => go(h.to)} data-preview={h.preview}>
                     {h.thumb || <span className="gs-icon" />}
@@ -210,8 +214,8 @@ export function GlobalSearch() {
                 </li>
               );
             })}
-            {busy && <li className="gs-note muted small" role="presentation">Searching…</li>}
-            {!busy && !hits.length && <li className="gs-note muted small" role="presentation">Nothing matches “{text}”.</li>}
+            {busy && <li className="gs-note muted small" role="presentation">{t('Searching…')}</li>}
+            {!busy && !hits.length && <li className="gs-note muted small" role="presentation">{t('Nothing matches “{text}”.', { text })}</li>}
           </ul>
         )}
       </div>

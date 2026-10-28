@@ -2,7 +2,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { CardImg, Icon, Mana, Tag } from '../ui';
 import { FINISH_LABEL, type Format, type Line } from '../../lib/types';
-import { finishOf, groupLines, linePrice, mainType, money, printLabel, RARITY_LABEL, sum, type GroupMode, type SortKey } from '../../lib/cards';
+import { finishOf, groupLines, groupTitle, linePrice, mainType, money, printLabel, RARITY_LABEL, sum, type GroupMode, type SortKey } from '../../lib/cards';
 import { cardProblem } from '../../lib/legality';
 import { t } from '../../lib/i18n';
 
@@ -52,7 +52,7 @@ function QtyControls({ l, onQty }: { l: Line; onQty: (l: Line, q: number) => voi
 }
 
 const GroupHead = ({ name, lines, extra }: { name: string; lines: Line[]; extra?: ReactNode }) => (
-  <h2 className="group-head"><span>{name}</span><span className="count">{sum(lines, l => l.q)}</span>{extra}</h2>
+  <h2 className="group-head"><span>{groupTitle(name)}</span><span className="count">{sum(lines, l => l.q)}</span>{extra}</h2>
 );
 
 export function TextView(p: ViewProps) {

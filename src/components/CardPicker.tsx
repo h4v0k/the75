@@ -1,12 +1,14 @@
 // Type-ahead card search over the local card database: the deck editor's "add a card" box and the top bar search.
+import { displayName } from '../lib/data';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { CardImg, Icon, Mana } from './ui';
 import { useDb } from '../state';
 import { searchCards } from '../lib/search';
 import { legality } from '../lib/cards';
 import { FORMAT_LABEL, type Card, type Format } from '../lib/types';
+import { t } from '../lib/i18n';
 
-export function CardPicker({ onPick, format, placeholder = 'Add a card…', autoFocus = false, legalOnly: legalDefault = true, showLegalToggle = true, clearOnPick = true, label = 'Search cards', compact = false }: {
+export function CardPicker({ onPick, format, placeholder = t('Add a card…'), autoFocus = false, legalOnly: legalDefault = true, showLegalToggle = true, clearOnPick = true, label = t('Search cards'), compact = false }: {
   onPick: (c: Card, opts: { qty?: number; side?: boolean }) => void;
   format?: Format; placeholder?: string; autoFocus?: boolean; legalOnly?: boolean; showLegalToggle?: boolean; clearOnPick?: boolean; label?: string; compact?: boolean;
 }) {
@@ -52,12 +54,12 @@ export function CardPicker({ onPick, format, placeholder = 'Add a card…', auto
       <div className="add-input">
         <Icon name={compact ? 'search' : 'plus'} />
         <input value={q} onChange={e => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKey}
-          placeholder={db ? placeholder : 'Loading cards…'} aria-label={label} autoFocus={autoFocus} autoComplete="off" spellCheck={false}
+          placeholder={db ? placeholder : t('Loading cards…')} aria-label={label} autoFocus={autoFocus} autoComplete="off" spellCheck={false}
           role="combobox" aria-expanded={open && hits.length > 0} aria-controls="picker-list" />
         {parsed.qty && <span className="add-qty">{parsed.qty}×{parsed.side ? ' SB' : ''}</span>}
         {showLegalToggle && format && (
-          <button type="button" className={`legal-toggle ${legalOnly ? 'on' : ''}`} onClick={() => setLegalOnly(v => !v)} aria-pressed={legalOnly} title={`Only show cards legal in ${FORMAT_LABEL[format]}`}>
-            {FORMAT_LABEL[format]} only
+          <button type="button" className={`legal-toggle ${legalOnly ? 'on' : ''}`} onClick={() => setLegalOnly(v => !v)} aria-pressed={legalOnly} title={t('Only show cards legal in {format}', { format: FORMAT_LABEL[format] })}>
+            {t('{format} only', { format: FORMAT_LABEL[format] })}
           </button>
         )}
       </div>
@@ -69,10 +71,11 @@ export function CardPicker({ onPick, format, placeholder = 'Add a card…', auto
               <li key={c.i} role="option" aria-selected={i === active}>
                 <button type="button" className={i === active ? 'on' : ''} onMouseEnter={() => setActive(i)} onClick={() => pick(c)} data-preview={c.d}>
                   <CardImg pid={c.d} alt="" size="small" className="picker-thumb" />
-                  <span className="picker-name">{c.n}</span>
+                  <span className="picker-name" lang={c.ja ? 'ja' : undefined}>{displayName(c)}</span>
                   <Mana cost={c.m} size={13} />
-                  <span className="picker-type muted">{c.t}</span>
-                  {s !== 'l' && <span className={`tag ${s === 'r' ? 'warn' : 'bad'}`}>{s === 'b' ? 'Banned' : s === 'r' ? 'Restricted' : 'Not legal'}</span>}
+                  {/* Japanese site: the English name stays visible, since decklists and tournament lists use it. */}
+                  <span className="picker-type muted">{c.ja ? c.n : c.t}</span>
+                  {s !== 'l' && <span className={`tag ${s === 'r' ? 'warn' : 'bad'}`}>{s === 'b' ? t('Banned') : s === 'r' ? t('Restricted') : t('Not legal')}</span>}
                 </button>
               </li>
             );

@@ -180,7 +180,7 @@ function EmbedCode({ id, name }: { id: string; name: string }) {
   return (
     <div className="embed-code">
       <h3>{t('Embed on a website')}</h3>
-      <p className="muted small">{t('Paste this into a blog post or forum that allows HTML. It shows the list and links back here.')} {t('Add')} <code>?theme=light</code> {t('to the address for light pages.')}</p>
+      <p className="muted small">{t('Paste this into a blog post or forum that allows HTML. It shows the list and links back here.')} {t('For light pages, add')} <code>?theme=light</code> {t('to the address.')}</p>
       <textarea className="list-input" rows={4} readOnly value={code} aria-label={t('Embed code')} onFocus={e => e.currentTarget.select()} />
       <button className="btn" onClick={async () => toast((await copyText(code)) ? t('Copied') : t('Couldn’t copy'), 'ok')}><Icon name="copy" />{t('Copy embed code')}</button>
     </div>
