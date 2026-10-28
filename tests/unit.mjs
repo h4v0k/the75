@@ -1199,7 +1199,7 @@ t('judge cards: finds the cards a question names', () => {
   assert.equal(imgs.p, 'normal1'); assert.equal(imageScore({}), -1);
   const kd = parseKanjidic('<character><literal>巻</literal><reading r_type="ja_on">カン</reading><reading r_type="ja_kun">ま.く</reading><reading r_type="ja_kun">-まき</reading><misc><grade>6</grade></misc></character><character><literal>鬱</literal><reading r_type="ja_on">ウツ</reading></character>');
   assert.deepEqual(kd, { 巻: ['かん', 'ま', 'まき', 'まく'] }); // no grade and not in a card name → left out
-  const { readingMatch } = await import('../src/lib/kana.js');
+  const { readingMatch, fold } = await import('../src/lib/kana.js');
   const K = { 渦: ['うず'], 巻: ['ま', 'まく'], 知: ['ち'], 識: ['しき'], 稲: ['いな'], 妻: ['つま'] };
   for (const q of ['渦巻く知識', '渦まく知識', 'うずまく', 'ウズマク', '知識', 'ちしき']) assert.ok(readingMatch(q, 'うずまくちしき', K), q);
   assert.ok(!readingMatch('渦巻く知恵', 'うずまくちしき', K)); assert.ok(readingMatch('稲妻', 'いなずま', K)); // rendaku
@@ -1207,10 +1207,12 @@ t('judge cards: finds the cards a question names', () => {
   const sb = await build({ entryPoints: ['src/lib/search.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
   const S = await import('data:text/javascript;base64,' + Buffer.from(sb.outputFiles[0].text).toString('base64'));
   S.setKanjiTable(K);
-  const mk = (n, ja, jr, pr) => ({ i: n, n, m: '', v: 1, t: 'Instant', c: 'U', ci: 'U', l: 'llllllll', k: 'normal', d: n, ja, jr, pr });
+  const mk = (n, ja, jr, pr) => ({ i: n, n, m: '', v: 1, t: 'Instant', c: 'U', ci: 'U', l: 'llllllll', k: 'normal', d: n, ja, jr: jr && fold(jr), pr }); // data.ts folds readings on load
   const cards = [mk('Ancestral Knowledge', '祖先の知識', 'そせんのちしき', 9000), mk('Brainstorm', '渦まく知識', 'うずまくちしき', 50), mk('Lightning Bolt', '稲妻', 'いなずま', 10)];
   assert.deepEqual(S.searchCards(cards, '渦巻く知識', null).hits.map(c => c.n), ['Brainstorm']);
   assert.deepEqual(S.searchCards(cards, '知識', null).hits.map(c => c.n), ['Brainstorm', 'Ancestral Knowledge']);
+  assert.deepEqual(S.searchCards(cards, 'いなずま', null).hits.map(c => c.n), ['Lightning Bolt']); // kana reading, modern spelling
+  assert.deepEqual(S.searchCards(cards, '渦', null).hits.map(c => c.n), ['Brainstorm']); // kanji alone: printed name only, not loose readings
   const en = cards.map(c => ({ ...c, ja: undefined, jr: undefined }));
   assert.deepEqual(S.searchCards(en, 'n', null).hits.map(c => c.n), ['Ancestral Knowledge', 'Brainstorm', 'Lightning Bolt']); // English: alphabetical as before
   n++; console.log('ok', 'japanese translations complete; names helpers');
