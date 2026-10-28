@@ -77,7 +77,7 @@ export async function renderMatrix(canvas: HTMLCanvasElement, m: Matrix, o: Matr
 
   // Legend: won more, lost more, under MIN_N, and a sample cell naming the two numbers.
   let lx = M; const ly = 196;
-  for (const [sym, fill, label] of [['▲', SCALE[o.theme].up[0], 'Row deck won more'], ['▼', SCALE[o.theme].dn[0], 'Row deck lost more'], ['', T.cell, `Under ${MIN_N} matches`]] as const) {
+  for (const [sym, fill, label] of [['▲', SCALE[o.theme].up[1], 'Row deck won more'], ['▼', SCALE[o.theme].dn[1], 'Row deck lost more'], ['', T.cell, `Under ${MIN_N} matches`]] as const) {
     box(lx, ly - 9, 18, 18, fill, 4);
     if (sym) text(sym, lx + 9, ly + 1, 9, '#ffffff', 700, 'center');
     lx += 26 + text(label, lx + 26, ly, 12, T.muted, 500) + 26;

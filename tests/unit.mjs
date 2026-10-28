@@ -1176,6 +1176,8 @@ t('judge cards: finds the cards a question names', () => {
   assert.deepEqual([cellColor(0.51, 'light').dir, cellColor(0.49, 'light').dir, cellColor(0.51, 'light').t], ['up', 'dn', 0]);
   assert.equal(cellColor(0.75, 'light').t, 1); assert.equal(cellColor(0.9, 'light').t, 1);
   assert.equal(cellColor(0.75, 'light').lightText, true); assert.equal(cellColor(0.75, 'dark').lightText, false);
+  assert.notEqual(cellColor(0.53, 'light').fill, cellColor(0.62, 'light').fill); // the span is visibly wide
+  assert.equal(cellColor(0.53, 'light').fill, 'rgb(123,172,231)'); assert.equal(cellColor(0.75, 'light').fill, 'rgb(11,44,96)');
   assert.equal(pctText(0.534), '53%'); assert.equal(pctText(null), '–');
   n++; console.log('ok', 'matchup matrix: mirrors left out, Other grouping, Overall counts every opponent');
 }

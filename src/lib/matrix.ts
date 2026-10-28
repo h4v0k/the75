@@ -80,20 +80,24 @@ export const sourceLine = (m: Matrix) => `Results: ${[...new Set(m.events.map(e 
    the colour is already bold, then deepens to ±25 points. Colour follows the ROUNDED number people read, so two cells
    showing the same percentage always get the same colour. Shared by the table (CSS vars) and the PNG. */
 export const SCALE = {
-  light: { up: ['#2a6cc0', '#11356e'], dn: ['#cf3a2c', '#701410'] },
-  dark: { up: ['#3a7fd5', '#a6cdf7'], dn: ['#d9483a', '#f7b1aa'] },
+  light: { up: ['#8ab8ee', '#2e6fc6', '#0b2c60'], dn: ['#f29b92', '#d4382c', '#6a0e0a'] },
+  dark: { up: ['#2b64bb', '#5f9ae6', '#c6def9'], dn: ['#c23a2e', '#ea7064', '#fbc2bb'] },
 } as const;
 const hex = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const lum = (c: number[]) => { const l = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; };
 export type CellColor = { fill: string | null; dir: 'up' | 'dn' | null; t: number; lightText: boolean };
-/** The colour for a win rate: fill (null = neutral), direction, 0–1 strength, and whether text on it should be white. */
+/** The colour for a win rate: fill (null = neutral), direction, 0–1 strength, and whether text on it should be white.
+ *  Three stops per side (pale → mid → deep in light mode; mid → bright → pale in dark mode) so the span is wide and
+ *  the middle stays saturated. */
 export function cellColor(p: number | null, theme: 'light' | 'dark'): CellColor {
   if (p == null) return { fill: null, dir: null, t: 0, lightText: false };
   const d = Math.round(p * 100) - 50;
   if (d === 0) return { fill: null, dir: null, t: 0, lightText: false };
   const dir = d > 0 ? 'up' : 'dn', t = Math.min(1, (Math.abs(d) - 1) / 24);
-  const [a, b] = SCALE[theme][dir].map(hex);
-  const c = a.map((v, k) => Math.round(v * (1 - t) + b[k] * t));
+  const stops = SCALE[theme][dir].map(hex);
+  const seg = Math.min(1, Math.floor(t * 2)), f = t * 2 - seg;
+  const [a, b] = [stops[seg], stops[seg + 1]];
+  const c = a.map((v, k) => Math.round(v * (1 - f) + b[k] * f));
   return { fill: `rgb(${c.join(',')})`, dir, t, lightText: lum(c) < 0.3 };
 }
 /** "54%" or "–". */

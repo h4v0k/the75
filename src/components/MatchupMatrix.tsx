@@ -45,8 +45,8 @@ export function MatchupMatrix({ m, title, subtitle, fileName, intro }: { m: Matr
       <div className="panel-head"><h2>Matchups</h2><MatrixImage m={m} title={title} subtitle={subtitle} fileName={fileName} /></div>
       <p className="muted small">{intro}</p>
       <div className="mx-legend small">
-        <span><i className="mx-sw" style={{ background: SCALE[theme].up[0] }}>▲</i>Row deck won more</span>
-        <span><i className="mx-sw" style={{ background: SCALE[theme].dn[0] }}>▼</i>Row deck lost more</span>
+        <span><i className="mx-sw" style={{ background: SCALE[theme].up[1] }}>▲</i>Row deck won more</span>
+        <span><i className="mx-sw" style={{ background: SCALE[theme].dn[1] }}>▼</i>Row deck lost more</span>
         <span><i className="mx-sw thin" />Under {MIN_N} matches</span>
         <span>Stronger colour = further from 50%</span>
         <span className="mx-sample"><span className="mx-c"><b>54%</b><small>120</small></span><span>win %<br />matches played</span></span>
