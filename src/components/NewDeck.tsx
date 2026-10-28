@@ -13,13 +13,14 @@ import { parseList } from '../lib/decklist';
 import { FORMATS, FORMAT_LABEL, isCommander, type Format } from '../lib/types';
 import { readShotDeck } from '../lib/shotflow';
 import { SITE_LABEL, mapFormat } from '../lib/importers';
+import { t, tn } from '../lib/i18n';
 
 export function NewDeckButton() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="btn primary new-deck-btn" aria-label="New deck" onClick={() => (user ? setOpen(true) : navigate('/signup'))}><Icon name="plus" /><span className="hide-sm">New deck</span></button>
+      <button className="btn primary new-deck-btn" aria-label={t('New deck')} onClick={() => (user ? setOpen(true) : navigate('/signup'))}><Icon name="plus" /><span className="hide-sm">{t('New deck')}</span></button>
       {open && <NewDeckModal onClose={() => setOpen(false)} />}
     </>
   );
@@ -27,10 +28,10 @@ export function NewDeckButton() {
 
 type Mode = 'empty' | 'paste' | 'link' | 'shot';
 const MODES: { value: Mode; title: string; hint: string }[] = [
-  { value: 'empty', title: 'Empty deck', hint: 'Add cards yourself in the editor.' },
-  { value: 'paste', title: 'Paste a list', hint: 'From Arena, MTGO, Moxfield or anywhere: “4 Lightning Bolt” lines.' },
-  { value: 'link', title: 'From a link', hint: 'A deck on Moxfield, MTGGoldfish, Archidekt, TappedOut, Scryfall or TCGplayer, or a YouTube video with the list in its description.' },
-  { value: 'shot', title: 'From a screenshot', hint: 'Fireshoes posts, MTGO decklist pages, the MTGO client and MTGGoldfish deck images.' },
+  { value: 'empty', title: t('Empty deck'), hint: t('Add cards yourself in the editor.') },
+  { value: 'paste', title: t('Paste a list'), hint: t('From Arena, MTGO, Moxfield or anywhere: “4 Lightning Bolt” lines.') },
+  { value: 'link', title: t('From a link'), hint: t('A deck on Moxfield, MTGGoldfish, Archidekt, TappedOut, Scryfall or TCGplayer, or a YouTube video with the list in its description.') },
+  { value: 'shot', title: t('From a screenshot'), hint: t('Fireshoes posts, MTGO decklist pages, the MTGO client and MTGGoldfish deck images.') },
 ];
 
 const siteOf = (s: string) => {
@@ -74,18 +75,18 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
 
   const readLink = async (value = link) => {
     const url = value.trim();
-    if (!url) { setErr('Paste a deck or YouTube link first.'); return; }
+    if (!url) { setErr(t('Paste a deck or YouTube link first.')); return; }
     const site = siteOf(url);
     const my = ++req.current;
     setErr(''); setText('', 'link'); setOrigin(null, 'link');
-    setReading(site === 'youtube' ? 'Reading the video description…' : `Reading the deck from ${SITE_LABEL[site] || 'that site'}…`);
+    setReading(site === 'youtube' ? t('Reading the video description…') : t('Reading the deck from {site}…', { site: SITE_LABEL[site] || t('that site') }));
     try {
       const d = await api.importDeck(url);
       if (my !== req.current) return;
-      if (mapFormat(d.format) === 'other') { setErr(`${d.format} isn’t a format here. the75 hosts the 60-card formats and cEDH.`); return; }
-      fill('link', d.text, { source: d.source, note: d.description, label: SITE_LABEL[d.site] || 'that link', url: /^https:\/\//.test(d.url) ? d.url : undefined }, d.name, d.format);
+      if (mapFormat(d.format) === 'other') { setErr(t('{format} isn’t a format here. the75 hosts the 60-card formats and cEDH.', { format: d.format })); return; }
+      fill('link', d.text, { source: d.source, note: d.description, label: SITE_LABEL[d.site] || t('that link'), url: /^https:\/\//.test(d.url) ? d.url : undefined }, d.name, d.format);
     // Some site messages were written for Bulk import's file drop; here the way round is pasting the export.
-    } catch (e: any) { if (my === req.current) setErr(String(e.message).replace(/,?\s*and drop the file here(?: instead)?\.?/i, ', then paste it under Paste a list.')); }
+    } catch (e: any) { if (my === req.current) setErr(String(e.message).replace(/,?\s*and drop the file here(?: instead)?\.?/i, t(', then paste it under Paste a list.'))); }
     finally { if (my === req.current) setReading(''); }
   };
 
@@ -93,23 +94,23 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
   const fromShot = async (file: File | undefined) => {
     if (!file) return;
     const my = ++req.current;
-    setReading('Reading screenshot…'); setErr(''); setText('', 'shot'); setOrigin(null, 'shot');
+    setReading(t('Reading screenshot…')); setErr(''); setText('', 'shot'); setOrigin(null, 'shot');
     try {
       const db = await loadDb();
       const r = await readShotDeck(db, file, format, t => { if (my === req.current) setReading(t); });
       if (my !== req.current) return;
       if (r.kind === 'unsupported') { setErr(r.message); return; }
-      const label = r.kind === 'db' ? 'the MTGO event’s published list' : r.kind === 'ai' ? 'the card pictures' : r.kind === 'approx' ? 'a deck approximation' : 'the screenshot';
+      const label = r.kind === 'db' ? t('the MTGO event’s published list') : r.kind === 'ai' ? t('the card pictures') : r.kind === 'approx' ? t('a deck approximation') : t('the screenshot');
       fill('shot', r.text, { source: r.kind === 'list' ? '' : r.source, note: r.kind === 'db' || r.kind === 'approx' ? r.description : '', label }, r.name, r.format);
-      if (r.kind === 'approx' && r.aiError) setErr(`Card-picture reader: ${r.aiError} Showing a deck approximation instead.`);
+      if (r.kind === 'approx' && r.aiError) setErr(t('Card-picture reader: {error} Showing a deck approximation instead.', { error: r.aiError }));
       else if (r.kind !== 'approx' && r.warn) setErr(r.warn);
     } catch (e: any) { if (my === req.current) setErr(e.message); }
     finally { if (my === req.current) setReading(''); if (shotInput.current) shotInput.current.value = ''; }
   };
 
   const create = async () => {
-    if (mode === 'link' && !text.trim()) { setErr(reading ? 'Still reading that link…' : 'Read a link first, or choose another way to start.'); return; }
-    if (mode === 'shot' && !text.trim()) { setErr(reading ? 'Still reading that screenshot…' : 'Choose a screenshot first, or choose another way to start.'); return; }
+    if (mode === 'link' && !text.trim()) { setErr(reading ? t('Still reading that link…') : t('Read a link first, or choose another way to start.')); return; }
+    if (mode === 'shot' && !text.trim()) { setErr(reading ? t('Still reading that screenshot…') : t('Choose a screenshot first, or choose another way to start.')); return; }
     setBusy(true); setErr('');
     try {
       try { localStorage.setItem('t75:format', format); } catch {}
@@ -117,11 +118,11 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
       if (mode !== 'empty' && text.trim()) {
         const db = await loadDb();
         // A list with a commander is a cEDH deck: ask rather than quietly dropping the commander.
-        if (!isCommander(format) && parseList(text).lines.some(l => l.board === 'cmdr')) { setErr('This list has a commander. Pick cEDH as the format, or remove its Commander section.'); return; }
+        if (!isCommander(format) && parseList(text).lines.some(l => l.board === 'cmdr')) { setErr(t('This list has a commander. Pick cEDH as the format, or remove its Commander section.')); return; }
         const r = await fromText(db, text, format);
         cards = r.entries; title = r.title || '';
-        if (!cards.length) { setErr('None of those cards matched. Check the list before creating the deck.'); return; }
-        if (r.missing.length) toast(`Couldn’t find ${r.missing.length} card${r.missing.length === 1 ? '' : 's'}: ${r.missing.slice(0, 4).join(', ')}${r.missing.length > 4 ? '…' : ''}`, 'bad');
+        if (!cards.length) { setErr(t('None of those cards matched. Check the list before creating the deck.')); return; }
+        if (r.missing.length) toast(tn(r.missing.length, 'Couldn’t find {n} card: {list}', 'Couldn’t find {n} cards: {list}', { list: r.missing.slice(0, 4).join(', ') + (r.missing.length > 4 ? '…' : '') }), 'bad');
       }
       const keep = mode !== 'empty' && origin?.source;
       const d = await api.createDeck({ name: name.trim() || title || 'Untitled deck', format, cards, ...(keep ? { source: origin!.source.slice(0, 200), ...(origin!.note ? { description: origin!.note.slice(0, 500) } : {}) } : {}) });
@@ -139,7 +140,7 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
     return { main: n('main'), side: n('side'), cmdr: n('cmdr') };
   })();
   const listBox = (
-    <label className="field nd-list"><span>The list</span>
+    <label className="field nd-list"><span>{t('The list')}</span>
       <textarea rows={mode === 'paste' ? 8 : 7} value={text} spellCheck={false}
         onChange={e => {
           const v = e.target.value;
@@ -150,7 +151,7 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
           setText(v);
         }} autoCapitalize="off" autoCorrect="off"
         placeholder={mode === 'paste' ? '4 Lightning Bolt\n4 Ragavan, Nimble Pilferer\n…\n\nSideboard\n2 Surgical Extraction' : ''} />
-      {counts && <small className="muted">{counts.cmdr ? `${counts.cmdr} commander${counts.cmdr > 1 ? 's' : ''} · ${counts.main} in the deck` : <>{counts.main} main deck{counts.side ? ` · ${counts.side} sideboard` : ''}</>}</small>}
+      {counts && <small className="muted">{counts.cmdr ? <>{tn(counts.cmdr, '{n} commander', '{n} commanders')} · {t('{n} in the deck', { n: counts.main })}</> : <>{t('{n} main deck', { n: counts.main })}{counts.side ? <> · {t('{n} sideboard', { n: counts.side })}</> : null}</>}</small>}
     </label>
   );
 
@@ -158,15 +159,15 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
   const notes = <>{reading && <p className="nd-status" role="status"><span className="spinner small" aria-hidden="true" />{reading}</p>}{err && <p className="form-error">{err}</p>}</>;
   const toBulk = (e: MouseEvent) => { e.preventDefault(); onClose(); navigate('/import'); };
   return (
-    <Modal title="New deck" onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" onClick={create} disabled={busy || !!reading}>{busy ? 'Creating…' : 'Create deck'}</button></>}>
+    <Modal title={t('New deck')} onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>{t('Cancel')}</button><button className="btn primary" onClick={create} disabled={busy || !!reading}>{busy ? t('Creating…') : t('Create deck')}</button></>}>
       <form onSubmit={e => { e.preventDefault(); if (mode === 'link' && !text.trim()) readLink(); else create(); }}>
-        <label className="field"><span>Name</span><input value={name} onChange={e => setName(e.target.value)} maxLength={80} placeholder="e.g. Boros Energy" /></label>
-        <label className="field"><span>Format</span>
+        <label className="field"><span>{t('Name')}</span><input value={name} onChange={e => setName(e.target.value)} maxLength={80} placeholder={t('e.g. Boros Energy')} /></label>
+        <label className="field"><span>{t('Format')}</span>
           <select value={format} onChange={e => setFormat(e.target.value as Format)}>{FORMATS.map(f => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}</select>
         </label>
 
         <fieldset className="nd-start">
-          <legend>Start with</legend>
+          <legend>{t('Start with')}</legend>
           {MODES.map(m => (
             <div key={m.value} className={`nd-option ${mode === m.value ? 'on' : ''}`}>
               <label className="nd-choice">
@@ -177,25 +178,25 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
               {mode === m.value && m.value === 'link' && (
                 <div className="nd-body">
                   <div className="nd-linkrow">
-                    <input type="text" inputMode="url" enterKeyHint="go" value={link} aria-label="Deck or YouTube link" placeholder="https://www.mtggoldfish.com/deck/…" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+                    <input type="text" inputMode="url" enterKeyHint="go" value={link} aria-label={t('Deck or YouTube link')} placeholder="https://www.mtggoldfish.com/deck/…" autoCapitalize="off" autoCorrect="off" spellCheck={false}
                       onChange={e => { req.current++; setReading(''); setLink(e.target.value); setText('', 'link'); setOrigin(null, 'link'); setErr(''); }}
                       onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); readLink(); } }}
                       onPaste={e => { const v = e.clipboardData.getData('text').trim(); if (v) { e.preventDefault(); setLink(v); readLink(v); } }} />
-                    <button type="button" className="btn" disabled={!!reading} onClick={() => readLink()}>Read</button>
+                    <button type="button" className="btn" disabled={!!reading} onClick={() => readLink()}>{t('Read')}</button>
                   </div>
                   {notes}
-                  {text && origin && <p className="nd-found"><Icon name="check" size={14} />Found the deck on {origin.url ? <a href={origin.url} target="_blank" rel="noopener noreferrer">{origin.label}</a> : origin.label}. Check it below.</p>}
+                  {text && origin && <p className="nd-found"><Icon name="check" size={14} />{origin.url ? <>{t('Found the deck on')} <a href={origin.url} target="_blank" rel="noopener noreferrer">{origin.label}</a>{t('. Check it below.')}</> : t('Found the deck on {label}. Check it below.', { label: origin.label })}</p>}
                   {text && listBox}
                 </div>
               )}
               {mode === m.value && m.value === 'shot' && (
                 <div className="nd-body">
-                  <button type="button" className="btn" disabled={!!reading} onClick={() => shotInput.current?.click()}><Icon name="upload" />{text ? 'Choose a different screenshot' : 'Choose a screenshot'}</button>
+                  <button type="button" className="btn" disabled={!!reading} onClick={() => shotInput.current?.click()}><Icon name="upload" />{text ? t('Choose a different screenshot') : t('Choose a screenshot')}</button>
                   <input ref={shotInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => fromShot(e.target.files?.[0])} />
-                  <p className="muted small">Text lists are read on your phone. Card-picture images (MTGO client, MTGGoldfish) are read by AI, 10 a day, unless the image names an MTGO event we have.</p>
+                  <p className="muted small">{t('Text lists are read on your phone. Card-picture images (MTGO client, MTGGoldfish) are read by AI, 10 a day, unless the image names an MTGO event we have.')}</p>
                   {notes}
-                  {text && origin && <p className="nd-found"><Icon name="check" size={14} />Read from {origin.label}. Check it below.</p>}
-                  {origin?.source.startsWith('approx:') && <p className="approx-note" role="status"><strong>Unsupported screenshot format · deck approximation.</strong> {origin.note}</p>}
+                  {text && origin && <p className="nd-found"><Icon name="check" size={14} />{t('Read from {label}. Check it below.', { label: origin.label })}</p>}
+                  {origin?.source.startsWith('approx:') && <p className="approx-note" role="status"><strong>{t('Unsupported screenshot format · deck approximation.')}</strong> {origin.note}</p>}
                   {text && listBox}
                 </div>
               )}
@@ -204,7 +205,7 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
         </fieldset>
 
         {mode !== 'link' && mode !== 'shot' && notes}
-        <p className="muted small nd-bulk">Moving lots of decks from another site at once? Use <a href="/import" onClick={toBulk}>Bulk import</a>.</p>
+        <p className="muted small nd-bulk">{t('Moving lots of decks from another site at once? Use')} <a href="/import" onClick={toBulk}>{t('Bulk import')}</a>.</p>
       </form>
     </Modal>
   );

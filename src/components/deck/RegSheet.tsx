@@ -9,6 +9,7 @@ import * as api from '../../lib/api';
 import { listName } from '../../lib/decklist';
 import { dciPdf, MAIN_LEFT, MAIN_RIGHT, SIDE_ROWS } from '../../lib/dcipdf';
 import type { Line } from '../../lib/types';
+import { t } from '../../lib/i18n';
 
 type Sort = 'type' | 'az' | 'deck';
 type Row = { q: number; name: string; land: boolean };
@@ -56,11 +57,11 @@ export function RegSheetModal({ lines, deckName, designer, onClose }: { lines: L
   const nameChanged = !!user && (info.first !== saved.first || info.last !== saved.last || info.wizards !== saved.wizards);
 
   const warnings: string[] = [];
-  if (!info.first.trim() || !info.last.trim()) warnings.push('Add your first and last name. Judges match the sheet to your Wizards Account.');
-  if (mainCount < 60) warnings.push(`Your main deck has ${mainCount} cards. Constructed decks need at least 60.`);
-  if (sideCount > 15) warnings.push(`Your sideboard has ${sideCount} cards. The limit is 15.`);
-  if (main.length > MAIN_LEFT + MAIN_RIGHT) warnings.push(`Only ${MAIN_LEFT + MAIN_RIGHT} different main-deck cards fit on the sheet. ${main.length - MAIN_LEFT - MAIN_RIGHT} won’t print.`);
-  if (side.length > SIDE_ROWS) warnings.push(`Only ${SIDE_ROWS} different sideboard cards fit on the sheet.`);
+  if (!info.first.trim() || !info.last.trim()) warnings.push(t('Add your first and last name. Judges match the sheet to your Wizards Account.'));
+  if (mainCount < 60) warnings.push(t('Your main deck has {n} cards. Constructed decks need at least 60.', { n: mainCount }));
+  if (sideCount > 15) warnings.push(t('Your sideboard has {n} cards. The limit is 15.', { n: sideCount }));
+  if (main.length > MAIN_LEFT + MAIN_RIGHT) warnings.push(t('Only {fit} different main-deck cards fit on the sheet. {over} won’t print.', { fit: MAIN_LEFT + MAIN_RIGHT, over: main.length - MAIN_LEFT - MAIN_RIGHT }));
+  if (side.length > SIDE_ROWS) warnings.push(t('Only {n} different sideboard cards fit on the sheet.', { n: SIDE_ROWS }));
 
   // The page title becomes the PDF's file name when it's saved from the print dialog.
   const pdfName = ['Decklist', [info.last.trim(), info.first.trim()].filter(Boolean).join(', '), info.deck.trim()].filter(Boolean).join(' - ');
@@ -69,7 +70,7 @@ export function RegSheetModal({ lines, deckName, designer, onClose }: { lines: L
     setPref('reg:event', info.event); setPref('reg:location', info.location); setPref('reg:sort', sort);
     if (nameChanged && remember) {
       api.updateMe({ reg: { first: info.first.trim(), last: info.last.trim(), wizards: info.wizards.trim() } })
-        .then(setUser).catch((e: any) => toast(`Couldn’t save your details: ${e.message}`, 'bad'));
+        .then(setUser).catch((e: any) => toast(t('Couldn’t save your details: {error}', { error: e.message }), 'bad'));
     }
     const bytes = dciPdf({ ...info, date: usDate(info.date), dci: info.wizards }, main, side, pdfName);
     return new File([bytes], `${pdfName.replace(/[\\/:*?"<>|]+/g, '')}.pdf`, { type: 'application/pdf' });
@@ -89,43 +90,43 @@ export function RegSheetModal({ lines, deckName, designer, onClose }: { lines: L
 
   const sheet = <Sheet info={{ ...info, date: usDate(info.date) }} main={main} side={side} mainCount={mainCount} sideCount={sideCount} />;
   return (
-    <Modal title="Deck registration sheet" onClose={onClose} wide="xl" footer={<>
-      <button className="btn ghost" onClick={onClose}>Close</button>
-      <button className="btn" onClick={download}><Icon name="download" />Download PDF</button>
-      <button className="btn primary" onClick={print}><Icon name="list" />Open PDF to print</button>
+    <Modal title={t('Deck registration sheet')} onClose={onClose} wide="xl" footer={<>
+      <button className="btn ghost" onClick={onClose}>{t('Close')}</button>
+      <button className="btn" onClick={download}><Icon name="download" />{t('Download PDF')}</button>
+      <button className="btn primary" onClick={print}><Icon name="list" />{t('Open PDF to print')}</button>
     </>}>
       <div className="reg-layout">
         <form className="reg-form" onSubmit={e => { e.preventDefault(); print(); }}>
           <fieldset>
-            <legend>You</legend>
+            <legend>{t('You')}</legend>
             <div className="field-row">
-              <label className="field"><span>First name</span><input value={info.first} onChange={set('first')} maxLength={40} autoComplete="given-name" /></label>
-              <label className="field"><span>Last name</span><input value={info.last} onChange={set('last')} maxLength={40} autoComplete="family-name" /></label>
+              <label className="field"><span>{t('First name')}</span><input value={info.first} onChange={set('first')} maxLength={40} autoComplete="given-name" /></label>
+              <label className="field"><span>{t('Last name')}</span><input value={info.last} onChange={set('last')} maxLength={40} autoComplete="family-name" /></label>
             </div>
-            <label className="field"><span>DCI # or Wizards Account email</span><input value={info.wizards} onChange={set('wizards')} maxLength={100} autoCapitalize="none" /></label>
-            {user ? (nameChanged && <label className="check-row"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> Save these to my settings for next time</label>)
-              : <p className="muted small"><Link to="/login">Sign in</Link> to have these filled in every time.</p>}
-            {user && !nameChanged && saved.last && <p className="muted small">From your <Link to="/settings#registration">settings</Link>. Only you can see them.</p>}
+            <label className="field"><span>{t('DCI # or Wizards Account email')}</span><input value={info.wizards} onChange={set('wizards')} maxLength={100} autoCapitalize="none" /></label>
+            {user ? (nameChanged && <label className="check-row"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> {t('Save these to my settings for next time')}</label>)
+              : <p className="muted small"><Link to="/login">{t('Sign in')}</Link> {t('to have these filled in every time.')}</p>}
+            {user && !nameChanged && saved.last && <p className="muted small">{t('From your')} <Link to="/settings#registration">{t('settings')}</Link>{t('. Only you can see them.')}</p>}
           </fieldset>
           <fieldset>
-            <legend>Event</legend>
-            <label className="field"><span>Event</span><input value={info.event} onChange={set('event')} maxLength={80} placeholder="e.g. RCQ, Modern" /></label>
-            <label className="field"><span>Location</span><input value={info.location} onChange={set('location')} maxLength={80} placeholder="Store or venue" /></label>
+            <legend>{t('Event')}</legend>
+            <label className="field"><span>{t('Event')}</span><input value={info.event} onChange={set('event')} maxLength={80} placeholder={t('e.g. RCQ, Modern')} /></label>
+            <label className="field"><span>{t('Location')}</span><input value={info.location} onChange={set('location')} maxLength={80} placeholder={t('Store or venue')} /></label>
             <div className="field-row">
-              <label className="field"><span>Date</span><input type="date" value={info.date} onChange={set('date')} required /></label>
-              <label className="field"><span>Table # (optional)</span><input value={info.table} onChange={set('table')} maxLength={6} inputMode="numeric" /></label>
+              <label className="field"><span>{t('Date')}</span><input type="date" value={info.date} onChange={set('date')} required /></label>
+              <label className="field"><span>{t('Table # (optional)')}</span><input value={info.table} onChange={set('table')} maxLength={6} inputMode="numeric" /></label>
             </div>
           </fieldset>
           <fieldset>
-            <legend>Deck</legend>
-            <label className="field"><span>Deck name</span><input value={info.deck} onChange={set('deck')} maxLength={80} /></label>
-            <label className="field"><span>Deck designer</span><input value={info.designer} onChange={set('designer')} maxLength={80} /></label>
-            <Segmented label="Card order" value={sort} onChange={setSort} options={[{ value: 'type', label: 'Spells, then lands' }, { value: 'az', label: 'A–Z' }, { value: 'deck', label: 'As in deck' }]} />
+            <legend>{t('Deck')}</legend>
+            <label className="field"><span>{t('Deck name')}</span><input value={info.deck} onChange={set('deck')} maxLength={80} /></label>
+            <label className="field"><span>{t('Deck designer')}</span><input value={info.designer} onChange={set('designer')} maxLength={80} /></label>
+            <Segmented label={t('Card order')} value={sort} onChange={setSort} options={[{ value: 'type', label: t('Spells, then lands') }, { value: 'az', label: t('A–Z') }, { value: 'deck', label: t('As in deck') }]} />
           </fieldset>
           {warnings.length > 0 && <ul className="reg-warn" role="status">{warnings.map(w => <li key={w}>{w}</li>)}</ul>}
           <button type="submit" hidden />
         </form>
-        <div className="reg-preview" aria-label="Preview of the registration sheet">{sheet}</div>
+        <div className="reg-preview" aria-label={t('Preview of the registration sheet')}>{sheet}</div>
       </div>
     </Modal>
   );

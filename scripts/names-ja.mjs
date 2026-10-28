@@ -1,0 +1,70 @@
+// Japanese card names, from Scryfall's Japanese printings. Scryfall's default_cards bulk file (scripts/cards.mjs) holds
+// English for nearly every card, so the Japanese names come from its search API instead and are kept in the repository
+// (data-src/names-ja.json), refreshed by .github/workflows/daily-cards.yml. The site build never calls Scryfall for them.
+//
+//   node scripts/names-ja.mjs --refresh    download and replace data-src/names-ja.json if the result looks complete
+//
+// Output: { "<oracle id>": "稲妻", "<oracle id of a split/MDFC card>": "前面 // 後面", ... }. Where a card was printed
+// in Japanese more than once and the translation changed, the newest printing's name wins.
+import { readFile, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+
+export const STORED = 'data-src/names-ja.json';
+const UA = { 'User-Agent': 'the75/1.0 (deck builder; https://github.com/h4v0k/the75)', Accept: 'application/json' };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/** The Japanese name of one Scryfall card object, faces joined with " // ", or null when it has none. */
+export function jaName(c) {
+  if (c.card_faces?.length > 1) {
+    const f = c.card_faces.map(x => (x.printed_name || '').trim());
+    return f.every(Boolean) ? f.join(' // ') : (c.printed_name || '').trim() || null;
+  }
+  return (c.printed_name || '').trim() || null;
+}
+
+/** Folds a page of Japanese printings (newest first) into the name map, keeping the first name seen per card. */
+export function addPage(names, cards) {
+  for (const c of cards) {
+    if (!c.oracle_id || c.lang !== 'ja' || names[c.oracle_id]) continue;
+    const n = jaName(c);
+    if (n) names[c.oracle_id] = n;
+  }
+  return names;
+}
+
+async function download() {
+  const names = {};
+  let url = 'https://api.scryfall.com/cards/search?q=' + encodeURIComponent('lang:ja -is:digital') + '&unique=prints&order=released&dir=desc';
+  let pages = 0, seen = 0, total = 0;
+  while (url) {
+    let res;
+    for (let tries = 0; ; tries++) {
+      res = await fetch(url, { headers: UA });
+      if (res.ok || tries >= 3 || (res.status !== 429 && res.status < 500)) break;
+      await sleep(2000 * (tries + 1));
+    }
+    if (!res.ok) throw new Error(`Scryfall search failed on page ${pages + 1} (${res.status})`);
+    const j = await res.json();
+    total = j.total_cards || total;
+    addPage(names, j.data || []);
+    seen += (j.data || []).length; pages++;
+    url = j.has_more ? j.next_page : null;
+    await sleep(120); // Scryfall asks for 50–100 ms between requests
+  }
+  console.log(`names-ja: ${pages} pages, ${seen}/${total} Japanese printings, ${Object.keys(names).length} cards`);
+  if (seen < total * 0.98) throw new Error(`only got ${seen} of ${total} printings`);
+  return names;
+}
+
+async function refresh() {
+  const names = await download();
+  const n = Object.keys(names).length;
+  const prev = existsSync(STORED) ? Object.keys(JSON.parse(await readFile(STORED, 'utf8'))).length : 0;
+  // A short or failed download must never replace a good copy.
+  if (n < 10000 || n < prev * 0.95) throw new Error(`names-ja: ${n} names looks incomplete (stored copy has ${prev}); keeping the stored copy`);
+  const sorted = Object.fromEntries(Object.entries(names).sort(([a], [b]) => a.localeCompare(b)));
+  await writeFile(STORED, JSON.stringify(sorted, null, 0) + '\n');
+  console.log(`names-ja: wrote ${n} names to ${STORED}`);
+}
+
+if (import.meta.url === `file://${process.argv[1]}` && process.argv.includes('--refresh')) refresh().catch(e => { console.error(e.message); process.exit(1); });

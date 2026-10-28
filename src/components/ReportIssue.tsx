@@ -1,4 +1,5 @@
 // "Report an issue" link for the footer: a short form that's saved and emailed to the owner.
+import { t } from '../lib/i18n';
 import { useState } from 'react';
 import { Icon, Modal } from './ui';
 import { toast, useAuth } from '../state';
@@ -12,9 +13,9 @@ export function SupportButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="link-btn foot-report" onClick={() => setOpen(true)}><Icon name="heart" size={14} />Support the75</button>
+      <button type="button" className="link-btn foot-report" onClick={() => setOpen(true)}><Icon name="heart" size={14} />{t('Support the75')}</button>
       {open && (
-        <Modal title="Support the75" onClose={() => setOpen(false)}>
+        <Modal title={t('Support the75')} onClose={() => setOpen(false)}>
           <p>the75 is free and run by one person. Donations help cover hosting and card data, and keep new features coming.</p>
           <div className="support-pay">
             <a className="btn primary big" href={PAYPAL} target="_blank" rel="noopener noreferrer"><Icon name="external" />Donate with PayPal</a>
@@ -31,7 +32,7 @@ export function ReportIssueButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="link-btn foot-report" onClick={() => setOpen(true)}><Icon name="warn" size={14} />Report an issue</button>
+      <button type="button" className="link-btn foot-report" onClick={() => setOpen(true)}><Icon name="warn" size={14} />{t('Report an issue')}</button>
       {open && <ReportIssueModal onClose={() => setOpen(false)} />}
     </>
   );
@@ -66,7 +67,7 @@ function ReportIssueModal({ onClose }: { onClose: () => void }) {
   );
 
   return (
-    <Modal title="Report an issue" onClose={onClose} footer={
+    <Modal title={t('Report an issue')} onClose={onClose} footer={
       <>
         <span className="muted small">We'll include this page's address and your browser type.</span>
         <div className="row-gap">

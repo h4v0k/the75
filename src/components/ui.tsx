@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { imgUrl } from '../lib/data';
+import { t } from '../lib/i18n';
 
 /* ---------------- icons (inline, 16px, stroke) ---------------- */
 const P: Record<string, string> = {
@@ -61,7 +62,7 @@ export function Icon({ name, size = 16, className = '' }: { name: keyof typeof P
   );
 }
 
-export const Spinner = ({ label = 'Loading…' }: { label?: string }) => <div className="spinner-wrap" role="status"><span className="spinner" aria-hidden="true" />{label}</div>;
+export const Spinner = ({ label = t('Loading…') }: { label?: string }) => <div className="spinner-wrap" role="status"><span className="spinner" aria-hidden="true" />{label}</div>;
 
 export function Empty({ title, children, icon = 'info' }: { title: string; children?: ReactNode; icon?: string }) {
   return <div className="empty"><Icon name={icon} size={28} /><h2>{title}</h2>{children}</div>;
@@ -95,7 +96,7 @@ export function Modal({ title, onClose, children, wide = false, footer }: { titl
   return createPortal(
     <div className="modal-back" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={`modal ${wide === 'xl' ? 'xl' : wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} ref={ref}>
-        <div className="modal-head"><h2 id={titleId}>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" /></button></div>
+        <div className="modal-head"><h2 id={titleId}>{title}</h2><button className="icon-btn" onClick={onClose} aria-label={t('Close')}><Icon name="x" /></button></div>
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}
       </div>
@@ -259,7 +260,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): { data: T | 
 }
 
 export function ErrorBox({ error, onRetry }: { error: Error; onRetry?: () => void }) {
-  return <div className="empty error"><Icon name="warn" size={28} /><h2>Couldn't load this</h2><p>{error.message}</p>{onRetry && <button className="btn" onClick={onRetry}>Try again</button>}</div>;
+  return <div className="empty error"><Icon name="warn" size={28} /><h2>{t('Couldn\'t load this')}</h2><p>{error.message}</p>{onRetry && <button className="btn" onClick={onRetry}>{t('Try again')}</button>}</div>;
 }
 
 export async function copyText(text: string) {
@@ -287,7 +288,7 @@ export function Wordmark({ className = '' }: { className?: string }) {
 export function Slogan({ className = '' }: { className?: string }) {
   return (
     <p className={`slogan ${className}`}>
-      <span><b>60</b> main</span><span><b>15</b> side</span><span><b className="wm-br">0</b> excuses</span>
+      {/* The brand slogan stays English in every language. */}<span><b>60</b> main</span><span><b>15</b> side</span><span><b className="wm-br">0</b> excuses</span>
     </p>
   );
 }

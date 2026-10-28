@@ -12,9 +12,10 @@
 //   r/<xx>.json      official rulings (Wizards and Scryfall), grouped the same way; every shard exists, even if empty
 //   jn.json, j/<xx>.json  the rules assistant's card lookup (worker/judgecards.js): name → oracle id, and each card's
 //                    rules text with Wizards' own rulings
+//   ja.json          oracle id -> Japanese name (from data-src/names-ja.json), loaded only by the Japanese site
 //   meta.json        when the data was made and how big it is
 import { createReadStream, existsSync } from 'node:fs';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { createInterface } from 'node:readline';
 import { createGunzip } from 'node:zlib';
@@ -296,6 +297,15 @@ export async function run() {
   await mkdir(`${OUT}/p`, { recursive: true });
   const rows = [...core.values()].sort((a, b) => a.n.localeCompare(b.n));
   await writeFile(`${OUT}/core.json`, JSON.stringify(rows));
+  // Japanese names (data-src/names-ja.json, kept fresh by scripts/names-ja.mjs) for the cards the site has. The site only
+  // downloads this file when it is in Japanese.
+  if (existsSync('data-src/names-ja.json')) {
+    const all = JSON.parse(await readFile('data-src/names-ja.json', 'utf8'));
+    const ja = {};
+    for (const r of rows) if (all[r.i]) ja[r.i] = all[r.i];
+    await writeFile(`${OUT}/ja.json`, JSON.stringify(ja));
+    console.log(`ja.json: ${Object.keys(ja).length} Japanese names`);
+  }
   await writeFile(`${OUT}/text.json`, JSON.stringify(text));
 
   const shards = new Map();

@@ -1,17 +1,19 @@
+// Display labels below go through t() (src/lib/i18n.ts): they're only ever shown, never exported or compared.
+import { t } from './i18n';
 // In the order of each card's legality string (scripts/cards.mjs): new formats go on the end.
 export const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern', 'cedh'] as const;
 export type Format = typeof FORMATS[number];
 export const FORMAT_LABEL: Record<Format, string> = {
-  standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper', premodern: 'Premodern', cedh: 'cEDH',
+  standard: t('Standard'), pioneer: t('Pioneer'), modern: t('Modern'), legacy: t('Legacy'), vintage: t('Vintage'), pauper: t('Pauper'), premodern: t('Premodern'), cedh: 'cEDH',
 };
 /** cEDH (competitive Commander): 100-card singleton with a commander zone and no sideboard. */
 export const isCommander = (f: Format | string | null | undefined) => f === 'cedh';
 /** cmdr = the commander zone (cEDH only). */
 export type Board = 'main' | 'side' | 'maybe' | 'cmdr';
-export const BOARD_LABEL: Record<Board, string> = { main: 'Main', side: 'Sideboard', maybe: 'Considering', cmdr: 'Commander' };
+export const BOARD_LABEL: Record<Board, string> = { main: t('Main'), side: t('Sideboard'), maybe: t('Considering'), cmdr: t('Commander') };
 /** n = nonfoil, f = foil, e = etched */
 export type Finish = 'n' | 'f' | 'e';
-export const FINISH_LABEL: Record<Finish, string> = { n: 'Nonfoil', f: 'Foil', e: 'Etched' };
+export const FINISH_LABEL: Record<Finish, string> = { n: t('Nonfoil'), f: t('Foil'), e: t('Etched') };
 /** l = legal, b = banned, r = restricted, n = not legal */
 export type Legality = 'l' | 'b' | 'r' | 'n';
 
@@ -28,6 +30,7 @@ export type Card = {
   k: string;        // layout
   d: string;        // default printing id
   f?: string[];     // face names, for multi-face cards
+  ja?: string;      // Japanese name: set at load time, only when the site is in Japanese (src/lib/data.ts)
   p?: string; h?: string; y?: string; // power, toughness, loyalty (front face)
   q?: number;       // copies allowed when not 4 (999 = any number)
   bl?: 1;           // basic land

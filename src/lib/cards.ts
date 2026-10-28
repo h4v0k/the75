@@ -1,5 +1,6 @@
 // Helpers for showing cards and deck lines: groups, sorting, prices, dates.
 import { FORMATS, type Card, type Finish, type Format, type Legality, type Line, type Printing } from './types';
+import { t } from './i18n';
 
 export const sum = <T,>(a: T[], f: (x: T) => number | null | undefined) => a.reduce((s, x) => s + (f(x) || 0), 0);
 export const money = (n: number | null | undefined) => (n == null || isNaN(n as number) ? '—' : '$' + Number(n).toFixed(2));
@@ -8,15 +9,15 @@ export const fmtDate = (iso: string | null | undefined, opts: Intl.DateTimeForma
 export function ago(iso: string | null | undefined) {
   if (!iso) return '';
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  if (s < 86400 * 30) return `${Math.floor(s / 86400)}d ago`;
+  if (s < 60) return t('just now');
+  if (s < 3600) return t('{n}m ago', { n: Math.floor(s / 60) });
+  if (s < 86400) return t('{n}h ago', { n: Math.floor(s / 3600) });
+  if (s < 86400 * 30) return t('{n}d ago', { n: Math.floor(s / 86400) });
   return fmtDate(iso);
 }
 
 export const legality = (c: Card | undefined, f: Format): Legality => (c ? (c.l[FORMATS.indexOf(f)] as Legality) || 'n' : 'n');
-export const LEGAL_LABEL: Record<Legality, string> = { l: 'Legal', b: 'Banned', r: 'Restricted', n: 'Not legal' };
+export const LEGAL_LABEL: Record<Legality, string> = { l: t('Legal'), b: t('Banned'), r: t('Restricted'), n: t('Not legal') };
 
 /** Main card type, for grouping a list. A creature land counts as a creature, an artifact creature as a creature, and so on. */
 export const TYPE_ORDER = ['Creature', 'Planeswalker', 'Battle', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Land', 'Other'] as const;
@@ -27,7 +28,7 @@ export function mainType(typeLine: string | undefined): typeof TYPE_ORDER[number
 }
 export const COLOR_NAME: Record<string, string> = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green', C: 'Colorless' };
 export const colorGroup = (c?: Card) => !c ? 'Unknown' : mainType(c.t) === 'Land' ? 'Lands' : !c.c ? 'Colorless' : c.c.length > 1 ? 'Multicolor' : COLOR_NAME[c.c];
-export const RARITY_LABEL: Record<string, string> = { c: 'Common', u: 'Uncommon', r: 'Rare', m: 'Mythic', s: 'Special', b: 'Bonus' };
+export const RARITY_LABEL: Record<string, string> = { c: t('Common'), u: t('Uncommon'), r: t('Rare'), m: t('Mythic'), s: t('Special'), b: t('Bonus') };
 
 /** The finish a line is priced and bought as: what the owner picked, or the first one the printing comes in. */
 export function finishOf(l: { f?: 'f' | 'e'; print?: Printing }): Finish {
@@ -103,4 +104,18 @@ export function atLeast(deck: number, hits: number, draw: number, need = 1) {
   let p = 0;
   for (let k = need; k <= Math.min(hits, draw); k++) p += (choose(hits, k) * choose(deck - hits, draw - k)) / choose(deck, draw);
   return Math.min(1, p);
+}
+
+/** A deck group's heading in the current language. Group names are sort keys (groupLines), so they stay English and are
+ *  translated only when shown. */
+export function groupTitle(name: string): string {
+  const mv = name.match(/^(\d+\+?) mana$/);
+  if (mv) return t('{n} mana', { n: mv[1] });
+  const L: Record<string, string> = {
+    Creature: t('Creature'), Planeswalker: t('Planeswalker'), Battle: t('Battle'), Instant: t('Instant'), Sorcery: t('Sorcery'),
+    Artifact: t('Artifact'), Enchantment: t('Enchantment'), Land: t('Land'), Other: t('Other'), Lands: t('Lands'), Cards: t('Cards'),
+    White: t('White'), Blue: t('Blue'), Black: t('Black'), Red: t('Red'), Green: t('Green'), Multicolor: t('Multicolor'), Colorless: t('Colorless'),
+    Mythic: t('Mythic'), Rare: t('Rare'), Uncommon: t('Uncommon'), Common: t('Common'), Special: t('Special'), Bonus: t('Bonus'), Unknown: t('Unknown'),
+  };
+  return L[name] ?? name;
 }

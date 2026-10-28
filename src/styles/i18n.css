@@ -1,0 +1,5 @@
+/* Language switch (src/App.tsx LangButton) and Japanese type. Archivo has no Japanese glyphs, so Japanese text falls
+   back to the platform's Japanese UI font instead of whatever the browser picks. */
+.lang-btn { min-width: 0; padding: 6px 10px; font-weight: 700; font-size: 13px; }
+:root:lang(ja) { --font: Archivo, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", Meiryo, system-ui, sans-serif; }
+:lang(ja) body { line-break: strict; word-break: normal; overflow-wrap: anywhere; }

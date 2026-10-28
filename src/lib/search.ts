@@ -65,12 +65,13 @@ function term(raw: string): { pred: Pred; text: boolean } | { error: string } {
   let neg = false, t = raw;
   if (t.startsWith('-') && t.length > 1) { neg = true; t = t.slice(1); }
   const wrap = (pred: Pred, text = false) => ({ pred: neg ? ((c: Card, x?: CardText) => !pred(c, x)) : pred, text });
-  if (t.startsWith('!')) { const want = norm(unquote(t.slice(1))); return wrap(c => norm(c.n) === want || !!c.f?.some(f => norm(f) === want)); }
+  if (t.startsWith('!')) { const want = norm(unquote(t.slice(1))); return wrap(c => norm(c.n) === want || !!c.f?.some(f => norm(f) === want) || (!!c.ja && (norm(c.ja) === want || c.ja.split(' // ').some(f => norm(f) === want)))); }
   const kv = t.match(/^([a-z]+)(:|<=|>=|!=|=|<|>)(.*)$/i);
   if (!kv) {
     const w = norm(unquote(t));
     if (!w) return wrap(() => true);
-    return wrap(c => norm(c.n).includes(w));
+    // Japanese site: Japanese names match too (c.ja is only set there).
+    return wrap(c => norm(c.n).includes(w) || (!!c.ja && norm(c.ja).includes(w)));
   }
   const key = kv[1].toLowerCase(), op = kv[2], val = unquote(kv[3]);
   const v = val.toLowerCase();
@@ -165,7 +166,8 @@ export function searchCards(cards: Card[], q: string, text: Record<string, CardT
   else if (sort === 'color') hits.sort((a, b) => colorRank(a) - colorRank(b) || a.n.localeCompare(b.n));
   else if (sort === 'relevance' && plain && !/[:<>=!"]/.test(q)) {
     // Names that start with what was typed come first.
-    const score = (c: Card) => { const n = norm(c.n); return n === plain ? 0 : n.startsWith(plain) ? 1 : n.split(/[ ,'-]/).some(w => w.startsWith(plain)) ? 2 : 3; };
+    const one = (n: string) => n === plain ? 0 : n.startsWith(plain) ? 1 : n.split(/[ ,'-]/).some(w => w.startsWith(plain)) ? 2 : 3;
+    const score = (c: Card) => Math.min(one(norm(c.n)), c.ja ? one(norm(c.ja)) : 3);
     hits = hits.map(c => [score(c), c] as const).sort((a, b) => a[0] - b[0] || a[1].n.localeCompare(b[1].n)).map(x => x[1]);
   }
   const total = hits.length;

@@ -1,6 +1,7 @@
 // The card database: shipped as static JSON with the site (see scripts/cards.mjs), loaded on demand
 // and kept in memory. Browsers cache the files for good because each day's data has its own folder.
 import type { Card, CardText, Printing, SetInfo } from './types';
+import { lang } from './i18n';
 
 declare global { interface Window { __T75_DATA__?: string } }
 let VER = (typeof window !== 'undefined' && window.__T75_DATA__ && window.__T75_DATA__ !== '%DATA%' ? window.__T75_DATA__ : 'none');
@@ -42,6 +43,10 @@ export type Db = {
   meta: { updated: string; built: string; cards: number; printings: number };
 };
 
+/** The name to show for a card: Japanese on the Japanese site when there is one, else English. Decklists, exports and
+ *  links always use the English name (c.n). */
+export const displayName = (c: { n: string; ja?: string }) => c.ja || c.n;
+
 /** Lowercase, no accents, straight quotes, single spaces: how names are compared. */
 export const norm = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[’‘`]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
 
@@ -56,6 +61,8 @@ export function nameIndex(cards: Card[]): Map<string, Card> {
     if (c.f && c.k === 'split' && c.f.length === 2) keys.push(`${c.f[0]}/${c.f[1]}`);
     for (const k of keys) { const n = norm(k); if (!byName.has(n)) byName.set(n, c); }
   }
+  // Japanese site: Japanese names (whole, and each face) resolve too, never shadowing an English name.
+  for (const c of cards) if (c.ja) for (const k of [c.ja, ...c.ja.split(' // ')]) { const n = norm(k); if (!byName.has(n)) byName.set(n, c); }
   // A front face that's also its own card name (rare) keeps the card of that exact name.
   for (const c of cards) byName.set(norm(c.n), c);
   return byName;
@@ -68,6 +75,12 @@ export function loadDb(): Promise<Db> {
   if (!dbP) dbP = (async () => {
     const [cards, sets, meta] = await Promise.all([getJson<Card[]>('core.json'), getJson<Record<string, SetInfo>>('sets.json'), getJson<Db['meta']>('meta.json')]);
     const byId = new Map<string, Card>(cards.map(c => [c.i, c]));
+    // Japanese site only: attach each card's Japanese name (ja.json) so search matches and shows it. The English site
+    // never downloads the file. If it's missing (older data), everything still works in English.
+    if (lang === 'ja') {
+      const ja = await getJson<Record<string, string>>('ja.json').catch(() => ({} as Record<string, string>));
+      for (const [id, n] of Object.entries(ja)) { const c = byId.get(id); if (c) c.ja = n; }
+    }
     const byName = nameIndex(cards);
     dbNow = { cards, byId, byName, sets, meta };
     return dbNow;
