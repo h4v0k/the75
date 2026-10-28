@@ -1219,14 +1219,14 @@ t('judge cards: finds the cards a question names', () => {
 }
 
 {
-  // Default picture = the card's original printing: Swiftspear from Theros, not a later reprint; Dragon's Rage
+  // Default picture = the card's original printing: Swiftspear from Khans of Tarkir, not a later reprint; Dragon's Rage
   // Channeler from Modern Horizons 2, not a white-bordered or Secret Lair copy.
   const C = await import('../scripts/cards.mjs');
   const pr = (o) => ({ lang: 'en', digital: false, promo: false, image_uris: { normal: 'x' }, set_type: 'expansion', border_color: 'black', frame_effects: [], ...o });
   const cand = c => ({ q: C.isOriginalCandidate(c), sc: C.defaultScore(c), d: c.released_at, n: c.collector_number, id: c.id });
   const pick = list => list.map(cand).reduce((b, a) => (C.betterDefault(a, b) ? a : b), undefined).id;
   assert.equal(pick([pr({ id: 'dmr', set_type: 'masters', released_at: '2022-12-02', collector_number: '1' }),
-    pr({ id: 'ths', released_at: '2013-09-27', collector_number: '151' }), pr({ id: 'sld', set_type: 'box', released_at: '2021-01-01', collector_number: '9' })]), 'ths');
+    pr({ id: 'ktk', released_at: '2014-09-26', collector_number: '151' }), pr({ id: 'sld', set_type: 'box', released_at: '2021-01-01', collector_number: '9' })]), 'ktk');
   assert.equal(pick([pr({ id: 'white', border_color: 'white', released_at: '2023-01-01', collector_number: '5' }),
     pr({ id: 'mh2', set_type: 'draft_innovation', released_at: '2021-06-18', collector_number: '118' }),
     pr({ id: 'mh2-show', set_type: 'draft_innovation', released_at: '2021-06-18', collector_number: '330', frame_effects: ['showcase'] })]), 'mh2');
