@@ -23,6 +23,9 @@ function detect(): Lang {
 export const lang: Lang = typeof window === 'undefined' ? 'en' : detect();
 if (typeof document !== 'undefined') document.documentElement.lang = lang;
 
+/** Locale for dates and numbers shown on the page (exported images and posts stay English). */
+export const dateLocale = lang === 'ja' ? 'ja-JP' : 'en-US';
+
 /** Switches the site language and reloads the page in it. */
 export function setLang(l: Lang) {
   try { localStorage.setItem('t75:lang', l); } catch {}

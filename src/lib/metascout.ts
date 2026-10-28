@@ -1,6 +1,7 @@
 // Tournament results from MetaScout's public, read-only database (MTGO and paper events).
 // MetaScout keeps its own data; the75 only reads it. Card names are front faces ("Fable of the Mirror-Breaker").
 import type { Format } from './types';
+import { t } from './i18n';
 
 const BASE = 'https://lahrijpkftuyfbkartqs.supabase.co/rest/v1/';
 // MetaScout's public key: it can only read the published tables.
@@ -47,7 +48,7 @@ async function snapshot<T>(key: string): Promise<{ data: T; updated_at: string }
 }
 
 export type Source = 'mtgo' | 'melee' | 'topdeck';
-export const SOURCE_LABEL: Record<string, string> = { mtgo: 'MTGO', melee: 'Paper', topdeck: 'Paper' };
+export const SOURCE_LABEL: Record<string, string> = { mtgo: 'MTGO', melee: t('Paper'), topdeck: t('Paper') };
 export type ArchShare = { id: number | null; name: string; colors: string; count: number; share: number; prevShare: number; delta: number; top8: number; wins: number };
 export type MetaWindow = { decks: number; events: number; archetypes: ArchShare[] };
 export type Meta = { format: string; windows: Record<'7' | '30', Record<'all' | 'paper' | 'online', MetaWindow>> };
@@ -150,14 +151,14 @@ export const topFinishers = (eventIds: string[], maxFinish = 1) =>
 
 /* ---------------- event categories ---------------- */
 export type EventCategory = 'pro' | 'rc' | 'large' | 'online' | 'local';
-export const CATEGORY_LABEL: Record<EventCategory, string> = { pro: 'Pro events', rc: 'Regionals & Spotlights', large: 'Large paper', online: 'Online (MTGO)', local: 'Local paper' };
-export const CATEGORY_SHORT: Record<EventCategory, string> = { pro: 'Pro', rc: 'Regional', large: 'Large paper', online: 'MTGO', local: 'Local' };
+export const CATEGORY_LABEL: Record<EventCategory, string> = { pro: t('Pro events'), rc: t('Regionals & Spotlights'), large: t('Large paper'), online: t('Online (MTGO)'), local: t('Local paper') };
+export const CATEGORY_SHORT: Record<EventCategory, string> = { pro: t('Pro'), rc: t('Regional'), large: t('Large paper'), online: 'MTGO', local: t('Local') };
 export const CATEGORY_ABOUT: Record<EventCategory, string> = {
-  pro: 'Pro Tours, the World Championship and other top-level events.',
-  rc: 'Regional Championships and their equivalents (like Champions Cup and the European Magic Series RCs), plus Magic Spotlight events.',
-  large: 'Paper events with 64 or more players: RCQs, Opens, cash events and big side events.',
-  online: 'MTGO Challenges, Showcases and qualifiers. 5-0 league lists are at the bottom.',
-  local: 'Smaller paper events and store leagues.',
+  pro: t('Pro Tours, the World Championship and other top-level events.'),
+  rc: t('Regional Championships and their equivalents (like Champions Cup and the European Magic Series RCs), plus Magic Spotlight events.'),
+  large: t('Paper events with 64 or more players: RCQs, Opens, cash events and big side events.'),
+  online: t('MTGO Challenges, Showcases and qualifiers. 5-0 league lists are at the bottom.'),
+  local: t('Smaller paper events and store leagues.'),
 };
 const QUALIFIER = /\b(rcq|lcq|recq|ptq|qualifier|trial|side ?event|last chance|prueba|super sunday|grinder|warm[- ]?up|dreadnought|ihr)\b|\$|\bq\b/i;
 export function categorize(e: Pick<TEvent, 'name' | 'source' | 'kind' | 'players'>): EventCategory {
@@ -178,13 +179,13 @@ export async function playerDecks(q: string): Promise<TDeck[]> {
 
 export const finishLabel = (n: number | null | undefined) => {
   if (!n) return '';
-  if (n === 1) return '1st';
-  if (n === 2) return '2nd';
-  if (n <= 4) return 'Top 4';
-  if (n <= 8) return 'Top 8';
-  if (n <= 16) return 'Top 16';
-  if (n <= 32) return 'Top 32';
-  return `${n}th`;
+  if (n === 1) return t('1st');
+  if (n === 2) return t('2nd');
+  if (n <= 4) return t('Top 4');
+  if (n <= 8) return t('Top 8');
+  if (n <= 16) return t('Top 16');
+  if (n <= 32) return t('Top 32');
+  return t('{n}th', { n });
 };
 export const pct = (x: number | null | undefined, d = 1) => (x == null ? '—' : `${(x * 100).toFixed(d)}%`);
 

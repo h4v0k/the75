@@ -2,6 +2,7 @@
 // "last updated" date and the text together whenever data handling changes.
 import type { ReactNode } from 'react';
 import { Link } from '../router';
+import { lang, t } from '../lib/i18n';
 
 export const LEGAL_UPDATED = 'October 20, 2026';
 export const LEGAL_EMAIL = 'legal@the75.gg';
@@ -12,8 +13,10 @@ function Doc({ title, children }: { title: string; children: ReactNode }) {
     <div className="wrap page legal">
       <h1>{title}</h1>
       <p className="muted">Last updated {LEGAL_UPDATED}</p>
-      <nav className="legal-nav" aria-label="Legal pages"><Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link> · <Link to="/copyright">Copyright</Link> · <Link to="/accessibility">Accessibility</Link> · <Link to="/credits">Data credits</Link></nav>
-      {children}
+      <nav className="legal-nav" aria-label={t('Legal pages')}><Link to="/privacy">{t('Privacy')}</Link> · <Link to="/terms">{t('Terms')}</Link> · <Link to="/copyright">{t('Copyright')}</Link> · <Link to="/accessibility">{t('Accessibility')}</Link> · <Link to="/credits">{t('Data credits')}</Link></nav>
+      {/* Legal text stays English (the binding version); other languages get a note saying so. */}
+      {lang !== 'en' && <p className="notice" lang={lang}>{t('This page is in English. The English version is the official one.')}</p>}
+      <div lang="en">{children}</div>
     </div>
   );
 }

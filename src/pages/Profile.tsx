@@ -7,6 +7,7 @@ import { toast, useAuth } from '../state';
 import * as api from '../lib/api';
 import { fmtDate } from '../lib/cards';
 import type { DeckRow } from '../lib/types';
+import { t, tn } from '../lib/i18n';
 
 const PER = 24;
 
@@ -45,7 +46,7 @@ export function ProfilePage({ username }: { username: string }) {
   if (p.loading) return <Spinner />;
   if (p.error) {
     const missing = /not found|404/i.test(p.error.message);
-    return <div className="wrap page">{missing ? <Empty title="Player not found" icon="user"><p className="muted">There’s nobody called “{username}”.</p></Empty> : <ErrorBox error={p.error} onRetry={p.reload} />}</div>;
+    return <div className="wrap page">{missing ? <Empty title={t('Player not found')} icon="user"><p className="muted">{t('There’s nobody called “{username}”.', { username })}</p></Empty> : <ErrorBox error={p.error} onRetry={p.reload} />}</div>;
   }
   const u = p.data!.user, stats = p.data!.stats;
   const toggleFollow = async () => {
@@ -63,25 +64,25 @@ export function ProfilePage({ username }: { username: string }) {
         <div className="profile-info">
           <h1>{name}</h1>
           <div className="profile-stats">
-            <span><b>{stats.decks}</b> public deck{stats.decks === 1 ? '' : 's'}</span>
-            <span><b>{stats.likes}</b> like{stats.likes === 1 ? '' : 's'}</span>
-            <span><b>{followers}</b> follower{followers === 1 ? '' : 's'}</span>
-            <span className="muted">Member since {fmtDate(u.created_at, { month: 'short', year: 'numeric' })}</span>
+            <span><b>{stats.decks}</b> {tn(stats.decks, 'public deck', 'public decks')}</span>
+            <span><b>{stats.likes}</b> {tn(stats.likes, 'like', 'likes')}</span>
+            <span><b>{followers}</b> {tn(followers, 'follower', 'followers')}</span>
+            <span className="muted">{t('Member since {date}', { date: fmtDate(u.created_at, { month: 'short', year: 'numeric' }) })}</span>
           </div>
           {u.bio && <p className="profile-bio">{u.bio}</p>}
         </div>
-        {isMe ? <div className="profile-actions"><Link to="/settings" className="btn">Edit profile</Link></div>
-          : <div className="profile-actions"><button className={`btn ${followingNow ? '' : 'primary'}`} onClick={toggleFollow} aria-pressed={followingNow}><Icon name={followingNow ? 'check' : 'plus'} />{followingNow ? 'Following' : 'Follow'}</button></div>}
+        {isMe ? <div className="profile-actions"><Link to="/settings" className="btn">{t('Edit profile')}</Link></div>
+          : <div className="profile-actions"><button className={`btn ${followingNow ? '' : 'primary'}`} onClick={toggleFollow} aria-pressed={followingNow}><Icon name={followingNow ? 'check' : 'plus'} />{followingNow ? t('Following') : t('Follow')}</button></div>}
       </header>
 
       {loading ? <Spinner /> : error && !decks.length ? <ErrorBox error={error} onRetry={first} /> : decks.length ? (
         <>
           <DeckGrid decks={decks} showAuthor={false} />
           {error && <p className="form-error">{error.message}</p>}
-          {more && <div className="pager"><button className="btn" onClick={loadMore} disabled={loadingMore}>{loadingMore ? 'Loading…' : 'Load more'}</button></div>}
+          {more && <div className="pager"><button className="btn" onClick={loadMore} disabled={loadingMore}>{loadingMore ? t('Loading…') : t('Load more')}</button></div>}
         </>
       ) : (
-        <Empty title="No public decks yet" icon="grid">{isMe && <p className="muted">Decks you make public show up here.</p>}</Empty>
+        <Empty title={t('No public decks yet')} icon="grid">{isMe && <p className="muted">{t('Decks you make public show up here.')}</p>}</Empty>
       )}
     </div>
   );

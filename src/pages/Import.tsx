@@ -11,18 +11,18 @@ import { SITE_LABEL, buildItem, deckSummary, fileToText, mapFormat, type ImportI
 import { FORMATS, FORMAT_LABEL, type Format } from '../lib/types';
 import { readShotDeck } from '../lib/shotflow';
 import { NewDeckModal } from '../components/NewDeck';
+import { t, tn } from '../lib/i18n';
 
 type Tab = 'profile' | 'links' | 'files';
-const TABS: { value: Tab; label: string }[] = [{ value: 'profile', label: 'Whole profile' }, { value: 'links', label: 'Several links' }, { value: 'files', label: 'Files & screenshots' }];
+const TABS: { value: Tab; label: string }[] = [{ value: 'profile', label: t('Whole profile') }, { value: 'links', label: t('Several links') }, { value: 'files', label: t('Files & screenshots') }];
 const FILE_TYPES = '.txt,.dek,.dec,.csv,.mwdeck,text/plain,text/csv,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp';
 const isImage = (f: File) => /^image\//.test(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name);
-const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const fallbackFormat = (): Format => { try { const f = localStorage.getItem('t75:format') as Format; return FORMATS.includes(f) ? f : 'modern'; } catch { return 'modern'; } };
 
 export function ImportPage() {
   const { user } = useAuth();
   const { query } = useRoute();
-  const tab = (TABS.some(t => t.value === query.get('from')) ? query.get('from') : 'profile') as Tab;
+  const tab = (TABS.some(x => x.value === query.get('from')) ? query.get('from') : 'profile') as Tab;
   const fromGoldfish = query.get('from') === 'goldfish';
   const [items, setItems] = useState<ImportItem[]>([]);
   const [sources, setSources] = useState<Record<string, string> | null>(null);
@@ -90,7 +90,7 @@ export function ImportPage() {
     fetchAll(decks.map(d => {
       const base = stub({ key: `${d.site}:${d.id}`, origin: 'profile', site: d.site, label: d.url, url: d.url, name: d.name, source: `${d.site}:${d.id}` });
       // Formats we don't host (Brawl, Oathbreaker…) are known from the listing alone, so they're never fetched. Commander comes in as cEDH.
-      return mapFormat(d.format) === 'other' ? { ...base, status: 'skip' as const, message: `${d.format} isn’t a format here. the75 hosts the 60-card formats and cEDH.` } : base;
+      return mapFormat(d.format) === 'other' ? { ...base, status: 'skip' as const, message: t('{format} isn’t a format here. the75 hosts the 60-card formats and cEDH.', { format: d.format }) } : base;
     }));
     return decks.length;
   };
@@ -108,21 +108,21 @@ export function ImportPage() {
       if (isImage(f)) {
         shotNo++;
         const key = `shot:${f.name}:${f.size}:${f.lastModified}`;
-        if (f.size > 15_000_000) { built.push(stub({ key, origin: 'file', site: 'screenshot', label: f.name, status: 'error', message: 'That image is too big. Try a screenshot instead of a photo.' })); continue; }
+        if (f.size > 15_000_000) { built.push(stub({ key, origin: 'file', site: 'screenshot', label: f.name, status: 'error', message: t('That image is too big. Try a screenshot instead of a photo.') })); continue; }
         try {
-          const tag = shots > 1 ? ` (${shotNo} of ${shots})` : '';
-          const r = await readShotDeck(d, f, fallbackFormat(), t => status?.(t + tag));
+          const tag = shots > 1 ? t(' ({n} of {total})', { n: shotNo, total: shots }) : '';
+          const r = await readShotDeck(d, f, fallbackFormat(), s => status?.(s + tag));
           if (r.kind === 'unsupported') { built.push(stub({ key, origin: 'file', site: 'screenshot', label: f.name, status: 'error', message: r.message })); continue; }
           const it = await buildItem(d, { key, origin: 'file', site: 'screenshot', label: f.name, name: r.name, format: r.format, description: r.description, text: r.text, ...(r.kind === 'ai' || r.kind === 'approx' || r.kind === 'db' ? { source: r.source } : {}) }, fallbackFormat());
           if (it.status !== 'ready') { built.push(withExisting(it)); continue; }
           // Anything that isn't a clean read waits for a look before it's ticked.
-          if (r.kind === 'approx') built.push(withExisting({ ...it, message: r.aiError ? `Card-picture reader: ${r.aiError} ${r.note}` : r.note, selected: false, approx: true }));
+          if (r.kind === 'approx') built.push(withExisting({ ...it, message: r.aiError ? t('Card-picture reader: {error} {note}', { error: r.aiError, note: r.note }) : r.note, selected: false, approx: true }));
           else if (r.warn) built.push(withExisting({ ...it, message: r.warn, selected: false }));
-          else built.push(withExisting(r.kind === 'ai' ? { ...it, message: 'Read from the card pictures; the totals check out.' } : r.kind === 'db' ? { ...it, message: 'The published list from this MTGO event, matched by the event number in the screenshot.' } : it));
+          else built.push(withExisting(r.kind === 'ai' ? { ...it, message: t('Read from the card pictures; the totals check out.') } : r.kind === 'db' ? { ...it, message: t('The published list from this MTGO event, matched by the event number in the screenshot.') } : it));
         } catch (e: any) { built.push(stub({ key, origin: 'file', site: 'screenshot', label: f.name, status: 'error', message: e.message })); }
         continue;
       }
-      if (f.size > 2_000_000) { built.push(stub({ key: `file:${f.name}:${f.size}`, origin: 'file', site: 'file', label: f.name, status: 'error', message: 'That file is too big to be a decklist.' })); continue; }
+      if (f.size > 2_000_000) { built.push(stub({ key: `file:${f.name}:${f.size}`, origin: 'file', site: 'file', label: f.name, status: 'error', message: t('That file is too big to be a decklist.') })); continue; }
       const { name, text } = fileToText(f.name, await f.text());
       built.push(withExisting(await buildItem(d, { key: `file:${f.name}:${f.size}:${f.lastModified}`, origin: 'file', site: 'file', label: f.name, name, text }, fallbackFormat())));
     }
@@ -145,7 +145,7 @@ export function ImportPage() {
         built.push(withExisting(await buildItem(d, { key: `mtggoldfish:${g.id}`, origin: 'profile', site: 'mtggoldfish', label: url, url, source: `mtggoldfish:${g.id}`, name: g.name, text: g.text }, fallbackFormat())));
       }
       add(built);
-      toast(built.length ? `Got ${plural(built.length, 'deck')} from MTGGoldfish` : 'MTGGoldfish sent no decks', built.length ? 'ok' : 'bad');
+      toast(built.length ? tn(built.length, 'Got {n} deck from MTGGoldfish', 'Got {n} decks from MTGGoldfish') : t('MTGGoldfish sent no decks'), built.length ? 'ok' : 'bad');
     };
     addEventListener('message', onMsg);
     // The MTGGoldfish tab sends once it's done collecting; keep saying we're ready until it does.
@@ -155,7 +155,7 @@ export function ImportPage() {
   }, [user?.id]);
 
   const loadPaste = async (text: string, name: string) => {
-    const it = withExisting(await buildItem(await db(), { key: `paste:${Date.now()}`, origin: 'file', site: 'file', label: 'Pasted list', name, text }, fallbackFormat()));
+    const it = withExisting(await buildItem(await db(), { key: `paste:${Date.now()}`, origin: 'file', site: 'file', label: t('Pasted list'), name, text }, fallbackFormat()));
     add([it]);
   };
 
@@ -181,12 +181,12 @@ export function ImportPage() {
       } catch (e: any) {
         batch.forEach(it => patch(it.key, { status: 'ready', message: e.message }));
         failed += batch.length;
-        if (e.status === 429) { toast('Import limit reached for today. The rest are still here; try again tomorrow.', 'bad'); break; }
+        if (e.status === 429) { toast(t('Import limit reached for today. The rest are still here; try again tomorrow.'), 'bad'); break; }
       }
     }
     setSaving(false);
-    if (done) toast(`Imported ${plural(done, 'deck')}`, 'ok');
-    else if (failed) toast('Couldn’t save those decks. Try again.', 'bad');
+    if (done) toast(tn(done, 'Imported {n} deck', 'Imported {n} decks'), 'ok');
+    else if (failed) toast(t('Couldn’t save those decks. Try again.'), 'bad');
   };
 
   const counts = useMemo(() => {
@@ -199,19 +199,19 @@ export function ImportPage() {
     return c;
   }, [items]);
 
-  if (!user) return <div className="wrap page"><Empty title="Sign in to bulk import your decks" icon="upload"><Link to="/login?next=%2Fimport" className="btn primary">Sign in</Link></Empty></div>;
+  if (!user) return <div className="wrap page"><Empty title={t('Sign in to bulk import your decks')} icon="upload"><Link to="/login?next=%2Fimport" className="btn primary">{t('Sign in')}</Link></Empty></div>;
 
   const selectable = items.filter(i => i.status === 'ready');
   const allOn = selectable.length > 0 && selectable.every(i => i.selected);
   return (
     <div className="wrap page narrow-wide import-page">
-      <div className="page-head"><h1>Bulk import</h1><Link to="/my/decks">My decks</Link></div>
-      <p className="muted import-lede">Bring many decks over at once: every public deck on your Archidekt, MTGGoldfish or Moxfield profile, a batch of deck links, or a stack of exported files and screenshots. Exact printings and foils come along when the other site records them. You’ll see every deck before anything is saved.</p>
-      <p className="import-single small">Only adding one deck? <button type="button" className="link-btn" onClick={() => setSingle(true)}>Use New deck</button> instead: paste a list, a link (including YouTube) or a screenshot.</p>
+      <div className="page-head"><h1>{t('Bulk import')}</h1><Link to="/my/decks">{t('My decks')}</Link></div>
+      <p className="muted import-lede">{t('Bring many decks over at once: every public deck on your Archidekt, MTGGoldfish or Moxfield profile, a batch of deck links, or a stack of exported files and screenshots. Exact printings and foils come along when the other site records them. You’ll see every deck before anything is saved.')}</p>
+      <p className="import-single small">{t('Only adding one deck?')} <button type="button" className="link-btn" onClick={() => setSingle(true)}>{t('Use New deck')}</button> {t('instead: paste a list, a link (including YouTube) or a screenshot.')}</p>
       {single && <NewDeckModal onClose={() => setSingle(false)} />}
 
       <section className="panel">
-        <Segmented label="Import from" value={tab} options={TABS} onChange={v => setQuery({ from: v === 'profile' ? null : v })} />
+        <Segmented label={t('Import from')} value={tab} options={TABS} onChange={v => setQuery({ from: v === 'profile' ? null : v })} />
         <div className="import-source">
           {tab === 'profile' && <ProfileForm onLoad={loadProfile} moxfieldOn={moxfieldOn} toFiles={() => setQuery({ from: 'files' })} initialSite={fromGoldfish ? 'mtggoldfish' : 'archidekt'} waiting={fromGoldfish && !items.length} />}
           {tab === 'links' && <LinksForm onLoad={loadLinks} moxfieldOn={moxfieldOn} />}
@@ -222,24 +222,24 @@ export function ImportPage() {
       {items.length > 0 && (
         <section className="panel import-review" aria-live="polite">
           <div className="panel-head">
-            <h2>{plural(items.length, 'deck')}</h2>
+            <h2>{tn(items.length, '{n} deck', '{n} decks')}</h2>
             <div className="row-gap small muted">
-              {counts.loading > 0 && <span className="row-gap"><span className="spinner small" aria-hidden="true" />Reading {counts.loading}…</span>}
-              {counts.done > 0 && <Tag tone="ok">{counts.done} imported</Tag>}
-              {counts.dupes > 0 && <Tag tone="warn">{counts.dupes} already here</Tag>}
-              {counts.skip > 0 && <Tag>{counts.skip} skipped</Tag>}
-              {counts.error > 0 && <Tag tone="bad">{counts.error} failed</Tag>}
+              {counts.loading > 0 && <span className="row-gap"><span className="spinner small" aria-hidden="true" />{t('Reading {n}…', { n: counts.loading })}</span>}
+              {counts.done > 0 && <Tag tone="ok">{t('{n} imported', { n: counts.done })}</Tag>}
+              {counts.dupes > 0 && <Tag tone="warn">{t('{n} already here', { n: counts.dupes })}</Tag>}
+              {counts.skip > 0 && <Tag>{t('{n} skipped', { n: counts.skip })}</Tag>}
+              {counts.error > 0 && <Tag tone="bad">{t('{n} failed', { n: counts.error })}</Tag>}
             </div>
           </div>
           <div className="import-bar">
-            <label className="check-field"><input type="checkbox" checked={allOn} disabled={!selectable.length || saving} onChange={e => setItems(list => list.map(i => (i.status === 'ready' ? { ...i, selected: e.target.checked } : i)))} />Select all ready</label>
-            <label className="check-field"><input type="checkbox" checked={makePublic} disabled={saving} onChange={e => setMakePublic(e.target.checked)} />Make them public</label>
+            <label className="check-field"><input type="checkbox" checked={allOn} disabled={!selectable.length || saving} onChange={e => setItems(list => list.map(i => (i.status === 'ready' ? { ...i, selected: e.target.checked } : i)))} />{t('Select all ready')}</label>
+            <label className="check-field"><input type="checkbox" checked={makePublic} disabled={saving} onChange={e => setMakePublic(e.target.checked)} />{t('Make them public')}</label>
             <span className="grow" />
-            <button className="btn ghost" disabled={saving} onClick={() => { queue.current = []; setItems(list => list.filter(i => i.status === 'loading')); }}>Clear</button>
-            <button className="btn primary" disabled={!chosen.length || saving} onClick={save}>{saving ? 'Saving…' : chosen.length ? `Import ${plural(chosen.length, 'deck')}` : 'Import'}</button>
+            <button className="btn ghost" disabled={saving} onClick={() => { queue.current = []; setItems(list => list.filter(i => i.status === 'loading')); }}>{t('Clear')}</button>
+            <button className="btn primary" disabled={!chosen.length || saving} onClick={save}>{saving ? t('Saving…') : chosen.length ? tn(chosen.length, 'Import {n} deck', 'Import {n} decks') : t('Import')}</button>
           </div>
           <ul className="import-list">{items.map(it => <ImportRow key={it.key} it={it} disabled={saving} onChange={p => patch(it.key, p)} />)}</ul>
-          {counts.done > 0 && !saving && <p className="panel-foot">Imported decks are in <Link to="/my/decks">My decks</Link>{makePublic ? '' : ', private until you share them'}. Open one to check its printings and legality.</p>}
+          {counts.done > 0 && !saving && <p className="panel-foot">{t('Imported decks are in')} <Link to="/my/decks">{t('My decks')}</Link>{makePublic ? '' : t(', private until you share them')}{t('. Open one to check its printings and legality.')}</p>}
         </section>
       )}
     </div>
@@ -253,34 +253,34 @@ function siteOf(url: string): string {
 
 function ImportRow({ it, onChange, disabled }: { it: ImportItem; onChange: (p: Partial<ImportItem>) => void; disabled: boolean }) {
   const editable = it.status === 'ready' && !disabled;
-  const where = it.url ? <a href={it.url} target="_blank" rel="noopener noreferrer">{SITE_LABEL[it.site] || 'Link'}</a> : <span>{it.label}</span>;
+  const where = it.url ? <a href={it.url} target="_blank" rel="noopener noreferrer">{SITE_LABEL[it.site] || t('Link')}</a> : <span>{it.label}</span>;
   return (
     <li className={`import-row is-${it.status}`}>
-      <input type="checkbox" className="import-pick" aria-label={`Import ${it.name || it.label}`} checked={it.selected} disabled={!editable} onChange={e => onChange({ selected: e.target.checked })} />
+      <input type="checkbox" className="import-pick" aria-label={t('Import {name}', { name: it.name || it.label })} checked={it.selected} disabled={!editable} onChange={e => onChange({ selected: e.target.checked })} />
       <div className="import-main">
         <div className="import-fields">
           {it.status === 'ready' || it.status === 'saving'
-            ? <input className="import-name" value={it.name} maxLength={80} disabled={!editable} aria-label="Deck name" onChange={e => onChange({ name: e.target.value })} />
+            ? <input className="import-name" value={it.name} maxLength={80} disabled={!editable} aria-label={t('Deck name')} onChange={e => onChange({ name: e.target.value })} />
             : <span className="import-name-text">{it.name || it.label}</span>}
           {(it.status === 'ready' || it.status === 'saving') && (
-            <select value={it.format} disabled={!editable} aria-label="Format" title={it.formatNote} onChange={e => onChange({ format: e.target.value as Format, formatNote: undefined })}>
+            <select value={it.format} disabled={!editable} aria-label={t('Format')} title={it.formatNote} onChange={e => onChange({ format: e.target.value as Format, formatNote: undefined })}>
               {FORMATS.map(f => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}
             </select>
           )}
         </div>
         <div className="import-meta small muted">
           {where}
-          {it.main > 0 && <span>{it.main}{it.side ? ` + ${it.side}` : ''} cards</span>}
+          {it.main > 0 && <span>{t('{count} cards', { count: `${it.main}${it.side ? ` + ${it.side}` : ''}` })}</span>}
           {it.formatNote && it.status === 'ready' && <span>{it.formatNote}</span>}
-          {it.status === 'waiting' && <span>Waiting…</span>}
-          {it.status === 'loading' && <span className="row-gap"><span className="spinner small" aria-hidden="true" />Reading…</span>}
-          {it.status === 'saving' && <span>Saving…</span>}
-          {it.status === 'done' && <><Tag tone="ok">Imported</Tag>{it.deckId && <Link to={`/decks/${it.deckId}`}>Open</Link>}</>}
-          {it.existing && it.status === 'ready' && <><Tag tone="warn">Already imported</Tag><Link to={`/decks/${it.existing}`}>See it</Link></>}
-          {it.missing.length > 0 && it.status === 'ready' && <span title={it.missing.join(', ')}><Tag tone="warn">{plural(it.missing.length, 'card')} not found</Tag> {it.missing.slice(0, 3).join(', ')}{it.missing.length > 3 ? '…' : ''}</span>}
-          {it.approx && it.status === 'ready' && <Tag tone="warn">Unsupported format · approximation</Tag>}
-          {it.status === 'skip' && <Tag>Skipped</Tag>}
-          {it.status === 'error' && <Tag tone="bad">Couldn’t import</Tag>}
+          {it.status === 'waiting' && <span>{t('Waiting…')}</span>}
+          {it.status === 'loading' && <span className="row-gap"><span className="spinner small" aria-hidden="true" />{t('Reading…')}</span>}
+          {it.status === 'saving' && <span>{t('Saving…')}</span>}
+          {it.status === 'done' && <><Tag tone="ok">{t('Imported')}</Tag>{it.deckId && <Link to={`/decks/${it.deckId}`}>{t('Open')}</Link>}</>}
+          {it.existing && it.status === 'ready' && <><Tag tone="warn">{t('Already imported')}</Tag><Link to={`/decks/${it.existing}`}>{t('See it')}</Link></>}
+          {it.missing.length > 0 && it.status === 'ready' && <span title={it.missing.join(', ')}><Tag tone="warn">{tn(it.missing.length, '{n} card not found', '{n} cards not found')}</Tag> {it.missing.slice(0, 3).join(', ')}{it.missing.length > 3 ? '…' : ''}</span>}
+          {it.approx && it.status === 'ready' && <Tag tone="warn">{t('Unsupported format · approximation')}</Tag>}
+          {it.status === 'skip' && <Tag>{t('Skipped')}</Tag>}
+          {it.status === 'error' && <Tag tone="bad">{t('Couldn’t import')}</Tag>}
           {it.message && <span className={it.status === 'error' ? 'form-error' : ''}>{it.message}</span>}
         </div>
       </div>
@@ -296,30 +296,30 @@ function ProfileForm({ onLoad, moxfieldOn, toFiles, initialSite, waiting }: { on
   const [err, setErr] = useState('');
   const blocked = site === 'moxfield' && !moxfieldOn;
   const go = async () => {
-    if (!name.trim()) { setErr('Enter your username on that site.'); return; }
+    if (!name.trim()) { setErr(t('Enter your username on that site.')); return; }
     setBusy(true); setErr('');
-    try { const n = await onLoad(site, name.trim()); toast(`Found ${plural(n, 'public deck')}`, 'ok'); }
+    try { const n = await onLoad(site, name.trim()); toast(tn(n, 'Found {n} public deck', 'Found {n} public decks'), 'ok'); }
     catch (e: any) { setErr(e.message); }
     finally { setBusy(false); }
   };
   return (
     <form onSubmit={e => { e.preventDefault(); if (!blocked) go(); }}>
-      <p className="muted">Every public deck on your account in one go. Commander decks come in as cEDH; Brawl, Oathbreaker and other variants are left out.</p>
-      <div className="field"><span>Site</span><Segmented label="Site" value={site} onChange={v => { setSite(v); setErr(''); }} options={[{ value: 'archidekt', label: 'Archidekt' }, { value: 'mtggoldfish', label: 'MTGGoldfish' }, { value: 'moxfield', label: 'Moxfield' }]} /></div>
+      <p className="muted">{t('Every public deck on your account in one go. Commander decks come in as cEDH; Brawl, Oathbreaker and other variants are left out.')}</p>
+      <div className="field"><span>{t('Site')}</span><Segmented label={t('Site')} value={site} onChange={v => { setSite(v); setErr(''); }} options={[{ value: 'archidekt', label: 'Archidekt' }, { value: 'mtggoldfish', label: 'MTGGoldfish' }, { value: 'moxfield', label: 'Moxfield' }]} /></div>
       {site === 'mtggoldfish' && waiting ? <GoldfishSetup waiting /> : blocked ? (
         <div className="import-note">
-          <p><strong>Moxfield doesn’t let other sites read decks yet.</strong> You can still bring them over: on each Moxfield deck, use <em>Export</em> to download the list as a text file, then drop all the files in at once.</p>
-          <button type="button" className="btn primary" onClick={toFiles}><Icon name="upload" />Import files</button>
+          <p><strong>{t('Moxfield doesn’t let other sites read decks yet.')}</strong> {t('You can still bring them over: on each Moxfield deck, use Export to download the list as a text file, then drop all the files in at once.')}</p>
+          <button type="button" className="btn primary" onClick={toFiles}><Icon name="upload" />{t('Import files')}</button>
         </div>
       ) : (
         <>
-          <label className="field"><span>Your {SITE_LABEL[site]} username</span><input value={name} onChange={e => setName(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} maxLength={40} placeholder="e.g. havok" /></label>
+          <label className="field"><span>{t('Your {site} username', { site: SITE_LABEL[site] })}</span><input value={name} onChange={e => setName(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} maxLength={40} placeholder={t('e.g. havok')} /></label>
           {err && <p className="form-error">{err}</p>}
-          <button className="btn primary" disabled={busy}>{busy ? 'Looking…' : 'Find my decks'}</button>
-          {site === 'mtggoldfish' && <details className="import-help"><summary>Private decks on MTGGoldfish?</summary><p className="muted small">Username search finds your public decks. To bring private ones too, use this bookmark on your My Decks page.</p><GoldfishSetup waiting={false} /></details>}
+          <button className="btn primary" disabled={busy}>{busy ? t('Looking…') : t('Find my decks')}</button>
+          {site === 'mtggoldfish' && <details className="import-help"><summary>{t('Private decks on MTGGoldfish?')}</summary><p className="muted small">{t('Username search finds your public decks. To bring private ones too, use this bookmark on your My Decks page.')}</p><GoldfishSetup waiting={false} /></details>}
         </>
       )}
-      <p className="muted small">For TappedOut and other sites, paste deck links or drop exported files instead.</p>
+      <p className="muted small">{t('For TappedOut and other sites, paste deck links or drop exported files instead.')}</p>
     </form>
   );
 }
@@ -329,15 +329,15 @@ function GoldfishSetup({ waiting }: { waiting: boolean }) {
   const code = useMemo(() => bookmarklet(location.origin), []);
   // React won't render a javascript: link, so the bookmark's address is set directly.
   useEffect(() => { link.current?.setAttribute('href', code); }, [code]);
-  if (waiting) return <div className="import-note"><Spinner label="Waiting for your MTGGoldfish tab…" /><p className="muted small">Keep the MTGGoldfish tab open until it says your decks were sent. Your decks will show up here to review.</p></div>;
+  if (waiting) return <div className="import-note"><Spinner label={t('Waiting for your MTGGoldfish tab…')} /><p className="muted small">{t('Keep the MTGGoldfish tab open until it says your decks were sent. Your decks will show up here to review.')}</p></div>;
   return (
     <div className="import-note goldfish-setup">
-            <h3>1. Add the bookmark (once)</h3>
-      <p className="hide-touch">Drag this button to your bookmarks bar: <a ref={link} className="btn primary bookmarklet" onClick={e => { e.preventDefault(); toast('Drag the button to your bookmarks bar instead of clicking it'); }}>Send to the75</a></p>
-      <p className="show-touch">On a phone: copy the bookmark code, bookmark any page, then edit that bookmark, rename it “Send to the75” and paste the code as its address.</p>
-      <p><button type="button" className="btn" onClick={async () => { await copyText(code); toast('Bookmark code copied', 'ok'); }}><Icon name="copy" />Copy bookmark code</button></p>
-      <h3>2. Use it on MTGGoldfish</h3>
-      <p>Sign in at <a href="https://www.mtggoldfish.com/decks" target="_blank" rel="noopener noreferrer">mtggoldfish.com/decks</a>, then open the “Send to the75” bookmark. A bar shows its progress, and a the75 tab opens with all your decks ready to review.</p>
+            <h3>{t('1. Add the bookmark (once)')}</h3>
+      <p className="hide-touch">{t('Drag this button to your bookmarks bar:')} <a ref={link} className="btn primary bookmarklet" onClick={e => { e.preventDefault(); toast(t('Drag the button to your bookmarks bar instead of clicking it')); }}>{t('Send to the75')}</a></p>
+      <p className="show-touch">{t('On a phone: copy the bookmark code, bookmark any page, then edit that bookmark, rename it “Send to the75” and paste the code as its address.')}</p>
+      <p><button type="button" className="btn" onClick={async () => { await copyText(code); toast(t('Bookmark code copied'), 'ok'); }}><Icon name="copy" />{t('Copy bookmark code')}</button></p>
+      <h3>{t('2. Use it on MTGGoldfish')}</h3>
+      <p>{t('Sign in at')} <a href="https://www.mtggoldfish.com/decks" target="_blank" rel="noopener noreferrer">mtggoldfish.com/decks</a>{t(', then open the “Send to the75” bookmark. A bar shows its progress, and a the75 tab opens with all your decks ready to review.')}</p>
     </div>
   );
 }
@@ -347,17 +347,17 @@ function LinksForm({ onLoad, moxfieldOn }: { onLoad: (text: string) => number; m
   const [err, setErr] = useState('');
   const go = () => {
     const n = onLoad(text);
-    if (!n) { setErr('Paste at least one deck link.'); return; }
+    if (!n) { setErr(t('Paste at least one deck link.')); return; }
     setErr(''); setText('');
   };
   return (
     <form onSubmit={e => { e.preventDefault(); go(); }}>
-      <label className="field"><span>Deck links, one per line</span>
+      <label className="field"><span>{t('Deck links, one per line')}</span>
         <textarea rows={6} value={text} onChange={e => setText(e.target.value)} spellCheck={false} placeholder={'https://archidekt.com/decks/123456\nhttps://www.mtggoldfish.com/deck/6543210\nhttps://www.youtube.com/watch?v=…'} />
       </label>
       {err && <p className="form-error">{err}</p>}
-      <div className="row-gap"><button className="btn primary">Read decks</button></div>
-      <p className="muted small">Works with Archidekt, MTGGoldfish (deck or archetype pages), TappedOut, Scryfall and TCGplayer{moxfieldOn ? ', and Moxfield' : ''} decks that are public, and YouTube videos with the deck linked or listed in the description. {moxfieldOn ? '' : 'For Moxfield, export the decks and use Files. '}If a site turns the75 away, export that deck from the site and drop the file in.</p>
+      <div className="row-gap"><button className="btn primary">{t('Read decks')}</button></div>
+      <p className="muted small">{moxfieldOn ? t('Works with Archidekt, MTGGoldfish (deck or archetype pages), TappedOut, Scryfall and TCGplayer, and Moxfield decks that are public, and YouTube videos with the deck linked or listed in the description.') : t('Works with Archidekt, MTGGoldfish (deck or archetype pages), TappedOut, Scryfall and TCGplayer decks that are public, and YouTube videos with the deck linked or listed in the description.')} {moxfieldOn ? '' : t('For Moxfield, export the decks and use Files.') + ' '}{t('If a site turns the75 away, export that deck from the site and drop the file in.')}</p>
     </form>
   );
 }
@@ -371,7 +371,7 @@ function FilesForm({ onFiles, onPaste }: { onFiles: (f: File[], status?: (s: str
   const take = async (list: FileList | null) => {
     const files = [...(list || [])];
     if (!files.length) return;
-    setBusy(files.some(isImage) ? 'Reading screenshot…' : 'Reading files…');
+    setBusy(files.some(isImage) ? t('Reading screenshot…') : t('Reading files…'));
     try { await onFiles(files, setBusy); } catch (e: any) { toast(e.message, 'bad'); }
     finally { setBusy(''); if (input.current) input.current.value = ''; }
   };
@@ -382,27 +382,27 @@ function FilesForm({ onFiles, onPaste }: { onFiles: (f: File[], status?: (s: str
         {busy ? <Spinner label={busy} /> : (
           <>
             <Icon name="upload" size={28} />
-            <p><strong>Drop decklist files or screenshots here</strong>, as many as you like.</p>
-            <button type="button" className="btn primary" onClick={() => input.current?.click()}>Choose files</button>
+            <p><strong>{t('Drop decklist files or screenshots here')}</strong>{t(', as many as you like.')}</p>
+            <button type="button" className="btn primary" onClick={() => input.current?.click()}>{t('Choose files')}</button>
             <input ref={input} type="file" multiple accept={FILE_TYPES} hidden onChange={e => take(e.target.files)} />
           </>
         )}
       </div>
       <details className="import-help">
-        <summary>How to export from each site</summary>
+        <summary>{t('How to export from each site')}</summary>
         <ul>
-          <li><strong>Moxfield:</strong> on each deck, use Export and download the text (or CSV) file.</li>
-          <li><strong>MTGGoldfish:</strong> on each deck, use Download and pick the MTGO or Arena file.</li>
-          <li><strong>MTGO:</strong> drop the .dek files saved from your deck folder.</li>
-          <li><strong>Arena:</strong> Export copies a deck to your clipboard; paste it below.</li>
-          <li><strong>Screenshots:</strong> Fireshoes-format top 8 images from <a href="https://x.com/fireshoes" target="_blank" rel="noopener noreferrer">@fireshoes</a> on X (MTGO decklist pages) read best, with the player, event and format filled in. Screenshot his post straight from the X app, no cropping needed. Any screenshot of a text list works too. Card-picture images that show an MTGO event number get the tournament’s published list, free. Other card-picture images (MTGO stack or grid views, MTGGoldfish deck images) are read by AI: up to 10 a day, the image is sent to Anthropic (Claude) to read and never stored here. Text lists are read on your device and never uploaded.</li>
-          <li><strong>Archidekt, Deckstats, Scryfall:</strong> text and CSV exports both work. Archidekt profiles can also be imported in one go from <em>A profile</em>.</li>
+          <li><strong>Moxfield:</strong> {t('on each deck, use Export and download the text (or CSV) file.')}</li>
+          <li><strong>MTGGoldfish:</strong> {t('on each deck, use Download and pick the MTGO or Arena file.')}</li>
+          <li><strong>MTGO:</strong> {t('drop the .dek files saved from your deck folder.')}</li>
+          <li><strong>Arena:</strong> {t('Export copies a deck to your clipboard; paste it below.')}</li>
+          <li><strong>{t('Screenshots:')}</strong> {t('Fireshoes-format top 8 images from')} <a href="https://x.com/fireshoes" target="_blank" rel="noopener noreferrer">@fireshoes</a> {t('on X (MTGO decklist pages) read best, with the player, event and format filled in. Screenshot his post straight from the X app, no cropping needed. Any screenshot of a text list works too. Card-picture images that show an MTGO event number get the tournament’s published list, free. Other card-picture images (MTGO stack or grid views, MTGGoldfish deck images) are read by AI: up to 10 a day, the image is sent to Anthropic (Claude) to read and never stored here. Text lists are read on your device and never uploaded.')}</li>
+          <li><strong>Archidekt, Deckstats, Scryfall:</strong> {t('text and CSV exports both work. Archidekt profiles can also be imported in one go from')} <em>{t('A profile')}</em>.</li>
         </ul>
-        <p className="muted small">Each file becomes one deck named after the file. Text lists with set codes, like “4 Lightning Bolt (2X2) 117”, keep those exact printings.</p>
+        <p className="muted small">{t('Each file becomes one deck named after the file. Text lists with set codes, like “4 Lightning Bolt (2X2) 117”, keep those exact printings.')}</p>
       </details>
       <form className="import-paste" onSubmit={async e => { e.preventDefault(); if (!paste.trim()) return; await onPaste(paste, pasteName); setPaste(''); setPasteName(''); }}>
-        <label className="field"><span>Or paste a list</span><textarea rows={5} value={paste} onChange={e => setPaste(e.target.value)} spellCheck={false} placeholder={'Deck\n4 Lightning Bolt (2X2) 117\n...\n\nSideboard\n2 Blood Moon'} /></label>
-        <div className="row-gap"><input value={pasteName} onChange={e => setPasteName(e.target.value)} maxLength={80} placeholder="Deck name (optional)" aria-label="Deck name for the pasted list" className="grow" /><button className="btn" disabled={!paste.trim()}>Add list</button></div>
+        <label className="field"><span>{t('Or paste a list')}</span><textarea rows={5} value={paste} onChange={e => setPaste(e.target.value)} spellCheck={false} placeholder={'Deck\n4 Lightning Bolt (2X2) 117\n...\n\nSideboard\n2 Blood Moon'} /></label>
+        <div className="row-gap"><input value={pasteName} onChange={e => setPasteName(e.target.value)} maxLength={80} placeholder={t('Deck name (optional)')} aria-label={t('Deck name for the pasted list')} className="grow" /><button className="btn" disabled={!paste.trim()}>{t('Add list')}</button></div>
       </form>
     </div>
   );

@@ -6,6 +6,7 @@ import { Link } from '../router';
 import { Empty, ErrorBox, Icon, Spinner } from '../components/ui';
 import { loadPolicy, type PolicyBlock, type PolicyData, type PolicyDoc, type PolicyDocId } from '../lib/data';
 import { linkPolicy, sectionUrl } from '../lib/policy';
+import { t } from '../lib/i18n';
 
 const OFFICIAL = 'https://wpn.wizards.com/en/rules-documents';
 function usePolicy(title: string) {
@@ -24,8 +25,8 @@ export function PolicyText({ text, data, doc }: { text: string; data: PolicyData
 function Notice({ doc }: { doc: PolicyDoc }) {
   return (
     <p className="muted cr-notice">
-      <Icon name="info" size={14} /> {doc.effective ? <>{doc.short} effective {doc.effective}. </> : null}
-      This is a copy of the document Wizards of the Coast publishes, for reading and linking. If anything here differs, <a href={doc.source || OFFICIAL} target="_blank" rel="noopener">the official PDF</a> is correct.
+      <Icon name="info" size={14} /> {doc.effective ? <>{t('{doc} effective {date}.', { doc: doc.short, date: doc.effective })} </> : null}
+      {t('This is a copy of the document Wizards of the Coast publishes, for reading and linking.')} {t('If anything here differs,')} <a href={doc.source || OFFICIAL} target="_blank" rel="noopener">{t('the official PDF')}</a> {t('is correct.')}
     </p>
   );
 }
@@ -33,11 +34,11 @@ function Notice({ doc }: { doc: PolicyDoc }) {
 function Shell({ title, children }: { title: string; children: (data: PolicyData) => ReactNode }) {
   const { data, error } = usePolicy(title);
   if (error) return <div className="wrap page"><ErrorBox error={error} /></div>;
-  if (!data) return <Spinner label="Loading the documents…" />;
+  if (!data) return <Spinner label={t('Loading the documents…')} />;
   return <div className="wrap page cr pol">{children(data)}</div>;
 }
 
-const label = (d: PolicyDoc, n: string) => (/^\d/.test(n) ? `${n}. ` : /^[A-Z]$/.test(n) ? `Appendix ${n}: ` : '');
+const label = (d: PolicyDoc, n: string) => (/^\d/.test(n) ? `${n}. ` : /^[A-Z]$/.test(n) ? t('Appendix {n}: ', { n }) : '');
 
 export function PolicyDocPage({ doc, section }: { doc: string; section?: string }) {
   const id = doc.toLowerCase() as PolicyDocId;
@@ -52,20 +53,20 @@ function Document({ data, id, n }: { data: PolicyData; id: PolicyDocId; n: strin
     if (!n) { window.scrollTo(0, 0); return; }
     document.getElementById('s-' + want)?.scrollIntoView({ block: 'start' });
   }, [want, doc]);
-  if (!doc) return <Empty title="There’s no such document" icon="warn"><Link className="btn" to="/rules">Rules documents</Link></Empty>;
+  if (!doc) return <Empty title={t('There’s no such document')} icon="warn"><Link className="btn" to="/rules">{t('Rules documents')}</Link></Empty>;
   if (doc.unavailable) return (
-    <Empty title={`The ${doc.short} isn’t available here right now`} icon="warn">
-      <a className="btn" href={doc.source} target="_blank" rel="noopener"><Icon name="external" />Read it on the Wizards site</a>
+    <Empty title={t('The {doc} isn’t available here right now', { doc: doc.short })} icon="warn">
+      <a className="btn" href={doc.source} target="_blank" rel="noopener"><Icon name="external" />{t('Read it on the Wizards site')}</a>
     </Empty>
   );
   return (
     <>
-      <nav className="cr-crumbs muted small"><Link to="/rules">Rules documents</Link> › {doc.short}</nav>
+      <nav className="cr-crumbs muted small"><Link to="/rules">{t('Rules documents')}</Link> › {doc.short}</nav>
       <div className="page-head"><h1>{doc.title}</h1></div>
       <Notice doc={doc} />
-      {!found && <p className="cr-missing">There’s no section {n} in the current {doc.short}. It may have been renumbered.</p>}
+      {!found && <p className="cr-missing">{t('There’s no section {n} in the current {doc}. It may have been renumbered.', { n, doc: doc.short })}</p>}
       <details className="pol-contents" open={!n}>
-        <summary>Contents</summary>
+        <summary>{t('Contents')}</summary>
         <ul className="pol-toc">{doc.sections.map(s => (
           <li key={s.n} className={s.level === 2 ? 'sub' : ''}><Link to={sectionUrl(doc.id, s.n)}>{label(doc, s.n)}{s.title}</Link></li>
         ))}</ul>
@@ -74,7 +75,7 @@ function Document({ data, id, n }: { data: PolicyData; id: PolicyDocId; n: strin
         const H = s.level === 1 ? 'h2' : 'h3';
         return (
           <section key={s.n} id={'s-' + s.n} className={`pol-sec${s.n === want ? ' on' : ''}`}>
-            <H><Link to={sectionUrl(doc.id, s.n)} className="pol-anchor" aria-label={`Link to ${doc.short} ${s.n}`}>{label(doc, s.n)}{s.title}</Link>
+            <H><Link to={sectionUrl(doc.id, s.n)} className="pol-anchor" aria-label={t('Link to {doc} {n}', { doc: doc.short, n: s.n })}>{label(doc, s.n)}{s.title}</Link>
               {s.penalty ? <span className="pol-penalty">{s.penalty}</span> : null}</H>
             <Blocks blocks={s.blocks} data={data} doc={doc.id} />
           </section>
@@ -97,7 +98,7 @@ function Table({ text }: { text: string }) {
 function Blocks({ blocks, data, doc }: { blocks: PolicyBlock[]; data: PolicyData; doc: PolicyDocId }) {
   const out: ReactNode[] = [];
   for (let i = 0; i < blocks.length; i++) {
-    const [k, t] = blocks[i];
+    const [k, txt] = blocks[i];
     if (k === 'li') {
       const items: string[] = [];
       while (i < blocks.length && blocks[i][0] === 'li') items.push(blocks[i++][1]);
@@ -106,9 +107,9 @@ function Blocks({ blocks, data, doc }: { blocks: PolicyBlock[]; data: PolicyData
       out.push(lettered
         ? <ol key={i} className="pol-ol">{items.map((x, j) => <li key={j}><b>{x.match(/^\S+/)![0]}</b> <PolicyText text={x.replace(/^\S+\s/, '')} data={data} doc={doc} /></li>)}</ol>
         : <ul key={i}>{items.map((x, j) => <li key={j}><PolicyText text={x} data={data} doc={doc} /></li>)}</ul>);
-    } else if (k === 'h') out.push(<h4 key={i}>{t}</h4>);
-    else if (k === 'pre') out.push(<Table key={i} text={t} />);
-    else out.push(<p key={i}><PolicyText text={t} data={data} doc={doc} /></p>);
+    } else if (k === 'h') out.push(<h4 key={i}>{txt}</h4>);
+    else if (k === 'pre') out.push(<Table key={i} text={txt} />);
+    else out.push(<p key={i}><PolicyText text={txt} data={data} doc={doc} /></p>);
   }
   return <>{out}</>;
 }

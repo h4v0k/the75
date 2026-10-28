@@ -11,6 +11,7 @@ import { findCard } from '../lib/data';
 import * as ms from '../lib/metascout';
 import { guessDeck, type GuessArch, type GuessStat } from '../lib/guessdeck';
 import { FORMAT_LABEL, type Format } from '../lib/types';
+import { t, tn } from '../lib/i18n';
 
 const MAX_ARCHS = 40;
 const archCache = new Map<Format, Promise<GuessArch[]>>();
@@ -43,7 +44,7 @@ export function GuessDeckPage() {
   const [archs, setArchs] = useState<GuessArch[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [tick, setTick] = useState(0);
-  useEffect(() => { document.title = 'Guess the deck · the75'; }, []);
+  useEffect(() => { document.title = t('Guess the deck') + ' · the75'; }, []);
   useEffect(() => {
     setArchs(null); setError(null);
     let live = true;
@@ -57,36 +58,36 @@ export function GuessDeckPage() {
   const peek = (name: string) => openCardPreview({ name, card: (db && findCard(db, name)) || undefined });
   const cardList = (cards: GuessStat[]) => (
     <ul className="tl-cards">{cards.map(c => (
-      <li key={c.card}><button type="button" className="link-btn" onClick={() => peek(c.card)}>{c.card}</button> <span className="muted">{pctText(c.incl)} of lists{c.avg ? `, ${c.avg.toFixed(1)} avg` : ''}</span></li>
+      <li key={c.card}><button type="button" className="link-btn" onClick={() => peek(c.card)}>{c.card}</button> <span className="muted">{c.avg ? t('{pct} of lists, {avg} avg', { pct: pctText(c.incl), avg: c.avg.toFixed(1) }) : t('{pct} of lists', { pct: pctText(c.incl) })}</span></li>
     ))}</ul>
   );
 
   return (
     <div className="wrap page t8 tl">
-      <div className="page-head"><h1>Guess the deck</h1></div>
-      <p className="muted t8-lede">Add the cards your opponent has played or revealed. You’ll see which archetypes fit best, based on the last 30 days of tournament results, and what else they’re likely to have.</p>
+      <div className="page-head"><h1>{t('Guess the deck')}</h1></div>
+      <p className="muted t8-lede">{t('Add the cards your opponent has played or revealed. You’ll see which archetypes fit best, based on the last 30 days of tournament results, and what else they’re likely to have.')}</p>
 
       <section className="t8-card">
-        <h2>Format</h2>
+        <h2>{t('Format')}</h2>
         <div className="tl-formats">
-          <Segmented label="Format" value={format} onChange={pick} options={ms.META_FORMATS.map(f => ({ value: f, label: FORMAT_LABEL[f] }))} />
+          <Segmented label={t('Format')} value={format} onChange={pick} options={ms.META_FORMATS.map(f => ({ value: f, label: FORMAT_LABEL[f] }))} />
         </div>
-        <h2 className="tl-h2-gap">Cards you’ve seen</h2>
-        <CardPicker format={format} placeholder="Type a card name…" label="Add a card you've seen" onPick={c => add(c.n)} showLegalToggle={false} />
+        <h2 className="tl-h2-gap">{t('Cards you’ve seen')}</h2>
+        <CardPicker format={format} placeholder={t('Type a card name…')} label={t("Add a card you've seen")} onPick={c => add(c.n)} showLegalToggle={false} />
         {seen.length > 0 && (
           <ul className="tl-chips tl-seen">
-            {seen.map(n => <li key={n}><span>{n}</span><button type="button" className="icon-btn" aria-label={`Remove ${n}`} onClick={() => setSeen(s => s.filter(x => x !== n))}><Icon name="x" size={12} /></button></li>)}
-            <li><button type="button" className="link-btn" onClick={() => setSeen([])}>Clear</button></li>
+            {seen.map(n => <li key={n}><span>{n}</span><button type="button" className="icon-btn" aria-label={t('Remove {name}', { name: n })} onClick={() => setSeen(s => s.filter(x => x !== n))}><Icon name="x" size={12} /></button></li>)}
+            <li><button type="button" className="link-btn" onClick={() => setSeen([])}>{t('Clear')}</button></li>
           </ul>
         )}
         <div className="tl-row">
-          <Segmented label="Game" value={postboard} onChange={setPostboard} options={[{ value: 'g1', label: 'Game 1' }, { value: 'post', label: 'After sideboarding' }]} />
+          <Segmented label={t('Game')} value={postboard} onChange={setPostboard} options={[{ value: 'g1', label: t('Game 1') }, { value: 'post', label: t('After sideboarding') }]} />
         </div>
       </section>
 
-      {error && <ErrorBox error={error} onRetry={() => setTick(t => t + 1)} />}
-      {!error && !archs && <Spinner label="Loading the meta…" />}
-      {archs && !seen.length && <p className="muted">Add a card to start. Basic lands count too, since they show the colors.</p>}
+      {error && <ErrorBox error={error} onRetry={() => setTick(n => n + 1)} />}
+      {!error && !archs && <Spinner label={t('Loading the meta…')} />}
+      {archs && !seen.length && <p className="muted">{t('Add a card to start. Basic lands count too, since they show the colors.')}</p>}
       {result && (
         <div aria-live="polite">
           {result.guesses.map((g, i) => (
@@ -94,32 +95,32 @@ export function GuessDeckPage() {
               <div className="tl-guess-head">
                 <div>
                   <h2><Link to={`/meta/archetype/${g.id}`}>{g.name}</Link> <ColorPips colors={g.colors} /></h2>
-                  <p className="muted t8-small tl-top0">{pctText(g.share)} of the meta · plays {g.matched} of the {seen.length} card{seen.length === 1 ? '' : 's'} you’ve seen{g.missing.length ? ` (not ${g.missing.join(', ')})` : ''}</p>
+                  <p className="muted t8-small tl-top0">{tn(seen.length, '{pct} of the meta · plays {matched} of the {n} card you’ve seen', '{pct} of the meta · plays {matched} of the {n} cards you’ve seen', { pct: pctText(g.share), matched: g.matched })}{g.missing.length ? t(' (not {cards})', { cards: g.missing.join(', ') }) : ''}</p>
                 </div>
                 <b className="tl-prob">{pctText(g.p)}</b>
               </div>
               {i < 3 && g.p >= 0.05 && (
                 <details className="tl-expect" open={i === 0}>
-                  <summary>What else to expect</summary>
+                  <summary>{t('What else to expect')}</summary>
                   <div className="tl-expect-cols">
-                    <div><h3 className="tl-h3">Main deck</h3>{g.expectMain.length ? cardList(g.expectMain) : <p className="muted t8-small">Nothing else shows up in most lists.</p>}</div>
-                    <div><h3 className="tl-h3">Sideboard</h3>{g.expectSide.length ? cardList(g.expectSide) : <p className="muted t8-small">No common sideboard cards.</p>}</div>
+                    <div><h3 className="tl-h3">{t('Main deck')}</h3>{g.expectMain.length ? cardList(g.expectMain) : <p className="muted t8-small">{t('Nothing else shows up in most lists.')}</p>}</div>
+                    <div><h3 className="tl-h3">{t('Sideboard')}</h3>{g.expectSide.length ? cardList(g.expectSide) : <p className="muted t8-small">{t('No common sideboard cards.')}</p>}</div>
                   </div>
                 </details>
               )}
             </section>
           ))}
-          {result.other >= 0.05 && <p className="t8-note"><Icon name="info" /><span>{pctText(result.other)} chance it’s something else: a brew or an archetype too rare to show up in the results.</span></p>}
+          {result.other >= 0.05 && <p className="t8-note"><Icon name="info" /><span>{t('{pct} chance it’s something else: a brew or an archetype too rare to show up in the results.', { pct: pctText(result.other) })}</span></p>}
         </div>
       )}
 
       <details className="t8-card t8-how">
-        <summary>How this works</summary>
+        <summary>{t('How this works')}</summary>
         <ul>
-          <li>Each archetype starts with its share of the {FORMAT_LABEL[format]} meta over the last 30 days ({archs ? `${archs.length} archetypes` : 'loading'}).</li>
-          <li>Every card you add is weighed by how often that archetype’s recent lists play it. After sideboarding, its sideboard counts too.</li>
-          <li>Cards an archetype never plays make it much less likely, but don’t rule it out, since players run spicy cards.</li>
-          <li>“What else to expect” lists cards in at least half of the archetype’s main decks, or a quarter of its sideboards, that you haven’t seen yet.</li>
+          <li>{t('Each archetype starts with its share of the {format} meta over the last 30 days ({count}).', { format: FORMAT_LABEL[format], count: archs ? tn(archs.length, '{n} archetype', '{n} archetypes') : t('loading') })}</li>
+          <li>{t('Every card you add is weighed by how often that archetype’s recent lists play it. After sideboarding, its sideboard counts too.')}</li>
+          <li>{t('Cards an archetype never plays make it much less likely, but don’t rule it out, since players run spicy cards.')}</li>
+          <li>{t('“What else to expect” lists cards in at least half of the archetype’s main decks, or a quarter of its sideboards, that you haven’t seen yet.')}</li>
         </ul>
       </details>
     </div>

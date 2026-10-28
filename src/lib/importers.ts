@@ -1,12 +1,13 @@
 // Moving decks in from other deck builders: exported files (text, MTGO .dek, CSV), deck links and whole
 // profiles (read by the Worker, see worker/importers.js), each turned into a deck ready to save.
 import { FORMATS, type DeckEntry, type Format } from './types';
+import { t } from './i18n';
 import { autoCover, deckColors, legality, linePrice } from './cards';
 import { fitFormat, fromText } from './convert';
 import { printingsFor, type Db } from './data';
 
 export const SITE_LABEL: Record<string, string> = {
-  moxfield: 'Moxfield', archidekt: 'Archidekt', mtggoldfish: 'MTGGoldfish', tappedout: 'TappedOut', scryfall: 'Scryfall', tcgplayer: 'TCGplayer', file: 'File', screenshot: 'Screenshot', youtube: 'YouTube',
+  moxfield: 'Moxfield', archidekt: 'Archidekt', mtggoldfish: 'MTGGoldfish', tappedout: 'TappedOut', scryfall: 'Scryfall', tcgplayer: 'TCGplayer', file: t('File'), screenshot: t('Screenshot'), youtube: 'YouTube',
 };
 
 /* ---------------- files ---------------- */
@@ -153,18 +154,18 @@ export async function buildItem(db: Db, base: Pick<ImportItem, 'key' | 'origin' 
     entries, missing: conv.missing, main, side, status: 'ready', selected: true,
   };
   if (mapped === 'other') {
-    return { ...item, status: 'skip', selected: false, message: `${base.format} isn’t a format here. the75 hosts the 60-card formats and cEDH.` };
+    return { ...item, status: 'skip', selected: false, message: t('{format} isn’t a format here. the75 hosts the 60-card formats and cEDH.', { format: base.format ?? '' }) };
   }
-  if (!entries.length) return { ...item, status: 'error', selected: false, message: conv.missing.length ? 'None of the cards matched our card database.' : 'No cards found in this list.' };
-  if (commander) { item.format = 'cedh'; item.formatNote = mapped ? `From ${SITE_LABEL[base.site] || 'the list'}` : 'It has a commander'; }
+  if (!entries.length) return { ...item, status: 'error', selected: false, message: conv.missing.length ? t('None of the cards matched our card database.') : t('No cards found in this list.') };
+  if (commander) { item.format = 'cedh'; item.formatNote = mapped ? t('From {site}', { site: SITE_LABEL[base.site] || t('the list') }) : t('It has a commander'); }
   else if (main >= 98) {
-    return { ...item, status: 'skip', selected: false, message: 'A 100-card list with no commander. Add a Commander section to bring it in as cEDH.' };
+    return { ...item, status: 'skip', selected: false, message: t('A 100-card list with no commander. Add a Commander section to bring it in as cEDH.') };
   }
-  else if (mapped) { item.format = mapped; item.formatNote = `From ${SITE_LABEL[base.site] || 'the list'}`; }
+  else if (mapped) { item.format = mapped; item.formatNote = t('From {site}', { site: SITE_LABEL[base.site] || t('the list') }); }
   else {
     const g = guessFormat(db, entries);
-    if (g) { item.format = g; item.formatNote = base.format ? `Guessed: “${base.format}” isn’t a format here` : 'Guessed from the cards'; }
-    else item.formatNote = 'Not legal anywhere yet; check the cards';
+    if (g) { item.format = g; item.formatNote = base.format ? t('Guessed: “{format}” isn’t a format here', { format: base.format }) : t('Guessed from the cards'); }
+    else item.formatNote = t('Not legal anywhere yet; check the cards');
   }
   return item;
 }

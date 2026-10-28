@@ -13,7 +13,7 @@ import * as api from '../lib/api';
 import * as ms from '../lib/metascout';
 import { FORMAT_LABEL } from '../lib/types';
 import type { Db } from '../lib/data';
-import { t, tn } from '../lib/i18n';
+import { t, tn, dateLocale } from '../lib/i18n';
 
 type Hit = { key: string; group: string; to: string; label: string; sub?: string; thumb?: ReactNode; mana?: string; preview?: string };
 type Mode = {
@@ -28,7 +28,7 @@ type Mode = {
 
 const enc = encodeURIComponent;
 const icon = (name: string) => <span className="gs-icon" aria-hidden="true"><Icon name={name} size={16} /></span>;
-const fmtDate = (d: string) => (d ? new Date(d.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '');
+const fmtDate = (d: string) => (d ? new Date(d.slice(0, 10) + 'T00:00:00Z').toLocaleDateString(dateLocale, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '');
 const fmtName = (f: string) => FORMAT_LABEL[f as keyof typeof FORMAT_LABEL] || f;
 
 function cardHits(db: Db, q: string, limit: number, to: (name: string, id: string) => string, sub?: string): Hit[] {

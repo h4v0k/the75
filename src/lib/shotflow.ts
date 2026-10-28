@@ -3,6 +3,7 @@
 // 2. Card-picture layouts (MTGO client stacks and grids, MTGGoldfish images) are read by Claude's vision model,
 //    then checked against our card data and the totals printed in the image.
 // 3. If that's unavailable, over the day's limit, or the read doesn't hold up: a labelled deck approximation.
+import { t } from './i18n';
 import * as api from './api';
 import { findCard, norm, type Db } from './data';
 import { decodeImage, freeCanvas, readListShot } from './ocr';
@@ -185,31 +186,31 @@ export function typeProblems(db: Db, main: { qty: number; name: string }[], side
 
 /** What to tell someone when the picture itself is the problem. */
 export const QUALITY_MESSAGE: Record<string, string> = {
-  too_small: 'That image is too small to read the card names. Use a full-size screenshot, not a thumbnail or a picture saved from a chat app (those get shrunk).',
-  blurry: 'That image is too blurry to read the card names. Use a sharp, full-size screenshot rather than a photo of a screen or a compressed copy.',
-  cut_off: 'Part of the deck is cut off in that image. Screenshot the whole deck, sideboard included.',
-  not_a_decklist: 'That image doesn’t look like a Magic decklist.',
+  too_small: t('That image is too small to read the card names. Use a full-size screenshot, not a thumbnail or a picture saved from a chat app (those get shrunk).'),
+  blurry: t('That image is too blurry to read the card names. Use a sharp, full-size screenshot rather than a photo of a screen or a compressed copy.'),
+  cut_off: t('Part of the deck is cut off in that image. Screenshot the whole deck, sideboard included.'),
+  not_a_decklist: t('That image doesn’t look like a Magic decklist.'),
 };
 
 /** Reads one screenshot into a deck, trying each way in turn. `status` gets progress text. */
 export async function readShotDeck(db: Db, file: File, fallbackFormat: Format, status: (s: string) => void): Promise<ShotResult> {
-  if (file.size > 15_000_000) return { kind: 'unsupported', message: 'That image is too big. Try a screenshot instead of a photo.' };
+  if (file.size > 15_000_000) return { kind: 'unsupported', message: t('That image is too big. Try a screenshot instead of a photo.') };
   // 1. Text list, on the phone.
-  const text = await readListShot(file, p => status(`Reading screenshot… ${Math.round(p * 100)}%`));
+  const text = await readListShot(file, p => status(t('Reading screenshot… {pct}%', { pct: Math.round(p * 100) })));
   const shot = parseDeckShot(text, cardMatcher(db));
   const listWarn = shotSupported(shot) ? shotCheck(shot) : 'unsupported';
   const listResult = (): ShotResult => ({
     kind: 'list', text: shotToText(shot), name: shot.name || file.name.replace(/\.[a-z]+$/i, ''), format: shot.format,
     description: [shot.player && `${shot.player}${shot.finish ? `, ${shot.finish} place` : ''}`, shot.event, shot.date].filter(Boolean).join(' · '),
-    warn: [shotCheck(shot), shot.unread.length ? `Couldn’t read the count for ${shot.unread.slice(0, 3).join(', ')}` : ''].filter(Boolean).join('. ') || undefined,
+    warn: [shotCheck(shot), shot.unread.length ? t('Couldn’t read the count for {names}', { names: shot.unread.slice(0, 3).join(', ') }) : ''].filter(Boolean).join('. ') || undefined,
   });
   if (!listWarn) return listResult();
 
   // 2. Card pictures from a known tournament: the header names an MTGO event, so take the published list from
   //    the tournament database. Exact, free, and no image leaves the phone.
   if (listWarn === 'unsupported') {
-    status('Looking up the tournament…');
-    const head = await readListShot(file, p => status(`Reading the header… ${Math.round(p * 100)}%`), { keepPictures: true, sparse: false }).catch(() => '');
+    status(t('Looking up the tournament…'));
+    const head = await readListShot(file, p => status(t('Reading the header… {pct}%', { pct: Math.round(p * 100) })), { keepPictures: true, sparse: false }).catch(() => '');
     const hit = head ? await exactFromShot(db, head) : null;
     if (hit) return { kind: 'db', text: countsText(hit.main, hit.side), name: hit.name, format: hit.format, description: `${hit.player} · ${hit.record} · ${hit.event}`, source: `metascout:${hit.id}` };
   }
@@ -218,7 +219,7 @@ export async function readShotDeck(db: Db, file: File, fallbackFormat: Format, s
   let aiProblem = '';
   if (await aiAvailable()) {
     try {
-      status('Reading the card pictures…');
+      status(t('Reading the card pictures…'));
       let up;
       try { up = await forUpload(file); }
       catch (e) { if (e instanceof BlankImage) return { kind: 'unsupported', message: e.message }; throw e; }
@@ -230,7 +231,7 @@ export async function readShotDeck(db: Db, file: File, fallbackFormat: Format, s
       if (r.image_problem) problems = [...problems, `the first read said the image was ${r.image_problem.replace(/_/g, ' ')}${r.image_problem_detail ? ` (“${r.image_problem_detail}”)` : ''}. It is a screenshot of a Magic decklist; read every card you can see`];
       // Doesn't add up: one recount, told exactly what's off. Keep whichever read fits the image better.
       if (problems.length) {
-        status('Recounting the cards…');
+        status(t('Recounting the cards…'));
         try {
           const r2 = await api.readShot({ ...up, retry: { previous: { main: r.main, side: r.side }, problems } });
           const c2 = checkAiRead(db, r2);
@@ -241,7 +242,7 @@ export async function readShotDeck(db: Db, file: File, fallbackFormat: Format, s
       // comes in (unticked, with its problems listed) so a slip in the reader's judgement doesn't lose a good read.
       const cards = main.reduce((n, e) => n + e.qty, 0);
       if (r.image_problem && cards < (r.image_problem === 'not_a_decklist' ? 20 : 40)) {
-        return { kind: 'unsupported', message: `${QUALITY_MESSAGE[r.image_problem]}${r.image_problem_detail ? ` (The reader said: “${r.image_problem_detail}”)` : ''}` };
+        return { kind: 'unsupported', message: QUALITY_MESSAGE[r.image_problem] + (r.image_problem_detail ? ' ' + t('(The reader said: “{detail}”)', { detail: r.image_problem_detail }) : '') };
       }
       problems = problems.filter(p => !p.startsWith('the first read said the image was'));
       if (main.length && (!problems.length || listWarn === 'unsupported')) {
@@ -250,7 +251,7 @@ export async function readShotDeck(db: Db, file: File, fallbackFormat: Format, s
           kind: 'ai', text: `Deck\n${main.map(row).join('\n')}\n\nSideboard\n${side.map(row).join('\n')}\n`,
           name: [r.deck_name, r.player].filter(Boolean).join(' · ').slice(0, 80) || file.name.replace(/\.[a-z]+$/i, ''),
           format: r.format || undefined, description: [r.player, r.event].filter(Boolean).join(' · '),
-          warn: problems.length ? `Read from the card pictures, but ${problems.join('; ')}. Check the list against your screenshot.` : undefined,
+          warn: problems.length ? t('Read from the card pictures, but {problems}. Check the list against your screenshot.', { problems: problems.join('; ') }) : undefined,
           source: 'shot:ai',
         };
       }
@@ -259,12 +260,12 @@ export async function readShotDeck(db: Db, file: File, fallbackFormat: Format, s
   if (listWarn !== 'unsupported') return listResult();
 
   // 4. Deck approximation from tournament results.
-  status('Looking up the deck…');
-  const pic = await readListShot(file, p => status(`Reading card names… ${Math.round(p * 100)}%`), { keepPictures: true });
+  status(t('Looking up the deck…'));
+  const pic = await readListShot(file, p => status(t('Reading card names… {pct}%', { pct: Math.round(p * 100) })), { keepPictures: true });
   const ap = await approximate(db, pic, fallbackFormat).catch(() => null);
   // If the vision read failed, say so: falling back without a word hides what went wrong.
   if (ap) return { kind: 'approx', text: approxText(ap), name: ap.name, format: ap.format, description: ap.detail, note: ap.note, source: ap.source, aiError: aiProblem || undefined };
-  return { kind: 'unsupported', message: aiProblem ? `Card-picture reader: ${aiProblem} ${UNSUPPORTED_SHOT}` : UNSUPPORTED_SHOT };
+  return { kind: 'unsupported', message: aiProblem ? t('Card-picture reader: {error}', { error: aiProblem }) + ' ' + UNSUPPORTED_SHOT : UNSUPPORTED_SHOT };
 }
 
 export { APPROX_LABEL };
