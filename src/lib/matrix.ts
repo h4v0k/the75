@@ -76,29 +76,19 @@ export async function windowMatrix(format: Format | string, from: string, to: st
 const SOURCE: Record<string, string> = { melee: 'melee.gg', topdeck: 'TopDeck.gg', mtgo: 'MTGO' };
 /** "Results: melee.gg, TopDeck.gg" for the events in a matrix. */
 export const sourceLine = (m: Matrix) => `Results: ${[...new Set(m.events.map(e => SOURCE[e.source] || e.source))].join(', ')}`;
-/* Cell colour. Red/blue (colour-blind-safe, and red still reads as "bad"); grey only at a displayed 50%; from 51%/49%
-   the colour is already bold, then deepens to ±25 points. Colour follows the ROUNDED number people read, so two cells
-   showing the same percentage always get the same colour. Shared by the table (CSS vars) and the PNG. */
-export const SCALE = {
-  light: { up: ['#8ab8ee', '#2e6fc6', '#0b2c60'], dn: ['#f29b92', '#d4382c', '#6a0e0a'] },
-  dark: { up: ['#2b64bb', '#5f9ae6', '#c6def9'], dn: ['#c23a2e', '#ea7064', '#fbc2bb'] },
-} as const;
-const hex = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-const lum = (c: number[]) => { const l = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; };
-export type CellColor = { fill: string | null; dir: 'up' | 'dn' | null; t: number; lightText: boolean };
-/** The colour for a win rate: fill (null = neutral), direction, 0–1 strength, and whether text on it should be white.
- *  Three stops per side (pale → mid → deep in light mode; mid → bright → pale in dark mode) so the span is wide and
- *  the middle stays saturated. */
-export function cellColor(p: number | null, theme: 'light' | 'dark'): CellColor {
-  if (p == null) return { fill: null, dir: null, t: 0, lightText: false };
-  const d = Math.round(p * 100) - 50;
-  if (d === 0) return { fill: null, dir: null, t: 0, lightText: false };
-  const dir = d > 0 ? 'up' : 'dn', t = Math.min(1, (Math.abs(d) - 1) / 24);
-  const stops = SCALE[theme][dir].map(hex);
-  const seg = Math.min(1, Math.floor(t * 2)), f = t * 2 - seg;
-  const [a, b] = [stops[seg], stops[seg + 1]];
-  const c = a.map((v, k) => Math.round(v * (1 - f) + b[k] * f));
-  return { fill: `rgb(${c.join(',')})`, dir, t, lightText: lum(c) < 0.3 };
+/* Cell colour: five flat bands keyed to the displayed percentage (the MTGDecks-style traffic light players already
+   know): deep red ≤39, red 40–45, amber 46–54 (roughly even), dark olive 55–60, olive green 61+. Same colours in both
+   themes (all dark enough for white text). Every cell also carries ▲/▼, so direction never depends on colour. */
+export const BANDS: { max: number; fill: string; name: string }[] = [
+  { max: 39, fill: '#5c0a0a', name: 'deep red' }, { max: 45, fill: '#8b1a1a', name: 'red' }, { max: 54, fill: '#b47419', name: 'amber' },
+  { max: 60, fill: '#4d4d12', name: 'dark olive' }, { max: 100, fill: '#696a19', name: 'olive green' },
+];
+export type CellColor = { fill: string | null; dir: 'up' | 'dn' | null; band: number; lightText: boolean };
+/** The colour for a win rate: band fill (null only when there is no rate), direction (from the displayed number), band index 0–4. */
+export function cellColor(p: number | null, _theme: 'light' | 'dark' = 'dark'): CellColor {
+  if (p == null) return { fill: null, dir: null, band: 2, lightText: false };
+  const shown = Math.round(p * 100), band = BANDS.findIndex(b => shown <= b.max);
+  return { fill: BANDS[band].fill, dir: shown > 50 ? 'up' : shown < 50 ? 'dn' : null, band, lightText: true };
 }
 /** "54%" or "–". */
 export const pctText = (p: number | null) => (p == null ? '–' : `${Math.round(p * 100)}%`);

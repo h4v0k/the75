@@ -1170,15 +1170,11 @@ t('judge cards: finds the cards a question names', () => {
   assert.equal(m.decided, 3 + 1 + 2 + 0 + 2 + 1 + 0);                 // sum of wins over both directions = decided matches
   const compact = buildMatrix({ pairs, field: [[2, 3], [1, 6], [3, 1]], lists: 10, matches: 9, unknown: 0 }, names, [], 2, false);
   assert.equal(compact.decks.length, 2); assert.equal(compact.grid[0].length, 2); assert.equal(compact.overall[0].n, 6); // Overall still counts Other
-  // colour follows the displayed number: 52.6% and 53.4% both show 53% and get the same blue; 50.4% shows 50% and is grey
-  assert.equal(cellColor(0.526, 'dark').fill, cellColor(0.534, 'dark').fill);
-  assert.equal(cellColor(0.504, 'light').fill, null);
-  assert.deepEqual([cellColor(0.51, 'light').dir, cellColor(0.49, 'light').dir, cellColor(0.51, 'light').t], ['up', 'dn', 0]);
-  assert.equal(cellColor(0.75, 'light').t, 1); assert.equal(cellColor(0.9, 'light').t, 1);
-  assert.equal(cellColor(0.75, 'light').lightText, true); assert.equal(cellColor(0.75, 'dark').lightText, false);
-  assert.notEqual(cellColor(0.53, 'light').fill, cellColor(0.62, 'light').fill); // the span is visibly wide
-  assert.equal(cellColor(0.53, 'light').fill, 'rgb(123,172,231)'); assert.equal(cellColor(0.75, 'light').fill, 'rgb(11,44,96)');
-  assert.equal(pctText(0.534), '53%'); assert.equal(pctText(null), '–');
+  // colour follows the displayed number and the five bands: 52.6% and 53.4% both show 53% → amber; 50% → amber, no arrow
+  assert.equal(cellColor(0.526).fill, cellColor(0.534).fill); assert.equal(cellColor(0.53).band, 2);
+  assert.deepEqual([cellColor(0.504).dir, cellColor(0.51).dir, cellColor(0.49).dir], [null, 'up', 'dn']);
+  assert.deepEqual([0.39, 0.45, 0.54, 0.60, 0.61, 0.9].map(p => cellColor(p).band), [0, 1, 2, 3, 4, 4]);
+  assert.equal(cellColor(0.75).fill, '#696a19'); assert.equal(cellColor(0.2).fill, '#5c0a0a');
   n++; console.log('ok', 'matchup matrix: mirrors left out, Other grouping, Overall counts every opponent');
 }
 
