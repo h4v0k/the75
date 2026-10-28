@@ -1155,7 +1155,7 @@ t('judge cards: finds the cards a question names', () => {
 
 { // matchup matrix: mirrors left out, small decks fold into Other, Overall counts every opponent
   const mx = await build({ entryPoints: ['src/lib/matrix.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
-  const { buildMatrix, lean, pctText } = await import('data:text/javascript;base64,' + Buffer.from(mx.outputFiles[0].text).toString('base64'));
+  const { buildMatrix, cellColor, pctText } = await import('data:text/javascript;base64,' + Buffer.from(mx.outputFiles[0].text).toString('base64'));
   // decks 1 (6 lists), 2 (3), 3 (1); top 2 → 3 is Other. pairs are [a, b, wins_a, losses_a, draws], both directions.
   const pairs = [[1, 2, 3, 1, 0], [2, 1, 1, 3, 0], [1, 1, 2, 2, 1], [1, 3, 0, 2, 0], [3, 1, 2, 0, 0], [2, 3, 1, 0, 1], [3, 2, 0, 1, 1]];
   const names = new Map([[1, { name: 'A', colors: 'G' }], [2, { name: 'B', colors: 'UB' }], [3, { name: 'C', colors: 'R' }]]);
@@ -1170,7 +1170,14 @@ t('judge cards: finds the cards a question names', () => {
   assert.equal(m.decided, 3 + 1 + 2 + 0 + 2 + 1 + 0);                 // sum of wins over both directions = decided matches
   const compact = buildMatrix({ pairs, field: [[2, 3], [1, 6], [3, 1]], lists: 10, matches: 9, unknown: 0 }, names, [], 2, false);
   assert.equal(compact.decks.length, 2); assert.equal(compact.grid[0].length, 2); assert.equal(compact.overall[0].n, 6); // Overall still counts Other
-  assert.equal(lean(0.5), 0); assert.equal(lean(0.9), 1); assert.equal(lean(0.375), -0.5);
+  // colour follows the displayed number: 52.6% and 53.4% both show 53% and get the same blue; 50.4% shows 50% and is grey
+  assert.equal(cellColor(0.526, 'dark').fill, cellColor(0.534, 'dark').fill);
+  assert.equal(cellColor(0.504, 'light').fill, null);
+  assert.deepEqual([cellColor(0.51, 'light').dir, cellColor(0.49, 'light').dir, cellColor(0.51, 'light').t], ['up', 'dn', 0]);
+  assert.equal(cellColor(0.75, 'light').t, 1); assert.equal(cellColor(0.9, 'light').t, 1);
+  assert.equal(cellColor(0.75, 'light').lightText, true); assert.equal(cellColor(0.75, 'dark').lightText, false);
+  assert.notEqual(cellColor(0.53, 'light').fill, cellColor(0.62, 'light').fill); // the span is visibly wide
+  assert.equal(cellColor(0.53, 'light').fill, 'rgb(123,172,231)'); assert.equal(cellColor(0.75, 'light').fill, 'rgb(11,44,96)');
   assert.equal(pctText(0.534), '53%'); assert.equal(pctText(null), '–');
   n++; console.log('ok', 'matchup matrix: mirrors left out, Other grouping, Overall counts every opponent');
 }

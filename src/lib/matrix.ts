@@ -76,7 +76,29 @@ export async function windowMatrix(format: Format | string, from: string, to: st
 const SOURCE: Record<string, string> = { melee: 'melee.gg', topdeck: 'TopDeck.gg', mtgo: 'MTGO' };
 /** "Results: melee.gg, TopDeck.gg" for the events in a matrix. */
 export const sourceLine = (m: Matrix) => `Results: ${[...new Set(m.events.map(e => SOURCE[e.source] || e.source))].join(', ')}`;
+/* Cell colour. Red/blue (colour-blind-safe, and red still reads as "bad"); grey only at a displayed 50%; from 51%/49%
+   the colour is already bold, then deepens to ±25 points. Colour follows the ROUNDED number people read, so two cells
+   showing the same percentage always get the same colour. Shared by the table (CSS vars) and the PNG. */
+export const SCALE = {
+  light: { up: ['#8ab8ee', '#2e6fc6', '#0b2c60'], dn: ['#f29b92', '#d4382c', '#6a0e0a'] },
+  dark: { up: ['#2b64bb', '#5f9ae6', '#c6def9'], dn: ['#c23a2e', '#ea7064', '#fbc2bb'] },
+} as const;
+const hex = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const lum = (c: number[]) => { const l = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; };
+export type CellColor = { fill: string | null; dir: 'up' | 'dn' | null; t: number; lightText: boolean };
+/** The colour for a win rate: fill (null = neutral), direction, 0–1 strength, and whether text on it should be white.
+ *  Three stops per side (pale → mid → deep in light mode; mid → bright → pale in dark mode) so the span is wide and
+ *  the middle stays saturated. */
+export function cellColor(p: number | null, theme: 'light' | 'dark'): CellColor {
+  if (p == null) return { fill: null, dir: null, t: 0, lightText: false };
+  const d = Math.round(p * 100) - 50;
+  if (d === 0) return { fill: null, dir: null, t: 0, lightText: false };
+  const dir = d > 0 ? 'up' : 'dn', t = Math.min(1, (Math.abs(d) - 1) / 24);
+  const stops = SCALE[theme][dir].map(hex);
+  const seg = Math.min(1, Math.floor(t * 2)), f = t * 2 - seg;
+  const [a, b] = [stops[seg], stops[seg + 1]];
+  const c = a.map((v, k) => Math.round(v * (1 - f) + b[k] * f));
+  return { fill: `rgb(${c.join(',')})`, dir, t, lightText: lum(c) < 0.3 };
+}
 /** "54%" or "–". */
 export const pctText = (p: number | null) => (p == null ? '–' : `${Math.round(p * 100)}%`);
-/** -1 (lost a lot) … 0 (even) … 1 (won a lot): how far a win rate sits from 50%, capped at ±25 points. */
-export const lean = (p: number | null) => (p == null ? 0 : Math.max(-1, Math.min(1, (p - 0.5) / 0.25)));

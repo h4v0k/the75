@@ -1,15 +1,12 @@
-/* Matchup matrix (src/components/MatchupMatrix.tsx). Blue = row deck won more, orange = lost more: a colour-blind-safe
-   diverging pair (protan/deutan/tritan separation ΔE 24+ in both themes; white text ≥ 4.5:1 on the strongest cells).
-   Never red/green. Cell colour = the theme's win/loss colour mixed into the cell
-   colour by --k (0 at 50%, full at ±25 points), the same scale as the PNG (src/lib/matriximage.ts). */
-:root, [data-theme="dark"] { --mx-cell: #272b33; --mx-up: #2f6fc4; --mx-dn: #c25e1f; --mx-hatch: #3a3f49; }
-[data-theme="light"] { --mx-cell: #efede8; --mx-up: #2563b0; --mx-dn: #c0581a; --mx-hatch: #dedbd3; }
+/* Matchup matrix (src/components/MatchupMatrix.tsx). Cell fills are set inline from cellColor() in src/lib/matrix.ts
+   (blue = row deck won more, red = lost more, bold from 51%/49%, deeper further out; grey at 50%), so the table and the
+   PNG share one scale. Every cell also carries ▲/▼, so direction never depends on colour. */
+:root, [data-theme="dark"] { --mx-cell: #272b33; --mx-hatch: #3a3f49; }
+[data-theme="light"] { --mx-cell: #efede8; --mx-hatch: #dedbd3; }
 
 .mx-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 10px 0 12px; color: var(--muted); }
 .mx-legend > span { display: inline-flex; align-items: center; gap: 7px; }
-.mx-sw { width: 14px; height: 14px; border-radius: 4px; display: inline-block; background: var(--mx-cell); }
-.mx-sw.up { background: var(--mx-up); }
-.mx-sw.dn { background: var(--mx-dn); }
+.mx-sw { width: 16px; height: 16px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; background: var(--mx-cell); color: #fff; font-style: normal; font-size: 9px; line-height: 1; }
 .mx-sample { gap: 9px; line-height: 1.25; }
 .mx-sample .mx-c { width: 3.4rem; height: 2.7rem; }
 
@@ -40,13 +37,11 @@ a.mx-name:hover { color: var(--accent); }
 .mx tr.other th, .mx tr.other td { padding-top: 10px; }
 
 .mx-c { min-width: 3.8rem; height: 3.4rem; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  background: color-mix(in srgb, var(--mx-up) var(--k, 0%), var(--mx-cell)); color: var(--text); line-height: 1.1; }
-.mx-c.dn { background: color-mix(in srgb, var(--mx-dn) var(--k, 0%), var(--mx-cell)); }
+  background: var(--mx-cell); color: var(--text); line-height: 1.1; }
 .mx-c b { font-size: 1.05rem; font-weight: 800; }
-.mx-c small { font-size: .82rem; font-weight: 600; opacity: .8; }
-.mx-c.strong { color: #fff; }
-.mx-c.strong small { opacity: .9; }
-[data-theme="dark"] .mx-c.up, [data-theme="dark"] .mx-c.dn, :root:not([data-theme]) .mx-c.up, :root:not([data-theme]) .mx-c.dn { color: #fff; }
+.mx-c small { font-size: .82rem; font-weight: 600; opacity: .85; }
+.mx-c.on-dark { color: #fff; }
+.mx-c.on-light { color: #111317; }
 .mx-c.thin, .mx-c.none { background: var(--mx-cell); color: var(--faint); }
 .mx-c.thin b { font-style: italic; }
 .mx-c.thin small { opacity: 1; }
