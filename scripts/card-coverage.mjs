@@ -33,12 +33,14 @@ const names = await res.json();
 
 const missing = names.filter(n => !findCard(db, n.name)).sort((a, b) => b.decks - a.decks);
 const official = missing.filter(n => n.sources.includes('mtgo'));
-console.log(`card coverage: ${names.length} names in decklists since ${since}, ${missing.length} unresolved (${official.length} from MTGO lists)`);
+console.log(`::notice::card coverage: ${names.length} names in decklists since ${since}, ${missing.length} unresolved (${official.length} from MTGO lists)`);
 const row = n => `| ${n.name} | ${n.decks} | ${n.last_seen} | ${n.formats.join(', ')} | ${n.sources.join(', ')} | ${n.sample_url || ''} |`;
 const md = [`### Card data coverage`, `${names.length} card names in decklists since ${since}; ${missing.length} don't resolve, ${official.length} of them from MTGO lists.`, '',
   '| Name | Decks | Last seen | Formats | Sources | Example |', '|---|---|---|---|---|---|', ...missing.slice(0, 300).map(row)].join('\n');
 writeFileSync('card-coverage.md', md + '\n');
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + '\n');
 for (const n of official.slice(0, 40)) console.log(`::error::Card not in card data: "${n.name}" (${n.decks} decks, last ${n.last_seen}, ${n.formats.join('/')})`);
-for (const n of missing.filter(n => !n.sources.includes('mtgo')).slice(0, 20)) console.log(`::warning::Unresolved paper decklist name: "${n.name}" (${n.decks} decks, ${n.sources.join('/')})`);
+for (const n of missing.filter(n => !n.sources.includes('mtgo')).slice(0, 8)) console.log(`::warning::Unresolved paper decklist name: "${n.name}" (${n.decks} decks, ${n.sources.join('/')})`);
+// Spot checks that once failed, so a regression shows by name.
+for (const name of ['Detect Intrusion']) if (!findCard(db, name)) console.log(`::error::Spot check: "${name}" doesn't resolve`);
 process.exit(official.length ? 1 : 0);
