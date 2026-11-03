@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 
 const SITE = 'https://the75.gg';
 const HAIKU = 'claude-haiku-5-5';
-const LABEL = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', pauper: 'Pauper', premodern: 'Premodern' };
+const LABEL = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper', premodern: 'Premodern' };
 const DRY = /^(1|true|yes)$/i.test(process.env.DRY_RUN || '');
 const OUT = process.env.OUT_DIR || 'x-post-out';
 const WARN_DAYS = 21; // open the "add the next round" issue this long before the last known round ends
