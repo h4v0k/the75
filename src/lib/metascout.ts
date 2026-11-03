@@ -1,7 +1,7 @@
 // Tournament results from MetaScout's public, read-only database (MTGO and paper events).
 // MetaScout keeps its own data; the75 only reads it. Card names are front faces ("Fable of the Mirror-Breaker").
 import type { Format } from './types';
-import { t } from './i18n';
+import { lang, t } from './i18n';
 
 const BASE = 'https://lahrijpkftuyfbkartqs.supabase.co/rest/v1/';
 // MetaScout's public key: it can only read the published tables.
@@ -87,7 +87,7 @@ export type LiveStanding = { r: number; n: string; u?: string; rec: string; pts:
 export type TEvent = {
   id: string; source: Source; format: Format; name: string; kind: string; date: string; players: number; url: string;
   status?: string; standings_round?: number | null; lists_loading?: boolean | null;
-  meta?: { live?: boolean; main?: boolean; live_standings?: LiveStanding[]; standings_round?: number; standings_at?: string; checked_at?: string; awaiting_lists?: boolean; lists_loading?: boolean } | null;
+  meta?: { top_cut?: number; live?: boolean; main?: boolean; live_standings?: LiveStanding[]; standings_round?: number; standings_at?: string; checked_at?: string; awaiting_lists?: boolean; lists_loading?: boolean } | null;
 };
 const enc = (s: string) => encodeURIComponent(s);
 /** Recent lists in a format that contain the most of these cards (an RPC on MetaScout, for screenshot import). */
@@ -178,15 +178,26 @@ export async function playerDecks(q: string): Promise<TDeck[]> {
   return rows.map(r => ({ ...r, deck_name: r.deck_name || (r.archetype_id != null ? archs.get(r.archetype_id)?.name || '' : '') }));
 }
 
-export const finishLabel = (n: number | null | undefined) => {
+/** "33rd", "41st", "112th" (Japanese: "33 位"). */
+export const ordinal = (n: number) =>
+  lang === 'ja' ? t('{n}th', { n }) : n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+/** A finish as players say it. `cut` is the event's playoff size when known (a cEDH Top 16, a Top 4): places inside the
+ *  cut keep their bracket label, places just outside it get their number rather than a "Top 8" they didn't make. */
+export const finishLabel = (n: number | null | undefined, cut?: number | null) => {
   if (!n) return '';
   if (n === 1) return t('1st');
   if (n === 2) return t('2nd');
+  if (cut && n > cut && n <= 32) return ordinal(n);
   if (n <= 4) return t('Top 4');
   if (n <= 8) return t('Top 8');
   if (n <= 16) return t('Top 16');
   if (n <= 32) return t('Top 32');
-  return t('{n}th', { n });
+  return ordinal(n);
+};
+/** The event's playoff size: TopDeck reports it (meta.top_cut); everything else is a Top 8. */
+export const eventCut = (ev: { meta?: { top_cut?: number } | null } | null | undefined) => {
+  const c = Number(ev?.meta?.top_cut);
+  return c >= 2 && c <= 64 ? c : 8;
 };
 export const pct = (x: number | null | undefined, d = 1) => (x == null ? '—' : `${(x * 100).toFixed(d)}%`);
 
@@ -229,9 +240,16 @@ export async function winningLists(archId: number, days = 60): Promise<RankedLis
     const category = categorize(ev);
     out.push({ id: r.id, player: r.player, finish: r.finish, record: r.record, date: r.date, source: r.source, event: ev, category, score: listScore(category, ev.players, r.finish) * recencyFactor(r.date) });
   }
-  return out.sort((a, b) => b.score - a.score || (b.date > a.date ? 1 : -1));
+  return rankLists(out);
 }
 export const isTop8 = (finish: number | null | undefined) => !!finish && finish <= 8;
+/** A Top 8 from the last FRESH_TOP8_DAYS always leads the archetype page: a deep finish at a big Swiss-only event
+ *  (31st of 393) used to outscore this week's Challenge Top 8s. Within each group the score decides. */
+export const FRESH_TOP8_DAYS = 14;
+export function rankLists<T extends { finish: number; date: string; score: number }>(lists: T[], now = Date.now()): T[] {
+  const fresh = (l: T) => isTop8(l.finish) && now - Date.parse(l.date + 'T00:00:00Z') <= FRESH_TOP8_DAYS * 864e5;
+  return [...lists].sort((a, b) => Number(fresh(b)) - Number(fresh(a)) || b.score - a.score || (b.date > a.date ? 1 : -1));
+}
 /** Newest first (a list from this week reflects the current metagame better than an older win);
  *  same-day lists by finish, then by score. */
 export const byRecent = (lists: RankedList[]) =>

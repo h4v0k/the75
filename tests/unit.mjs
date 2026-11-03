@@ -1238,5 +1238,20 @@ t('judge cards: finds the cards a question names', () => {
   n++; console.log('ok', 'default picture is the original printing');
 }
 
+{
+  // Tournament labels: real ordinals, cut-aware finishes, and recent Top 8s leading an archetype page.
+  const mb = await build({ entryPoints: ['src/lib/metascout.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
+  const ms = await import('data:text/javascript;base64,' + Buffer.from(mb.outputFiles[0].text).toString('base64'));
+  assert.deepEqual([1, 2, 3, 11, 12, 13, 21, 22, 33, 41, 101, 112].map(ms.ordinal), ['1st', '2nd', '3rd', '11th', '12th', '13th', '21st', '22nd', '33rd', '41st', '101st', '112th']);
+  assert.equal(ms.finishLabel(33), '33rd'); assert.equal(ms.finishLabel(41), '41st');
+  assert.equal(ms.finishLabel(12, 16), 'Top 16'); assert.equal(ms.finishLabel(6, 4), '6th'); assert.equal(ms.finishLabel(6), 'Top 8');
+  assert.equal(ms.eventCut({ meta: { top_cut: 16 } }), 16); assert.equal(ms.eventCut({ meta: null }), 8);
+  const now = Date.parse('2026-11-03T12:00:00Z');
+  const L = (id, finish, date, score) => ({ id, finish, date, score });
+  const ranked = ms.rankLists([L('31st-big', 31, '2026-10-30', 2.8), L('8th-showcase', 8, '2026-10-31', 1.8), L('old-win', 1, '2026-10-01', 3.5)], now);
+  assert.deepEqual(ranked.map((l) => l.id), ['8th-showcase', 'old-win', '31st-big']);
+  n++; console.log('ok', 'ordinals, cut-aware finishes, fresh Top 8 leads');
+}
+
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');
