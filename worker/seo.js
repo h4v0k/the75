@@ -23,7 +23,8 @@ const pct = x => (x == null ? '—' : `${(x * 100).toFixed(1)}%`);
 const day = d => String(d || '').slice(0, 10);
 const longDate = d => { const t = new Date(day(d) + 'T00:00:00Z'); return isNaN(t) ? day(d) : t.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); };
 const monthYear = d => { const t = new Date(d); return isNaN(t) ? '' : t.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }); };
-export const finishLabel = n => !n ? '' : n === 1 ? '1st' : n === 2 ? '2nd' : n <= 4 ? 'Top 4' : n <= 8 ? 'Top 8' : n <= 16 ? 'Top 16' : n <= 32 ? 'Top 32' : `${n}th`;
+export const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+export const finishLabel = n => !n ? '' : n === 1 ? '1st' : n === 2 ? '2nd' : n <= 4 ? 'Top 4' : n <= 8 ? 'Top 8' : n <= 16 ? 'Top 16' : n <= 32 ? 'Top 32' : ordinal(n);
 const BASICS = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes', 'Snow-Covered Plains', 'Snow-Covered Island', 'Snow-Covered Swamp', 'Snow-Covered Mountain', 'Snow-Covered Forest']);
 
 /** A GET from MetaScout's REST API, cached at the edge for `ttl` seconds (its data refreshes at most every half hour). */
@@ -147,7 +148,7 @@ ${cta(`Copy this ${a.name} list to the75 and make it yours`)}
 }
 
 async function eventPage(req, env, id) {
-  const ev = (await msGet(`events?id=eq.${enc(id)}&select=id,source,format,name,kind,date,players,url`))[0];
+  const ev = (await msGet(`events?id=eq.${enc(id)}&select=id,source,format,name,kind,date,players,url,meta`))[0];
   if (!ev) return notFound(req, env, 'Event not found');
   const decks = await msGet(`decks?event_id=eq.${enc(id)}&select=id,player,finish,record,archetype_id,deck_name&order=finish.asc.nullslast,wins.desc.nullslast,id.asc&limit=1000`);
   const ids = [...new Set(decks.map(d => d.archetype_id).filter(n => Number.isInteger(n)))].slice(0, 300);
@@ -156,11 +157,12 @@ async function eventPage(req, env, id) {
   const F = fmt(ev.format);
   const path = `/events/${enc(ev.id)}`;
   const winner = decks.find(d => d.finish === 1);
-  const top8 = decks.filter(d => d.finish && d.finish <= 8);
+  const cut = Number(ev.meta?.top_cut) >= 2 && Number(ev.meta?.top_cut) <= 64 ? Number(ev.meta.top_cut) : 8;
+  const top8 = decks.filter(d => d.finish && d.finish <= cut);
   const title = `${ev.name} (${F}, ${day(ev.date)}) results and decklists · the75`;
   const desc = [`${F} ${ev.players ? `${ev.players}-player ` : ''}${SOURCE[ev.source] || ''} event on ${longDate(ev.date)}.`,
     winner ? `Won by ${winner.player} with ${arch(winner)}.` : '',
-    top8.length > 1 ? `Top 8: ${[...new Set(top8.map(arch))].join(', ')}.` : '',
+    top8.length > 1 ? `Top ${cut}: ${[...new Set(top8.map(arch))].join(', ')}.` : '',
     'Every decklist, standings and the field breakdown.'].filter(Boolean).join(' ');
   const shown = decks.slice(0, 64);
   const body = `<div class="wrap page seo">

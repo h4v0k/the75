@@ -691,13 +691,14 @@ export function EventPage({ id }: { id: string }) {
   const { ev, decks, names } = r.data;
   const cat = ms.categorize(ev);
   const archName = (d: ms.TDeck) => (d.archetype_id != null ? names.get(d.archetype_id)?.name : undefined) || d.deck_name || t('Unclassified');
-  const top8 = decks.filter(d => d.finish && d.finish <= 8).slice(0, 8);
+  const cut = ms.eventCut(ev);
+  const top8 = decks.filter(d => d.finish && d.finish <= cut).slice(0, cut);
   // The field: how many players brought each deck, and how far its best pilot went.
   const field = new Map<string, { id: number | null; name: string; colors: string; n: number; best: number; top8: number }>();
   for (const d of decks) {
     const k = d.archetype_id != null ? `a${d.archetype_id}` : `n${archName(d)}`;
     const f = field.get(k) || { id: d.archetype_id, name: archName(d), colors: (d.archetype_id != null && names.get(d.archetype_id)?.colors) || '', n: 0, best: 9999, top8: 0 };
-    f.n++; if (d.finish) { f.best = Math.min(f.best, d.finish); if (d.finish <= 8) f.top8++; }
+    f.n++; if (d.finish) { f.best = Math.min(f.best, d.finish); if (d.finish <= cut) f.top8++; }
     field.set(k, f);
   }
   const breakdown = [...field.values()].sort((a, b) => b.n - a.n || a.best - b.best);
@@ -719,11 +720,11 @@ export function EventPage({ id }: { id: string }) {
         <>
           {top8.length > 0 && (
             <section className="panel">
-              <div className="panel-head"><h2>{t('Top {n}', { n: top8.length })}</h2></div>
+              <div className="panel-head"><h2>{t('Top {n}', { n: top8.length === cut ? cut : top8.length })}</h2></div>
               <ol className="ev-top8 big">
                 {top8.map(d => (
                   <li key={d.id}>
-                    <span className="ev-fin">{ms.finishLabel(d.finish)}</span>
+                    <span className="ev-fin">{ms.finishLabel(d.finish, cut)}</span>
                     <Link to={listLink(d.id)}><b>{archName(d)}</b></Link>
                     <span className="muted">· {d.player}{d.record ? ` · ${d.record}` : ''}</span>
                   </li>
@@ -735,7 +736,7 @@ export function EventPage({ id }: { id: string }) {
             <section className="panel">
               <div className="panel-head"><h2>{t('The field')}</h2><span className="muted small">{t('{n} lists · tap a deck to filter standings', { n: decks.length })}</span></div>
               <TableWrap>
-                <thead><tr><th>{t('Deck')}</th><th className="num">{t('Players')}</th><th className="num">{t('Share')}</th><th className="num">{t('Top 8')}</th><th>{t('Best')}</th></tr></thead>
+                <thead><tr><th>{t('Deck')}</th><th className="num">{t('Players')}</th><th className="num">{t('Share')}</th><th className="num">{t('Top {n}', { n: cut })}</th><th>{t('Best')}</th></tr></thead>
                 <tbody>
                   {breakdown.slice(0, 40).map(f => (
                     <tr key={f.name} className={f.id != null && archFilter === f.id ? 'hl' : ''}>
@@ -743,7 +744,7 @@ export function EventPage({ id }: { id: string }) {
                       <td className="num">{f.n}</td>
                       <td className="num">{ms.pct(f.n / decks.length)}</td>
                       <td className="num">{f.top8 || ''}</td>
-                      <td>{f.best < 9999 ? ms.finishLabel(f.best) : '—'}</td>
+                      <td>{f.best < 9999 ? ms.finishLabel(f.best, cut) : '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -761,7 +762,7 @@ export function EventPage({ id }: { id: string }) {
               <tbody>
                 {standings.map(d => (
                   <tr key={d.id}>
-                    <td>{d.finish ? (d.finish <= 32 ? ms.finishLabel(d.finish) : `#${d.finish}`) : <span className="muted">—</span>}</td>
+                    <td>{d.finish ? (d.finish <= 32 ? ms.finishLabel(d.finish, cut) : `#${d.finish}`) : <span className="muted">—</span>}</td>
                     <td className="name"><Link to={listLink(d.id)}>{d.player}</Link></td>
                     <td className="rec num">{d.record || <span className="muted">—</span>}</td>
                     <td>{d.archetype_id != null ? <Link to={`/meta/archetype/${d.archetype_id}`}>{archName(d)}</Link> : <span className="muted">{archName(d)}</span>}</td>
