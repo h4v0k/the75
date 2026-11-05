@@ -115,7 +115,13 @@ export async function decksWithCard(format: Format, card: string) {
 // MTGO lists one event under several dated links; only the copy with the lists is 'done' (MetaScout migration 007).
 export const eventByNumber = async (num: string) => /^\d{6,10}$/.test(num) ? (await rest<TEvent[]>(`events?source=eq.mtgo&id=like.*${num}&status=eq.done&select=id,source,format,name,kind,date,players,url&limit=2`))[0] || null : null;
 export const deck = async (id: string) => (await rest<TDeck[]>(`decks?id=eq.${enc(id)}&select=*`))[0] || null;
-export const event = async (id: string) => (await rest<TEvent[]>(`events?id=eq.${enc(id)}&select=*`))[0] || null;
+/** An event by id. MTGO re-dates some links, which left empty 'duplicate' rows sharing a real event's number: those
+ *  resolve to the real event, so callers should use the returned id. */
+export const event = async (id: string): Promise<TEvent | null> => {
+  const ev = (await rest<(TEvent & { ext_id?: string | null })[]>(`events?id=eq.${enc(id)}&select=*`))[0] || null;
+  if (ev?.status !== 'duplicate' || !ev.ext_id) return ev;
+  return (await rest<TEvent[]>(`events?source=eq.${enc(ev.source)}&ext_id=eq.${enc(ev.ext_id)}&status=eq.done&select=*&limit=1`))[0] || null;
+};
 /** Standings for one event (no card lists, so big events stay light). Pages past PostgREST's 1000-row cap. */
 export async function eventDecks(id: string): Promise<TDeck[]> {
   const out: TDeck[] = [];

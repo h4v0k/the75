@@ -23,7 +23,7 @@ export const reportTitle = r => `${LABEL[r.format] || r.format} meta report: ${n
 
 /** Every MTGO Challenge in the window with its winner, oldest first, straight from MetaScout's events and decks. */
 export async function challengeWinners(format, from, to) {
-  const evs = await msGet(`events?source=eq.mtgo&format=eq.${enc(format)}&date=gte.${from}&date=lte.${to}&name=ilike.*challenge*&select=id,name,date,players&order=date.asc,id.asc&limit=100`, 600);
+  const evs = await msGet(`events?source=eq.mtgo&status=eq.done&format=eq.${enc(format)}&date=gte.${from}&date=lte.${to}&name=ilike.*challenge*&select=id,name,date,players&order=date.asc,id.asc&limit=100`, 600);
   if (!evs.length) return [];
   const wins = await msGet(`decks?event_id=in.(${evs.map(e => enc(e.id)).join(',')})&finish=eq.1&select=id,event_id,player,archetype_id,deck_name&order=event_id.asc,id.asc&limit=1000`, 600);
   const ids = [...new Set(wins.map(d => d.archetype_id).filter(x => x != null))];

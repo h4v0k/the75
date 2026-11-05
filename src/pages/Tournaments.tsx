@@ -678,7 +678,8 @@ export function EventPage({ id }: { id: string }) {
   const r = useAsync(async () => {
     const ev = await ms.event(id);
     if (!ev) return null;
-    const [decks, names] = await Promise.all([ms.eventDecks(id), ms.archetypeNames(ev.format).catch(() => new Map<number, { id: number; name: string; colors: string }>())]);
+    if (ev.id !== id) { navigate(`/events/${enc(ev.id)}`, { replace: true }); return null; } // a duplicate MTGO row: show the real event
+    const [decks, names] = await Promise.all([ms.eventDecks(ev.id), ms.archetypeNames(ev.format).catch(() => new Map<number, { id: number; name: string; colors: string }>())]);
     return { ev, decks, names };
   }, [id]);
   const [all, setAll] = useState(false);

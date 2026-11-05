@@ -148,8 +148,13 @@ ${cta(`Copy this ${a.name} list to the75 and make it yours`)}
 }
 
 async function eventPage(req, env, id) {
-  const ev = (await msGet(`events?id=eq.${enc(id)}&select=id,source,format,name,kind,date,players,url,meta`))[0];
+  const ev = (await msGet(`events?id=eq.${enc(id)}&select=id,source,ext_id,status,format,name,kind,date,players,url,meta`))[0];
   if (!ev) return notFound(req, env, 'Event not found');
+  if (ev.status === 'duplicate' && ev.ext_id) { // an empty MTGO row sharing a real event's number: send crawlers to the real one
+    const real = (await msGet(`events?source=eq.${enc(ev.source)}&ext_id=eq.${enc(ev.ext_id)}&status=eq.done&select=id&limit=1`))[0];
+    if (real) return Response.redirect(new URL(`/events/${enc(real.id)}`, req.url).toString(), 301);
+    return notFound(req, env, 'Event not found');
+  }
   const decks = await msGet(`decks?event_id=eq.${enc(id)}&select=id,player,finish,record,archetype_id,deck_name&order=finish.asc.nullslast,wins.desc.nullslast,id.asc&limit=1000`);
   const ids = [...new Set(decks.map(d => d.archetype_id).filter(n => Number.isInteger(n)))].slice(0, 300);
   const names = new Map(ids.length ? (await msGet(`archetypes?id=in.(${ids.join(',')})&select=id,name`)).map(a => [a.id, a.name]) : []);
