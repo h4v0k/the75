@@ -112,8 +112,8 @@ export const SEED_NOTES = [
   {
     key: 'mdfc-transform', scope: 'cr', source: 'Wizards, Marvel’s Spider-Man Release Notes (Sep 2025): https://magic.wizards.com/en/news/feature/spider-man-release-notes',
     when: [['modal double-faced'], ['mdfc'], ['pathway', 'transform'], ['double-faced', 'transform']],
-    note: 'Since Marvel’s Spider-Man (2025), modal double-faced cards can transform. Wizards: “A modal double-faced card can be transformed or be put onto the battlefield transformed.” Any double-faced card can transform (701.27a), but if the face it would transform into is an instant or sorcery face, nothing happens (701.27d). Meld cards can’t be transformed (713.1c). Older answers that say MDFCs can’t transform are out of date.',
-    cites: ['701.27a', '701.27d', '712.3', '713.1c'],
+    note: 'Since Marvel’s Spider-Man (2025), modal double-faced cards can transform. Wizards: “A modal double-faced card can be transformed or be put onto the battlefield transformed.” Any double-faced card can transform (701.27a), but if the face it would transform into is an instant or sorcery face, nothing happens (701.27e). Meld cards can’t be transformed (713.1c). Older answers that say MDFCs can’t transform are out of date.',
+    cites: ['701.27a', '701.27e', '712.3', '713.1c'],
     // Rulings from before the 2025 change, still on many MDFCs (e.g. 2020-09-25 on Zendikar Rising cards).
     drops: ['modal double-faced cards? can.?t be transformed', 'ignore any instruction to transform a modal double-faced'],
   },

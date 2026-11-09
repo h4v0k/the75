@@ -253,7 +253,7 @@ export async function converse(c, { key, fetch: f = fetch, model, effort, system
   throw new Error(`${model} didn't give a ruling in ${MAX_ROUNDS} rounds`);
 }
 
-/** Passages plus the rules that judge notes cite ("714.3" brings its subrules), so the model can quote them. */
+/** Passages plus the rules that judge notes cite ("715.3" brings its subrules), so the model can quote them. */
 export function withCited(c, passages, notes = []) {
   const out = new Map(passages.map(p => [`${p.doc}/${p.ref.toLowerCase()}`, p]));
   for (const n of notes) for (const ref of n.cites || []) {

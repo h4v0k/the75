@@ -36,9 +36,9 @@ export const JUDGE_SETS = {
   "answer": "It stays on the battlefield as a Mountain that taps for {R}. It loses its chapter abilities, so it gets no lore counters in your precombat main phase, and the sacrifice rule only applies to Sagas with one or more chapter abilities. (Older rulings said it was sacrificed; the current rules changed that.)",
   "rules": [
    "305.7",
-   "714.3c",
-   "714.4",
-   "714.2d"
+   "715.3c",
+   "715.4",
+   "715.2d"
   ]
  },
  {
@@ -584,7 +584,7 @@ export const JUDGE_SETS = {
   "question": "My Stomp (Bonecrusher Giant's Adventure) is countered. Can I cast Bonecrusher Giant from exile later?",
   "answer": "No. A spell cast as an Adventure is exiled only as it resolves. If it's countered or doesn't resolve, it goes to the graveyard.",
   "rules": [
-   "715.3d"
+   "716.3d"
   ]
  },
  {

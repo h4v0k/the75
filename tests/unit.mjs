@@ -1114,9 +1114,9 @@ t('judge notes: every cited rule exists in the stored Comprehensive Rules', () =
     const m = ref.match(/^(IPG|MTR) (.+)$/);
     assert.ok(c.byRef.get(m ? `${m[1].toLowerCase()}/${m[2]}` : 'cr/' + ref.toLowerCase()), `${n.key} cites ${ref}`);
   }
-  // a parent rule brings its subrules, so the bot can quote 714.3c from a note citing 714.3
+  // a parent rule brings its subrules, so the bot can quote 715.3c from a note citing 715.3
   const refs = withCited(c, [], [SEED_NOTES.find(n => n.key === 'saga-without-chapters')]).map(p => p.ref);
-  for (const r of ['305.7', '714.2b', '714.3a', '714.3c', '714.4']) assert.ok(refs.includes(r), r);
+  for (const r of ['305.7', '715.2b', '715.3a', '715.3c', '715.4']) assert.ok(refs.includes(r), r);
 });
 t('judge notes: matching', () => {
   const keys = (scope, q) => notesFor(SEED_NOTES, scope, q).map(n => n.key);
