@@ -6,7 +6,7 @@ import { lang, t } from './i18n';
 const BASE = 'https://lahrijpkftuyfbkartqs.supabase.co/rest/v1/';
 // MetaScout's public key: it can only read the published tables.
 const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxhaHJpanBrZnR1eWZia2FydHFzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0Mjk2MzksImV4cCI6MjEwNzAwNTYzOX0.KtuA-Pb-7LAxfyAqi55_7zz0KlZxCWSm9fjmDplCIIM';
-export const META_FORMATS: Format[] = ['standard', 'pioneer', 'modern', 'legacy', 'pauper', 'premodern'];
+export const META_FORMATS: Format[] = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'];
 /** Formats with tournament pages: the 60-card META_FORMATS plus cEDH (TopDeck.gg events, archetype = the commander).
  *  META_FORMATS stays 60-card only: sideboard guides, the mana tool, reports and the deck-guessing game key on it. */
 export const TOURNAMENT_FORMATS: Format[] = [...META_FORMATS, 'cedh'];

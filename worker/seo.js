@@ -8,7 +8,7 @@ export const SITE = 'https://the75.gg';
 const MS = 'https://lahrijpkftuyfbkartqs.supabase.co/rest/v1/';
 // MetaScout's public key (the same one the app ships): it can only read the published tables.
 const MS_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxhaHJpanBrZnR1eWZia2FydHFzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0Mjk2MzksImV4cCI6MjEwNzAwNTYzOX0.KtuA-Pb-7LAxfyAqi55_7zz0KlZxCWSm9fjmDplCIIM';
-export const META_FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'pauper', 'premodern'];
+export const META_FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'];
 const LABEL = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper', premodern: 'Premodern', cedh: 'cEDH' };
 const fmt = f => LABEL[f] || f;
 const SOURCE = { mtgo: 'MTGO', melee: 'paper', topdeck: 'paper' };

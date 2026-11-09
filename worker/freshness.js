@@ -13,7 +13,7 @@ const SOURCES = [
   { source: 'topdeck', label: 'TopDeck.gg (paper)', maxDays: 10 },
 ];
 const SNAPSHOT_MAX_HOURS = 3;
-const LABEL = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', pauper: 'Pauper', premodern: 'Premodern', cedh: 'cEDH' };
+const LABEL = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper', premodern: 'Premodern', cedh: 'cEDH' };
 const DAY = 864e5;
 
 const daysOld = (ymd, now) => Math.floor((now - Date.parse(ymd + 'T00:00:00Z')) / DAY);

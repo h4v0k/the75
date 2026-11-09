@@ -4,7 +4,7 @@
 // (/api/reports...) and RSS (/reports/feed.xml, /reports/<format>/feed.xml) for feed readers, Discord and social tools.
 import { META_FORMATS, SITE, esc, finishLabel, msGet, shellPage } from './seo.js';
 
-const LABEL = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', pauper: 'Pauper', premodern: 'Premodern' };
+const LABEL = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper', premodern: 'Premodern' };
 const enc = encodeURIComponent;
 const pct = x => (x == null ? '—' : `${(x * 100).toFixed(1)}%`);
 const pts = x => `${x > 0 ? '+' : ''}${(x * 100).toFixed(1)}`;
