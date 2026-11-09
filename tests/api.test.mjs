@@ -447,7 +447,7 @@ await t('embeds: public decks and the metagame, framable anywhere, private decks
     const m = await (await worker.fetch(new Request(ORIGIN + '/embed/meta/pauper'), env, ctx)).text();
     assert.match(m, /<i style="width:100\.0%"><\/i><span>1\. <a href="https:\/\/the75\.gg\/meta\/archetype\/7\?utm_source=embed[^"]*" target="_blank" rel="noopener">Red &lt;Deck&gt;<\/a><\/span><span>12\.0%<\/span>/);
     assert.match(m, /<span>2\. Other<\/span>/);
-    assert.equal((await worker.fetch(new Request(ORIGIN + '/embed/meta/vintage'), env, ctx)).status, 404);
+    assert.equal((await worker.fetch(new Request(ORIGIN + '/embed/meta/cedh'), env, ctx)).status, 404);
   } finally { globalThis.fetch = realFetch; }
 });
 await t('card pages: build-time data from tournament lists, pre-rendered for search engines', async () => {
