@@ -1131,7 +1131,7 @@ t('judge notes: matching', () => {
   assert.equal(noteMatches({ when: [['legendary', 'same name']] }, 'a legendary creature'), false);
   assert.equal(notesFor([{ ...SEED_NOTES[0], status: 'off' }], 'cr', 'saga under blood moon').length, 0);
   const text = notesText(notesFor(SEED_NOTES, 'cr', 'saga and blood moon'));
-  assert.match(text, /^Judge notes/); assert.match(text, /\(CR 305\.7, CR 714\.2b, CR 714\.3, CR 714\.4\)/); assert.match(text, /zero lore counters/);
+  assert.match(text, /^Judge notes/); assert.match(text, /\(CR 305\.7, CR 715\.2b, CR 715\.3, CR 715\.4\)/); assert.match(text, /zero lore counters/);
 });
 
 t('judge cards: finds the cards a question names', () => {
