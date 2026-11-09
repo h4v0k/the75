@@ -13,8 +13,8 @@ export const SEED_NOTES = [
   {
     key: 'saga-without-chapters', scope: 'cr', source: 'judge exam set 1, Q3 (Jackisch); Wizards, Secrets of Strixhaven Update Bulletin (April 15, 2026)',
     when: [['saga', 'blood moon'], ['saga', 'magus of the moon'], ['saga', 'loses all abilities'], ['urza’s saga', 'mountain'], ['saga', 'no chapter abilities']],
-    note: 'Settled by Wizards’ Secrets of Strixhaven Update Bulletin (April 15, 2026), which made a Saga’s enters-with-lore-counters ability an intrinsic ability and states: “Urza’s Saga will now enter with zero lore counters instead of one while Blood Moon is on the battlefield.” Follow that, even if 714.3a read alone seems to say otherwise, and say it enters with zero lore counters. The same goes for Magus of the Moon. While the Moon effect lasts it is a Mountain that taps for {R} and is still a Saga (305.7 changes only land types); with no chapter abilities it gets no lore counter in its controller’s precombat main phase (714.3c) and is never sacrificed (714.4). Lore counters already on it and abilities it already gained from chapters that resolved earlier stay (305.7 doesn’t remove abilities granted by other effects). If the Moon effect ends, its chapter abilities return with the counters it has: one that entered under Blood Moon has zero, so at its controller’s next precombat main phase it gets its first lore counter and chapter I triggers, then chapters II and III on the following turns, and it is sacrificed after chapter III. Older rulings (sacrificed right away, or entering with one counter) are out of date.',
-    cites: ['305.7', '714.2b', '714.3', '714.4'],
+    note: 'Settled by Wizards’ Secrets of Strixhaven Update Bulletin (April 15, 2026), which made a Saga’s enters-with-lore-counters ability an intrinsic ability and states: “Urza’s Saga will now enter with zero lore counters instead of one while Blood Moon is on the battlefield.” Follow that, even if 715.3a read alone seems to say otherwise, and say it enters with zero lore counters. The same goes for Magus of the Moon. While the Moon effect lasts it is a Mountain that taps for {R} and is still a Saga (305.7 changes only land types); with no chapter abilities it gets no lore counter in its controller’s precombat main phase (715.3c) and is never sacrificed (715.4). Lore counters already on it and abilities it already gained from chapters that resolved earlier stay (305.7 doesn’t remove abilities granted by other effects). If the Moon effect ends, its chapter abilities return with the counters it has: one that entered under Blood Moon has zero, so at its controller’s next precombat main phase it gets its first lore counter and chapter I triggers, then chapters II and III on the following turns, and it is sacrificed after chapter III. Older rulings (sacrificed right away, or entering with one counter) are out of date.',
+    cites: ['305.7', '715.2b', '715.3', '715.4'],
   },
   {
     key: 'equip-timing', scope: 'cr', source: 'judge exam set 1, Q40',
@@ -112,16 +112,16 @@ export const SEED_NOTES = [
   {
     key: 'mdfc-transform', scope: 'cr', source: 'Wizards, Marvel’s Spider-Man Release Notes (Sep 2025): https://magic.wizards.com/en/news/feature/spider-man-release-notes',
     when: [['modal double-faced'], ['mdfc'], ['pathway', 'transform'], ['double-faced', 'transform']],
-    note: 'Since Marvel’s Spider-Man (2025), modal double-faced cards can transform. Wizards: “A modal double-faced card can be transformed or be put onto the battlefield transformed.” Any double-faced card can transform (701.27a), but if the face it would transform into is an instant or sorcery face, nothing happens (701.27d). Meld cards can’t be transformed (712.4c). Older answers that say MDFCs can’t transform are out of date.',
-    cites: ['701.27a', '701.27d', '712.3'],
+    note: 'Since Marvel’s Spider-Man (2025), modal double-faced cards can transform. Wizards: “A modal double-faced card can be transformed or be put onto the battlefield transformed.” Any double-faced card can transform (701.27a), but if the face it would transform into is an instant or sorcery face, nothing happens (701.27d). Meld cards can’t be transformed (713.1c). Older answers that say MDFCs can’t transform are out of date.',
+    cites: ['701.27a', '701.27d', '712.3', '713.1c'],
     // Rulings from before the 2025 change, still on many MDFCs (e.g. 2020-09-25 on Zendikar Rising cards).
     drops: ['modal double-faced cards? can.?t be transformed', 'ignore any instruction to transform a modal double-faced'],
   },
   {
     key: 'saga-doubling-season', scope: 'cr', source: 'Wizards, Secrets of Strixhaven Update Bulletin (Apr 15, 2026): https://magic.wizards.com/en/news/announcements/secrets-of-strixhaven-update-bulletin',
     when: [['saga', 'doubling season'], ['saga', 'enters with', 'lore'], ['read ahead'], ['saga', 'counters', 'double']],
-    note: 'Since Secrets of Strixhaven (Apr 2026) the ability that makes a Saga enter with lore counters is an intrinsic ability (714.3a; read ahead: 714.3b, 702.155b), so effects that change counters a permanent enters with apply. Wizards: “Doubling Season will now double the number of lore counters a Saga enters with.” A Saga entering with two lore counters triggers both chapter I and chapter II (714.2b).',
-    cites: ['714.3a', '714.3b', '702.155b', '714.2b'],
+    note: 'Since Secrets of Strixhaven (Apr 2026) the ability that makes a Saga enter with lore counters is an intrinsic ability (715.3a; read ahead: 715.3b, 702.155b), so effects that change counters a permanent enters with apply. Wizards: “Doubling Season will now double the number of lore counters a Saga enters with.” A Saga entering with two lore counters triggers both chapter I and chapter II (715.2b).',
+    cites: ['715.3a', '715.3b', '702.155b', '715.2b'],
   },
   {
     key: 'mana-abilities-library', scope: 'cr', source: 'Wizards, The Hobbit Update Bulletin (Aug 10, 2026): https://magic.wizards.com/en/news/announcements/the-hobbit-update-bulletin',
