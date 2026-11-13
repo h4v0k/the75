@@ -674,6 +674,36 @@ function LiveStandings({ ev }: { ev: ms.TEvent }) {
   );
 }
 
+/** The field as published before the lists (meta.declared_meta, e.g. magic.gg's metagame breakdown), shown until the
+ *  event's own decklists are in; the usual “The field” table built from the lists takes over then. */
+function DeclaredField({ ev }: { ev: ms.TEvent }) {
+  const dm = ev.meta?.declared_meta;
+  if (!dm?.rows?.length) return null;
+  const total = dm.total || dm.rows.reduce((a, r) => a + r.n, 0);
+  const top = Math.max(...dm.rows.map(r => r.n));
+  return (
+    <section className="panel">
+      <div className="panel-head"><h2>{t('The field')}</h2><span className="muted small">{t('{n} players · {k} decks', { n: total, k: dm.rows.length })}</span></div>
+      <p className="muted small">{t('Metagame breakdown published by {source} from the submitted decklists. The lists replace this once they’re public.', { source: dm.source })}{dm.url && /^https:\/\//.test(dm.url) && <> <a href={dm.url} target="_blank" rel="noopener noreferrer">{t('Source')}</a></>}</p>
+      <TableWrap>
+        <thead><tr><th>{t('Deck')}</th><th className="num">{t('Players')}</th><th className="num">{t('Share')}</th></tr></thead>
+        <tbody>
+          {dm.rows.map(r => (
+            <tr key={r.name}>
+              <td className="name">
+                {r.id != null ? <Link to={`/meta/archetype/${r.id}`}>{r.name}</Link> : r.name} <ColorPips colors={r.colors || ''} />
+                <div className="meta-bar"><span style={{ width: `${(r.n / top) * 100}%` }} /></div>
+              </td>
+              <td className="num">{r.n}</td>
+              <td className="num">{ms.pct(r.n / total)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </TableWrap>
+    </section>
+  );
+}
+
 export function EventPage({ id }: { id: string }) {
   const r = useAsync(async () => {
     const ev = await ms.event(id);
@@ -716,6 +746,7 @@ export function EventPage({ id }: { id: string }) {
         {FORMAT_LABEL[ev.format] || ev.format} · {fmtDate(ev.date)}{ev.players ? ` · ${t('{n} players', { n: ev.players.toLocaleString() })}` : ''} · <Tag tone={cat === 'rc' || cat === 'pro' ? 'accent' : ''}>{ms.CATEGORY_LABEL[cat]}</Tag> <Tag>{sourceLabel(ev.source)}</Tag>
       </p>
       {/* While a burst loads the lists (meta.lists_loading), keep the standings so the results appear all at once. */}
+      {(decks.length < 16 || ev.meta?.lists_loading) && <DeclaredField ev={ev} />}
       {(!decks.length || ev.meta?.lists_loading) && ev.meta?.live_standings?.length ? <LiveStandings ev={ev} /> :
         ev.meta?.lists_loading ? <section className="panel"><p className="muted">{t('Decklists are out and loading now. The full results appear here in a few minutes.')}</p></section> : !decks.length ? <section className="panel"><p className="muted">{t('No lists have been published for this event.')}</p></section> : (
         <>

@@ -84,10 +84,13 @@ export type TDeck = {
 };
 /** Standings MetaScout keeps for an event whose decklists aren't public yet (e.g. a live SCG Spotlight). */
 export type LiveStanding = { r: number; n: string; u?: string; rec: string; pts: number | null; x?: boolean };
+/** A metagame breakdown published before the lists (e.g. magic.gg's for a Pro Tour or Worlds), kept on the event in
+ *  MetaScout (meta.declared_meta) and shown until the event's own decklists are in. */
+export type DeclaredMeta = { source: string; url?: string; total: number; rows: { name: string; n: number; id?: number; colors?: string }[] };
 export type TEvent = {
   id: string; source: Source; format: Format; name: string; kind: string; date: string; players: number; url: string;
   status?: string; standings_round?: number | null; lists_loading?: boolean | null;
-  meta?: { top_cut?: number; live?: boolean; main?: boolean; live_standings?: LiveStanding[]; standings_round?: number; standings_at?: string; checked_at?: string; awaiting_lists?: boolean; lists_loading?: boolean } | null;
+  meta?: { top_cut?: number; live?: boolean; main?: boolean; live_standings?: LiveStanding[]; standings_round?: number; standings_at?: string; checked_at?: string; awaiting_lists?: boolean; lists_loading?: boolean; declared_meta?: DeclaredMeta } | null;
 };
 const enc = (s: string) => encodeURIComponent(s);
 /** Recent lists in a format that contain the most of these cards (an RPC on MetaScout, for screenshot import). */
