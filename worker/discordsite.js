@@ -3,11 +3,12 @@
 // winners, the weekly meta report, RCQs and Store Championships near a place, and rules questions Ask a judge has
 // already answered. Card pictures and decklists don't go through the model: the tools add them to the reply as
 // Discord embeds (`out.embeds`), and the model only says what it found.
-import { SITE, msGet, msRpc } from './seo.js';
+import { SITE, msFn, msGet, msRpc } from './seo.js';
 import { listReports } from './reports.js';
 import { geocode, nearbyEvents, KINDS } from './locator.js';
 import * as judge from './rulesbot.js';
-import { FORMATS, eventDecks, eventInfo, eventRow, normName, pickPlayer, rankNames } from './discordshared.js';
+import { EVENT_COLS, FORMATS, eventDecks, eventInfo, eventRow, normName, pickPlayer, progressOf, rankNames, structureOf } from './discordshared.js';
+import { cutOdds, fieldFrom } from './discordcut.js';
 
 const enc = encodeURIComponent;
 const pct = x => (x == null ? null : Math.round(x * 1000) / 10);
@@ -166,14 +167,14 @@ const total = cards => Object.values(cards || {}).reduce((a, b) => a + b, 0);
  * A decklist, attached to the reply as an embed: a player's list at an event (event_id + player), a list by its id
  * (deck_id, from other tools), or the most recent top list of an archetype (archetype + format).
  */
-async function decklist(get, { event_id, player, deck_id, archetype: arch, format }, out) {
+async function decklist(get, { event_id, player, deck_id, archetype: arch, format }, out, prefer = []) {
   let id = deck_id ? String(deck_id) : null, ctx = {};
   if (!id && event_id && player) {
     const ev = await eventRow(get, event_id);
     if (!ev) return { error: 'No event with that id. Use find_events to get one.' };
     const decks = await eventDecks(get, ev.id);
     if (!decks.list.length) return { event: eventInfo(ev), error: 'Decklists for this event aren’t public (or in the data) yet.' };
-    const pick = pickPlayer(player, decks.list.filter(x => x.player).map(x => ({ name: x.player })));
+    const pick = pickPlayer(player, decks.list.filter(x => x.player).map(x => ({ name: x.player })), { prefer });
     if (pick.none) return { event: eventInfo(ev), error: `No decklist for anyone close to "${player}" in this event.`, did_you_mean: pick.did_you_mean };
     if (pick.candidates) return { candidates: pick.candidates, note: 'Several players fit; pick the clear one or ask.' };
     id = decks.byPlayer.get(pick.name.toLowerCase())?.id;
@@ -309,6 +310,77 @@ async function previews(env, { set }) {
     page: `${SITE}/previews${code ? '/' + enc(code.toLowerCase()) : ''}`, note: 'Show a previewed card’s picture with the card tool.' };
 }
 
+/* ---------------- live: who's playing whom right now ---------------- */
+
+/** A player's pairing in the round being played (Melee, through MetaScout's live lookup): opponent, table, decks. */
+async function currentPairing(get, fn, { event_id, player }, prefer = []) {
+  const ev = await eventRow(get, event_id);
+  if (!ev) return { error: 'No event with that id. Use find_events to get one.' };
+  if (ev.source !== 'melee' || !ev.ext_id) return { event: eventInfo(ev), error: 'Live pairings are only available for Melee events.' };
+  const people = (ev.rows || []).map(r => ({ name: r.n, user: r.u }));
+  let name = String(player || '').trim();
+  if (people.length) {
+    const pick = pickPlayer(name, people, { prefer });
+    if (pick.none) return { event: eventInfo(ev), error: `Nobody close to "${player}" in this event.`, did_you_mean: pick.did_you_mean };
+    if (pick.candidates) return { event: eventInfo(ev), candidates: pick.candidates, note: 'Several players fit; pick the clear one or ask.' };
+    name = pick.name;
+  }
+  let r;
+  try { r = await fn('live', { action: 'lookup', id: String(ev.ext_id), q: name }); }
+  catch (e) { return { event: eventInfo(ev), error: `Melee's pairings couldn't be read right now (${String(e.message).slice(0, 80)}).` }; }
+  if (r?.error) return { event: eventInfo(ev), error: r.error };
+  if (!r?.pairing) return { event: eventInfo(ev), player: name, note: r?.message || 'No pairing for that player in the current round (between rounds, a bye, or dropped).', candidates: r?.candidates };
+  const p = r.pairing, standing = (ev.rows || []).find(x => x.n === name), oppSt = (ev.rows || []).find(x => x.n === p.opp?.name);
+  return { event: eventInfo(ev), round: r.round, table: p.table, player: name, record_going_in: standing?.rec ?? null,
+    opponent: p.opp?.name || 'a bye', opponent_record_going_in: oppSt?.rec ?? null,
+    opponent_deck: p.opp?.deck ? (p.opp.deck.name || 'decklist available') : null, opponent_deck_note: p.opp?.deckError || null,
+    note: 'Records going in are from the standings after the last finished round.' };
+}
+
+/* ---------------- what a player needs for the Top 8 ---------------- */
+
+const verdict = p => (p >= 0.995 ? 'lock' : p >= 0.9 ? 'very likely' : p >= 0.65 ? 'likely' : p >= 0.35 ? 'coin flip' : p >= 0.05 ? 'unlikely' : 'out');
+
+/** Odds of making the cut for each record a player could go in the rounds left, from the real standings. */
+async function top8Odds(get, { event_id, player, total_rounds, cut, early_qualify_wins }, prefer = []) {
+  const ev = await eventRow(get, event_id);
+  if (!ev) return { error: 'No event with that id. Use find_events to get one.' };
+  const st = structureOf(ev) || {};
+  const done = Number(ev.round) || 0;
+  const total = (st.official ? st.swiss_rounds : Number(total_rounds) || st.swiss_rounds) || 0;
+  if (!total) return { event: eventInfo(ev), error: 'This event’s structure isn’t in the data.' };
+  if (!ev.rows?.length) return { event: eventInfo(ev), error: 'No standings for this event yet.' };
+  const cutSize = Number(cut) || Number(st.top_cut) || 8;
+  const remaining = Math.max(0, total - done);
+  const notes0 = [];
+  const field = fieldFrom(ev.rows, { roundsDone: done, cutAfterRound: st.cut_after_round, cutMinPoints: st.cut_min_points });
+  const all = ev.rows.map(r => ({ name: r.n, user: r.u }));
+  const pick = pickPlayer(player, all, { prefer });
+  if (pick.none) return { event: eventInfo(ev), error: `Nobody close to "${player}" in this event.`, did_you_mean: pick.did_you_mean };
+  if (pick.candidates) return { event: eventInfo(ev), candidates: pick.candidates, note: 'Several players fit; pick the clear one or ask.' };
+  const me = field.findIndex(f => f.name === pick.name);
+  const row = ev.rows.find(r => r.n === pick.name);
+  const now = { record: row?.rec, points: Number(row?.pts), rank: Number(row?.r), after_round: done };
+  if (me < 0) return { event: eventInfo(ev), player: pick.name, now, out: true, note: row?.x ? 'Dropped from the event.' : `Didn’t make the day-two cut (${st.cut_min_points} points after round ${st.cut_after_round}).` };
+  if (!remaining) return { event: eventInfo(ev), player: pick.name, now, note: 'The Swiss is over; the standings decide the cut.' };
+  const early = st.early_qualify_wins != null ? Number(st.early_qualify_wins) : early_qualify_wins != null ? Number(early_qualify_wins) : null;
+  if (!st.official) notes0.push(`${total} Swiss rounds is ${total_rounds ? 'what was given' : 'estimated from the player count'}; big events often run more.`);
+  const sims = Math.max(150, Math.min(1200, Math.round(300000 / (field.length * remaining))));
+  const odds = cutOdds({ field, me, remaining, cut: cutSize, earlyWins: early, sims, seed: 7 });
+  const base = { w: Number(row.rec?.split('-')[0]) || 0, l: Number(row.rec?.split('-')[1]) || 0, d: Number(row.rec?.split('-')[2]) || 0 };
+  const scen = odds.map(o => ({
+    rest_of_event: `${o.wins}-${o.losses}${o.draws ? '-' + o.draws : ''}${o.idLast ? ' (draw in the last round)' : ''}`,
+    final_record: `${base.w + o.wins}-${base.l + o.losses}${base.d + o.draws ? '-' + (base.d + o.draws) : ''}`,
+    final_points: now.points + 3 * o.wins + o.draws, top8_pct: Math.round(o.top * 100), verdict: verdict(o.top) }));
+  const firstAt = p => scen.filter(x => !/draw/.test(x.rest_of_event)).filter(x => x.top8_pct >= p).sort((a, b) => a.final_points - b.final_points)[0]?.final_record || null;
+  const notes = [...notes0, `Simulated ${sims} times per record: Swiss pairings by points, every other match a coin flip with ~3% draws. Ties on points are split by current standing with some chance, since tiebreakers can't be known ahead of time.`];
+  if (st.cut_min_points) notes.push(`Only the ${field.length} players who made the day-two cut (${st.cut_min_points}+ points after round ${st.cut_after_round}) are still playing.`);
+  if (early) notes.push(`Anyone reaching ${early} match wins locks a Top 8 seat early and stops playing.`);
+  else if (st.official) notes.push('The event also locks a Top 8 seat early at a set number of match wins, but that number isn’t in the data, so it isn’t modelled (it only makes things easier near the top).');
+  return { event: eventInfo(ev), player: pick.name, now, rounds_left: remaining, total_rounds: total, cut: cutSize, still_playing: field.length,
+    needs: { very_likely_90pct: firstAt(90), better_than_even: firstAt(50) }, scenarios: scen, notes };
+}
+
 /* ---------------- tool list ---------------- */
 
 const F = { type: 'string', enum: FORMATS };
@@ -329,6 +401,10 @@ export const SITE_TOOLS = [
     input_schema: { type: 'object', properties: { format: F }, required: ['format'] } },
   { name: 'local_events', description: 'Upcoming RCQs and Store Championships near a place (Wizards\' store locator): name, store, date, distance, format, fee.',
     input_schema: { type: 'object', properties: { place: { type: 'string', description: 'City, ZIP or address' }, kinds: { type: 'array', items: { type: 'string', enum: Object.keys(KINDS) } }, miles: { type: 'integer', enum: [25, 50, 100, 150, 250] }, days: { type: 'integer' } }, required: ['place'] } },
+  { name: 'current_pairing', description: 'Who a player is playing right now at a live Melee event: round, table, opponent, both records going in, and the opponent\'s deck when lists are public.',
+    input_schema: { type: 'object', properties: { event_id: { type: 'string' }, player: { type: 'string' } }, required: ['event_id', 'player'] } },
+  { name: 'top8_odds', description: 'What a player needs to make the Top 8 (or another cut) of an event in progress: for every record they could go in the remaining Swiss rounds, the chance it gets in, simulated from the real standings; plus the record that is very likely enough and the one that is better than even. Use for "what does X need", "is X locked", "can X still make it".',
+    input_schema: { type: 'object', properties: { event_id: { type: 'string' }, player: { type: 'string' }, total_rounds: { type: 'integer', description: 'Only if the tool says the event structure is unknown' }, cut: { type: 'integer', description: 'Default 8' }, early_qualify_wins: { type: 'integer' } }, required: ['event_id', 'player'] } },
   { name: 'rules_lookup', description: 'The text of a Comprehensive Rules rule or glossary entry, or an MTR/IPG section: "702.19" (with its subrules), "trample", "IPG 2.1". For "what does rule X say" / "what is Y" questions.',
     input_schema: { type: 'object', properties: { ref: { type: 'string', description: 'Rule or section number' }, term: { type: 'string', description: 'Glossary term or keyword' } } } },
   { name: 'previews', description: 'Upcoming sets being previewed and the latest officially previewed cards (optionally for one set by code or name).',
@@ -338,17 +414,19 @@ export const SITE_TOOLS = [
 ];
 
 /** Runs a site tool, or returns undefined if `name` isn't one. `out.embeds` collects pictures and lists for the reply. */
-export async function runSiteTool(env, name, input, { get = msGet, rpc = msRpc, fetch: f = fetch, out } = {}) {
+export async function runSiteTool(env, name, input, { get = msGet, rpc = msRpc, fn = msFn, fetch: f = fetch, out, prefer = [] } = {}) {
   if (name === 'card') return card(f, input, out);
   if (name === 'card_usage') return cardUsage(get, rpc, f, input);
   if (name === 'archetype') return archetype(get, input);
-  if (name === 'decklist') return decklist(get, input, out);
+  if (name === 'decklist') return decklist(get, input, out, prefer);
   if (name === 'breakouts') return breakouts(get, input);
   if (name === 'recent_winners') return recentWinners(get, input);
   if (name === 'meta_report') return metaReport(env, input);
   if (name === 'local_events') return localEvents(input);
   if (name === 'rules_question') return rulesQuestion(env, input);
   if (name === 'rules_lookup') return rulesLookup(env, input);
+  if (name === 'top8_odds') return top8Odds(get, input, prefer);
+  if (name === 'current_pairing') return currentPairing(get, fn, input, prefer);
   if (name === 'previews') return previews(env, input);
   return undefined;
 }

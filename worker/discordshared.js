@@ -87,6 +87,10 @@ export function rankNames(query, people) {
       const each = words.map(w => Math.max(...toks.map(t => wordScore(w, t))));
       const perWord = each.reduce((a, b) => a + b, 0) / words.length;
       const whole = 1 - editDistance(glued, toks.join(''), 99) / Math.max(glued.length, toks.join('').length);
+      // Initials: "AVS" for Alexander von Stange, "JED" for Jean-Emmanuel Depraz.
+      if (words.length === 1 && /^[a-z]{2,5}$/.test(glued) && toks.length >= 2 && toks.map(t => t[0]).join('') === glued) {
+        if (0.9 > best.score) best = { score: 0.9, weakest: 0.9 };
+      }
       // weakest: how well the worst-fitting typed word fits ("Simon Nielson" vs Simon Linabury: the surname doesn't).
       const cand = whole > perWord ? { score: whole, weakest: whole } : { score: perWord, weakest: Math.min(...each) };
       if (cand.score > best.score) best = cand;
@@ -102,12 +106,17 @@ export function rankNames(query, people) {
  * { candidates } when a few are close or only part of the name fits (partial: true; the model asks or says the player
  * isn't there), or { none, did_you_mean }.
  */
-export function pickPlayer(query, people) {
+export function pickPlayer(query, people, { prefer = [] } = {}) {
   // Typed exactly (name or username): that's who, even if a near-twin is in the field.
   const q = normName(query);
   const exact = [...new Set(people.filter(p => p?.name && (normName(p.name) === q || (p.user && normName(p.user) === q))).map(p => p.name))];
-  if (exact.length === 1) return { name: exact[0] };
-  const ranked = rankNames(query, people);
+  if (exact.length === 1 && !prefer.length) return { name: exact[0] };
+  // The server's own players (the watch list) win close calls: "AVS" is their Alexander von Stange, not a stranger.
+  const pref = new Set(prefer.map(normName));
+  const ranked = rankNames(query, people)
+    .map(r => (pref.has(normName(r.name)) && r.score >= 0.55 ? { ...r, score: Math.min(1.05, Math.round((r.score + 0.15) * 100) / 100) } : r))
+    .sort((x, y) => y.score - x.score);
+  if (exact.length === 1 && !(ranked[0] && pref.has(normName(ranked[0].name)) && ranked[0].name !== exact[0] && ranked[0].score > 1)) return { name: exact[0] };
   const [a, b] = ranked;
   if (!a || a.score < 0.55) return { none: true, did_you_mean: ranked.filter(r => r.score >= 0.4).slice(0, 3).map(r => r.name) };
   const gap = b ? a.score - b.score : 1;
@@ -144,10 +153,40 @@ export async function eventDecks(get, id) {
   return { list, byId: new Map(list.map(d => [d.id, d])), byPlayer: new Map(list.filter(d => d.player).map(d => [lower(d.player), d])) };
 }
 
+// The columns every event lookup reads: who's in it, how far along it is, and its structure.
+export const EVENT_COLS = 'id,ext_id,name,date,format,players,source,live:meta->live,round:meta->standings_round,rows:meta->live_standings,'
+  + 'structure:meta->structure,rounds_done:meta->rounds_done,started_done:meta->started_done,top_cut:meta->top_cut';
 export async function eventRow(get, id) {
-  const [ev] = await get(`events?id=eq.${enc(id)}&select=id,name,date,format,players,source,live:meta->live,round:meta->standings_round,rows:meta->live_standings`, 60);
+  const [ev] = await get(`events?id=eq.${enc(id)}&select=${EVENT_COLS}`, 60);
   return ev || null;
 }
+
+/** Wizards' recommended Swiss rounds for n players (Magic Tournament Rules, Appendix E). */
+export const mtrRounds = n => (n <= 2 ? 1 : n <= 4 ? 2 : n <= 8 ? 3 : n <= 16 ? 4 : n <= 32 ? 5 : n <= 64 ? 6 : n <= 128 ? 7 : n <= 226 ? 8 : n <= 409 ? 9 : 10);
+
+/**
+ * How the event runs: Swiss rounds in total, the cut, a day-two cut and early qualification. From events.meta.structure
+ * when it's been entered from the official fact sheet (marked official), else estimated from the player count.
+ */
+export function structureOf(ev) {
+  const st = ev?.structure;
+  if (st?.swiss_rounds) return { swiss_rounds: Number(st.swiss_rounds), top_cut: Number(st.top_cut) || 8, cut_after_round: st.cut_after_round ?? null,
+    cut_min_points: st.cut_min_points ?? null, early_qualify_wins: st.early_qualify_wins ?? null, official: true, source: st.source || null };
+  const n = Number(ev?.players) || (Array.isArray(ev?.rows) ? ev.rows.length : 0);
+  if (!n) return null;
+  return { swiss_rounds: mtrRounds(n), top_cut: Number(ev?.top_cut) || 8, cut_after_round: null, cut_min_points: null, early_qualify_wins: null, official: false,
+    note: 'Estimated from the player count (Wizards’ recommended rounds); big events often run more.' };
+}
+
+/** Where the event is: rounds finished, whether a round is being played, rounds left. */
+export function progressOf(ev) {
+  const st = structureOf(ev);
+  const done = Math.max(Number(ev?.round) || 0, Number(ev?.rounds_done) || 0);
+  const started = Math.max(done, Number(ev?.started_done) || 0);
+  return { rounds_finished: done, round_in_progress: started > done ? started : null, total_swiss_rounds: st?.swiss_rounds ?? null,
+    swiss_rounds_left: st ? Math.max(0, st.swiss_rounds - done) : null, structure: st };
+}
+
 export const eventInfo = ev => ({ id: ev.id, name: ev.name, date: ev.date, format: ev.format, players: ev.players, source: ev.source,
-  live: ev.live === true, standings_after_round: ev.round != null ? Number(ev.round) : null, page: eventPage(ev.id) });
+  live: ev.live === true, standings_after_round: ev.round != null ? Number(ev.round) : null, ...progressOf(ev), page: eventPage(ev.id) });
 
