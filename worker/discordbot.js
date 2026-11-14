@@ -172,10 +172,31 @@ const NICK = {
 };
 export const normName = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
+/** Edit distance with swaps (Damerau-Levenshtein, optimal string alignment), stopping early past `max`. */
+export function editDistance(a, b, max = 2) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev2 = [], prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let low = i;
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1);
+      cur.push(v); low = Math.min(low, v);
+    }
+    if (low > max) return max + 1;
+    prev2 = prev; prev = cur;
+  }
+  return prev[b.length];
+}
+// Misspellings allowed in a name word: none under 5 letters (Nick ≠ Rick), one from 5, two from 9.
+const typos = w => (w.length >= 9 ? 2 : w.length >= 5 ? 1 : 0);
+
 /**
  * The names (of `people`: { name, user? }) that `query` points at: an exact name or username first; otherwise every
- * word of the query must be a word of the name (nicknames count: Mikey → Michael), or the start of one for 3+ letters.
- * Returns the best-scoring names, so "Bashara" or "Mikey Bashara" finds "Michael Bashara" and "Nick" lists every Nick.
+ * word of the query must match a word of the name exactly (nicknames count: Mikey → Michael), by its start (3+
+ * letters), or with a misspelling or two in a longer word (Bashara → Bishara). Returns the best-scoring names, so
+ * "Mikey Bashara" finds "Mikey Bishara" and "Nick" lists every Nick.
  */
 export function matchNames(query, people) {
   const q = normName(query);
@@ -190,7 +211,9 @@ export function matchNames(query, people) {
     let score = 0;
     for (const w of words) {
       const alts = [w, ...(NICK[w] || [])];
-      const hit = toks.some(t => alts.includes(t)) ? 2 : toks.some(t => alts.some(a => a.length >= 3 && t.startsWith(a))) ? 1 : 0;
+      const hit = toks.some(t => alts.includes(t)) ? 3
+        : toks.some(t => alts.some(a => a.length >= 3 && t.startsWith(a))) ? 2
+        : toks.some(t => alts.some(a => typos(a) && editDistance(a, t, typos(a)) <= typos(a))) ? 1 : 0;
       if (!hit) { score = 0; break; }
       score += hit;
     }
@@ -198,6 +221,20 @@ export function matchNames(query, people) {
   }
   const best = Math.max(0, ...scored.map(s => s[1]));
   return uniq(scored.filter(s => s[1] === best).map(s => s[0]));
+}
+
+/** Close names for "did you mean": every query word within two edits of some word of the name. */
+export function nearNames(query, people, n = 5) {
+  const words = normName(query).split(' ').filter(w => w.length >= 3);
+  if (!words.length) return [];
+  const out = [];
+  for (const p of people) {
+    const toks = normName(p.name).split(' ');
+    let d = 0;
+    for (const w of words) { d += Math.min(...toks.map(t => editDistance(w, t, 2))); if (d > 2 * words.length) break; }
+    if (d <= 2 * words.length) out.push([p.name, d]);
+  }
+  return [...new Map(out.sort((a, b) => a[1] - b[1]).map(x => [x[0], x])).keys()].slice(0, n);
 }
 
 /* ---------------- data (MetaScout, read-only) ---------------- */
@@ -285,7 +322,7 @@ async function playerEvent(env, get, { event_id, player, after_round }) {
   const rows = ev.rows || [];
   const people = [...rows.map(s => ({ name: s.n, user: s.u })), ...decks.list.filter(d => d.player).map(d => ({ name: d.player }))];
   const hits = matchNames(player, people);
-  if (!hits.length) return { event: eventInfo(ev), error: `Nobody matching "${player}" in this event.`, hint: 'Try the last name, or check find_events for the right event.' };
+  if (!hits.length) return { event: eventInfo(ev), error: `Nobody matching "${player}" in this event.`, did_you_mean: nearNames(player, people) };
   if (hits.length > 1) return { event: eventInfo(ev), ambiguous: hits.slice(0, 8), note: 'Several players match. Ask which one they mean.' };
   const name = hits[0];
   // MetaScout returns at most 1,000 rows a query, so a big event's deck list can be short: look the player up directly.
@@ -296,6 +333,7 @@ async function playerEvent(env, get, { event_id, player, after_round }) {
   }
   const st = rows.find(s => lower(s.n) === lower(name)) || null;
   const out = { event: eventInfo(ev), player: name, player_page: playerPage(name), deck: deck?.label || null, notes: [] };
+  if (normName(name) !== normName(player)) out.matched = `"${player}" matched ${name}, the spelling in the results.`;
   const latest = ev.round != null ? Number(ev.round) : null;
   if (st) out.current_standing = { after_round: latest, rank: st.r, record: st.rec, points: st.pts, dropped: !!st.x || undefined };
   else if (deck?.finish != null) out.final = { rank: deck.finish, record: deck.record };
@@ -346,24 +384,45 @@ async function playerEvent(env, get, { event_id, player, after_round }) {
   return out;
 }
 
+/**
+ * A player's recent results. Searches decks by each name word, by nicknames, and by the start and end of the longest
+ * word (so one typo still finds them), then picks the name; also looks the player up in the standings of events
+ * still running (live_now), which covers today's events even when decklists aren't public.
+ */
 async function playerResults(get, { player, days, format }) {
   const words = normName(player).split(' ').filter(w => w.length >= 3);
   if (!words.length) return { error: 'Give at least 3 letters of a name.' };
-  const key = words.sort((a, b) => b.length - a.length)[0];
   const d = Math.min(Math.max(Number(days) || 60, 1), 365);
-  let path = `decks?player=ilike.${enc(`*${key}*`)}&date=gte.${daysAgo(d)}&select=id,event_id,date,format,player,deck_name,archetype_id,finish,record,source&order=date.desc&limit=120`;
-  if (FORMATS.includes(lower(format))) path += `&format=eq.${lower(format)}`;
-  const rows = await get(path, 300);
-  const hits = matchNames(player, [...new Map(rows.map(r => [r.player, { name: r.player }])).values()]);
-  if (!hits.length) return { error: `No results for "${player}" in the last ${d} days.` };
+  const fmt = FORMATS.includes(lower(format)) ? lower(format) : null;
+  const long = [...words].sort((a, b) => b.length - a.length)[0];
+  const pats = new Set(words.slice(0, 3));
+  for (const w of words.slice(0, 3)) for (const a of NICK[w] || []) pats.add(a);
+  if (long.length >= 6) { pats.add(long.slice(0, 4)); pats.add(long.slice(-4)); }
+  const sel = 'select=id,event_id,date,format,player,deck_name,archetype_id,finish,record,source&order=date.desc&limit=200';
+  const since = daysAgo(Math.max(d, 3));
+  const [lists, live] = await Promise.all([
+    Promise.all([...pats].slice(0, 7).map(pt => get(`decks?player=ilike.${enc(`*${pt}*`)}&date=gte.${since}${fmt ? `&format=eq.${fmt}` : ''}&${sel}`, 300).catch(() => []))),
+    get(`events?meta->>live=eq.true&date=gte.${daysAgo(3)}&select=id,name,date,format,players,round:meta->standings_round,rows:meta->live_standings&limit=10`, 60).catch(() => []),
+  ]);
+  const rows = [...new Map(lists.flat().map(r => [r.id, r])).values()];
+  const liveRows = live.flatMap(ev => (ev.rows || []).map(s => ({ ev, s })));
+  const people = [...new Map([...rows.map(r => [r.player, { name: r.player }]), ...liveRows.map(x => [x.s.n, { name: x.s.n, user: x.s.u }])]).values()];
+  const hits = matchNames(player, people);
+  if (!hits.length) return { error: `No player matching "${player}" in the last ${d} days.`, did_you_mean: nearNames(player, people) };
   if (hits.length > 1) return { ambiguous: hits.slice(0, 8), note: 'Several players match. Ask which one they mean.' };
-  const mine = rows.filter(r => r.player === hits[0]).slice(0, 15);
-  const evs = await get(`events?id=${inList([...new Set(mine.map(r => r.event_id))])}&select=id,name,players,live:meta->live`, 300);
+  const name = hits[0];
+  const out = { player: name, player_page: playerPage(name), days: d };
+  if (normName(name) !== normName(player)) out.note = `Matched "${player}" to ${name}, the spelling in the results.`;
+  const now = liveRows.filter(x => x.s.n === name);
+  if (now.length) out.live_now = now.map(({ ev, s }) => ({ event: ev.name, event_id: ev.id, format: ev.format, players: ev.players,
+    after_round: ev.round != null ? Number(ev.round) : null, rank: s.r, record: s.rec, points: s.pts, dropped: !!s.x || undefined, page: eventPage(ev.id) }));
+  const mine = rows.filter(r => r.player === name && r.date >= daysAgo(d)).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 15);
+  const evs = mine.length ? await get(`events?id=${inList([...new Set(mine.map(r => r.event_id))])}&select=id,name,players,live:meta->live`, 300) : [];
   const evOf = new Map(evs.map(e => [e.id, e]));
   const names = await archNames(get, mine.map(r => r.archetype_id));
-  return { player: hits[0], player_page: playerPage(hits[0]), days: d,
-    results: mine.map(r => ({ date: r.date, event: evOf.get(r.event_id)?.name || r.event_id, event_id: r.event_id, players: evOf.get(r.event_id)?.players ?? null,
-      in_progress: evOf.get(r.event_id)?.live === true || undefined, format: r.format, deck: names.get(r.archetype_id) || r.deck_name, finish: r.finish, record: r.record })) };
+  out.results = mine.map(r => ({ date: r.date, event: evOf.get(r.event_id)?.name || r.event_id, event_id: r.event_id, players: evOf.get(r.event_id)?.players ?? null,
+    in_progress: evOf.get(r.event_id)?.live === true || undefined, format: r.format, deck: names.get(r.archetype_id) || r.deck_name, finish: r.finish, record: r.record }));
+  return out;
 }
 
 async function formatMeta(get, { format, days, source }) {
@@ -408,7 +467,7 @@ export const TOOLS = [
     input_schema: { type: 'object', properties: { event_id: { type: 'string' }, top: { type: 'integer', description: 'How many places (default 16, max 64)' }, round: { type: 'integer' } }, required: ['event_id'] } },
   { name: 'player_event', description: 'One player at one event: current rank and record, deck, and every match (round, opponent, opponent deck, result, record after each round). Pass after_round for a lookback ("record after round 3"). Matches fuzzy names and nicknames; returns `ambiguous` when several players fit.',
     input_schema: { type: 'object', properties: { event_id: { type: 'string' }, player: { type: 'string' }, after_round: { type: 'integer' } }, required: ['event_id', 'player'] } },
-  { name: 'player_results', description: 'A player’s recent tournament results across events (date, event, format, deck, finish, record). Use when no event is named, e.g. "how has X been doing", or to find which event a player is in right now (in_progress).',
+  { name: 'player_results', description: 'A player’s recent tournament results across events (date, event, format, deck, finish, record). Also live_now: their rank and record in events running right now (today), standings even when decklists are hidden. Use first when no event is named ("what’s X’s record today?", "how has X been doing"). Tolerates misspelled names.',
     input_schema: { type: 'object', properties: { player: { type: 'string' }, days: { type: 'integer', description: 'Default 60' }, format: { type: 'string', enum: FORMATS } }, required: ['player'] } },
   { name: 'format_meta', description: 'A format’s metagame from recent tournaments: each deck’s share, count, top 8s, event wins and change from the previous window.',
     input_schema: { type: 'object', properties: { format: { type: 'string', enum: FORMATS }, days: { type: 'integer', enum: [7, 30] }, source: { type: 'string', enum: ['all', 'paper', 'online'] } }, required: ['format'] } },
@@ -433,6 +492,8 @@ export function systemPrompt(watch, now = new Date()) {
 Answer only from tool results. Every record, rank, deck, name and number you give must come from a tool result in this conversation; never from memory. If the tools don't have it, say so plainly and briefly.
 - Records are match records, W-L-D, as the tools give them. Official records (current_standing, official) beat ones rebuilt from matches; mention a gap only when a tool note says the data is incomplete.
 - "Record after round N" means after_round = N in player_event.
+- Names are often misspelled; the tools allow for that. When a tool matched a different spelling, use the spelling from the results and mention it once ("Mikey Bishara, spelled that way on Melee"). When a tool returns did_you_mean, use the close name if one is clearly the person; otherwise offer the names.
+- Don't give up after one empty lookup. For a question about today or now, player_results' live_now has events in progress; if that's empty, use find_events with no query and check the live event with player_event.
 - When a name matches several players, ask which one they mean (list up to 5). The server follows these local players; prefer them when a first name or nickname fits: ${watch.length ? watch.join(', ') : '(none)'}.
 - When no event is named and the person is asking about now, use find_events with no query and pick the live or biggest relevant event; say which event you used.
 - At events with draft rounds (World Championship, Pro Tour), the deck named for a player is their Constructed deck, even for the draft rounds.
