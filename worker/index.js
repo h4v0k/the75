@@ -12,7 +12,7 @@ import { embedRoute } from './embed.js';
 import { previewsApi, syncPreviews } from './previews.js';
 import { checkFreshness, freshnessAlert } from './freshness.js';
 import { clearHook, getHook, postWatchUpdates, setHook } from './watchparty.js';
-import { connectDiscord, discordInteractions, discordStatus, disconnectDiscord, ENDPOINT_PATH, registerAsk, snapshotStandings } from './discordbot.js';
+import { connectDiscord, discordInteractions, discordStatus, disconnectDiscord, ENDPOINT_PATH, registerAsk, setDiscordModel, snapshotStandings } from './discordbot.js';
 import * as bot from './rulesbot.js';
 import { listNotes, saveNote } from './judgenotes.js';
 import { JUDGE_SETS, VERDICTS } from './judgeset.js';
@@ -1196,6 +1196,7 @@ async function api(req, env, ctx, url) {
       if (m === 'GET') return json(await discordStatus(env.DB), 200, { 'Cache-Control': 'no-store' });
       if (m === 'PUT') { try { return json(await connectDiscord(env.DB, (await readBody(req)).token)); } catch (e) { fail(400, e.message); } }
       if (m === 'DELETE') { await disconnectDiscord(env.DB); return json(await discordStatus(env.DB)); }
+      if (m === 'PATCH') { try { return json(await setDiscordModel(env.DB, (await readBody(req)).model)); } catch (e) { fail(400, e.message); } }
     }
     if (p === '/api/admin/discord/register' && m === 'POST') {
       try { await registerAsk(env.DB); } catch (e) { fail(400, e.message); }

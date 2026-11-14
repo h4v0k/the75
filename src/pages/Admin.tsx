@@ -147,6 +147,10 @@ function DiscordPanel() {
             <button className="btn small" disabled={busy} onClick={() => run(api.registerDiscord, '/ask registered again.')}>Register /ask</button>
             <button className="btn small" disabled={busy} onClick={() => run(api.disconnectDiscord)}>Switch off</button>
           </p>
+          <p className="row-gap small">Model:
+            <button className={`btn small${s.model === 'haiku' ? ' primary' : ''}`} disabled={busy} onClick={() => run(() => api.setDiscordModel('haiku'), 'Haiku answers now.')}>Haiku (cheapest)</button>
+            <button className={`btn small${s.model === 'sonnet' ? ' primary' : ''}`} disabled={busy} onClick={() => run(() => api.setDiscordModel('sonnet'), 'Sonnet answers now.')}>Sonnet (smarter, ~20× the cost)</button>
+          </p>
           <p className="small">Today: {s.asked} question{s.asked === 1 ? '' : 's'}, ${s.spent.toFixed(3)} of ${s.budget} a day.</p>
           {s.recent.length > 0 && (
             <ul className="plain-list small">
