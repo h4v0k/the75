@@ -10,7 +10,7 @@
 import { SITE, msGet } from './seo.js';
 import { cost } from './rulesai.js';
 import { SITE_TOOLS, runSiteTool } from './discordsite.js';
-import { CANDIDATES_NOTE, EVENT_COLS, FORMATS, NICK, progressOf, archNames, daysAgo, enc, eventDecks, eventInfo, eventPage, eventRow, inList, lower, normName, pct, pickPlayer, playerPage, quoted } from './discordshared.js';
+import { CANDIDATES_NOTE, EVENT_COLS, FORMATS, NICK, earlyLock, progressOf, structureOf, archNames, daysAgo, enc, eventDecks, eventInfo, eventPage, eventRow, inList, lower, normName, pct, pickPlayer, playerPage, quoted } from './discordshared.js';
 export { FORMATS, editDistance, eventDecks, eventInfo, eventRow, normName, pickPlayer, progressOf, rankNames, soundex, structureOf } from './discordshared.js';
 
 export const MODEL = 'claude-haiku-5-5';
@@ -331,6 +331,8 @@ async function playerEvent(env, get, { event_id, player, after_round }, { prefer
   if (normName(name) !== normName(player)) out.matched = `"${player}" matched ${name}, the spelling in the results.`;
   const latest = ev.round != null ? Number(ev.round) : null;
   if (st) out.current_standing = { after_round: latest, rank: st.r, record: st.rec, points: st.pts, dropped: !!st.x || undefined };
+  const lock = earlyLock(structureOf(ev), String(st?.rec || '').split('-')[0]);
+  if (lock && (ev.live === true)) out.early_top8_lock = lock;
   else if (deck?.finish != null) out.final = { rank: deck.finish, record: deck.record };
 
   let played = [];
@@ -504,8 +506,9 @@ export function describeProgress(p) {
   if (st) {
     parts.push(`Top ${st.top_cut} after the Swiss.`);
     if (st.cut_min_points) parts.push(`Day-two cut: ${st.cut_min_points}+ match points after round ${st.cut_after_round}.`);
-    if (st.official && st.early_qualify_wins) parts.push(`${st.early_qualify_wins} match wins locks a Top 8 seat early.`);
-    else if (st.official) parts.push('A Top 8 seat also locks early at a set number of match wins, not announced in the data.');
+    if (st.official && st.early_qualify_wins) parts.push(`Early Top 8 lock: ${st.early_qualify_wins} match wins locks a Top 8 seat immediately (that player stops playing).`);
+    else if (st.official && st.early_qualify_wins_likely) parts.push(`Early Top 8 lock: a set number of match wins locks a Top 8 seat immediately (that player stops playing); probably ${st.early_qualify_wins_likely} (${st.early_qualify_basis || 'not confirmed'}).`);
+    else if (st.official) parts.push('Early Top 8 lock: a set number of match wins locks a Top 8 seat immediately; the number isn’t in the data.');
     parts.push(st.official ? `(Official structure${st.source ? ': ' + st.source : ''}.)` : `(${st.note})`);
   }
   return parts.join(' ');
@@ -532,6 +535,7 @@ Answer only from tool results. Every record, rank, deck, name and number you giv
 - "Record after round N" means after_round = N in player_event.
 - Each live event's rounds, cut and progress are in the LIVE DATA block (and in every tool's event info): use them; never say you don't know how many rounds an event has when it's there. If the structure is marked estimated, say so.
 - "Who is X playing / X's opponent right now / what table": use current_pairing.
+- Early Top 8 lock: when an event locks a Top 8 seat at a set number of match wins (LIVE DATA, structure, or a tool's early_top8_lock), mention it whenever it bears on the answer (a player's record or standing, Top 8 chances, who's locked): the number, and how many more wins that player needs ("3 more wins and he's locked"). If the number isn't confirmed, give the likely one and say it's not confirmed.
 - "What does X need for Top 8 / is X locked / can X still make it": use top8_odds and answer specifically: the record they need in the rounds left, which records are a lock, likely, a coin flip or out, and say these are estimates from simulating the rest of the event (ties come down to tiebreakers).
 - People type names badly: typos, phonetic spellings, nicknames, first or last name only, no spaces, autocorrect junk. Read it the way a friend would. When an event is live, its player list is in the LIVE DATA block: work out who they mean from that list yourself and call the tools with the exact name from it. Otherwise pass what they typed; the tools find the closest players. When the name you used differs from what they typed, say who you took it to be once ("Mikey Bishara"). Only ask when two or more players genuinely fit. Never settle on a player because only the first name matches: if the surname they typed fits nobody in the event, say that player doesn't seem to be playing it (and offer the closest as a maybe). When a tool returns candidates, follow its note.
 - Don't give up after one empty lookup. For a question about today or now, player_results' live_now has events in progress; if no one is found, use find_events with no query and try player_event on the live event, where even badly mangled names are found.
