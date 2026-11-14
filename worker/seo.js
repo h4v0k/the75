@@ -34,6 +34,14 @@ export async function msRpc(fn, args) {
   if (!res.ok) throw new Error(`MetaScout ${res.status} for rpc/${fn}`);
   return res.json();
 }
+/** A MetaScout edge function (POST functions/v1/<name>), e.g. live: Melee pairings for the round being played. */
+export async function msFn(name, body) {
+  const res = await fetch(MS.replace('/rest/v1/', '/functions/v1/') + name, { method: 'POST', signal: AbortSignal.timeout(12000),
+    headers: { apikey: MS_KEY, Authorization: `Bearer ${MS_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok && !j.error) throw new Error(`MetaScout ${res.status} for ${name}`);
+  return j;
+}
 export async function msGet(path, ttl = 600) {
   const res = await fetch(MS + path, { headers: { apikey: MS_KEY, Authorization: `Bearer ${MS_KEY}` }, cf: { cacheEverything: true, cacheTtl: ttl } });
   if (!res.ok) throw new Error(`MetaScout ${res.status} for ${path.split('?')[0]}`);

@@ -427,6 +427,52 @@ await t('watch feed for MetaScout: the watch list and webhook, only with the key
   assert.ok(body.players.includes('DomOsaurus')); assert.equal(body.webhook, 'https://discord.com/api/webhooks/1/abc');
 });
 
+await t('live event: rounds and cuts known, Top 8 odds from the real Worlds standings, current pairing', async () => {
+  const names = readFileSync(new URL('./fixtures/worlds32-players.txt', import.meta.url), 'utf8').trim().split(';').map(x => x.split('|'));
+  // Worlds 32 after round 7 (points by rank as they stood), with the official structure from the fact sheet.
+  const band = r => r === 1 ? [19, '6-0-1'] : r <= 6 ? [18, '6-1-0'] : r <= 10 ? [16, '5-1-1'] : r <= 26 ? [15, '5-2-0'] : r <= 33 ? [13, '4-2-1'] : r <= 63 ? [12, '4-3-0'] : r <= 93 ? [9, '3-4-0'] : [3, '1-4-0'];
+  const rows = names.map(([n, u], i) => { const [pts, rec] = band(i + 1); return { n, u, r: i + 1, pts, rec, ...(i >= 93 ? { x: true } : {}) }; });
+  const ev = { id: EV, ext_id: '471980', name: 'World Championship 32 in Atlanta, USA', date: '2026-11-13', format: 'standard', players: 128, source: 'melee', live: true,
+    round: 7, rounds_done: 7, started_done: 8, rows, structure: { swiss_rounds: 14, top_cut: 8, cut_after_round: 7, cut_min_points: 12, early_qualify_wins: null, source: 'magic.gg fact sheet' } };
+  const g = async path => { if (path.startsWith('events?id=eq.') || path.startsWith('events?meta->>live')) return [ev]; return get(path); };
+  const env = { DB: await freshDb() };
+  // Structure and progress travel with every event lookup, and into the prompt.
+  const info = bot.eventInfo(ev);
+  assert.deepEqual([info.total_swiss_rounds, info.rounds_finished, info.round_in_progress, info.swiss_rounds_left], [14, 7, 8, 7]);
+  const line = bot.describeProgress(bot.progressOf(ev));
+  assert.match(line, /Round 7 of 14 Swiss rounds finished; round 8 is being played now; 7 Swiss rounds left/); assert.match(line, /Day-two cut: 12\+ match points after round 7/);
+  const sys = bot.systemPrompt([], new Date(), await bot.liveRosters(g));
+  assert.match(sys[1].text, /Round 7 of 14 Swiss rounds finished/);
+  // Without an entered structure, rounds are estimated from the player count, and say so.
+  const est = bot.progressOf({ players: 300, round: 3 });
+  assert.equal(est.total_swiss_rounds, 9); assert.equal(est.structure.official, false);
+  // What Nick needs: 7 rounds left, only the 63 players on 12+ points still playing.
+  const o = await bot.runTool(env, g, 'top8_odds', { event_id: EV, player: 'odenheimer' });
+  assert.equal(o.rounds_left, 7); assert.equal(o.total_rounds, 14); assert.equal(o.still_playing, 63);
+  const pct = rec => o.scenarios.find(x => x.rest_of_event === rec).top8_pct;
+  assert.equal(pct('7-0'), 100); assert.equal(pct('6-1'), 100); assert.ok(pct('5-2') > 50 && pct('5-2') < 100, String(pct('5-2'))); assert.equal(pct('3-4'), 0);
+  assert.equal(o.needs.very_likely_90pct, '11-3'); assert.equal(o.needs.better_than_even, '10-4');
+  assert.ok(o.notes.some(n => /locks a Top 8 seat early/.test(n)));
+  // A known early-qualification count (e.g. 10 wins) makes 10-4 a lock.
+  assert.equal((await bot.runTool(env, g, 'top8_odds', { event_id: EV, player: 'Nicholas Odenheimer', early_qualify_wins: 10 })).scenarios.find(x => x.rest_of_event === '5-2').top8_pct, 100);
+  assert.equal((await bot.runTool(env, g, 'top8_odds', { event_id: EV, player: 'Nick Deriu' })).out, true); // missed the day-two cut
+  // Who Nick is playing right now (MetaScout's live lookup of Melee).
+  let asked;
+  const fn = async (name, body) => { asked = [name, body]; return { round: 8, pairing: { table: 12, me: { name: 'Nicholas Odenheimer' }, opp: { name: 'Shaun Henry', deck: { name: 'Boros Pixie' } } } }; };
+  const cp = await bot.runTool(env, g, 'current_pairing', { event_id: EV, player: 'nick o' }, { fn });
+  assert.deepEqual(asked, ['live', { action: 'lookup', id: '471980', q: 'Nicholas Odenheimer' }]);
+  assert.deepEqual([cp.round, cp.table, cp.opponent, cp.record_going_in, cp.opponent_record_going_in, cp.opponent_deck], [8, 12, 'Shaun Henry', '5-2-0', '5-2-0', 'Boros Pixie']);
+});
+
+await t('names: initials, and the server\'s own players win close calls', async () => {
+  const ppl = [{ name: 'Avs Chong' }, { name: 'Alexander von Stange' }, { name: 'Nicholas Odenheimer' }, { name: 'Ricardo Dias' }, { name: 'Nick Deriu' }];
+  assert.equal(bot.pickPlayer('avs', ppl, { prefer: ['Alexander von Stange'] }).name, undefined); // close: model decides, with...
+  assert.equal(bot.pickPlayer('avs', ppl, { prefer: ['Alexander von Stange'] }).candidates[0].name, 'Alexander von Stange'); // ...the local player first
+  assert.equal(bot.pickPlayer('odie', ppl, { prefer: ['Nicholas Odenheimer'] }).name, 'Nicholas Odenheimer');
+  assert.equal(bot.pickPlayer('nick deriu', ppl, { prefer: ['Nicholas Odenheimer'] }).name, 'Nick Deriu'); // typed exactly: still them
+  assert.equal(bot.rankNames('jed', [{ name: 'Jean-Emmanuel Depraz' }])[0].score, 0.9);
+});
+
 await t('setup: one bot token sets the app ID, key, endpoint and /ask', async () => {
   const db = await freshDb();
   const calls = [];
