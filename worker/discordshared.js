@@ -171,11 +171,26 @@ export const mtrRounds = n => (n <= 2 ? 1 : n <= 4 ? 2 : n <= 8 ? 3 : n <= 16 ? 
 export function structureOf(ev) {
   const st = ev?.structure;
   if (st?.swiss_rounds) return { swiss_rounds: Number(st.swiss_rounds), top_cut: Number(st.top_cut) || 8, cut_after_round: st.cut_after_round ?? null,
-    cut_min_points: st.cut_min_points ?? null, early_qualify_wins: st.early_qualify_wins ?? null, official: true, source: st.source || null };
+    cut_min_points: st.cut_min_points ?? null, early_qualify_wins: st.early_qualify_wins ?? null,
+    early_qualify_wins_likely: st.early_qualify_wins ? null : st.early_qualify_wins_likely ?? null, early_qualify_basis: st.early_qualify_basis || null,
+    official: true, source: st.source || null };
   const n = Number(ev?.players) || (Array.isArray(ev?.rows) ? ev.rows.length : 0);
   if (!n) return null;
   return { swiss_rounds: mtrRounds(n), top_cut: Number(ev?.top_cut) || 8, cut_after_round: null, cut_min_points: null, early_qualify_wins: null, official: false,
     note: 'Estimated from the player count (Wizards’ recommended rounds); big events often run more.' };
+}
+
+/**
+ * The early Top 8 lock for one player: the number of match wins that locks a seat (confirmed, or the likely number
+ * with why), the wins they have, and how many more they need. Null when the event has no early lock.
+ */
+export function earlyLock(st, wins) {
+  if (!st?.official) return null;
+  const n = st.early_qualify_wins || st.early_qualify_wins_likely;
+  if (!n) return st.swiss_rounds ? { rule: 'A Top 8 seat locks early at a set number of match wins; the number isn’t in the data.' } : null;
+  const w = Number(wins) || 0;
+  return { wins_to_lock: n, confirmed: !!st.early_qualify_wins, basis: st.early_qualify_wins ? undefined : st.early_qualify_basis, wins_now: w,
+    more_wins_needed: Math.max(0, n - w), locked: w >= n };
 }
 
 /** Where the event is: rounds finished, whether a round is being played, rounds left. */

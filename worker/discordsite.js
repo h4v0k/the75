@@ -7,7 +7,7 @@ import { SITE, msFn, msGet, msRpc } from './seo.js';
 import { listReports } from './reports.js';
 import { geocode, nearbyEvents, KINDS } from './locator.js';
 import * as judge from './rulesbot.js';
-import { EVENT_COLS, FORMATS, eventDecks, eventInfo, eventRow, normName, pickPlayer, progressOf, rankNames, structureOf } from './discordshared.js';
+import { EVENT_COLS, FORMATS, earlyLock, eventDecks, eventInfo, eventRow, normName, pickPlayer, progressOf, rankNames, structureOf } from './discordshared.js';
 import { cutOdds, fieldFrom } from './discordcut.js';
 
 const enc = encodeURIComponent;
@@ -364,20 +364,26 @@ async function top8Odds(get, { event_id, player, total_rounds, cut, early_qualif
   if (me < 0) return { event: eventInfo(ev), player: pick.name, now, out: true, note: row?.x ? 'Dropped from the event.' : `Didn’t make the day-two cut (${st.cut_min_points} points after round ${st.cut_after_round}).` };
   if (!remaining) return { event: eventInfo(ev), player: pick.name, now, note: 'The Swiss is over; the standings decide the cut.' };
   const early = st.early_qualify_wins != null ? Number(st.early_qualify_wins) : early_qualify_wins != null ? Number(early_qualify_wins) : null;
+  const likely = early ? null : Number(st.early_qualify_wins_likely) || null;
   if (!st.official) notes0.push(`${total} Swiss rounds is ${total_rounds ? 'what was given' : 'estimated from the player count'}; big events often run more.`);
-  const sims = Math.max(150, Math.min(1200, Math.round(300000 / (field.length * remaining))));
-  const odds = cutOdds({ field, me, remaining, cut: cutSize, earlyWins: early, sims, seed: 7 });
+  const sims = Math.max(150, Math.min(1000, Math.round((likely ? 200000 : 300000) / (field.length * remaining))));
+  // With a likely-but-unconfirmed early lock, both ways: with that lock, and with no early lock at all.
+  const odds = cutOdds({ field, me, remaining, cut: cutSize, earlyWins: early || likely, sims, seed: 7 });
+  const noLock = likely ? cutOdds({ field, me, remaining, cut: cutSize, earlyWins: null, sims, seed: 7 }) : null;
   const base = { w: Number(row.rec?.split('-')[0]) || 0, l: Number(row.rec?.split('-')[1]) || 0, d: Number(row.rec?.split('-')[2]) || 0 };
-  const scen = odds.map(o => ({
+  const scen = odds.map((o, i) => ({
     rest_of_event: `${o.wins}-${o.losses}${o.draws ? '-' + o.draws : ''}${o.idLast ? ' (draw in the last round)' : ''}`,
     final_record: `${base.w + o.wins}-${base.l + o.losses}${base.d + o.draws ? '-' + (base.d + o.draws) : ''}`,
-    final_points: now.points + 3 * o.wins + o.draws, top8_pct: Math.round(o.top * 100), verdict: verdict(o.top) }));
+    final_points: now.points + 3 * o.wins + o.draws, top8_pct: Math.round(o.top * 100), verdict: verdict(o.top),
+    ...(noLock ? { top8_pct_if_no_early_lock: Math.round(noLock[i].top * 100) } : {}) }));
   const firstAt = p => scen.filter(x => !/draw/.test(x.rest_of_event)).filter(x => x.top8_pct >= p).sort((a, b) => a.final_points - b.final_points)[0]?.final_record || null;
   const notes = [...notes0, `Simulated ${sims} times per record: Swiss pairings by points, every other match a coin flip with ~3% draws. Ties on points are split by current standing with some chance, since tiebreakers can't be known ahead of time.`];
   if (st.cut_min_points) notes.push(`Only the ${field.length} players who made the day-two cut (${st.cut_min_points}+ points after round ${st.cut_after_round}) are still playing.`);
-  if (early) notes.push(`Anyone reaching ${early} match wins locks a Top 8 seat early and stops playing.`);
-  else if (st.official) notes.push('The event also locks a Top 8 seat early at a set number of match wins, but that number isn’t in the data, so it isn’t modelled (it only makes things easier near the top).');
+  if (early) notes.push(`Anyone reaching ${early} match wins locks a Top 8 seat early and stops playing (confirmed).`);
+  else if (likely) notes.push(`top8_pct assumes the early lock is ${likely} match wins (${st.early_qualify_basis || 'not confirmed'}); top8_pct_if_no_early_lock is the same without it.`);
+  else if (st.official && !likely) notes.push('The event also locks a Top 8 seat early at a set number of match wins, but that number isn’t in the data, so it isn’t modelled (it only makes things easier near the top).');
   return { event: eventInfo(ev), player: pick.name, now, rounds_left: remaining, total_rounds: total, cut: cutSize, still_playing: field.length,
+    early_top8_lock: earlyLock(st, base.w),
     needs: { very_likely_90pct: firstAt(90), better_than_even: firstAt(50) }, scenarios: scen, notes };
 }
 

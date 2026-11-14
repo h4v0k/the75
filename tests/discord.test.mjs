@@ -456,6 +456,18 @@ await t('live event: rounds and cuts known, Top 8 odds from the real Worlds stan
   // A known early-qualification count (e.g. 10 wins) makes 10-4 a lock.
   assert.equal((await bot.runTool(env, g, 'top8_odds', { event_id: EV, player: 'Nicholas Odenheimer', early_qualify_wins: 10 })).scenarios.find(x => x.rest_of_event === '5-2').top8_pct, 100);
   assert.equal((await bot.runTool(env, g, 'top8_odds', { event_id: EV, player: 'Nick Deriu' })).out, true); // missed the day-two cut
+  // The likely early lock (10 wins at the last two Worlds, unconfirmed here): odds both ways, and how far he is from it.
+  const ev2 = { ...ev, structure: { ...ev.structure, early_qualify_wins_likely: 10, early_qualify_basis: '10 at Worlds 30 and 31' } };
+  const g2 = async path => (path.startsWith('events?id=eq.') ? [ev2] : g(path));
+  const o2 = await bot.runTool(env, g2, 'top8_odds', { event_id: EV, player: 'Nicholas Odenheimer' });
+  const s52 = o2.scenarios.find(x => x.rest_of_event === '5-2');
+  assert.equal(s52.top8_pct, 100); assert.ok(s52.top8_pct_if_no_early_lock < 100);
+  assert.deepEqual(o2.early_top8_lock, { wins_to_lock: 10, confirmed: false, basis: '10 at Worlds 30 and 31', wins_now: 5, more_wins_needed: 5, locked: false });
+  assert.match(bot.describeProgress(bot.progressOf(ev2)), /Early Top 8 lock: .*probably 10 \(10 at Worlds 30 and 31\)/);
+  const pe = await bot.runTool(env, g2, 'player_event', { event_id: EV, player: 'Nicholas Odenheimer' });
+  assert.equal(pe.early_top8_lock.more_wins_needed, 5);
+  const sysp = bot.systemPrompt([], new Date(), [])[0].text;
+  assert.match(sysp, /Early Top 8 lock: .* mention it whenever it bears on the answer/);
   // Who Nick is playing right now (MetaScout's live lookup of Melee).
   let asked;
   const fn = async (name, body) => { asked = [name, body]; return { round: 8, pairing: { table: 12, me: { name: 'Nicholas Odenheimer' }, opp: { name: 'Shaun Henry', deck: { name: 'Boros Pixie' } } } }; };
