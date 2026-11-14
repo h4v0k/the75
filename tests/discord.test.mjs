@@ -352,7 +352,10 @@ await t('/ask end to end: PING, bad signature, deferred reply, the answer posted
   assert.equal(posted[0].body.flags, 4); assert.deepEqual(posted[0].body.embeds, []);
   assert.equal(ai[0].model, 'claude-sonnet-5-5'); // the default
   // Snark for silly questions is on by default; the instructions keep real questions straight.
-  assert.match(ai[0].system[0].text, /A real question .* gets a straight, helpful answer with no snark/);
+  assert.match(ai[0].system[0].text, /FIRST, decide whether this is a real question or a bit/);
+  assert.match(ai[0].system[0].text, /Real questions get a straight, helpful answer with no snark at all/);
+  assert.match(ai[0].system[0].text, /Never answer a bit with "I can't look that up"/);
+  assert.ok(ai[0].system[0].text.indexOf('FIRST, decide') < ai[0].system[0].text.indexOf('Answer only from tool results'), 'tone comes before the facts-only rule');
   assert.match(ai[0].system[0].text, /never the person's looks, body, background, identity/);
   const row = await env.DB.prepare('SELECT * FROM discord_log').first();
   assert.equal(row.user_name, 'havok'); assert.match(row.answer, /1-2-0/); assert.ok(row.cost > 0); assert.equal(row.error, null);
