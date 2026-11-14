@@ -351,6 +351,9 @@ await t('/ask end to end: PING, bad signature, deferred reply, the answer posted
   assert.deepEqual(posted[0].body.allowed_mentions, { parse: [] });
   assert.equal(posted[0].body.flags, 4); assert.deepEqual(posted[0].body.embeds, []);
   assert.equal(ai[0].model, 'claude-sonnet-5-5'); // the default
+  // Snark for silly questions is on by default; the instructions keep real questions straight.
+  assert.match(ai[0].system[0].text, /A real question .* gets a straight, helpful answer with no snark/);
+  assert.match(ai[0].system[0].text, /never the person's looks, body, background, identity/);
   const row = await env.DB.prepare('SELECT * FROM discord_log').first();
   assert.equal(row.user_name, 'havok'); assert.match(row.answer, /1-2-0/); assert.ok(row.cost > 0); assert.equal(row.error, null);
   // Per-user limit: the 16th question in an hour is turned away, privately.
@@ -443,6 +446,10 @@ await t('setup: one bot token sets the app ID, key, endpoint and /ask', async ()
   assert.equal((await bot.discordSettings(db)).public_key, pubHex);
   assert.equal(s.model, 'sonnet');
   assert.equal((await bot.setDiscordModel(db, 'haiku')).model, 'haiku');
+  assert.equal(s.snark, true);
+  assert.equal((await bot.setDiscordSnark(db, false)).snark, false);
+  assert.match(bot.systemPrompt([], new Date(), [], { snark: false })[0].text, /a one-line polite no/);
+  assert.doesNotMatch(bot.systemPrompt([], new Date(), [], { snark: false })[0].text, /snark/i);
   await assert.rejects(bot.setDiscordModel(db, 'gpt'), /haiku or sonnet/);
 });
 

@@ -152,6 +152,11 @@ function DiscordPanel() {
             <button className={`btn small${s.model === 'haiku' ? ' primary' : ''}`} disabled={busy} onClick={() => run(() => api.setDiscordModel('haiku'), 'Haiku answers now.')}>Haiku (cheapest)</button>
             <button className={`btn small${s.model === 'sonnet' ? ' primary' : ''}`} disabled={busy} onClick={() => run(() => api.setDiscordModel('sonnet'), 'Sonnet answers now.')}>Sonnet (smarter, ~20× the cost)</button>
           </p>
+          <p className="row-gap small">Silly questions:
+            <button className={`btn small${s.snark ? ' primary' : ''}`} disabled={busy} onClick={() => run(() => api.setDiscordSnark(true), 'Snark on for silly questions.')}>Snarky</button>
+            <button className={`btn small${!s.snark ? ' primary' : ''}`} disabled={busy} onClick={() => run(() => api.setDiscordSnark(false), 'Polite no for silly questions.')}>Polite</button>
+            <span className="muted">Real questions always get straight answers.</span>
+          </p>
           <form className="row-gap small" onSubmit={e => { e.preventDefault(); if (budget) run(() => api.setDiscordBudget(Number(budget)), 'Daily budget saved.').then(() => setBudget('')); }}>
             <span>Today: {s.asked} question{s.asked === 1 ? '' : 's'}, ${s.spent.toFixed(3)} of ${s.budget} a day.</span>
             <input type="number" min="0.5" max="100" step="0.5" value={budget} onChange={e => setBudget(e.target.value)} placeholder={`$${s.budget}`} aria-label="Daily budget in dollars" style={{ width: '6em' }} />

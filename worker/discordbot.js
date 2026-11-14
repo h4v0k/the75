@@ -70,7 +70,7 @@ export async function discordStatus(db) {
   const asked = (await db.prepare('SELECT COUNT(*) AS n FROM discord_log WHERE at >= ?').bind(today()).first()).n;
   return {
     connected: !!s.bot_token, app_id: s.app_id || null, endpoint: SITE + ENDPOINT_PATH,
-    install: s.app_id ? installLink(s.app_id) : null, spent: await spentToday(db), budget: budgetOf(s), asked, recent, model: MODELS[s.model] ? s.model : 'sonnet',
+    install: s.app_id ? installLink(s.app_id) : null, spent: await spentToday(db), budget: budgetOf(s), asked, recent, model: MODELS[s.model] ? s.model : 'sonnet', snark: s.snark !== '0',
   };
 }
 
@@ -101,6 +101,11 @@ export async function registerAsk(db, { fetch: f = fetch } = {}) {
 export async function setDiscordModel(db, model) {
   if (!MODELS[model]) throw new Error('Pick haiku or sonnet.');
   await put(db, 'model', model);
+  return discordStatus(db);
+}
+/** Snark for silly questions (on unless Admin switches it off); real questions always get straight answers. */
+export async function setDiscordSnark(db, on) {
+  await put(db, 'snark', on ? '1' : '0');
   return discordStatus(db);
 }
 export async function setDiscordBudget(db, dollars) {
@@ -232,8 +237,9 @@ async function answerAndPost(env, i, q, logId, { fetch: f, get }) {
   const t0 = Date.now();
   let out, error = null;
   // Workers keep going about 30 seconds after the "thinking…" reply, so the answer has to be in before then.
-  const m = modelFor(await discordSettings(env.DB));
-  try { out = await answer(env, q, { fetch: f, get, deadline: t0 + 24000, ...m }); }
+  const st = await discordSettings(env.DB);
+  const m = modelFor(st), snark = st.snark !== '0';
+  try { out = await answer(env, q, { fetch: f, get, deadline: t0 + 24000, snark, ...m }); }
   catch (e) {
     error = String(e?.message || e).replace(/sk-ant-[\w-]+/g, '[key]').slice(0, 300);
     // The turns before the error were still billed: keep their usage.
@@ -493,11 +499,16 @@ export async function liveRosters(get) {
 /** Strips anything but a name from roster text (crafted Melee names can't add links, markdown or instructions). */
 const plainName = s => String(s || '').replace(/https?:\/\/\S+/gi, '').replace(/[\[\]()<>*_~|`#@{}\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
 
+// The voice for silly questions, for a server of friends who give each other a hard time. Real questions never get it.
+const SNARK = `- Tone. A real question (records, standings, decks, cards, the meta, rules, events), even a casual or badly typed one, gets a straight, helpful answer with no snark at all. A silly, joking or off-topic one ("how can Dom shuffle better?", "is Nick washed?", "will I ever top 8?", "what's the meaning of life?") gets one or two lines of dry, punchy snark, like a friend at the card shop giving someone a hard time. No tools for those unless a real fact makes the joke land.
+- Snark rules: tease the play, the luck, the deck choices, the shuffling, the excuses, never the person's looks, body, background, identity, health, money or anything they can't help. No slurs, nothing sexual, nothing mean-spirited, no profanity beyond the mild. Never put made-up records, results or quotes in a joke as if they were real. If someone sounds genuinely upset or asks for real help, drop the act and be kind.
+- Anything outside Magic that isn't a joke: a one-line polite no.`;
+
 /**
  * The system prompt in two cached blocks: the instructions (the same all day, so cached across questions) and the live
  * part (the hour and the live events' players), which changes about once a round.
  */
-export function systemPrompt(watch, now = new Date(), rosters = []) {
+export function systemPrompt(watch, now = new Date(), rosters = [], { snark = false } = {}) {
   const when = now.toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric' });
   const rules = `You are the75.gg's assistant in a Magic: The Gathering Discord server. You can do what the75.gg does: tournaments and live standings, players' records and round-by-round results, decklists, archetypes (meta share, trend, core cards, best lists), format metagames and breakouts, recent winners, the weekly meta reports, card lookups with pictures and prices, which decks play a card, RCQs and Store Championships near a place, upcoming set previews, rules text by number or term, and rules questions Ask a judge has answered.
 
@@ -516,7 +527,7 @@ Answer only from tool results. Every record, rank, deck, name and number you giv
 - Card facts (text, legality, price) come only from the card tool. Prices are one printing's market price, not a guarantee.
 - Rules: rules_lookup gives a rule's or glossary entry's exact text; rules_question gives Ask a judge's answer to a situation it has answered before; otherwise send them to ${SITE}/rules. Never rule from memory.
 - For anything the site does that no tool covers (e.g. the round and Top 8 calculators, format pages), point to the page on ${SITE} instead of guessing.
-- Only Magic questions the tools cover. Anything else: a one-line polite no.
+${snark ? SNARK : '- Only Magic questions the tools cover. Anything else: a one-line polite no.'}
 - Discord formatting: names can contain underscores or asterisks (Ale_Mtg, _goblinlackey); put a backslash before each _ * ~ in names so they show as typed.
 
 Reply for Discord: short and direct, usually 1 to 5 lines, under 900 characters. Bullets are fine; no headings or tables. Bold the key record or answer. You may add one link at the end in angle brackets, like <${SITE}/events/...>, using the page URLs the tools return. No preamble, no sign-off, don't restate the question.`;
@@ -534,11 +545,11 @@ const cacheLast = messages => messages.map((m, i) => {
 const addUsage = (a, u = {}) => { for (const k of ['input_tokens', 'output_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens']) a[k] = (a[k] || 0) + (u[k] || 0); return a; };
 
 /** The model with the tools until it answers in text. Returns { text, usage, tools, embeds }. */
-export async function answer(env, question, { fetch: f = fetch, get = msGet, rpc, deadline = Date.now() + 24000, grace = 2500, watch, now = new Date(), model = MODEL, effort = 'medium' } = {}) {
+export async function answer(env, question, { fetch: f = fetch, get = msGet, rpc, deadline = Date.now() + 24000, grace = 2500, watch, now = new Date(), model = MODEL, effort = 'medium', snark = false } = {}) {
   watch ??= (await env.DB.prepare('SELECT name FROM watch_players ORDER BY name COLLATE NOCASE').all()).results.map(r => r.name);
   // The rosters are a nice-to-have: if MetaScout is slow, go without them rather than eat the time limit.
   const rosters = await Promise.race([liveRosters(get), new Promise(ok => setTimeout(() => ok([]), 3000))]);
-  const system = systemPrompt(watch, now, rosters);
+  const system = systemPrompt(watch, now, rosters, { snark });
   const messages = [{ role: 'user', content: question }];
   const usage = {}, tools = [], out = { embeds: [] };
   const done = (text, extra = {}) => ({ text, usage, tools, embeds: out.embeds, ...extra });
