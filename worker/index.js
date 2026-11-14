@@ -11,7 +11,7 @@ import { priceHistory, snapshotPrices } from './prices.js';
 import { embedRoute } from './embed.js';
 import { previewsApi, syncPreviews } from './previews.js';
 import { checkFreshness, freshnessAlert } from './freshness.js';
-import { clearHook, getHook, postWatchUpdates, setHook } from './watchparty.js';
+import { clearHook, getHook, postWatchUpdates, setHook, watchFeed } from './watchparty.js';
 import { connectDiscord, discordInteractions, discordLog, discordStatus, disconnectDiscord, ENDPOINT_PATH, registerAsk, setDiscordBudget, setDiscordModel, snapshotStandings } from './discordbot.js';
 import * as bot from './rulesbot.js';
 import { listNotes, saveNote } from './judgenotes.js';
@@ -608,6 +608,13 @@ async function api(req, env, ctx, url) {
   const net = ipBucket(ip); // for sign-in limits: the address's /64 on IPv6
   let r;
 
+  // Watch party feed for MetaScout's pairing poster (worker/watchparty.js): the watch list and webhook, key required.
+  if (p === '/api/watch/feed' && m === 'GET') {
+    await limit(env, `watchfeed:${net}`, 120, 3600);
+    const feed = await watchFeed(env.DB, req.headers.get('x-watch-key'));
+    if (!feed) fail(401, 'Not allowed');
+    return json(feed, 200, { 'Cache-Control': 'no-store' });
+  }
   // Toolbox → Event locator (worker/locator.js): RCQs and Store Championships near a place, from Wizards' locator.
   if (p === '/api/locator/events' && m === 'GET') {
     await limit(env, `locator:${net}`, 60, 600);

@@ -408,6 +408,22 @@ await t('/ask: when Discord refuses the embeds, the text still posts', async () 
   assert.match((await env.DB.prepare('SELECT error FROM discord_log').first()).error, /with embeds/);
 });
 
+await t('watch feed for MetaScout: the watch list and webhook, only with the key', async () => {
+  const env = { DB: await freshDb(), ASSETS: { fetch: () => new Response('asset') } };
+  const ctx = { waitUntil() {} };
+  const call = key => worker.fetch(new Request('https://the75.gg/api/watch/feed', { headers: key ? { 'x-watch-key': key, 'CF-Connecting-IP': '9.9.9.9' } : { 'CF-Connecting-IP': '9.9.9.9' } }), env, ctx);
+  assert.equal((await call('anything')).status, 401); // no key set yet: nobody gets in
+  const key = 'k'.repeat(40);
+  await env.DB.prepare("INSERT INTO watch_settings (key, value) VALUES ('feed_key', ?), ('webhook', 'https://discord.com/api/webhooks/1/abc')").bind(key).run();
+  assert.equal((await call()).status, 401);
+  assert.equal((await call('k'.repeat(39))).status, 401);
+  assert.equal((await call(key.slice(0, -1) + 'x')).status, 401);
+  const ok = await call(key);
+  assert.equal(ok.status, 200); assert.equal(ok.headers.get('Cache-Control'), 'no-store');
+  const body = await ok.json();
+  assert.ok(body.players.includes('DomOsaurus')); assert.equal(body.webhook, 'https://discord.com/api/webhooks/1/abc');
+});
+
 await t('setup: one bot token sets the app ID, key, endpoint and /ask', async () => {
   const db = await freshDb();
   const calls = [];
