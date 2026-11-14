@@ -131,6 +131,7 @@ function WatchPanel() {
 function DiscordPanel() {
   const st = useAsync(() => api.discordStatus(), []);
   const [token, setToken] = useState('');
+  const [budget, setBudget] = useState('');
   const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<unknown>, ok?: string) => {
     setBusy(true);
@@ -151,7 +152,11 @@ function DiscordPanel() {
             <button className={`btn small${s.model === 'haiku' ? ' primary' : ''}`} disabled={busy} onClick={() => run(() => api.setDiscordModel('haiku'), 'Haiku answers now.')}>Haiku (cheapest)</button>
             <button className={`btn small${s.model === 'sonnet' ? ' primary' : ''}`} disabled={busy} onClick={() => run(() => api.setDiscordModel('sonnet'), 'Sonnet answers now.')}>Sonnet (smarter, ~20× the cost)</button>
           </p>
-          <p className="small">Today: {s.asked} question{s.asked === 1 ? '' : 's'}, ${s.spent.toFixed(3)} of ${s.budget} a day.</p>
+          <form className="row-gap small" onSubmit={e => { e.preventDefault(); if (budget) run(() => api.setDiscordBudget(Number(budget)), 'Daily budget saved.').then(() => setBudget('')); }}>
+            <span>Today: {s.asked} question{s.asked === 1 ? '' : 's'}, ${s.spent.toFixed(3)} of ${s.budget} a day.</span>
+            <input type="number" min="0.5" max="100" step="0.5" value={budget} onChange={e => setBudget(e.target.value)} placeholder={`$${s.budget}`} aria-label="Daily budget in dollars" style={{ width: '6em' }} />
+            <button className="btn small" disabled={busy || !budget}>Set daily budget</button>
+          </form>
           {s.recent.length > 0 && (
             <ul className="plain-list small">
               {s.recent.map((r, i) => (

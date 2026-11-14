@@ -60,14 +60,25 @@ async function get(path) {
     if (path.includes('id=eq.')) return [{ id: EV, name: 'World Championship 32 in Atlanta, USA', date: '2026-11-13', format: 'standard', players: 128, source: 'melee', live: true, round: 6, rows: standings }];
     return [{ id: EV, name: 'World Championship 32 in Atlanta, USA', date: '2026-11-13', format: 'standard', players: 128, source: 'melee', live: true, round: 6 }];
   }
+  if (table === 'decks' && /[?&]id=eq\./.test(path)) return [{ ...decks[0], event_id: EV, format: 'standard', date: '2026-11-13', main: { 'Nurturing Pixie': 4, Plains: 10, 'Sacred Foundry': 4 }, side: { Duress: 2 } }];
+  if (table === 'decks' && path.includes('id=in.')) return [{ id: NICK, archetype_id: null, deck_name: 'Selesnya Michelangelo', date: '2026-11-13' }, { id: D('sp'), archetype_id: 1, deck_name: 'x', date: '2026-11-13' }];
   if (table === 'decks') {
     const like = decodeURIComponent(path).match(/player=ilike\.\*([^*]+)\*/);
     if (like) return decks.filter(d => d.player.toLowerCase().includes(like[1])).map(d => ({ ...d, event_id: EV, date: '2026-11-13', format: 'standard', source: 'melee' }));
     return decks;
   }
-  if (table === 'archetypes') return [{ id: 1, name: 'Boros Pixie' }, { id: 2, name: 'Selesnya Landfall' }];
+  if (table === 'archetypes') {
+    if (/id=(in|eq)\./.test(path)) return [{ id: 1, name: 'Boros Pixie' }, { id: 2, name: 'Selesnya Landfall' }];
+    return [{ id: 1, name: 'Boros Pixie', format: 'standard', n: 300 }, { id: 2, name: 'Selesnya Landfall', format: 'standard', n: 200 },
+      { id: 3, name: 'Mono-Green Landfall', format: 'standard', n: 120 }, { id: 4, name: 'Dimir Control', format: 'standard', n: 100 }];
+  }
   if (table === 'matches') return matches;
-  if (table === 'snapshots') return [{ updated_at: '2026-11-13T23:40:05Z', data: { windows: { 30: { all: { decks: 900, events: 40, archetypes: [{ name: 'Boros Pixie', share: 0.1234, count: 111, top8: 20, wins: 5, delta: 0.021, mwr: 0.55 }] } } } } }];
+  if (table === 'snapshots' && path.includes('arch:1')) return [{ updated_at: '2026-11-13T23:40:05Z', data: { id: 1, name: 'Boros Pixie', count60: 400, share30: 0.12,
+    trend: [{ week: '2026-11-07', share: 0.11 }], main: [{ card: 'Nurturing Pixie', incl: 1, avg: 4 }, { card: 'Shock', incl: 0.4, avg: 2 }], side: [{ card: 'Duress', incl: 0.5, avg: 2 }],
+    decks: [{ id: NICK, player: 'Nicholas Odenheimer', event: 'World Championship 32', date: '2026-11-13', finish: 5, record: '4-2' }], spicy: [] } }];
+  if (table === 'snapshots' && path.includes('breakouts:')) return [{ updated_at: 'x', data: { newArchetypes: [{ id: 9, name: 'Izzet Fling', firstSeen: '2026-11-10', count: 3, bestFinish: 2 }], rising: [], spicy: [], newCards: [] } }];
+  if (table === 'snapshots' && path.includes('top:')) return [{ updated_at: 'x', data: { events: [{ id: 'mtgo:1', name: 'Standard Challenge 32', date: '2026-11-12', decks: [{ id: 'mtgo:9', finish: 1, player: 'Pnutz47', record: '7-2', archName: 'Boros Pixie' }, { id: 'mtgo:10', finish: 9, player: 'x', archName: 'y' }] }] } }];
+  if (table === 'snapshots') return [{ updated_at: '2026-11-13T23:40:05Z', data: { windows: { 30: { all: { decks: 900, events: 40, archetypes: [{ id: 1, name: 'Boros Pixie', share: 0.1234, count: 111, top8: 20, wins: 5, delta: 0.021, mwr: 0.55 }] } } } } }];
   throw new Error('unexpected ' + path);
 }
 
@@ -91,12 +102,16 @@ await t('names: the real Worlds 32 field, typed badly', async () => {
 });
 
 await t('signatures: Discord\'s Ed25519 check', async () => {
-  const body = '{"type":1}', ts = '1700000000';
+  const body = '{"type":1}', ts = String(Math.floor(Date.now() / 1000));
   const sig = Buffer.from(await crypto.subtle.sign({ name: 'Ed25519' }, pair.privateKey, new TextEncoder().encode(ts + body))).toString('hex');
   assert.equal(await bot.verifySignature(pubHex, sig, ts, body), true);
   assert.equal(await bot.verifySignature(pubHex, sig, ts, body + ' '), false);
   assert.equal(await bot.verifySignature(pubHex, 'zz', ts, body), false);
   assert.equal(await bot.verifySignature(null, sig, ts, body), false);
+  // A correctly signed but old request (a replay) is refused.
+  const old = String(Math.floor(Date.now() / 1000) - 3600);
+  const oldSig = Buffer.from(await crypto.subtle.sign({ name: 'Ed25519' }, pair.privateKey, new TextEncoder().encode(old + body))).toString('hex');
+  assert.equal(await bot.verifySignature(pubHex, oldSig, old, body), false);
 });
 
 await t('lookback: record after round 3, every match, and the official standing', async () => {
@@ -149,6 +164,129 @@ await t('standings, results across events, and meta without win rates', async ()
   assert.equal(fe.searched_for, 'world championship'); assert.ok(asked.some(p => p.includes(encodeURIComponent('(name.ilike.*world*,name.ilike.*championship*)'))));
 });
 
+// Scryfall, faked: a fuzzy hit for "fable", ambiguity for "bolt".
+const FABLE = { name: 'Fable of the Mirror-Breaker // Reflection of Kiki-Jiki', oracle_id: 'oid-fable', type_line: 'Enchantment — Saga // Enchantment Creature', mana_cost: '{2}{R}',
+  card_faces: [{ name: 'Fable of the Mirror-Breaker', mana_cost: '{2}{R}', type_line: 'Enchantment — Saga', oracle_text: 'I — Create a Goblin Shaman.', image_uris: { normal: 'https://cards.scryfall.io/normal/front/a/b/fable.jpg' } }, { name: 'Reflection of Kiki-Jiki', type_line: 'Creature', oracle_text: 'Copy.', power: '2', toughness: '2' }],
+  legalities: { standard: 'not_legal', pioneer: 'legal', modern: 'legal' }, prices: { usd: '19.50', tix: '3.1' }, set_name: 'Kamigawa: Neon Dynasty', rarity: 'rare' };
+async function scry(url) {
+  url = String(url);
+  if (url.includes('/cards/named?fuzzy=fable')) return Response.json(FABLE);
+  if (url.includes('/cards/named?fuzzy=bolt')) return Response.json({ object: 'error', type: 'ambiguous' }, { status: 404 });
+  if (url.includes('/cards/autocomplete?q=bolt')) return Response.json({ data: ['Lightning Bolt', 'Bolt Bend'] });
+  if (url.includes('/cards/named')) return Response.json({ object: 'error' }, { status: 404 });
+  if (url.includes('/cards/autocomplete')) return Response.json({ data: [] });
+  if (url.includes('/cards/search')) return Response.json({ object: 'error' }, { status: 404 });
+  throw new Error('unexpected ' + url);
+}
+
+await t('site tools: card with picture, archetype share, decklist embed, card usage, breakouts, winners', async () => {
+  const env = { DB: await freshDb() };
+  const out = { embeds: [] };
+  const run = (name, input) => bot.runTool(env, get, name, input, { fetch: scry, out, rpc: async (fn, args) => (assert.equal(fn, 'shot_candidates'), assert.equal(args.fmt, 'standard'), [
+    { id: NICK, player: 'Nicholas Odenheimer', finish: 5, record: '4-2', main: { 'Nurturing Pixie': 4 }, side: {} }, { id: D('sp'), player: 'Samuel Pardee', finish: 30, record: '3-3', main: { 'Nurturing Pixie': 3 }, side: { 'Nurturing Pixie': 1 } }]) });
+  const c = await run('card', { name: 'fable' });
+  assert.equal(c.name, FABLE.name); assert.equal(c.legal.modern, 'legal'); assert.equal(c.legal.standard, 'not_legal'); assert.equal(c.price.usd, '19.50');
+  assert.match(c.text, /Create a Goblin Shaman[\s\S]*2\/2/); assert.equal(c.page, 'https://the75.gg/cards/oid-fable');
+  assert.deepEqual(out.embeds[0].image, { url: 'https://cards.scryfall.io/normal/front/a/b/fable.jpg' });
+  const amb = await run('card', { name: 'bolt' });
+  assert.deepEqual(amb.candidates, ['Lightning Bolt', 'Bolt Bend']);
+  assert.ok((await run('card', { name: 'zzzz nothing' })).error);
+  const a = await run('archetype', { name: 'pixie', format: 'standard' });
+  assert.equal(a.archetype, 'Boros Pixie'); assert.equal(a.meta_share['30d_all'].share_pct, 12.3); assert.equal(a.meta_share['30d_all'].rank, 1);
+  assert.deepEqual(a.core_cards, ['4 Nurturing Pixie']); assert.equal(a.page, 'https://the75.gg/meta/archetype/1');
+  assert.ok(!JSON.stringify(a).includes('0.55'), 'no win rates');
+  assert.equal((await run('archetype', { name: 'mono g landfall', format: 'standard' })).archetype, 'Mono-Green Landfall');
+  const dl = await run('decklist', { event_id: EV, player: 'odenhimer' });
+  assert.equal(dl.attached, true); assert.equal(dl.main_count, 18); assert.equal(dl.side_count, 2);
+  const e = out.embeds.at(-1);
+  assert.match(e.title, /Nicholas Odenheimer/); assert.match(e.description, /4 Nurturing Pixie/); assert.match(e.description, /Sideboard \(2\)/); assert.equal(e.url, 'https://the75.gg/lists/melee%3Anick');
+  const u = await run('card_usage', { card: 'Nurturing Pixie', format: 'standard' });
+  assert.equal(u.by_archetype.length, 2); assert.equal(u.by_archetype.find(x => x.deck === 'Boros Pixie').copies_side, 1);
+  assert.equal((await run('breakouts', { format: 'standard' })).new_archetypes[0].deck, 'Izzet Fling');
+  const w = await run('recent_winners', { format: 'standard' });
+  assert.equal(w.events[0].top.length, 1); assert.equal(w.events[0].top[0].player, 'Pnutz47');
+  assert.ok((await run('meta_report', { format: 'standard' })).error); // no reports in a fresh database
+  assert.ok((await run('breakouts', { format: 'commander' })).error);
+  assert.equal(out.embeds.length, 2);
+});
+
+await t('more site tools: rules text by number or term, Ask a judge misses, previews, oversized embeds', async () => {
+  const files = {
+    '/data/manifest.json': { v: 'test1' },
+    '/data/v/test1/rules.json': { effective: '2026-11-01', rules: [['702.19', 'Trample is a static ability.'], ['702.19a', 'Trample modifies combat damage.'], ['702.190', 'Not a subrule of 702.19.']], glossary: [['Trample', 'A keyword ability. See rule 702.19.']] },
+    '/data/v/test1/policy.json': { docs: [{ id: 'ipg', sections: [{ n: '2.1', title: 'Game Play Error — Missed Trigger', blocks: [['p', 'A triggered ability triggers, but its controller misses it.']] }] }] },
+  };
+  const ASSETS = { fetch: async r => { const f = files[new URL(r.url).pathname]; return f ? Response.json(f) : new Response('no', { status: 404 }); } };
+  const prev = d1();
+  prev._db.exec(`CREATE TABLE preview_sets (code TEXT, name TEXT, released_at TEXT, set_type TEXT, icon TEXT, parent TEXT, updated_at TEXT);
+    CREATE TABLE preview_cards (id TEXT, set_code TEXT, oracle_id TEXT, name TEXT, cn TEXT, rarity TEXT, colors TEXT, type_line TEXT, data TEXT, source TEXT, source_uri TEXT, previewed_at TEXT, first_seen TEXT);
+    INSERT INTO preview_sets (code, name, released_at) VALUES ('ecl', 'Lorwyn Eclipsed', '2027-01-23');
+    INSERT INTO preview_cards (id, set_code, name, rarity, type_line, previewed_at, source) VALUES ('1', 'ecl', 'Shadowmoor Hag', 'rare', 'Creature', '2026-11-12', 'magic.gg');`);
+  const env = { DB: await freshDb(), ASSETS, PREVIEWS: prev };
+  const out = { embeds: [] };
+  const run = (name, input) => bot.runTool(env, get, name, input, { out });
+  const r = await run('rules_lookup', { ref: '702.19' });
+  assert.deepEqual(r.rules.map(x => x.ref), ['702.19', '702.19a']); assert.equal(r.page, 'https://the75.gg/rules/702.19');
+  assert.equal((await run('rules_lookup', { term: 'trample' })).rules[0].ref, 'Glossary: Trample');
+  assert.equal((await run('rules_lookup', { ref: 'IPG 2.1' })).rules[0].title, 'Game Play Error — Missed Trigger');
+  assert.ok((await run('rules_lookup', { ref: '999.9' })).error);
+  const miss = await run('rules_question', { question: 'Does trample damage go through a chump blocker with protection?' });
+  assert.equal(miss.answered_before, false); assert.match(miss.note, /the75\.gg\/rules/);
+  const pv = await run('previews', {});
+  assert.equal(pv.sets[0].cards_previewed, 1); assert.equal(pv.latest_previews[0].card, 'Shadowmoor Hag');
+  assert.match((await run('previews', { set: 'lorwyn' })).page, /previews\/ecl$/);
+  // A reply holds about one decklist: the second is linked, not attached, and the embeds stay under Discord's limit.
+  const big = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`Some Fairly Long Card Name That Keeps Going On Number ${i}`, 1]));
+  const getBig = async path => (/^decks\?id=eq\./.test(path) ? [{ ...decks[0], id: path.includes('nick') ? NICK : D('x'), format: 'standard', date: '2026-11-13', main: big, side: big }] : get(path));
+  const o2 = { embeds: [] };
+  const a1 = await bot.runTool(env, getBig, 'decklist', { deck_id: NICK }, { out: o2 });
+  const a2 = await bot.runTool(env, getBig, 'decklist', { deck_id: D('x') }, { out: o2 });
+  assert.equal(a1.attached, true); assert.equal(a2.attached, false); assert.match(a2.note, /link/);
+  assert.ok(o2.embeds[0].description.length <= 3000); assert.match(o2.embeds[0].description, /```\n\*Full list on the75\*$/);
+});
+
+await t('bounded work: at most 4 lookups a turn, the rest refused', async () => {
+  const env = { DB: await freshDb(), ANTHROPIC_API_KEY: 'k' };
+  let second;
+  const f = async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (body.messages.length === 1) return Response.json({ stop_reason: 'tool_use', usage: {}, content: Array.from({ length: 6 }, (_, i) => ({ type: 'tool_use', id: 't' + i, name: 'format_meta', input: { format: 'standard' } })) });
+    second = body.messages[2].content;
+    return Response.json({ stop_reason: 'end_turn', usage: {}, content: [{ type: 'text', text: 'ok' }] });
+  };
+  const r = await bot.answer(env, 'meta?', { fetch: f, get, watch: [] });
+  assert.equal(r.tools.length, 4);
+  assert.equal(second.filter(x => /Lookup limit/.test(x.content)).length, 2);
+  assert.ok(second.at(-1).cache_control, 'newest turn marked for caching');
+});
+
+await t('time limits: a hung model call is cut off and the reply still says something', async () => {
+  const env = { DB: await freshDb(), ANTHROPIC_API_KEY: 'k' };
+  const hang = (url, init) => new Promise((_, no) => init.signal.addEventListener('abort', () => no(init.signal.reason)));
+  const t0 = Date.now();
+  const keep = setInterval(() => {}, 100); // Node's AbortSignal.timeout doesn't keep the process alive by itself
+  const r = await bot.answer(env, 'anything', { fetch: hang, get, watch: [], deadline: Date.now() + 20, grace: 0 });
+  clearInterval(keep);
+  assert.match(r.text, /took too long/); assert.ok(Date.now() - t0 < 3000);
+});
+
+await t('reply text: links get no previews, long answers cut at a line, names escaped in the quote', async () => {
+  assert.equal(bot.message('q', 'See https://the75.gg/cards/x.'), '> q\nSee <https://the75.gg/cards/x>.');
+  // No phishing through the bot: links in the question are dropped, other sites' links in the answer are removed.
+  const ph = bot.message('[Free Nitro](https://evil.example/x) https://evil.example/y', 'See [claim here](https://evil.example/z) or https://evil.example/w.');
+  assert.ok(!/evil/.test(ph), ph); assert.match(ph, /claim here/); assert.match(ph, /\(link removed\)/);
+  assert.equal(bot.cleanAnswer('[Worlds](https://the75.gg/events/x)'), 'Worlds <https://the75.gg/events/x>');
+  assert.equal(bot.cleanAnswer('[x](HTTPS://evil.com) and HTTPS://evil.com/login'), 'x and (link removed)');
+  assert.equal(bot.cleanAnswer('**https://evil.com** rest'), '**(link removed)** rest');
+  assert.equal(bot.cleanAnswer('see https://evil.com/a_b now and https://evil.com/~x'), 'see (link removed) now and (link removed)');
+  assert.equal(bot.cleanAnswer('at https://the75.gg/events/foo_bar.'), 'at <https://the75.gg/events/foo_bar>.');
+  assert.equal(bot.cleanAnswer('_https://the75.gg/x_'), '_<https://the75.gg/x>_');
+  assert.equal(bot.message('q', 'Already <https://the75.gg/c>'), '> q\nAlready <https://the75.gg/c>');
+  const long = bot.message('q', Array.from({ length: 200 }, (_, i) => `line ${i} of the answer`).join('\n'));
+  assert.ok(long.length <= 1990); assert.match(long, /answer …$/);
+  assert.match(bot.message('_goblinlackey', 'x'), /^> \\_goblinlackey/);
+});
+
 // The model, faked: asks for the lookback, then answers from it.
 function fakeAnthropic(log) {
   return async (url, init) => {
@@ -170,7 +308,9 @@ await t('answer loop: tool call, then a text answer, with the watch list in the 
   assert.deepEqual(out.tools, ['player_event']);
   assert.equal(log[0].model, 'claude-haiku-5-5');
   assert.match(log[0].system[0].text, /local players.*Nicholas Odenheimer/);
-  assert.match(log[0].system[0].text, /Live now: World Championship 32.*event_id melee:471980[\s\S]*Mikey Bishara \(YungDingo\)/);
+  assert.match(log[0].system[1].text, /^LIVE DATA[\s\S]*Live now: World Championship 32.*event_id melee:471980[\s\S]*Mikey Bishara \(YungDingo\)/);
+  assert.ok(!/\d:\d\d/.test(log[0].system[0].text), 'no clock in the cached instructions');
+  assert.equal(log[0].max_tokens, 1500);
   assert.equal(log[1].messages[1].role, 'assistant');
 });
 
@@ -195,12 +335,17 @@ await t('/ask end to end: PING, bad signature, deferred reply, the answer posted
   const r = await bot.discordInteractions(await signed(ask('what was nick’s record after round 3 at worlds?')), env, ctx, { fetch, get });
   assert.deepEqual(await r.json(), { type: 5 });
   await Promise.all(pending);
+  // The command was never registered at this version, so the first /ask re-registers it, once.
+  assert.deepEqual(posted.filter(x => x.method === 'PUT').map(x => [x.url, x.body[0].name]), [['https://discord.com/api/v10/applications/123456789/commands', 'ask']]);
+  assert.equal((await bot.discordSettings(env.DB)).cmd_v, bot.ASK_COMMAND_V);
+  posted.splice(0, posted.length, ...posted.filter(x => x.method === 'PATCH'));
   assert.equal(posted.length, 1);
   assert.equal(posted[0].method, 'PATCH');
   assert.equal(posted[0].url, 'https://discord.com/api/v10/webhooks/123456789/itok/messages/@original');
   assert.match(posted[0].body.content, /^> what was nick’s record after round 3 at worlds\?\n/);
   assert.match(posted[0].body.content, /1-2-0/);
   assert.deepEqual(posted[0].body.allowed_mentions, { parse: [] });
+  assert.equal(posted[0].body.flags, 4); assert.deepEqual(posted[0].body.embeds, []);
   assert.equal(ai[0].model, 'claude-sonnet-5-5'); // the default
   const row = await env.DB.prepare('SELECT * FROM discord_log').first();
   assert.equal(row.user_name, 'havok'); assert.match(row.answer, /1-2-0/); assert.ok(row.cost > 0); assert.equal(row.error, null);
@@ -208,10 +353,42 @@ await t('/ask end to end: PING, bad signature, deferred reply, the answer posted
   for (let i = 0; i < 14; i++) await env.DB.prepare("INSERT INTO discord_log (at, user_id, question) VALUES (?, 'u1', 'q')").bind(new Date().toISOString()).run();
   const lim = await (await bot.discordInteractions(await signed(ask('again')), env, ctx, { fetch, get })).json();
   assert.equal(lim.type, 4); assert.equal(lim.data.flags, 64); assert.match(lim.data.content, /last hour/);
+  // Budget: questions in flight count (each holds a provisional cost), and a refused question leaves no trace.
+  await env.DB.prepare("INSERT INTO watch_settings (key, value) VALUES ('discord_budget', '0.5')").run();
+  await env.DB.prepare("INSERT INTO discord_log (at, user_id, question, cost) VALUES (?, 'u7', 'q', 0.47)").bind(new Date().toISOString()).run();
+  const n0 = (await env.DB.prepare('SELECT COUNT(*) AS n FROM discord_log').first()).n;
+  const broke = await (await bot.discordInteractions(await signed(JSON.stringify({ ...JSON.parse(ask('x')), member: { user: { id: 'u8' } } })), env, ctx, { fetch, get })).json();
+  assert.match(broke.data.content, /allowance/);
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM discord_log').first()).n, n0);
+  await env.DB.prepare("DELETE FROM watch_settings WHERE key = 'discord_budget'").run();
   // Switched off: still a signed, polite reply.
   await bot.disconnectDiscord(env.DB);
   const off = await (await bot.discordInteractions(await signed(ask('hi')), env, ctx, { fetch, get })).json();
   assert.match(off.data.content, /switched off/);
+});
+
+await t('/ask: when Discord refuses the embeds, the text still posts', async () => {
+  const env = { DB: await freshDb(), ANTHROPIC_API_KEY: 'k' };
+  for (const [k, v] of [['public_key', pubHex], ['app_id', '123456789'], ['bot_token', 'x'], ['cmd_v', bot.ASK_COMMAND_V], ['model', 'haiku']]) await env.DB.prepare('INSERT INTO watch_settings (key, value) VALUES (?, ?)').bind('discord_' + k, v).run();
+  const pending = [], ctx = { waitUntil: p => pending.push(p) }, patches = [];
+  const fetch = async (url, init) => {
+    url = String(url);
+    if (url.startsWith('https://api.scryfall.com')) return scry(url);
+    if (url.startsWith('https://api.anthropic.com')) {
+      const body = JSON.parse(init.body);
+      if (body.messages.length === 1) return Response.json({ stop_reason: 'tool_use', usage: {}, content: [{ type: 'tool_use', id: 't1', name: 'card', input: { name: 'fable' } }] });
+      return Response.json({ stop_reason: 'end_turn', usage: {}, content: [{ type: 'text', text: 'Fable of the Mirror-Breaker, picture below.' }] });
+    }
+    const b = JSON.parse(init.body); patches.push(b);
+    return b.embeds.length ? Response.json({ message: 'Invalid Form Body' }, { status: 400 }) : Response.json({ id: '1' });
+  };
+  const body = JSON.stringify({ type: 2, application_id: '123456789', token: 'itok', member: { user: { id: 'u9', username: 'x' } }, data: { name: 'ask', options: [{ name: 'question', value: 'show me fable' }] } });
+  await bot.discordInteractions(await signed(body), env, ctx, { fetch, get });
+  await Promise.all(pending);
+  assert.equal(patches.length, 2);
+  assert.equal(patches[0].embeds[0].image.url, FABLE.card_faces[0].image_uris.normal); assert.equal(patches[0].flags, 0);
+  assert.deepEqual(patches[1].embeds, []); assert.equal(patches[1].flags, 4); assert.match(patches[1].content, /picture below[\s\S]*couldn’t be attached/);
+  assert.match((await env.DB.prepare('SELECT error FROM discord_log').first()).error, /with embeds/);
 });
 
 await t('setup: one bot token sets the app ID, key, endpoint and /ask', async () => {
