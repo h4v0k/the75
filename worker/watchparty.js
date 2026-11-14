@@ -75,3 +75,25 @@ export async function postWatchUpdates(env) {
   }
   return { posted: out };
 }
+
+/* ---------------- the feed for MetaScout's pairing poster ---------------- */
+// MetaScout's watch-pairings function (round starts and match results) reads the watch list and webhook from here on
+// each run, so Admin → Local watch party is the one place they're set. It sends the shared key that's stored here as
+// watch_settings.feed_key (and on MetaScout as private.config the75_watch_key).
+
+/** Constant-time string compare (no early exit on the first differing character). */
+function sameKey(a, b) {
+  a = String(a || ''); b = String(b || '');
+  let d = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return d === 0;
+}
+
+/** { players, webhook } for a caller with the feed key, or null. */
+export async function watchFeed(db, key) {
+  const want = (await db.prepare("SELECT value FROM watch_settings WHERE key = 'feed_key'").first())?.value;
+  if (!want || want.length < 32 || !sameKey(key, want)) return null;
+  const players = (await db.prepare('SELECT name FROM watch_players ORDER BY name COLLATE NOCASE').all()).results.map(r => r.name);
+  return { players, webhook: await getHook(db) };
+}
+
