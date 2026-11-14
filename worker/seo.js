@@ -28,6 +28,12 @@ export const finishLabel = n => !n ? '' : n === 1 ? '1st' : n === 2 ? '2nd' : n 
 const BASICS = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes', 'Snow-Covered Plains', 'Snow-Covered Island', 'Snow-Covered Swamp', 'Snow-Covered Mountain', 'Snow-Covered Forest']);
 
 /** A GET from MetaScout's REST API, cached at the edge for `ttl` seconds (its data refreshes at most every half hour). */
+/** A MetaScout RPC (POST rpc/<fn>), e.g. shot_candidates: the lists in a format that play given cards. */
+export async function msRpc(fn, args) {
+  const res = await fetch(MS + 'rpc/' + fn, { method: 'POST', headers: { apikey: MS_KEY, Authorization: `Bearer ${MS_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+  if (!res.ok) throw new Error(`MetaScout ${res.status} for rpc/${fn}`);
+  return res.json();
+}
 export async function msGet(path, ttl = 600) {
   const res = await fetch(MS + path, { headers: { apikey: MS_KEY, Authorization: `Bearer ${MS_KEY}` }, cf: { cacheEverything: true, cacheTtl: ttl } });
   if (!res.ok) throw new Error(`MetaScout ${res.status} for ${path.split('?')[0]}`);
