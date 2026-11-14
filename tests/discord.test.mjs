@@ -1,6 +1,7 @@
 // Discord /ask (worker/discordbot.js): signatures, names, lookbacks, the answer loop and setup, with Discord, Anthropic
 // and MetaScout faked. Run: node --experimental-sqlite --no-warnings tests/discord.test.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { d1 } from './d1-shim.mjs';
 import { MIGRATIONS } from '../worker/schema.js';
 import worker from '../worker/index.js';
@@ -70,21 +71,23 @@ async function get(path) {
   throw new Error('unexpected ' + path);
 }
 
-await t('names: nicknames, last names, usernames, and ambiguity', async () => {
-  const people = [...decks.map(d => ({ name: d.player })), { name: 'Charis Kikidis', user: 'Mogged' }];
-  assert.deepEqual(bot.matchNames('Mikey Bashara', people), ['Michael Bashara']);
-  assert.deepEqual(bot.matchNames('bashara', people), ['Michael Bashara']);
-  assert.deepEqual(bot.matchNames('Odenheimer', people), ['Nicholas Odenheimer']);
-  assert.deepEqual(bot.matchNames('nick', people).sort(), ['Nicholas Odenheimer', 'Nick Bonham']);
-  assert.deepEqual(bot.matchNames('mogged', people), ['Charis Kikidis']);
-  assert.deepEqual(bot.matchNames('Zed Nobody', people), []);
-  // Misspellings: one wrong letter in a longer word, never in a short one.
-  assert.deepEqual(bot.matchNames('Mikey Bashara', [...people, { name: 'Mikey Bishara' }]), ['Michael Bashara']); // exact surname wins
-  assert.deepEqual(bot.matchNames('Mikey Bashara', [{ name: 'Mikey Bishara' }, { name: 'Mikey Smith' }]), ['Mikey Bishara']);
-  assert.deepEqual(bot.matchNames('Odenhiemer', people), ['Nicholas Odenheimer']);
-  assert.deepEqual(bot.matchNames('Rick', [{ name: 'Nick Bonham' }]), []);
+await t('names: the real Worlds 32 field, typed badly', async () => {
+  const field = readFileSync(new URL('./fixtures/worlds32-players.txt', import.meta.url), 'utf8').trim().split(';').map(x => { const [name, user] = x.split('|'); return { name, user }; });
+  const picks = {
+    'mikey bashara': 'Mikey Bishara', 'mikee bshra': 'Mikey Bishara', 'mikeybishara': 'Mikey Bishara', 'bisharra': 'Mikey Bishara', 'mikey b': 'Mikey Bishara',
+    'odenhimer': 'Nicholas Odenheimer', 'nik oden': 'Nicholas Odenheimer', 'oddenheimer': 'Nicholas Odenheimer', 'mat nas': 'Matt Nass',
+    'seth manfield': 'SethManfieldMTG', 'sam pardy': 'Samuel Pardee', 'sammy pardi': 'Samuel Pardee', 'yasoka': 'Shota Yasooka',
+    'javi dominges': 'Javier Dominguez', 'lorenzo grupi': 'Lorenzo Gruppi', 'steur': 'Nathan Steuer', 'kelen pastor': 'KELLEN PASTORE',
+    'ken yukihiro': 'Ken Yukuhiro', 'arne husenbeth': 'Arne Huschenbeth', 'andrew ellenbogan': 'Andrew Elenbogen', 'wyld larue': 'Tristan Wylde-LaRue',
+    'crhis kral': 'Christopher Kral', 'cammiluzi': 'Marco cammilluzzi', 'mchwinsauce': 'McWinSauce', 'yungdingo': 'Mikey Bishara', 'jacob mitchel': 'Jacob Mitchell-Rabaey',
+  };
+  for (const [typed, who] of Object.entries(picks)) assert.equal(bot.pickPlayer(typed, field).name, who, typed);
+  // Genuinely ambiguous, or not there at all: no guess.
+  const nick = bot.pickPlayer('nick', field);
+  assert.ok(nick.candidates.some(c => c.name === 'Nick Deriu') && nick.candidates.some(c => c.name === 'Nicholas Odenheimer'));
+  assert.ok(!bot.pickPlayer('reid duke', field).name, 'Reid Duke isn’t at Worlds');
+  assert.equal(bot.soundex('Bishara'), bot.soundex('bshra'));
   assert.equal(bot.editDistance('bashara', 'bishara'), 1);
-  assert.deepEqual(bot.nearNames('Bonhem', people), ['Nick Bonham']);
 });
 
 await t('signatures: Discord\'s Ed25519 check', async () => {
@@ -114,7 +117,7 @@ await t('lookback: record after round 3, every match, and the official standing'
   const h = await bot.runTool(env, get, 'player_event', { event_id: EV, player: 'odenheimer', after_round: 3 });
   assert.deepEqual(h.after_round.official, { rank: 80, record: '1-2-0' });
   const amb = await bot.runTool(env, get, 'player_event', { event_id: EV, player: 'Nick' });
-  assert.deepEqual(amb.ambiguous.sort(), ['Nicholas Odenheimer', 'Nick Bonham']);
+  assert.deepEqual(amb.candidates.map(c => c.name).sort(), ['Nicholas Odenheimer', 'Nick Bonham']); assert.match(amb.note, /ask/);
 });
 
 await t('standings, results across events, and meta without win rates', async () => {
@@ -126,15 +129,15 @@ await t('standings, results across events, and meta without win rates', async ()
   const pr = await bot.runTool(env, get, 'player_results', { player: 'Michael Bashara' });
   assert.equal(pr.player, 'Michael Bashara'); assert.equal(pr.results[0].record, '5-1'); assert.equal(pr.results[0].in_progress, true);
   assert.equal(pr.live_now[0].record, '5-1-0'); assert.equal(pr.live_now[0].after_round, 6);
-  // Like the first real question ("Mikey Bashara", spelled Bishara on Melee); here a Michael Bashara exists too, so
-  // that spelling rightly finds him, and a different misspelling stands in.
+  // The first real question: "Mikey Bashara", spelled Bishara on Melee. With a Michael Bashara also in this made-up
+  // field it's close, so the model gets both, Mikey first; by surname alone it's clear.
   const typo = await bot.runTool(env, get, 'player_results', { player: 'mikey bishra', days: 1 });
-  assert.equal(typo.player, 'Mikey Bishara'); assert.match(typo.note, /Bishara/);
-  assert.deepEqual(typo.live_now.map(x => [x.rank, x.record]), [[34, '4-3-0']]);
+  assert.equal(typo.candidates[0].name, 'Mikey Bishara');
+  const sur = await bot.runTool(env, get, 'player_results', { player: 'bishara', days: 1 });
+  assert.equal(sur.player, 'Mikey Bishara');
+  assert.deepEqual(sur.live_now.map(x => [x.rank, x.record]), [[34, '4-3-0']]);
   const close = await bot.runTool(env, get, 'player_results', { player: 'Nick Bonhem' });
   assert.equal(close.player, 'Nick Bonham');
-  const none = await bot.runTool(env, get, 'player_results', { player: 'Nicolas Bonhem' });
-  assert.ok(none.did_you_mean.includes('Nick Bonham'), JSON.stringify(none));
   const miss = await bot.runTool(env, get, 'player_event', { event_id: EV, player: 'Zork Bishop' });
   assert.ok(Array.isArray(miss.did_you_mean));
   const meta = await bot.runTool(env, get, 'format_meta', { format: 'standard' });
@@ -166,7 +169,8 @@ await t('answer loop: tool call, then a text answer, with the watch list in the 
   assert.match(out.text, /\*\*1-2-0\*\*/);
   assert.deepEqual(out.tools, ['player_event']);
   assert.equal(log[0].model, 'claude-haiku-5-5');
-  assert.match(log[0].system, /Nicholas Odenheimer/);
+  assert.match(log[0].system[0].text, /local players.*Nicholas Odenheimer/);
+  assert.match(log[0].system[0].text, /Live now: World Championship 32.*event_id melee:471980[\s\S]*Mikey Bishara \(YungDingo\)/);
   assert.equal(log[1].messages[1].role, 'assistant');
 });
 
@@ -197,6 +201,7 @@ await t('/ask end to end: PING, bad signature, deferred reply, the answer posted
   assert.match(posted[0].body.content, /^> what was nick’s record after round 3 at worlds\?\n/);
   assert.match(posted[0].body.content, /1-2-0/);
   assert.deepEqual(posted[0].body.allowed_mentions, { parse: [] });
+  assert.equal(ai[0].model, 'claude-sonnet-5-5'); // the default
   const row = await env.DB.prepare('SELECT * FROM discord_log').first();
   assert.equal(row.user_name, 'havok'); assert.match(row.answer, /1-2-0/); assert.ok(row.cost > 0); assert.equal(row.error, null);
   // Per-user limit: the 16th question in an hour is turned away, privately.
@@ -226,6 +231,9 @@ await t('setup: one bot token sets the app ID, key, endpoint and /ask', async ()
   assert.equal(s.connected, true); assert.equal(s.app_id, '123456789012'); assert.match(s.install, /client_id=123456789012/);
   assert.ok(!JSON.stringify(s).includes('cccccccc'), 'the token never comes back');
   assert.equal((await bot.discordSettings(db)).public_key, pubHex);
+  assert.equal(s.model, 'sonnet');
+  assert.equal((await bot.setDiscordModel(db, 'haiku')).model, 'haiku');
+  await assert.rejects(bot.setDiscordModel(db, 'gpt'), /haiku or sonnet/);
 });
 
 await t('standings history: each new round saved once', async () => {
