@@ -477,6 +477,16 @@ await t('live event: rounds and cuts known, Top 8 odds from the real Worlds stan
   const cp = await bot.runTool(env, g, 'current_pairing', { event_id: EV, player: 'nick o' }, { fn });
   assert.deepEqual(asked, ['live', { action: 'lookup', id: '471980', q: 'Nicholas Odenheimer' }]);
   assert.deepEqual([cp.round, cp.table, cp.opponent, cp.record_going_in, cp.opponent_record_going_in, cp.opponent_deck], [8, 12, 'Shaun Henry', '5-2-0', '5-2-0', 'Boros Pixie']);
+  // Draft pod: an estimate from the standings (8 at a time among the 63 still in) until Melee pairs the round...
+  const evp = { ...ev, structure: { ...ev.structure, draft_rounds: [1, 2, 3, 8, 9, 10] } };
+  const gp = async path => (path.startsWith('events?id=eq.') ? [evp] : g(path));
+  const podEst = await bot.runTool(env, gp, 'draft_pod', { event_id: EV, player: 'odenheimer' }, { fn: async () => ({ pod: null, message: 'No pairings posted yet' }) });
+  assert.equal(podEst.confirmed, false); assert.equal(podEst.estimated_pod, 3); assert.equal(podEst.pods, 8); assert.equal(podEst.next_draft_round, 8);
+  assert.deepEqual(podEst.pod_players.map(p => p.rank), [17, 18, 19, 20, 21, 22, 23, 24]);
+  assert.match(podEst.caveat, /historically been seated by standings/);
+  // ...then the official pod from the pairings.
+  const off = await bot.runTool(env, gp, 'draft_pod', { event_id: EV, player: 'odenheimer' }, { fn: async (n, b) => (assert.equal(b.action, 'pod'), { round: 8, pod: 3, players: ['Akira Shibata', 'Nicholas Odenheimer'] }) });
+  assert.equal(off.confirmed, true); assert.equal(off.pod, 3); assert.equal(off.pod_players[0].record, '5-2-0');
 });
 
 await t('names: initials, and the server\'s own players win close calls', async () => {

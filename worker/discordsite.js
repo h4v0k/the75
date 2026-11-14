@@ -337,6 +337,47 @@ async function currentPairing(get, fn, { event_id, player }, prefer = []) {
     note: 'Records going in are from the standings after the last finished round.' };
 }
 
+/* ---------------- draft pods ---------------- */
+
+const POD_SIZE = 8;
+
+/**
+ * Who's in a player's draft pod. Once Melee pairs the draft round, the real pod (everyone sharing the player's pod
+ * number). Before that, an estimate: Pro Tour and World Championship day-two pods have been built from the standings,
+ * eight at a time from the top, among the players still in the event.
+ */
+async function draftPod(get, fn, { event_id, player }, prefer = []) {
+  const ev = await eventRow(get, event_id);
+  if (!ev) return { error: 'No event with that id. Use find_events to get one.' };
+  const rows = ev.rows || [];
+  if (!rows.length) return { event: eventInfo(ev), error: 'No standings for this event yet.' };
+  const pick = pickPlayer(player, rows.map(r => ({ name: r.n, user: r.u })), { prefer });
+  if (pick.none) return { event: eventInfo(ev), error: `Nobody close to "${player}" in this event.`, did_you_mean: pick.did_you_mean };
+  if (pick.candidates) return { event: eventInfo(ev), candidates: pick.candidates, note: 'Several players fit; pick the clear one or ask.' };
+  const name = pick.name;
+  const rec = n => rows.find(r => r.n === n);
+  const withRec = n => ({ player: n, record: rec(n)?.rec ?? null, rank: rec(n)?.r ?? null });
+  // The real pod, once the draft round is paired on Melee.
+  if (ev.source === 'melee' && ev.ext_id) {
+    try {
+      const r = await fn('live', { action: 'pod', id: String(ev.ext_id), q: name });
+      if (r?.pod != null && r.players?.length) return { event: eventInfo(ev), player: name, round: r.round, pod: r.pod, confirmed: true,
+        pod_players: r.players.map(withRec), note: 'From the round\'s official pairings on Melee.' };
+    } catch { /* fall back to the estimate */ }
+  }
+  const st = structureOf(ev) || {};
+  const done = Number(ev.round) || 0;
+  const field = fieldFrom(rows, { roundsDone: done, cutAfterRound: st.cut_after_round, cutMinPoints: st.cut_min_points }).sort((a, b) => a.rank - b.rank);
+  const at = field.findIndex(f => f.name === name);
+  if (at < 0) return { event: eventInfo(ev), player: name, out: true, note: 'Not in the event any more (dropped or missed the cut), so no pod.' };
+  const pod = Math.floor(at / POD_SIZE) + 1;
+  const members = field.slice((pod - 1) * POD_SIZE, pod * POD_SIZE).map(f => f.name);
+  const nextDraft = (st.draft_rounds || []).find(r => r > done) ?? null;
+  return { event: eventInfo(ev), player: name, confirmed: false, estimated_pod: pod, pods: Math.ceil(field.length / POD_SIZE),
+    next_draft_round: nextDraft, pod_players: members.map(withRec),
+    caveat: `Estimate, not official: Pro Tour and World Championship day-two draft pods have historically been seated by standings, ${POD_SIZE} at a time from the top. Based on the standings after round ${done} among the ${field.length} players still in. Drops, a different pod size (e.g. pods of 7) or a different seating method would change it; the real pod shows once Melee pairs the draft round.` };
+}
+
 /* ---------------- what a player needs for the Top 8 ---------------- */
 
 const verdict = p => (p >= 0.995 ? 'lock' : p >= 0.9 ? 'very likely' : p >= 0.65 ? 'likely' : p >= 0.35 ? 'coin flip' : p >= 0.05 ? 'unlikely' : 'out');
@@ -409,6 +450,8 @@ export const SITE_TOOLS = [
     input_schema: { type: 'object', properties: { place: { type: 'string', description: 'City, ZIP or address' }, kinds: { type: 'array', items: { type: 'string', enum: Object.keys(KINDS) } }, miles: { type: 'integer', enum: [25, 50, 100, 150, 250] }, days: { type: 'integer' } }, required: ['place'] } },
   { name: 'current_pairing', description: 'Who a player is playing right now at a live Melee event: round, table, opponent, both records going in, and the opponent\'s deck when lists are public.',
     input_schema: { type: 'object', properties: { event_id: { type: 'string' }, player: { type: 'string' } }, required: ['event_id', 'player'] } },
+  { name: 'draft_pod', description: 'Who is in a player\'s draft pod at a live event: the official pod once the draft round is paired on Melee, otherwise an estimate from the standings (day-two pods have historically been seated by standings). Always relay the caveat for estimates.',
+    input_schema: { type: 'object', properties: { event_id: { type: 'string' }, player: { type: 'string' } }, required: ['event_id', 'player'] } },
   { name: 'top8_odds', description: 'What a player needs to make the Top 8 (or another cut) of an event in progress: for every record they could go in the remaining Swiss rounds, the chance it gets in, simulated from the real standings; plus the record that is very likely enough and the one that is better than even. Use for "what does X need", "is X locked", "can X still make it".',
     input_schema: { type: 'object', properties: { event_id: { type: 'string' }, player: { type: 'string' }, total_rounds: { type: 'integer', description: 'Only if the tool says the event structure is unknown' }, cut: { type: 'integer', description: 'Default 8' }, early_qualify_wins: { type: 'integer' } }, required: ['event_id', 'player'] } },
   { name: 'rules_lookup', description: 'The text of a Comprehensive Rules rule or glossary entry, or an MTR/IPG section: "702.19" (with its subrules), "trample", "IPG 2.1". For "what does rule X say" / "what is Y" questions.',
@@ -433,6 +476,7 @@ export async function runSiteTool(env, name, input, { get = msGet, rpc = msRpc, 
   if (name === 'rules_lookup') return rulesLookup(env, input);
   if (name === 'top8_odds') return top8Odds(get, input, prefer);
   if (name === 'current_pairing') return currentPairing(get, fn, input, prefer);
+  if (name === 'draft_pod') return draftPod(get, fn, input, prefer);
   if (name === 'previews') return previews(env, input);
   return undefined;
 }
