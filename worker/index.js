@@ -12,7 +12,7 @@ import { embedRoute } from './embed.js';
 import { previewsApi, syncPreviews } from './previews.js';
 import { checkFreshness, freshnessAlert } from './freshness.js';
 import { clearHook, getHook, postWatchUpdates, setHook } from './watchparty.js';
-import { connectDiscord, discordInteractions, discordStatus, disconnectDiscord, ENDPOINT_PATH, registerAsk, setDiscordBudget, setDiscordModel, snapshotStandings } from './discordbot.js';
+import { connectDiscord, discordInteractions, discordLog, discordStatus, disconnectDiscord, ENDPOINT_PATH, registerAsk, setDiscordBudget, setDiscordModel, snapshotStandings } from './discordbot.js';
 import * as bot from './rulesbot.js';
 import { listNotes, saveNote } from './judgenotes.js';
 import { JUDGE_SETS, VERDICTS } from './judgeset.js';
@@ -1200,6 +1200,10 @@ async function api(req, env, ctx, url) {
         const b = await readBody(req);
         try { return json(b.budget != null ? await setDiscordBudget(env.DB, b.budget) : await setDiscordModel(env.DB, b.model)); } catch (e) { fail(400, e.message); }
       }
+    }
+    if (p === '/api/admin/discord/log' && m === 'GET') {
+      const sp = url.searchParams;
+      return json(await discordLog(env.DB, { q: sp.get('q') || '', filter: sp.get('filter') || 'all', before: sp.get('before') }), 200, { 'Cache-Control': 'no-store' });
     }
     if (p === '/api/admin/discord/register' && m === 'POST') {
       try { await registerAsk(env.DB); } catch (e) { fail(400, e.message); }

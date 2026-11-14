@@ -97,6 +97,10 @@ await t('names: the real Worlds 32 field, typed badly', async () => {
   const nick = bot.pickPlayer('nick', field);
   assert.ok(nick.candidates.some(c => c.name === 'Nick Deriu') && nick.candidates.some(c => c.name === 'Nicholas Odenheimer'));
   assert.ok(!bot.pickPlayer('reid duke', field).name, 'Reid Duke isn’t at Worlds');
+  // A first name alone isn't a match: "Simon Nielson" isn't Simon Linabury.
+  const simon = bot.pickPlayer('simon nielson', field);
+  assert.ok(!simon.name); assert.deepEqual(simon.candidates.map(c => [c.name, c.partial]), [['Simon Linabury', true]]);
+  assert.equal(bot.pickPlayer('simon', field).name, 'Simon Linabury');
   assert.equal(bot.soundex('Bishara'), bot.soundex('bshra'));
   assert.equal(bot.editDistance('bashara', 'bishara'), 1);
 });
@@ -359,7 +363,20 @@ await t('/ask end to end: PING, bad signature, deferred reply, the answer posted
   const n0 = (await env.DB.prepare('SELECT COUNT(*) AS n FROM discord_log').first()).n;
   const broke = await (await bot.discordInteractions(await signed(JSON.stringify({ ...JSON.parse(ask('x')), member: { user: { id: 'u8' } } })), env, ctx, { fetch, get })).json();
   assert.match(broke.data.content, /allowance/);
-  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM discord_log').first()).n, n0);
+  // Kept for Admin's log, at no cost.
+  const kept = await env.DB.prepare('SELECT * FROM discord_log ORDER BY id DESC LIMIT 1').first();
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM discord_log').first()).n, n0 + 1);
+  assert.equal(kept.cost, 0); assert.match(kept.error, /^Refused: \/ask has used up today/);
+  const lg = await bot.discordLog(env.DB, { filter: 'refused' });
+  assert.equal(lg.rows.length, 2); assert.equal(lg.rows[0].user_id, 'u8'); assert.match(lg.rows[1].error, /last hour/); assert.equal(lg.week.refused, 2); // the hourly-limit one too
+  const all = await bot.discordLog(env.DB, {});
+  assert.ok(all.week.questions >= 3); assert.equal(all.week.tools[0].tool, 'player_event');
+  assert.equal((await bot.discordLog(env.DB, { q: 'round 3' })).rows.length, 1);
+  assert.equal((await bot.discordLog(env.DB, { q: '100%_' })).rows.length, 0); // LIKE wildcards are searched literally
+  const page = await bot.discordLog(env.DB, { limit: 2 });
+  assert.equal(page.rows.length, 2); assert.equal(page.more, true);
+  const next = await bot.discordLog(env.DB, { before: page.rows[1].id, limit: 2 });
+  assert.ok(next.rows.every(r => r.id < page.rows[1].id)); assert.equal(next.week, undefined);
   await env.DB.prepare("DELETE FROM watch_settings WHERE key = 'discord_budget'").run();
   // Switched off: still a signed, polite reply.
   await bot.disconnectDiscord(env.DB);

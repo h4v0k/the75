@@ -102,6 +102,11 @@ export const discordStatus = () => call<DiscordStatus>('GET', '/admin/discord');
 export const connectDiscord = (token: string) => call<DiscordStatus>('PUT', '/admin/discord', { token });
 export const registerDiscord = () => call<DiscordStatus>('POST', '/admin/discord/register', {});
 export const setDiscordModel = (model: 'haiku' | 'sonnet') => call<DiscordStatus>('PATCH', '/admin/discord', { model });
+export type DiscordLogRow = { id: number; at: string; user_id: string; user_name: string; guild_id: string; question: string; answer: string; tools: string; cost: number; ms: number; error: string | null };
+export type DiscordWeek = { questions: number; people: number; servers: number; spent: number; refused: number; errors: number; tools: { tool: string; n: number }[] };
+/** Every /ask question, newest first (Admin): filter all | answered | errors | refused, a search, and paging by id. */
+export const discordLog = (o: { q?: string; filter?: string; before?: number }) =>
+  call<{ rows: DiscordLogRow[]; more: boolean; week?: DiscordWeek }>('GET', `/admin/discord/log?${new URLSearchParams({ q: o.q || '', filter: o.filter || 'all', ...(o.before ? { before: String(o.before) } : {}) })}`);
 export const setDiscordBudget = (budget: number) => call<DiscordStatus>('PATCH', '/admin/discord', { budget });
 export const disconnectDiscord = () => call<DiscordStatus>('DELETE', '/admin/discord', {});
 export const adminStats = () => call<{ users: number; decks: number; public_decks: number; comments: number; open_reports: number; recent_users: { username: string | null; email: string; created_at: string }[] }>('GET', '/admin/stats');
