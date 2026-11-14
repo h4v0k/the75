@@ -35,6 +35,7 @@ const decks = [
   { id: D('sp'), player: 'Samuel Pardee', deck_name: 'Boros Pixie', archetype_id: 1, finish: 30, record: '3-3' },
   { id: D('mb'), player: 'Michael Bashara', deck_name: 'Dimir Control', archetype_id: null, finish: 2, record: '5-1' },
   { id: D('nb'), player: 'Nick Bonham', deck_name: 'Izzet Prowess', archetype_id: null, finish: 70, record: '2-4' },
+  { id: D('mbi'), player: 'Mikey Bishara', deck_name: 'Boros Pixie', archetype_id: 1, finish: 34, record: '4-3' },
 ];
 const matches = [
   { round: 1, deck_a: NICK, deck_b: D('ja'), wins_a: 2, wins_b: 1, draws: 0 },
@@ -47,17 +48,20 @@ const matches = [
 const standings = [
   { r: 1, n: 'Charis Kikidis', u: 'Mogged', rec: '6-0-0', pts: 18 }, { r: 2, n: 'Michael Bashara', u: 'mbash', rec: '5-1-0', pts: 15 },
   { r: 5, n: 'Nicholas Odenheimer', u: 'nodenheimer', rec: '4-2-0', pts: 12 }, { r: 70, n: 'Nick Bonham', rec: '2-4-0', pts: 6 },
+  { r: 34, n: 'Mikey Bishara', u: 'YungDingo', rec: '4-3-0', pts: 12 },
 ];
 const asked = [];
 async function get(path) {
   asked.push(path);
   const [table] = path.split('?');
   if (table === 'events') {
+    if (path.includes('meta->>live=eq.true')) return [{ id: EV, name: 'World Championship 32 in Atlanta, USA', date: '2026-11-13', format: 'standard', players: 128, round: 6, rows: standings }];
     if (path.includes('id=eq.')) return [{ id: EV, name: 'World Championship 32 in Atlanta, USA', date: '2026-11-13', format: 'standard', players: 128, source: 'melee', live: true, round: 6, rows: standings }];
     return [{ id: EV, name: 'World Championship 32 in Atlanta, USA', date: '2026-11-13', format: 'standard', players: 128, source: 'melee', live: true, round: 6 }];
   }
   if (table === 'decks') {
-    if (path.includes('player=ilike.')) return decks.filter(d => /bashara/i.test(path) ? /Bashara/.test(d.player) : true).map(d => ({ ...d, event_id: EV, date: '2026-11-13', format: 'standard', source: 'melee' }));
+    const like = decodeURIComponent(path).match(/player=ilike\.\*([^*]+)\*/);
+    if (like) return decks.filter(d => d.player.toLowerCase().includes(like[1])).map(d => ({ ...d, event_id: EV, date: '2026-11-13', format: 'standard', source: 'melee' }));
     return decks;
   }
   if (table === 'archetypes') return [{ id: 1, name: 'Boros Pixie' }, { id: 2, name: 'Selesnya Landfall' }];
@@ -74,6 +78,13 @@ await t('names: nicknames, last names, usernames, and ambiguity', async () => {
   assert.deepEqual(bot.matchNames('nick', people).sort(), ['Nicholas Odenheimer', 'Nick Bonham']);
   assert.deepEqual(bot.matchNames('mogged', people), ['Charis Kikidis']);
   assert.deepEqual(bot.matchNames('Zed Nobody', people), []);
+  // Misspellings: one wrong letter in a longer word, never in a short one.
+  assert.deepEqual(bot.matchNames('Mikey Bashara', [...people, { name: 'Mikey Bishara' }]), ['Michael Bashara']); // exact surname wins
+  assert.deepEqual(bot.matchNames('Mikey Bashara', [{ name: 'Mikey Bishara' }, { name: 'Mikey Smith' }]), ['Mikey Bishara']);
+  assert.deepEqual(bot.matchNames('Odenhiemer', people), ['Nicholas Odenheimer']);
+  assert.deepEqual(bot.matchNames('Rick', [{ name: 'Nick Bonham' }]), []);
+  assert.equal(bot.editDistance('bashara', 'bishara'), 1);
+  assert.deepEqual(bot.nearNames('Bonhem', people), ['Nick Bonham']);
 });
 
 await t('signatures: Discord\'s Ed25519 check', async () => {
@@ -112,13 +123,25 @@ await t('standings, results across events, and meta without win rates', async ()
   assert.equal(s.standings.length, 2); assert.equal(s.standings[1].player, 'Michael Bashara'); assert.equal(s.standings[1].deck, 'Dimir Control');
   const old = await bot.runTool(env, get, 'event_standings', { event_id: EV, round: 2 });
   assert.match(old.note, /weren’t saved/);
-  const pr = await bot.runTool(env, get, 'player_results', { player: 'Mikey Bashara' });
+  const pr = await bot.runTool(env, get, 'player_results', { player: 'Michael Bashara' });
   assert.equal(pr.player, 'Michael Bashara'); assert.equal(pr.results[0].record, '5-1'); assert.equal(pr.results[0].in_progress, true);
+  assert.equal(pr.live_now[0].record, '5-1-0'); assert.equal(pr.live_now[0].after_round, 6);
+  // Like the first real question ("Mikey Bashara", spelled Bishara on Melee); here a Michael Bashara exists too, so
+  // that spelling rightly finds him, and a different misspelling stands in.
+  const typo = await bot.runTool(env, get, 'player_results', { player: 'mikey bishra', days: 1 });
+  assert.equal(typo.player, 'Mikey Bishara'); assert.match(typo.note, /Bishara/);
+  assert.deepEqual(typo.live_now.map(x => [x.rank, x.record]), [[34, '4-3-0']]);
+  const close = await bot.runTool(env, get, 'player_results', { player: 'Nick Bonhem' });
+  assert.equal(close.player, 'Nick Bonham');
+  const none = await bot.runTool(env, get, 'player_results', { player: 'Nicolas Bonhem' });
+  assert.ok(none.did_you_mean.includes('Nick Bonham'), JSON.stringify(none));
+  const miss = await bot.runTool(env, get, 'player_event', { event_id: EV, player: 'Zork Bishop' });
+  assert.ok(Array.isArray(miss.did_you_mean));
   const meta = await bot.runTool(env, get, 'format_meta', { format: 'standard' });
   assert.equal(meta.archetypes[0].share_pct, 12.3); assert.equal(meta.archetypes[0].change_pts_vs_previous_window, 2.1);
   assert.ok(!JSON.stringify(meta).includes('0.55'), 'win rates stay out');
   const em = await bot.runTool(env, get, 'event_metagame', { event_id: EV });
-  assert.equal(em.archetypes[0].deck, 'Boros Pixie'); assert.equal(em.archetypes[0].players, 2);
+  assert.equal(em.archetypes[0].deck, 'Boros Pixie'); assert.equal(em.archetypes[0].players, 3);
   const fe = await bot.runTool(env, get, 'find_events', { query: 'Worlds' });
   assert.equal(fe.searched_for, 'world championship'); assert.ok(asked.some(p => p.includes(encodeURIComponent('(name.ilike.*world*,name.ilike.*championship*)'))));
 });
