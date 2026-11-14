@@ -173,6 +173,7 @@ export function structureOf(ev) {
   if (st?.swiss_rounds) return { swiss_rounds: Number(st.swiss_rounds), top_cut: Number(st.top_cut) || 8, cut_after_round: st.cut_after_round ?? null,
     cut_min_points: st.cut_min_points ?? null, early_qualify_wins: st.early_qualify_wins ?? null,
     early_qualify_wins_likely: st.early_qualify_wins ? null : st.early_qualify_wins_likely ?? null, early_qualify_basis: st.early_qualify_basis || null,
+    draft_rounds: Array.isArray(st.draft_rounds) ? st.draft_rounds.map(Number) : null,
     official: true, source: st.source || null };
   const n = Number(ev?.players) || (Array.isArray(ev?.rows) ? ev.rows.length : 0);
   if (!n) return null;
