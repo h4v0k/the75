@@ -24,6 +24,8 @@ jobs:
         run: node --experimental-sqlite --no-warnings tests/api.test.mjs
       - name: Import tests
         run: node --experimental-sqlite --no-warnings tests/import.test.mjs
+      - name: Discord /ask tests
+        run: node --experimental-sqlite --no-warnings tests/discord.test.mjs
       - name: Event locator tests
         run: node tests/locator.test.mjs
       - name: Comprehensive Rules download (live, informational)

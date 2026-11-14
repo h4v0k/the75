@@ -21,6 +21,7 @@ export function AdminPage() {
       }} /> Show private decks (everyone’s private decks appear in Decks and on profiles, and open for you)</label>
       <StatsPanel />
       <WatchPanel />
+      <DiscordPanel />
       <RulesAiPanel />
       <JudgePanel />
       <ReportsPanel />
@@ -121,6 +122,51 @@ function WatchPanel() {
           <input type="password" value={hookUrl} onChange={e => setHookUrl(e.target.value)} placeholder="https://discord.com/api/webhooks/…" aria-label="Discord webhook URL" autoComplete="off" />
           <button className="btn primary small" disabled={busy || !hookUrl.trim()}>Connect</button>
         </form>
+      )}
+    </Section>
+  );
+}
+
+/** Discord /ask: people ask about events, players and formats in plain English; Haiku answers from MetaScout's data. */
+function DiscordPanel() {
+  const st = useAsync(() => api.discordStatus(), []);
+  const [token, setToken] = useState('');
+  const [busy, setBusy] = useState(false);
+  const run = async (f: () => Promise<unknown>, ok?: string) => {
+    setBusy(true);
+    try { await f(); if (ok) toast(ok, 'ok'); setToken(''); st.reload(); } catch (e: any) { toast(e.message, 'bad'); } finally { setBusy(false); }
+  };
+  const s = st.data;
+  return (
+    <Section id="discord" title="Discord /ask">
+      <p className="muted small">Anyone in a server with the app can type <code>/ask</code> and a question, like “What was Nick Odenheimer’s record after round 3 at Worlds?” Answers come only from the75’s tournament data.</p>
+      {st.loading ? <Spinner /> : st.error ? <ErrorBox error={st.error} onRetry={st.reload} /> : s?.connected ? (
+        <>
+          <p className="row-gap"><Tag tone="ok">Connected</Tag>
+            {s.install && <a className="btn small" href={s.install} target="_blank" rel="noopener noreferrer">Add to a server</a>}
+            <button className="btn small" disabled={busy} onClick={() => run(api.registerDiscord, '/ask registered again.')}>Register /ask</button>
+            <button className="btn small" disabled={busy} onClick={() => run(api.disconnectDiscord)}>Switch off</button>
+          </p>
+          <p className="small">Today: {s.asked} question{s.asked === 1 ? '' : 's'}, ${s.spent.toFixed(3)} of ${s.budget} a day.</p>
+          {s.recent.length > 0 && (
+            <ul className="plain-list small">
+              {s.recent.map((r, i) => (
+                <li key={i}>
+                  <b>{r.user_name || 'someone'}</b>: {r.question}
+                  <div className="muted" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.error ? `Error: ${r.error}` : r.answer || 'Still answering…'}</div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="small">In the <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">Discord Developer Portal</a>: New Application → Bot → Reset Token, then paste the token here. Connecting sets the app’s endpoint to <code style={{ overflowWrap: 'anywhere' }}>{s?.endpoint}</code> and registers /ask.</p>
+          <form className="row-gap" onSubmit={e => { e.preventDefault(); run(() => api.connectDiscord(token), 'Connected. Now add it to your server.'); }}>
+            <input type="password" value={token} onChange={e => setToken(e.target.value)} placeholder="Bot token" aria-label="Discord bot token" autoComplete="off" />
+            <button className="btn primary small" disabled={busy || !token.trim()}>Connect</button>
+          </form>
+        </>
       )}
     </Section>
   );

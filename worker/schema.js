@@ -275,4 +275,29 @@ export const MIGRATIONS = [
      posted_at TEXT NOT NULL,
      PRIMARY KEY (event_id, round)
    )`,
+  // Discord /ask (worker/discordbot.js): each question and its answer (for the per-user and daily limits and Admin's
+  // list), and the official standings after each round of recent events, for lookbacks. The app's token, ID and
+  // public key live in watch_settings (discord_*).
+  `CREATE TABLE discord_log (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     at TEXT NOT NULL,
+     user_id TEXT NOT NULL DEFAULT '',
+     user_name TEXT NOT NULL DEFAULT '',
+     guild_id TEXT NOT NULL DEFAULT '',
+     question TEXT NOT NULL,
+     answer TEXT NOT NULL DEFAULT '',
+     tools TEXT NOT NULL DEFAULT '',
+     cost REAL NOT NULL DEFAULT 0,
+     ms INTEGER NOT NULL DEFAULT 0,
+     error TEXT
+   );
+   CREATE INDEX discord_log_at ON discord_log(at);
+   CREATE INDEX discord_log_user ON discord_log(user_id, at);
+   CREATE TABLE standings_history (
+     event_id TEXT NOT NULL,
+     round INTEGER NOT NULL,
+     rows TEXT NOT NULL,
+     at TEXT NOT NULL,
+     PRIMARY KEY (event_id, round)
+   )`,
 ];

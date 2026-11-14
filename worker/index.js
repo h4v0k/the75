@@ -12,6 +12,7 @@ import { embedRoute } from './embed.js';
 import { previewsApi, syncPreviews } from './previews.js';
 import { checkFreshness, freshnessAlert } from './freshness.js';
 import { clearHook, getHook, postWatchUpdates, setHook } from './watchparty.js';
+import { connectDiscord, discordInteractions, discordStatus, disconnectDiscord, ENDPOINT_PATH, registerAsk, snapshotStandings } from './discordbot.js';
 import * as bot from './rulesbot.js';
 import { listNotes, saveNote } from './judgenotes.js';
 import { JUDGE_SETS, VERDICTS } from './judgeset.js';
@@ -1190,6 +1191,16 @@ async function api(req, env, ctx, url) {
       }
       if (m === 'DELETE') { await clearHook(env.DB); return json({ set: false }); }
     }
+    // Discord /ask (worker/discordbot.js): connect from the bot token, re-register the command, switch off.
+    if (p === '/api/admin/discord') {
+      if (m === 'GET') return json(await discordStatus(env.DB), 200, { 'Cache-Control': 'no-store' });
+      if (m === 'PUT') { try { return json(await connectDiscord(env.DB, (await readBody(req)).token)); } catch (e) { fail(400, e.message); } }
+      if (m === 'DELETE') { await disconnectDiscord(env.DB); return json(await discordStatus(env.DB)); }
+    }
+    if (p === '/api/admin/discord/register' && m === 'POST') {
+      try { await registerAsk(env.DB); } catch (e) { fail(400, e.message); }
+      return json(await discordStatus(env.DB));
+    }
     if (p === '/api/admin/watch' && m === 'GET') {
       const rows = await env.DB.prepare('SELECT name FROM watch_players ORDER BY name COLLATE NOCASE').all();
       return json({ players: rows.results.map(r => r.name) });
@@ -1456,6 +1467,11 @@ export default {
       if (req.method === 'GET') { const page = await seoPage(req, env, url); if (page) return page; }
       return appPage(req, env, url);
     }
+    // Discord sends /ask here, signed (worker/discordbot.js). Not a page of ours, so it skips the same-origin check.
+    if (url.pathname === ENDPOINT_PATH) {
+      try { await migrate(env.DB); return await discordInteractions(req, env, ctx); }
+      catch (e) { console.error('discord', e); return json({ error: 'Something went wrong' }, 500); }
+    }
     if (url.pathname.startsWith('/api/img/')) return cardImage(req, url);
     if (url.pathname === '/api/previews' || url.pathname.startsWith('/api/previews/')) {
       try { return await previewsApi(req, env, url); } catch (e) { console.error(e); return json({ error: 'Previews aren’t available right now.' }, 500); }
@@ -1484,6 +1500,8 @@ export default {
       ctx.waitUntil(refreshSitemaps(env));
       // Watch party: one Discord message per finished round of a live event (worker/watchparty.js).
       ctx.waitUntil(migrate(env.DB).then(() => postWatchUpdates(env)).then(r => r.posted?.length && console.log('watch party', JSON.stringify(r))).catch(e => console.error('watch party', e)));
+      // Discord /ask lookbacks: the official standings after each newly finished round (worker/discordbot.js).
+      ctx.waitUntil(migrate(env.DB).then(() => snapshotStandings(env)).then(r => r.saved.length && console.log('standings history', JSON.stringify(r))).catch(e => console.error('standings history', e)));
     }
   },
 };
