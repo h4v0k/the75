@@ -1,5 +1,5 @@
 // For admins: site numbers, new sign-ups and the issue reports people send in.
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Avatar, Empty, ErrorBox, Icon, Segmented, Spinner, Tag, useAsync } from '../components/ui';
 import { Link } from '../router';
 import { toast, useAuth } from '../state';
@@ -157,16 +157,7 @@ function DiscordPanel() {
             <input type="number" min="0.5" max="100" step="0.5" value={budget} onChange={e => setBudget(e.target.value)} placeholder={`$${s.budget}`} aria-label="Daily budget in dollars" style={{ width: '6em' }} />
             <button className="btn small" disabled={busy || !budget}>Set daily budget</button>
           </form>
-          {s.recent.length > 0 && (
-            <ul className="plain-list small">
-              {s.recent.map((r, i) => (
-                <li key={i}>
-                  <b>{r.user_name || 'someone'}</b>: {r.question}
-                  <div className="muted" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.error ? `Error: ${r.error}` : r.answer || 'Still answering…'}</div>
-                </li>
-              ))}
-            </ul>
-          )}
+          <DiscordQuestions />
         </>
       ) : (
         <>
@@ -178,6 +169,74 @@ function DiscordPanel() {
         </>
       )}
     </Section>
+  );
+}
+
+type AskFilter = 'all' | 'answered' | 'errors' | 'refused';
+const TOOL_LABEL: Record<string, string> = {
+  player_event: 'player at an event', player_results: 'player results', event_standings: 'standings', find_events: 'events', format_meta: 'format meta',
+  event_metagame: 'event metagame', card: 'cards', card_usage: 'card usage', archetype: 'archetypes', decklist: 'decklists', breakouts: 'breakouts',
+  recent_winners: 'recent winners', meta_report: 'weekly report', local_events: 'local events', previews: 'previews', rules_lookup: 'rules text', rules_question: 'rules questions',
+};
+/** Every question people asked /ask, newest first, with the answer, what it looked up, cost and time. */
+function DiscordQuestions() {
+  const [filter, setFilter] = useState<AskFilter>('all');
+  const [q, setQ] = useState('');
+  const [query, setQuery] = useState('');
+  const [rows, setRows] = useState<api.DiscordLogRow[]>([]);
+  const [more, setMore] = useState(false);
+  const [week, setWeek] = useState<api.DiscordWeek | undefined>();
+  const [loading, setLoading] = useState(false);
+  const load = async (before?: number) => {
+    setLoading(true);
+    try {
+      const r = await api.discordLog({ q: query, filter, before });
+      setRows(prev => (before ? [...prev, ...r.rows] : r.rows)); setMore(r.more);
+      if (r.week) setWeek(r.week);
+    } catch (e: any) { toast(e.message, 'bad'); } finally { setLoading(false); }
+  };
+  useEffect(() => { load(); }, [filter, query]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <h3>What people are asking</h3>
+      {week && (
+        <p className="small muted">
+          Last 7 days: {week.questions} question{week.questions === 1 ? '' : 's'} from {week.people} {week.people === 1 ? 'person' : 'people'}
+          {week.servers > 1 ? ` in ${week.servers} servers` : ''}, ${week.spent.toFixed(2)}
+          {week.refused ? `, ${week.refused} turned away by limits` : ''}{week.errors ? `, ${week.errors} with errors` : ''}.
+          {week.tools.length > 0 && <> Most looked up: {week.tools.slice(0, 6).map(t => `${TOOL_LABEL[t.tool] || t.tool} (${t.n})`).join(', ')}.</>}
+        </p>
+      )}
+      <div className="row-gap">
+        <Segmented<AskFilter> label="Which questions" value={filter} onChange={setFilter}
+          options={[{ value: 'all', label: 'All' }, { value: 'answered', label: 'Answered' }, { value: 'errors', label: 'Errors' }, { value: 'refused', label: 'Turned away' }]} />
+        <form className="row-gap" onSubmit={e => { e.preventDefault(); setQuery(q.trim()); }}>
+          <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search questions, answers, names" aria-label="Search questions" />
+          <button className="btn small">Search</button>
+        </form>
+      </div>
+      {loading && !rows.length ? <Spinner /> : !rows.length ? <p className="muted small">{query || filter !== 'all' ? 'Nothing matches.' : 'Nobody has asked anything yet.'}</p> : (
+        <ul className="plain-list small">
+          {rows.map(r => (
+            <li key={r.id} style={{ padding: '.5em 0', borderBottom: '1px solid var(--line, #8883)' }}>
+              <div><b>{r.question}</b></div>
+              <div className="muted">
+                {r.user_name || 'someone'} · {fmtDate(r.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                {r.tools ? ` · looked up ${Array.from(new Set<string>(r.tools.split(','))).map(t => TOOL_LABEL[t] || t).join(', ')}` : ''}
+                {r.cost ? ` · $${r.cost.toFixed(3)}` : ''}{r.ms ? ` · ${(r.ms / 1000).toFixed(1)}s` : ''}
+              </div>
+              {r.error && /^Refused:/.test(r.error) ? <div><Tag tone="warn">Turned away</Tag> {r.error.replace(/^Refused:\s*/, '')}</div>
+                : r.error ? <div><Tag tone="warn">Error</Tag> <span style={{ overflowWrap: 'anywhere' }}>{r.error}</span></div> : null}
+              {r.answer && !/^Refused:/.test(r.error || '') && (
+                <details><summary>Answer</summary><div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.answer}</div></details>
+              )}
+              {!r.answer && !r.error && <div className="muted">Still answering…</div>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {more && <button className="btn small" disabled={loading} onClick={() => load(rows[rows.length - 1].id)}>Show older</button>}
+    </>
   );
 }
 

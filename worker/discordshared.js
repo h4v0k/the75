@@ -81,21 +81,26 @@ export function rankNames(query, people) {
   for (const p of people) {
     if (!p?.name) continue;
     const forms = [p.name, p.user].filter(Boolean).map(normName).filter(Boolean);
-    let score = 0;
+    let best = { score: 0, weakest: 0 };
     for (const f of forms) {
       const toks = f.split(' ');
-      const perWord = words.reduce((sum, w) => sum + Math.max(...toks.map(t => wordScore(w, t))), 0) / words.length;
+      const each = words.map(w => Math.max(...toks.map(t => wordScore(w, t))));
+      const perWord = each.reduce((a, b) => a + b, 0) / words.length;
       const whole = 1 - editDistance(glued, toks.join(''), 99) / Math.max(glued.length, toks.join('').length);
-      score = Math.max(score, perWord, whole);
+      // weakest: how well the worst-fitting typed word fits ("Simon Nielson" vs Simon Linabury: the surname doesn't).
+      const cand = whole > perWord ? { score: whole, weakest: whole } : { score: perWord, weakest: Math.min(...each) };
+      if (cand.score > best.score) best = cand;
     }
-    if (score > (seen.get(p.name) ?? -1)) seen.set(p.name, score);
+    if (best.score > (seen.get(p.name)?.score ?? -1)) seen.set(p.name, best);
   }
-  return [...seen].map(([name, score]) => ({ name, score: Math.round(score * 100) / 100 })).sort((a, b) => b.score - a.score);
+  return [...seen].map(([name, b]) => ({ name, score: Math.round(b.score * 100) / 100, weakest: Math.round(b.weakest * 100) / 100 }))
+    .sort((a, b) => b.score - a.score);
 }
 
 /**
- * The player meant, from what was typed: { name } when one clearly fits best, { candidates } when a few are close
- * (the model picks if one obviously fits, else asks), or { none, did_you_mean }.
+ * The player meant, from what was typed: { name } when one clearly fits best and every typed word fits them,
+ * { candidates } when a few are close or only part of the name fits (partial: true; the model asks or says the player
+ * isn't there), or { none, did_you_mean }.
  */
 export function pickPlayer(query, people) {
   // Typed exactly (name or username): that's who, even if a near-twin is in the field.
@@ -106,10 +111,12 @@ export function pickPlayer(query, people) {
   const [a, b] = ranked;
   if (!a || a.score < 0.55) return { none: true, did_you_mean: ranked.filter(r => r.score >= 0.4).slice(0, 3).map(r => r.name) };
   const gap = b ? a.score - b.score : 1;
-  if ((a.score >= 0.72 && gap >= 0.12) || (a.score >= 0.6 && gap >= 0.2)) return { name: a.name };
-  return { candidates: ranked.filter(r => r.score >= Math.max(0.55, a.score - 0.2)).slice(0, 6) };
+  const fits = a.weakest >= 0.6; // never pick on a first name alone when the surname they typed fits nobody
+  if (fits && ((a.score >= 0.72 && gap >= 0.12) || (a.score >= 0.6 && gap >= 0.2))) return { name: a.name };
+  return { candidates: ranked.filter(r => r.score >= Math.max(0.55, a.score - 0.2)).slice(0, 6)
+    .map(r => (r.weakest < 0.6 ? { name: r.name, score: r.score, partial: true } : { name: r.name, score: r.score })) };
 }
-export const CANDIDATES_NOTE = 'No single clear match. If one candidate obviously fits what they typed (sounds the same, a nickname, typos), go with it and say who you took it to be; if a local player fits, prefer them; otherwise ask which one they mean. Then call this tool again with the exact name.';
+export const CANDIDATES_NOTE = 'No single clear match. If one candidate obviously fits what they typed (sounds the same, a nickname, typos), go with it and say who you took it to be; if a local player fits, prefer them; otherwise ask which one they mean. A candidate marked partial matches only part of what they typed (e.g. the first name): never present it as the answer; say that player doesn’t seem to be in this event and offer it only as a maybe. Then call this tool again with the exact name.';
 
 /* ---------------- data (MetaScout, read-only) ---------------- */
 

@@ -110,6 +110,34 @@ export async function setDiscordBudget(db, dollars) {
   return discordStatus(db);
 }
 
+/**
+ * Every question asked, newest first, for Admin: `filter` all | answered | errors | refused, `q` searches questions,
+ * answers and names, `before` pages by id. The first page also has a summary of the last 7 days.
+ */
+export async function discordLog(db, { q = '', filter = 'all', before = null, limit = 50 } = {}) {
+  const where = [], args = [];
+  if (Number(before) > 0) { where.push('id < ?'); args.push(Number(before)); }
+  if (filter === 'refused') where.push("error LIKE 'Refused:%'");
+  else if (filter === 'errors') where.push("error IS NOT NULL AND error NOT LIKE 'Refused:%'");
+  else if (filter === 'answered') where.push('error IS NULL');
+  const term = String(q || '').trim().slice(0, 80);
+  if (term) { where.push("(question LIKE ? ESCAPE '\\' OR answer LIKE ? ESCAPE '\\' OR user_name LIKE ? ESCAPE '\\')"); const l = `%${term.replace(/[%_\\]/g, c => '\\' + c)}%`; args.push(l, l, l); }
+  const n = Math.min(Math.max(Number(limit) || 50, 1), 100);
+  const rows = (await db.prepare(`SELECT id, at, user_id, user_name, guild_id, question, answer, tools, cost, ms, error FROM discord_log
+    ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC LIMIT ?`).bind(...args, n + 1).all()).results;
+  const out = { rows: rows.slice(0, n), more: rows.length > n };
+  if (!before) {
+    const week = (await db.prepare('SELECT user_id, guild_id, tools, cost, error FROM discord_log WHERE at >= ?').bind(new Date(Date.now() - 7 * 864e5).toISOString()).all()).results;
+    const tools = {};
+    for (const r of week) for (const t of new Set(String(r.tools || '').split(',').filter(Boolean))) tools[t] = (tools[t] || 0) + 1;
+    out.week = { questions: week.length, people: new Set(week.map(r => r.user_id)).size, servers: new Set(week.map(r => r.guild_id).filter(Boolean)).size,
+      spent: Math.round(week.reduce((a, r) => a + (r.cost || 0), 0) * 1000) / 1000,
+      refused: week.filter(r => /^Refused:/.test(r.error || '')).length, errors: week.filter(r => r.error && !/^Refused:/.test(r.error)).length,
+      tools: Object.entries(tools).sort((a, b) => b[1] - a[1]).map(([tool, n]) => ({ tool, n })) };
+  }
+  return out;
+}
+
 /** Switches /ask off. The public key stays, so Discord still gets a signed "switched off" reply instead of an error. */
 export const disconnectDiscord = db => db.prepare("DELETE FROM watch_settings WHERE key = 'discord_bot_token'").run();
 
@@ -158,7 +186,11 @@ export async function discordInteractions(req, env, ctx, { fetch: f = fetch, get
       (SELECT COUNT(*) FROM discord_log WHERE user_id = ?1 AND at >= ?3 AND id <= ?4) AS ud,
       (SELECT COUNT(*) FROM discord_log WHERE guild_id = ?5 AND at >= ?3 AND id <= ?4) AS gd,
       (SELECT COALESCE(SUM(cost), 0) FROM discord_log WHERE at >= ?3 AND id < ?4) AS spent`).bind(uid, hourAgo, day, id, gid).first();
-  const refuse = async text => { await env.DB.prepare('DELETE FROM discord_log WHERE id = ?').bind(id).run(); return say(text); };
+  // Refused questions stay in the log (so Admin sees everything asked), at no cost.
+  const refuse = async text => {
+    await env.DB.prepare('UPDATE discord_log SET cost = 0, answer = ?, error = ? WHERE id = ?').bind(text, 'Refused: ' + text.split('.')[0], id).run();
+    return say(text);
+  };
   if (c.uh > PER_USER_HOUR) return refuse(`That’s ${PER_USER_HOUR} questions in the last hour. Give it a little while and ask again.`);
   if (c.ud > PER_USER_DAY) return refuse(`That’s ${PER_USER_DAY} questions today. It resets at 7 PM Eastern (midnight UTC).`);
   if (gid && c.gd > PER_GUILD_DAY) return refuse('This server has used today’s /ask questions. It resets at 7 PM Eastern (midnight UTC).');
@@ -472,7 +504,7 @@ export function systemPrompt(watch, now = new Date(), rosters = []) {
 Answer only from tool results. Every record, rank, deck, name and number you give must come from a tool result in this conversation; never from memory. If the tools don't have it, say so plainly and briefly.
 - Records are match records, W-L-D, as the tools give them. Official records (current_standing, official) beat ones rebuilt from matches; mention a gap only when a tool note says the data is incomplete.
 - "Record after round N" means after_round = N in player_event.
-- People type names badly: typos, phonetic spellings, nicknames, first or last name only, no spaces, autocorrect junk. Read it the way a friend would. When an event is live, its player list is in the LIVE DATA block: work out who they mean from that list yourself and call the tools with the exact name from it. Otherwise pass what they typed; the tools find the closest players. When the name you used differs from what they typed, say who you took it to be once ("Mikey Bishara"). Only ask when two or more players genuinely fit. When a tool returns candidates, follow its note.
+- People type names badly: typos, phonetic spellings, nicknames, first or last name only, no spaces, autocorrect junk. Read it the way a friend would. When an event is live, its player list is in the LIVE DATA block: work out who they mean from that list yourself and call the tools with the exact name from it. Otherwise pass what they typed; the tools find the closest players. When the name you used differs from what they typed, say who you took it to be once ("Mikey Bishara"). Only ask when two or more players genuinely fit. Never settle on a player because only the first name matches: if the surname they typed fits nobody in the event, say that player doesn't seem to be playing it (and offer the closest as a maybe). When a tool returns candidates, follow its note.
 - Don't give up after one empty lookup. For a question about today or now, player_results' live_now has events in progress; if no one is found, use find_events with no query and try player_event on the live event, where even badly mangled names are found.
 - When you do have to ask, list up to 5 names. The server follows these local players; prefer them when a first name or nickname fits: ${watch.length ? watch.join(', ') : '(none)'}.
 - When no event is named and the person is asking about now, use find_events with no query and pick the live or biggest relevant event; say which event you used.
