@@ -1767,5 +1767,11 @@ const ja: Record<string, string> = {
   "“What else to expect” lists cards in at least half of the archetype’s main decks, or a quarter of its sideboards, that you haven’t seen yet.": "「他に予想されるカード」には、そのアーキタイプのメインデッキの半数以上、またはサイドボードの 4 分の 1 以上に入っていて、まだ見ていないカードが表示されます。",
   "“{name}” and its comments and likes will be deleted. This can’t be undone.": "「{name}」とそのコメントやいいねは削除されます。元に戻せません。",
   "▲▼ is the change in metagame share, in percentage points, against the {days} days before.": "▲▼ は、直前の {days} 日間と比べたメタゲームシェアの変化（パーセントポイント）です。",
+  "Locked": "確定",
+  "Reached the win count that locks a Top {n} seat": "トップ {n} 確定の勝利数に到達",
+  "Can’t finish outside the Top {n}, even losing every round left": "残りを全敗してもトップ {n} から外れない",
+  "Locked = in the Top {n} no matter how the remaining rounds go": "確定 = 残りラウンドの結果に関係なくトップ {n} 入り",
+  " ({w} wins locks a seat, or no one left can catch them).": "（{w} 勝で確定、または追いつける選手がいない）。",
+  " (not enough players left can catch them, counting ties against them).": "（同点も不利として数えても、追いつける選手が足りない）。",
 };
 export default ja;

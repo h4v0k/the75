@@ -366,7 +366,7 @@ export function ArchetypePage({ id }: { id: number }) {
               <tbody>
                 {shown.map(d => (
                   <tr key={d.id}>
-                    <td className="name"><Link to={listLink(d.id)}>{d.player}</Link></td>
+                    <td className="name"><Link to={listLink(d.id)}>{d.player}</Link><LockTag how={locks.get(d.player)} cut={cut} /></td>
                     <td>{d.eventId ? <Link to={eventLink(d.eventId)}>{d.event}</Link> : d.event}</td>
                     <td>{fmtDate(d.date)}</td>
                     <td>{ms.finishLabel(d.finish) || <span className="muted">—</span>}</td>
@@ -633,6 +633,17 @@ export function PlayerPage({ name }: { name: string }) {
 
 /* ---------------- /events/:id ---------------- */
 
+/** "Locked" next to a player who can't miss the cut any more (ms.topCutLocks). */
+function LockTag({ how, cut }: { how?: 'wins' | 'math'; cut: number }) {
+  if (!how) return null;
+  return <> <span title={how === 'wins' ? t('Reached the win count that locks a Top {n} seat', { n: cut }) : t('Can’t finish outside the Top {n}, even losing every round left', { n: cut })}><Tag tone="ok">{t('Locked')}</Tag></span></>;
+}
+function LockNote({ locks, ev }: { locks: Map<string, 'wins' | 'math'>; ev: ms.TEvent }) {
+  if (!locks.size) return null;
+  const cut = ms.eventCut(ev), early = ev.meta?.structure?.early_qualify_wins;
+  return <p className="muted small">{t('Locked = in the Top {n} no matter how the remaining rounds go', { n: cut })}{early ? t(' ({w} wins locks a seat, or no one left can catch them).', { w: early }) : t(' (not enough players left can catch them, counting ties against them).')}</p>;
+}
+
 /** Standings for an event whose decklists aren't public yet; the full results page replaces this once they are. */
 function LiveStandings({ ev }: { ev: ms.TEvent }) {
   const [all, setAll] = useState(false);
@@ -641,6 +652,7 @@ function LiveStandings({ ev }: { ev: ms.TEvent }) {
   const ql = q.trim().toLowerCase();
   const found = ql ? rows.filter(s => s.n.toLowerCase().includes(ql)) : rows;
   const shown = all || ql ? found : found.slice(0, 64);
+  const locks = useMemo(() => ms.topCutLocks(ev, rows.map(s => ({ name: s.n, record: s.rec, pts: s.pts }))), [ev, rows]);
   return (
     <section className="panel">
       <div className="panel-head">
@@ -661,13 +673,14 @@ function LiveStandings({ ev }: { ev: ms.TEvent }) {
           {shown.map(s => (
             <tr key={s.r + s.n}>
               <td className="num">{s.r}</td>
-              <td className="name"><Link to={`/players/${enc(s.n)}`}>{s.n}</Link></td>
+              <td className="name"><Link to={`/players/${enc(s.n)}`}>{s.n}</Link><LockTag how={locks.get(s.n)} cut={ms.eventCut(ev)} /></td>
               <td className="rec num">{s.rec || <span className="muted">—</span>}</td>
               <td className="num">{s.pts ?? '—'}</td>
             </tr>
           ))}
         </tbody>
       </TableWrap>
+      <LockNote locks={locks} ev={ev} />
       {!shown.length && <p className="muted">{t('No player matches “{query}”.', { query: q })}</p>}
       {!all && !ql && found.length > 64 && <div className="pager"><button className="btn" onClick={() => setAll(true)}>{t('Show all {n}', { n: found.length })}</button></div>}
     </section>
@@ -735,6 +748,9 @@ export function EventPage({ id }: { id: string }) {
   const breakdown = [...field.values()].sort((a, b) => b.n - a.n || a.best - b.best);
   const filtered = archFilter == null ? decks : decks.filter(d => d.archetype_id === archFilter);
   const standings = all || archFilter != null ? filtered : filtered.slice(0, 64);
+  // Live: who's locked for the cut, from the official standings' points when MetaScout has them, else the deck records.
+  const livePts = new Map((ev.meta?.live_standings || []).map(x => [x.n, x]));
+  const locks = ms.topCutLocks(ev, decks.map(d => ({ name: d.player, record: livePts.get(d.player)?.rec || d.record, pts: livePts.get(d.player)?.pts ?? null })));
   return (
     <div className="wrap page">
       <p className="small"><Link to={`/events?format=${ev.format}&type=${cat}`}>&larr; {ms.CATEGORY_LABEL[cat]}</Link></p>
@@ -795,13 +811,14 @@ export function EventPage({ id }: { id: string }) {
                 {standings.map(d => (
                   <tr key={d.id}>
                     <td>{d.finish ? (d.finish <= 32 ? ms.finishLabel(d.finish, cut) : `#${d.finish}`) : <span className="muted">—</span>}</td>
-                    <td className="name"><Link to={listLink(d.id)}>{d.player}</Link></td>
+                    <td className="name"><Link to={listLink(d.id)}>{d.player}</Link><LockTag how={locks.get(d.player)} cut={cut} /></td>
                     <td className="rec num">{d.record || <span className="muted">—</span>}</td>
                     <td>{d.archetype_id != null ? <Link to={`/meta/archetype/${d.archetype_id}`}>{archName(d)}</Link> : <span className="muted">{archName(d)}</span>}</td>
                   </tr>
                 ))}
               </tbody>
             </TableWrap>
+            <LockNote locks={locks} ev={ev} />
             {!all && archFilter == null && filtered.length > 64 && <div className="pager"><button className="btn" onClick={() => setAll(true)}>{t('Show all {n}', { n: filtered.length })}</button></div>}
           </section>
         </>

@@ -90,7 +90,8 @@ export type DeclaredMeta = { source: string; url?: string; total: number; rows: 
 export type TEvent = {
   id: string; source: Source; format: Format; name: string; kind: string; date: string; players: number; url: string;
   status?: string; standings_round?: number | null; lists_loading?: boolean | null;
-  meta?: { top_cut?: number; live?: boolean; main?: boolean; live_standings?: LiveStanding[]; standings_round?: number; standings_at?: string; checked_at?: string; awaiting_lists?: boolean; lists_loading?: boolean; declared_meta?: DeclaredMeta } | null;
+  meta?: { top_cut?: number; live?: boolean; main?: boolean; live_standings?: LiveStanding[]; standings_round?: number; standings_at?: string; checked_at?: string; awaiting_lists?: boolean; lists_loading?: boolean; declared_meta?: DeclaredMeta;
+    structure?: { swiss_rounds?: number; top_cut?: number; early_qualify_wins?: number | null } | null; rounds_done?: number } | null;
 };
 const enc = (s: string) => encodeURIComponent(s);
 /** Recent lists in a format that contain the most of these cards (an RPC on MetaScout, for screenshot import). */
@@ -208,6 +209,34 @@ export const eventCut = (ev: { meta?: { top_cut?: number } | null } | null | und
   const c = Number(ev?.meta?.top_cut);
   return c >= 2 && c <= 64 ? c : 8;
 };
+/**
+ * Who's locked into the Top 8 (or the event's cut) while the Swiss is still being played. Only for live events whose
+ * structure was entered from the official fact sheet (meta.structure.swiss_rounds), never guessed. A player is locked
+ * when they've reached the event's early-qualification win count, or when, even losing every round left, fewer players
+ * than the cut could reach their points (a tie counts against them: tiebreakers can go either way) once everyone who
+ * has already locked early is counted in. Returns a map of player name → 'wins' | 'math'.
+ */
+export function topCutLocks(ev: TEvent, players: { name: string; record?: string | null; pts?: number | null }[]) {
+  const out = new Map<string, 'wins' | 'math'>();
+  const st = ev.meta?.structure, swiss = Number(st?.swiss_rounds) || 0;
+  if (!ev.meta?.live || !swiss) return out;
+  const done = Math.max(Number(ev.meta?.standings_round) || 0, Number(ev.meta?.rounds_done) || 0);
+  const left = swiss - done;
+  if (!done || left <= 0) return out; // before round 1 nobody's locked; after the Swiss the finishes say it
+  const cut = Number(st?.top_cut) || eventCut(ev), early = Number(st?.early_qualify_wins) || 0;
+  const field = players.map(p => {
+    const [w, , d] = String(p.record || '').split('-').map(n => parseInt(n, 10) || 0);
+    return { name: p.name, wins: w, pts: p.pts ?? w * 3 + d };
+  });
+  const earlyIn = new Set(early ? field.filter(p => p.wins >= early).map(p => p.name) : []);
+  for (const p of field) {
+    if (earlyIn.has(p.name)) { out.set(p.name, 'wins'); continue; }
+    let threats = 0;
+    for (const o of field) if (o !== p && (earlyIn.has(o.name) || o.pts + 3 * left >= p.pts)) if (++threats >= cut) break;
+    if (threats < cut) out.set(p.name, 'math');
+  }
+  return out;
+}
 export const pct = (x: number | null | undefined, d = 1) => (x == null ? '—' : `${(x * 100).toFixed(d)}%`);
 
 /* ---------------- winningest lists ---------------- */
