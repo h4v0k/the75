@@ -634,12 +634,12 @@ export function PlayerPage({ name }: { name: string }) {
 /* ---------------- /events/:id ---------------- */
 
 /** "Locked" next to a player who can't miss the cut any more (ms.topCutLocks). */
-function LockTag({ how, cut }: { how?: 'wins' | 'math'; cut: number }) {
+function LockTag({ how, cut }: { how?: 'wins' | 'math' | 'cut'; cut: number }) {
   if (!how) return null;
-  return <> <span title={how === 'wins' ? t('Reached the win count that locks a Top {n} seat', { n: cut }) : t('Can’t finish outside the Top {n}, even losing every round left', { n: cut })}><Tag tone="ok">{t('Locked')}</Tag></span></>;
+  return <> <span title={how === 'cut' ? t('In the Top {n}: the Swiss is over', { n: cut }) : how === 'wins' ? t('Reached the win count that locks a Top {n} seat', { n: cut }) : t('Can’t finish outside the Top {n}, even losing every round left', { n: cut })}><Tag tone="ok">{t('Locked')}</Tag></span></>;
 }
-function LockNote({ locks, ev }: { locks: Map<string, 'wins' | 'math'>; ev: ms.TEvent }) {
-  if (!locks.size) return null;
+function LockNote({ locks, ev }: { locks: Map<string, 'wins' | 'math' | 'cut'>; ev: ms.TEvent }) {
+  if (!locks.size || [...locks.values()].every(v => v === 'cut')) return null;
   const cut = ms.eventCut(ev), early = ev.meta?.structure?.early_qualify_wins || (/world championship/i.test(ev.name || '') ? 10 : 0);
   return <p className="muted small">{t('Locked = in the Top {n} no matter how the remaining rounds go', { n: cut })}{early ? t(' ({w} wins locks a seat, or no one left can catch them).', { w: early }) : t(' (not enough players left can catch them, counting ties against them).')}</p>;
 }
@@ -652,7 +652,7 @@ function LiveStandings({ ev }: { ev: ms.TEvent }) {
   const ql = q.trim().toLowerCase();
   const found = ql ? rows.filter(s => s.n.toLowerCase().includes(ql)) : rows;
   const shown = all || ql ? found : found.slice(0, 64);
-  const locks = useMemo(() => ms.topCutLocks(ev, rows.map(s => ({ name: s.n, record: s.rec, pts: s.pts }))), [ev, rows]);
+  const locks = useMemo(() => ms.topCutLocks(ev, rows.map(s => ({ name: s.n, record: s.rec, pts: s.pts, rank: s.r }))), [ev, rows]);
   return (
     <section className="panel">
       <div className="panel-head">
@@ -673,7 +673,7 @@ function LiveStandings({ ev }: { ev: ms.TEvent }) {
           {shown.map(s => (
             <tr key={s.r + s.n}>
               <td className="num">{s.r}</td>
-              <td className="name"><Link to={`/players/${enc(s.n)}`}>{s.n}</Link><LockTag how={locks.get(s.n)} cut={ms.eventCut(ev)} /></td>
+              <td className="name"><Link to={`/players/${enc(s.n)}`}>{s.n}</Link><LockTag how={locks.get(ms.lockKey(s.n))} cut={ms.eventCut(ev)} /></td>
               <td className="rec num">{s.rec || <span className="muted">—</span>}</td>
               <td className="num">{s.pts ?? '—'}</td>
             </tr>
@@ -749,8 +749,12 @@ export function EventPage({ id }: { id: string }) {
   const filtered = archFilter == null ? decks : decks.filter(d => d.archetype_id === archFilter);
   const standings = all || archFilter != null ? filtered : filtered.slice(0, 64);
   // Live: who's locked for the cut, from the official standings' points when MetaScout has them, else the deck records.
-  const livePts = new Map((ev.meta?.live_standings || []).map(x => [x.n, x]));
-  const locks = ms.topCutLocks(ev, decks.map(d => ({ name: d.player, record: livePts.get(d.player)?.rec || d.record, pts: livePts.get(d.player)?.pts ?? null })));
+  // Melee's official standings (meta.live_standings) beat records rebuilt from matches, which can miss rounds.
+  const official = new Map((ev.meta?.live_standings || []).flatMap(x => [[ms.lockKey(x.n), x], ...(x.u ? [[ms.lockKey(x.u), x] as const] : [])]));
+  const offOf = (d: ms.TDeck) => official.get(ms.lockKey(d.player));
+  const locks = ms.topCutLocks(ev, official.size ? (ev.meta?.live_standings || []).map(x => ({ name: x.n, record: x.rec, pts: x.pts, rank: x.r }))
+    : decks.map(d => ({ name: d.player, record: d.record, rank: d.finish })));
+  const lockOf = (d: ms.TDeck) => locks.get(ms.lockKey(d.player)) || (offOf(d) ? locks.get(ms.lockKey(offOf(d)!.n)) : undefined);
   return (
     <div className="wrap page">
       <p className="small"><Link to={`/events?format=${ev.format}&type=${cat}`}>&larr; {ms.CATEGORY_LABEL[cat]}</Link></p>
@@ -811,8 +815,8 @@ export function EventPage({ id }: { id: string }) {
                 {standings.map(d => (
                   <tr key={d.id}>
                     <td>{d.finish ? (d.finish <= 32 ? ms.finishLabel(d.finish, cut) : `#${d.finish}`) : <span className="muted">—</span>}</td>
-                    <td className="name"><Link to={listLink(d.id)}>{d.player}</Link><LockTag how={locks.get(d.player)} cut={cut} /></td>
-                    <td className="rec num">{d.record || <span className="muted">—</span>}</td>
+                    <td className="name"><Link to={listLink(d.id)}>{d.player}</Link><LockTag how={lockOf(d)} cut={cut} /></td>
+                    <td className="rec num">{(ev.meta?.live && offOf(d)?.rec) || d.record || <span className="muted">—</span>}</td>
                     <td>{d.archetype_id != null ? <Link to={`/meta/archetype/${d.archetype_id}`}>{archName(d)}</Link> : <span className="muted">{archName(d)}</span>}</td>
                   </tr>
                 ))}

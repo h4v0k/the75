@@ -1773,5 +1773,6 @@ const ja: Record<string, string> = {
   " ({w} wins locks a seat, or no one left can catch them).": "（{w} 勝で確定、または追いつける選手がいない）。",
   " (not enough players left can catch them, counting ties against them).": "（同点も不利として数えても、追いつける選手が足りない）。",
   "How each of the most-played decks has done against the others at this event only, every round played so far. Updates as rounds finish.": "このイベントのみで、主要デッキ同士がこれまでの全ラウンドでどうだったか。ラウンド終了ごとに更新されます。",
+  "In the Top {n}: the Swiss is over": "トップ {n} 入り（スイスラウンド終了）",
 };
 export default ja;

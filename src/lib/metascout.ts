@@ -216,31 +216,41 @@ export const eventCut = (ev: { meta?: { top_cut?: number } | null } | null | und
  * than the cut could reach their points (a tie counts against them: tiebreakers can go either way) once everyone who
  * has already locked early is counted in. Returns a map of player name → 'wins' | 'math'.
  */
-export function topCutLocks(ev: TEvent, players: { name: string; record?: string | null; pts?: number | null }[]) {
-  const out = new Map<string, 'wins' | 'math'>();
+/** A player's name for matching across sources (deck pages vs Melee standings differ in case and accents). */
+export const lockKey = (name: string) => String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+export function topCutLocks(ev: TEvent & { status?: string }, players: { name: string; record?: string | null; pts?: number | null; rank?: number | null }[]) {
+  const out = new Map<string, 'wins' | 'math' | 'cut'>();
   const st = ev.meta?.structure;
   // The World Championship runs 14 Swiss rounds and sends anyone who reaches the win threshold before the last round
   // straight to the Top 8 (fact sheet; 10 wins at Worlds 30 and since). Used when MetaScout's structure lacks them.
   const worlds = /world championship/i.test(ev.name || '');
   const swiss = Number(st?.swiss_rounds) || (worlds ? 14 : 0);
-  // Within a few days of the event: MetaScout's live flag can lag, and a finished Swiss is caught below anyway.
+  // Live, or within a few days and not marked finished (MetaScout's live flag can lag).
   const recent = Date.now() - new Date(ev.date + 'T00:00:00Z').getTime() < 4 * 864e5;
-  if (!swiss || !(ev.meta?.live || recent)) return out;
-  const done = Math.max(Number(ev.meta?.standings_round) || 0, Number(ev.meta?.rounds_done) || 0);
-  const left = swiss - done;
-  if (!done || left <= 0) return out; // before round 1 nobody's locked; after the Swiss the finishes say it
+  if (!swiss || !(ev.meta?.live || (recent && ev.status !== 'done'))) return out;
   const cut = Number(st?.top_cut) || eventCut(ev);
   const early = Number(st?.early_qualify_wins) || Number((st as { early_qualify_wins_likely?: number } | null | undefined)?.early_qualify_wins_likely) || (worlds ? 10 : 0);
   const field = players.map(p => {
-    const [w, , d] = String(p.record || '').split('-').map(n => parseInt(n, 10) || 0);
-    return { name: p.name, wins: w, pts: p.pts ?? w * 3 + d };
+    const [w = 0, l = 0, d = 0] = String(p.record || '').split('-').map(n => parseInt(n, 10) || 0);
+    return { key: lockKey(p.name), wins: w, played: w + l + d, pts: p.pts ?? w * 3 + d, rank: p.rank ?? null };
   });
-  const earlyIn = new Set(early ? field.filter(p => p.wins >= early).map(p => p.name) : []);
+  // Rounds finished: what MetaScout says, or the most matches anyone has played (whichever is more).
+  const done = Math.max(Number(ev.meta?.standings_round) || 0, Number(ev.meta?.rounds_done) || 0, ...field.map(p => p.played));
+  if (!done) return out;
+  if (done >= swiss) {
+    // Swiss over, playoff not played yet: the Top 8 by standing is in.
+    const ranked = field.some(p => p.rank) ? field.filter(p => p.rank && p.rank <= cut) : [...field].sort((a, b) => b.pts - a.pts).slice(0, cut);
+    for (const p of ranked) out.set(p.key, 'cut');
+    return out;
+  }
+  const left = swiss - done;
+  const earlyIn = new Set(early ? field.filter(p => p.wins >= early).map(p => p.key) : []);
   for (const p of field) {
-    if (earlyIn.has(p.name)) { out.set(p.name, 'wins'); continue; }
+    if (earlyIn.has(p.key)) { out.set(p.key, 'wins'); continue; }
     let threats = 0;
-    for (const o of field) if (o !== p && (earlyIn.has(o.name) || o.pts + 3 * left >= p.pts)) if (++threats >= cut) break;
-    if (threats < cut) out.set(p.name, 'math');
+    for (const o of field) if (o !== p && (earlyIn.has(o.key) || o.pts + 3 * left >= p.pts)) if (++threats >= cut) break;
+    if (threats < cut) out.set(p.key, 'math');
   }
   return out;
 }
