@@ -754,6 +754,7 @@ export function EventPage({ id }: { id: string }) {
   const offOf = (d: ms.TDeck) => official.get(ms.lockKey(d.player));
   const locks = ms.topCutLocks(ev, official.size ? (ev.meta?.live_standings || []).map(x => ({ name: x.n, record: x.rec, pts: x.pts, rank: x.r }))
     : decks.map(d => ({ name: d.player, record: d.record, rank: d.finish })));
+  const live = ms.inProgress(ev);
   const lockOf = (d: ms.TDeck) => locks.get(ms.lockKey(d.player)) || (offOf(d) ? locks.get(ms.lockKey(offOf(d)!.n)) : undefined);
   return (
     <div className="wrap page">
@@ -776,7 +777,7 @@ export function EventPage({ id }: { id: string }) {
               <ol className="ev-top8 big">
                 {top8.map(d => (
                   <li key={d.id}>
-                    <span className="ev-fin">{ms.finishLabel(d.finish, cut)}</span>
+                    <span className="ev-fin">{live ? `#${d.finish}` : ms.finishLabel(d.finish, cut)}</span>
                     <Link to={listLink(d.id)}><b>{archName(d)}</b></Link>
                     <span className="muted">· {d.player}{d.record ? ` · ${d.record}` : ''}</span>
                   </li>
@@ -810,13 +811,14 @@ export function EventPage({ id }: { id: string }) {
               {archFilter != null && <button className="chip" onClick={() => setArchFilter(null)}>{names.get(archFilter)?.name || t('Deck')} ✕</button>}
             </div>
             <TableWrap compact>
-              <thead><tr><th>{t('Finish')}</th><th>{t('Player')}</th><th>{t('Record')}</th><th>{t('Deck')}</th></tr></thead>
+              <thead><tr><th>{live ? t('Rank') : t('Finish')}</th><th>{t('Player')}</th><th>{t('Record')}</th><th>{t('Deck')}</th></tr></thead>
               <tbody>
                 {standings.map(d => (
                   <tr key={d.id}>
-                    <td>{d.finish ? (d.finish <= 32 ? ms.finishLabel(d.finish, cut) : `#${d.finish}`) : <span className="muted">—</span>}</td>
+                    {/* In progress: the standing (#3), which sets the playoff seeding; playoff labels (Top 4) only once it's over. */}
+                    <td>{(live ? offOf(d)?.r ?? d.finish : d.finish) ? (live ? `#${offOf(d)?.r ?? d.finish}` : d.finish! <= 32 ? ms.finishLabel(d.finish, cut) : `#${d.finish}`) : <span className="muted">—</span>}</td>
                     <td className="name"><Link to={listLink(d.id)}>{d.player}</Link><LockTag how={lockOf(d)} cut={cut} /></td>
-                    <td className="rec num">{(ev.meta?.live && offOf(d)?.rec) || d.record || <span className="muted">—</span>}</td>
+                    <td className="rec num">{(live && offOf(d)?.rec) || d.record || <span className="muted">—</span>}</td>
                     <td>{d.archetype_id != null ? <Link to={`/meta/archetype/${d.archetype_id}`}>{archName(d)}</Link> : <span className="muted">{archName(d)}</span>}</td>
                   </tr>
                 ))}

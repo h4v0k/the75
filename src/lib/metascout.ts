@@ -219,6 +219,10 @@ export const eventCut = (ev: { meta?: { top_cut?: number } | null } | null | und
 /** A player's name for matching across sources (deck pages vs Melee standings differ in case and accents). */
 export const lockKey = (name: string) => String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
+/** Still being played (Swiss or playoff): live, or within a few days and not marked finished. */
+export const inProgress = (ev: TEvent & { status?: string }) =>
+  !!ev.meta?.live || (Date.now() - new Date(ev.date + 'T00:00:00Z').getTime() < 4 * 864e5 && ev.status !== 'done');
+
 export function topCutLocks(ev: TEvent & { status?: string }, players: { name: string; record?: string | null; pts?: number | null; rank?: number | null }[]) {
   const out = new Map<string, 'wins' | 'math' | 'cut'>();
   const st = ev.meta?.structure;
@@ -227,8 +231,7 @@ export function topCutLocks(ev: TEvent & { status?: string }, players: { name: s
   const worlds = /world championship/i.test(ev.name || '');
   const swiss = Number(st?.swiss_rounds) || (worlds ? 14 : 0);
   // Live, or within a few days and not marked finished (MetaScout's live flag can lag).
-  const recent = Date.now() - new Date(ev.date + 'T00:00:00Z').getTime() < 4 * 864e5;
-  if (!swiss || !(ev.meta?.live || (recent && ev.status !== 'done'))) return out;
+  if (!swiss || !inProgress(ev)) return out;
   const cut = Number(st?.top_cut) || eventCut(ev);
   const early = Number(st?.early_qualify_wins) || Number((st as { early_qualify_wins_likely?: number } | null | undefined)?.early_qualify_wins_likely) || (worlds ? 10 : 0);
   const field = players.map(p => {
