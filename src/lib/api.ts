@@ -97,7 +97,7 @@ export const setWatchHook = async (url: string) => (await call<{ set: boolean }>
 export const clearWatchHook = async () => (await call<{ set: boolean }>('DELETE', '/admin/watch/webhook', {})).set;
 /** Discord /ask (worker/discordbot.js): connection state, today's use and the latest questions. The token never comes back. */
 export type DiscordAsk = { at: string; user_name: string; question: string; answer: string; cost: number; ms: number; error: string | null };
-export type DiscordStatus = { connected: boolean; app_id: string | null; endpoint: string; install: string | null; spent: number; budget: number; asked: number; recent: DiscordAsk[]; model: 'haiku' | 'sonnet'; snark: boolean };
+export type DiscordStatus = { connected: boolean; app_id: string | null; endpoint: string; install: string | null; spent: number; budget: number; asked: number; recent: DiscordAsk[]; model: 'haiku' | 'sonnet'; snark: boolean; home: string };
 export const discordStatus = () => call<DiscordStatus>('GET', '/admin/discord');
 export const connectDiscord = (token: string) => call<DiscordStatus>('PUT', '/admin/discord', { token });
 export const registerDiscord = () => call<DiscordStatus>('POST', '/admin/discord/register', {});
@@ -108,6 +108,7 @@ export type DiscordWeek = { questions: number; people: number; servers: number; 
 export const discordLog = (o: { q?: string; filter?: string; before?: number }) =>
   call<{ rows: DiscordLogRow[]; more: boolean; week?: DiscordWeek }>('GET', `/admin/discord/log?${new URLSearchParams({ q: o.q || '', filter: o.filter || 'all', ...(o.before ? { before: String(o.before) } : {}) })}`);
 export const setDiscordSnark = (snark: boolean) => call<DiscordStatus>('PATCH', '/admin/discord', { snark });
+export const setDiscordHome = (home: string) => call<DiscordStatus>('PATCH', '/admin/discord', { home });
 export const setDiscordBudget = (budget: number) => call<DiscordStatus>('PATCH', '/admin/discord', { budget });
 export const disconnectDiscord = () => call<DiscordStatus>('DELETE', '/admin/discord', {});
 export const adminStats = () => call<{ users: number; decks: number; public_decks: number; comments: number; open_reports: number; recent_users: { username: string | null; email: string; created_at: string }[] }>('GET', '/admin/stats');

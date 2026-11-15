@@ -132,6 +132,7 @@ function DiscordPanel() {
   const st = useAsync(() => api.discordStatus(), []);
   const [token, setToken] = useState('');
   const [budget, setBudget] = useState('');
+  const [home, setHome] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<unknown>, ok?: string) => {
     setBusy(true);
@@ -140,7 +141,7 @@ function DiscordPanel() {
   const s = st.data;
   return (
     <Section id="discord" title="Discord /ask">
-      <p className="muted small">Anyone in a server with the app can type <code>/ask</code> and a question, like “What was Nick Odenheimer’s record after round 3 at Worlds?” Answers come only from the75’s tournament data.</p>
+      <p className="muted small">Anyone in a server with the app can type <code>/ask</code> and a question, like “What was Nick Odenheimer’s record after round 3 at Worlds?” Answers come from the75’s tournament data, its judge assistant, and Wizards’ and other Magic sites (web search).</p>
       {st.loading ? <Spinner /> : st.error ? <ErrorBox error={st.error} onRetry={st.reload} /> : s?.connected ? (
         <>
           <p className="row-gap"><Tag tone="ok">Connected</Tag>
@@ -161,6 +162,12 @@ function DiscordPanel() {
             <span>Today: {s.asked} question{s.asked === 1 ? '' : 's'}, ${s.spent.toFixed(3)} of ${s.budget} a day.</span>
             <input type="number" min="0.5" max="100" step="0.5" value={budget} onChange={e => setBudget(e.target.value)} placeholder={`$${s.budget}`} aria-label="Daily budget in dollars" style={{ width: '6em' }} />
             <button className="btn small" disabled={busy || !budget}>Set daily budget</button>
+          </form>
+          <form className="row-gap small" onSubmit={e => { e.preventDefault(); run(() => api.setDiscordHome(home ?? s.home), (home ?? s.home).trim() ? 'Home area saved.' : 'Home area cleared.').then(() => setHome(null)); }}>
+            <span>Home area:</span>
+            <input value={home ?? s.home} onChange={e => setHome(e.target.value)} placeholder="e.g. Tampa, FL" aria-label="Home area for local events" maxLength={80} style={{ width: '12em' }} />
+            <button className="btn small" disabled={busy || home == null}>Save</button>
+            <span className="muted">Where “local RCQs” means when nobody names a place.</span>
           </form>
           <DiscordQuestions />
         </>
