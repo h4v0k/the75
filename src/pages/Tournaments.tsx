@@ -366,7 +366,7 @@ export function ArchetypePage({ id }: { id: number }) {
               <tbody>
                 {shown.map(d => (
                   <tr key={d.id}>
-                    <td className="name"><Link to={listLink(d.id)}>{d.player}</Link><LockTag how={locks.get(d.player)} cut={cut} /></td>
+                    <td className="name"><Link to={listLink(d.id)}>{d.player}</Link></td>
                     <td>{d.eventId ? <Link to={eventLink(d.eventId)}>{d.event}</Link> : d.event}</td>
                     <td>{fmtDate(d.date)}</td>
                     <td>{ms.finishLabel(d.finish) || <span className="muted">—</span>}</td>
@@ -829,12 +829,23 @@ export function EventPage({ id }: { id: string }) {
 
 /** The event's matchup matrix, shown only when every round's pairings and decklists are known (src/lib/matrix.ts). */
 function EventMatchups({ ev }: { ev: ms.TEvent }) {
-  const r = useAsync(() => eventMatrix(ev).catch(() => null), [ev.id]);
+  const live = !!ev.meta?.live;
+  const [at, setAt] = useState(() => new Date());
+  const r = useAsync(() => eventMatrix(ev).catch(() => null).then(m => { setAt(new Date()); return m; }), [ev.id]);
+  // Live: this event's matches only, re-read every 2 minutes while the page is open (a new round's results show up
+  // without a reload; the old matrix stays up while the new one loads).
+  useEffect(() => {
+    if (!live) return;
+    const id = setInterval(() => { if (document.visibilityState === 'visible') r.reload(); }, 120_000);
+    return () => clearInterval(id);
+  }, [live, ev.id]);
   if (!r.data) return null;
   const F = FORMAT_LABEL[ev.format] || ev.format;
+  const when = at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   return <MatchupMatrix m={r.data} title={ev.name} fileName={`the75-matchups-${ev.id.replace(/[^\w-]+/g, '-')}.png`}
-    subtitle={`${F}  ·  ${fmtDate(ev.date)}${ev.players ? `  ·  ${ev.players.toLocaleString()} players` : ''}  ·  every round`}
-    intro={t('How each of the most-played decks did against the others, every round of the event, top cut included.')} />;
+    subtitle={`${F}  ·  ${fmtDate(ev.date)}${ev.players ? `  ·  ${ev.players.toLocaleString()} players` : ''}  ·  ${live ? `live, rounds played so far · updated ${when}` : 'every round'}`}
+    intro={live ? t('How each of the most-played decks has done against the others at this event only, every round played so far. Updates as rounds finish.')
+      : t('How each of the most-played decks did against the others, every round of the event, top cut included.')} />;
 }
 
 /* ---------------- /lists/:id ---------------- */
