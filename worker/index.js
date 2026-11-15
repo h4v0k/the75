@@ -12,7 +12,9 @@ import { embedRoute } from './embed.js';
 import { previewsApi, syncPreviews } from './previews.js';
 import { checkFreshness, freshnessAlert } from './freshness.js';
 import { clearHook, getHook, postWatchUpdates, setHook, watchFeed } from './watchparty.js';
-import { connectDiscord, discordInteractions, discordLog, discordStatus, disconnectDiscord, ENDPOINT_PATH, registerAsk, setDiscordBudget, setDiscordModel, setDiscordSnark, snapshotStandings } from './discordbot.js';
+import { connectDiscord, discordInteractions, discordLog, discordStatus, disconnectDiscord, ENDPOINT_PATH, registerAsk, setDiscordBudget, setDiscordHome, setDiscordModel, setDiscordSnark, snapshotStandings } from './discordbot.js';
+// The Durable Object that runs Discord /ask answers (wrangler.jsonc durable_objects).
+export { AskRunner } from './discordbot.js';
 import * as bot from './rulesbot.js';
 import { listNotes, saveNote } from './judgenotes.js';
 import { JUDGE_SETS, VERDICTS } from './judgeset.js';
@@ -1205,7 +1207,7 @@ async function api(req, env, ctx, url) {
       if (m === 'DELETE') { await disconnectDiscord(env.DB); return json(await discordStatus(env.DB)); }
       if (m === 'PATCH') {
         const b = await readBody(req);
-        try { return json(b.snark != null ? await setDiscordSnark(env.DB, !!b.snark) : b.budget != null ? await setDiscordBudget(env.DB, b.budget) : await setDiscordModel(env.DB, b.model)); } catch (e) { fail(400, e.message); }
+        try { return json(b.snark != null ? await setDiscordSnark(env.DB, !!b.snark) : b.budget != null ? await setDiscordBudget(env.DB, b.budget) : b.home != null ? await setDiscordHome(env.DB, b.home) : await setDiscordModel(env.DB, b.model)); } catch (e) { fail(400, e.message); }
       }
     }
     if (p === '/api/admin/discord/log' && m === 'GET') {

@@ -255,15 +255,22 @@ async function localEvents({ place, kinds, miles, days }) {
 
 /* ---------------- rules (Ask a judge's stored answers) ---------------- */
 
-async function rulesQuestion(env, { question }) {
+/** A game-rules question, answered by the75's judge assistant (worker/rulesbot.js): its stored answer when it has one,
+ *  otherwise asked now (and stored if its citations check out). Its model cost is added to the question's. */
+async function rulesQuestion(env, { question }, out = {}) {
   const q = String(question || '').trim();
   if (q.length < 12) return { error: 'Ask the full rules question.' };
   try {
     const c = await judge.loadCorpus(env);
-    const hit = await judge.cachedOnly(env.DB, c, q);
-    if (hit) return { answered_before: true, answer: hit, page: `${SITE}/rules` };
-  } catch (e) { console.error('discord rules', e); }
-  return { answered_before: false, note: `Ask a judge hasn't answered this one yet. Send them to ${SITE}/rules to ask it there (it checks the Comprehensive Rules and cites them). Don't answer rules questions from memory.` };
+    const r = await judge.askRules(env, c, q);
+    if (!r.cached) out.extra = (out.extra || 0) + (r.cost || 0);
+    if (r.refused || !r.answer) return { answered: false, note: `The judge assistant couldn't answer that one. Send them to ${SITE}/rules or a judge. Don't rule from memory.` };
+    return { answered: true, answer: r.answer, citations: (r.citations || []).slice(0, 4), confidence: r.confidence, verified: !!r.verified, page: `${SITE}/rules`,
+      note: 'AI answer from the Comprehensive Rules; a judge at the event has the final call.' };
+  } catch (e) {
+    console.error('discord rules', e);
+    return { answered: false, note: `The judge assistant isn't answering right now. Send them to ${SITE}/rules. Don't rule from memory.` };
+  }
 }
 
 /** Comprehensive Rules / MTR / IPG text by number or glossary term ("702.19", "trample", "IPG 2.1"), from the75's copy. */
@@ -458,7 +465,7 @@ export const SITE_TOOLS = [
     input_schema: { type: 'object', properties: { ref: { type: 'string', description: 'Rule or section number' }, term: { type: 'string', description: 'Glossary term or keyword' } } } },
   { name: 'previews', description: 'Upcoming sets being previewed and the latest officially previewed cards (optionally for one set by code or name).',
     input_schema: { type: 'object', properties: { set: { type: 'string' } } } },
-  { name: 'rules_question', description: 'A Magic rules question: returns Ask a judge\'s answer if it has answered it before (with rule citations); otherwise where to ask it. Never answer rules from memory.',
+  { name: 'rules_question', description: 'A Magic game-rules question or interaction ("does Blood Moon turn off fetchlands?"): the75\'s judge assistant answers it from the Comprehensive Rules with rule citations. Pass the full situation, with card names. Never answer rules from memory.',
     input_schema: { type: 'object', properties: { question: { type: 'string' } }, required: ['question'] } },
 ];
 
@@ -472,7 +479,7 @@ export async function runSiteTool(env, name, input, { get = msGet, rpc = msRpc, 
   if (name === 'recent_winners') return recentWinners(get, input);
   if (name === 'meta_report') return metaReport(env, input);
   if (name === 'local_events') return localEvents(input);
-  if (name === 'rules_question') return rulesQuestion(env, input);
+  if (name === 'rules_question') return rulesQuestion(env, input, out);
   if (name === 'rules_lookup') return rulesLookup(env, input);
   if (name === 'top8_odds') return top8Odds(get, input, prefer);
   if (name === 'current_pairing') return currentPairing(get, fn, input, prefer);

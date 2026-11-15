@@ -235,7 +235,8 @@ await t('more site tools: rules text by number or term, Ask a judge misses, prev
   assert.equal((await run('rules_lookup', { ref: 'IPG 2.1' })).rules[0].title, 'Game Play Error — Missed Trigger');
   assert.ok((await run('rules_lookup', { ref: '999.9' })).error);
   const miss = await run('rules_question', { question: 'Does trample damage go through a chump blocker with protection?' });
-  assert.equal(miss.answered_before, false); assert.match(miss.note, /the75\.gg\/rules/);
+  // No API key here, so the judge assistant can't answer: the tool says so and points to the rules page.
+  assert.equal(miss.answered, false); assert.match(miss.note, /the75\.gg\/rules/);
   const pv = await run('previews', {});
   assert.equal(pv.sets[0].cards_previewed, 1); assert.equal(pv.latest_previews[0].card, 'Shadowmoor Hag');
   assert.match((await run('previews', { set: 'lorwyn' })).page, /previews\/ecl$/);
@@ -314,7 +315,7 @@ await t('answer loop: tool call, then a text answer, with the watch list in the 
   assert.match(log[0].system[0].text, /local players.*Nicholas Odenheimer/);
   assert.match(log[0].system[1].text, /^LIVE DATA[\s\S]*Live now: World Championship 32.*event_id melee:471980[\s\S]*Mikey Bishara \(YungDingo\)/);
   assert.ok(!/\d:\d\d/.test(log[0].system[0].text), 'no clock in the cached instructions');
-  assert.equal(log[0].max_tokens, 1500);
+  assert.equal(log[0].max_tokens, 2500);
   assert.equal(log[1].messages[1].role, 'assistant');
 });
 
@@ -355,7 +356,7 @@ await t('/ask end to end: PING, bad signature, deferred reply, the answer posted
   assert.match(ai[0].system[0].text, /FIRST, decide whether this is a real question or a bit/);
   assert.match(ai[0].system[0].text, /Real questions get a straight, helpful answer with no snark at all/);
   assert.match(ai[0].system[0].text, /Never answer a bit with "I can't look that up"/);
-  assert.ok(ai[0].system[0].text.indexOf('FIRST, decide') < ai[0].system[0].text.indexOf('Answer only from tool results'), 'tone comes before the facts-only rule');
+  assert.ok(ai[0].system[0].text.indexOf('FIRST, decide') < ai[0].system[0].text.indexOf('Data from the tools'), 'tone comes before the facts-only rule');
   assert.match(ai[0].system[0].text, /never the person's looks, body, background, identity/);
   const row = await env.DB.prepare('SELECT * FROM discord_log').first();
   assert.equal(row.user_name, 'havok'); assert.match(row.answer, /1-2-0/); assert.ok(row.cost > 0); assert.equal(row.error, null);
@@ -531,6 +532,35 @@ await t('standings history: each new round saved once', async () => {
   assert.deepEqual((await bot.snapshotStandings(env, g)).saved, []);
   const row = await env.DB.prepare('SELECT rows FROM standings_history WHERE event_id = ? AND round = 6').bind(EV).first();
   assert.equal(JSON.parse(row.rows)[2].n, 'Nicholas Odenheimer');
+});
+
+await t('web search: Wizards pages for what the data lacks, pause_turn carried on, searches costed, follow-ups', async () => {
+  const env = { DB: await freshDb(), ANTHROPIC_API_KEY: 'k' };
+  const bodies = [];
+  const f = async (url, init) => {
+    const body = JSON.parse(init.body); bodies.push(body);
+    assert.ok(body.tools.some(x => x.name === 'web_search' && x.allowed_domains.includes('wizards.com')));
+    if (bodies.length === 1) return Response.json({ stop_reason: 'pause_turn', usage: { input_tokens: 1000, output_tokens: 50, server_tool_use: { web_search_requests: 2 } },
+      content: [{ type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: 'RCQ season' } }, { type: 'web_search_tool_result', tool_use_id: 's1', content: [] }] });
+    // The paused turn goes straight back (assistant last), with no cache mark on it.
+    assert.equal(body.messages.at(-1).role, 'assistant');
+    return Response.json({ stop_reason: 'end_turn', usage: { input_tokens: 1200, output_tokens: 80 }, content: [{ type: 'text', text: 'The next RCQ season runs …' }, { type: 'text', text: ' (per Wizards).' }] });
+  };
+  const history = [{ role: 'user', content: 'local RCQs?' }, { role: 'assistant', content: 'Where? City or ZIP.' }];
+  const r = await bot.answer(env, 'Tampa, 50 miles', { fetch: f, get, watch: [], history, home: 'Tampa, FL', model: 'claude-sonnet-5-5' });
+  assert.equal(r.text, 'The next RCQ season runs … (per Wizards).');
+  assert.deepEqual(r.tools, ['web_search']);
+  assert.equal(bodies[0].messages.length, 3); assert.equal(bodies[0].messages[0].content, 'local RCQs?');
+  assert.match(bodies[0].system[0].text, /home area is Tampa, FL/);
+  assert.equal(r.usage.web_search_requests, 2);
+  assert.ok(bot.askCost('claude-sonnet-5-5', r.usage) >= 0.02);
+  // Follow-ups: only this person's answered questions in this server, recent ones, oldest first.
+  const at = m => new Date(Date.now() - m * 60e3).toISOString();
+  for (const [mins, uid, gid, q, a, err] of [[60, 'u1', 'g', 'old', 'x', null], [10, 'u1', 'g', 'first', 'A1', null], [8, 'u2', 'g', 'other', 'B', null], [6, 'u1', 'g', 'broke', 'oops', 'boom'], [5, 'u1', 'g', 'second', 'A2', null]]) {
+    await env.DB.prepare('INSERT INTO discord_log (at, user_id, user_name, guild_id, question, answer, error, cost) VALUES (?, ?, ?, ?, ?, ?, ?, 0)').bind(at(mins), uid, '', gid, q, a, err).run();
+  }
+  const turns = await bot.recentTurns(env.DB, { user_id: 'u1', guild_id: 'g', before: 999 });
+  assert.deepEqual(turns.map(x => x.content), ['first', 'A1', 'second', 'A2']);
 });
 
 console.log(`\n${n} Discord checks passed`);
