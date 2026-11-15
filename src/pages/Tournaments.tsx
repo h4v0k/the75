@@ -640,7 +640,7 @@ function LockTag({ how, cut }: { how?: 'wins' | 'math'; cut: number }) {
 }
 function LockNote({ locks, ev }: { locks: Map<string, 'wins' | 'math'>; ev: ms.TEvent }) {
   if (!locks.size) return null;
-  const cut = ms.eventCut(ev), early = ev.meta?.structure?.early_qualify_wins;
+  const cut = ms.eventCut(ev), early = ev.meta?.structure?.early_qualify_wins || (/world championship/i.test(ev.name || '') ? 10 : 0);
   return <p className="muted small">{t('Locked = in the Top {n} no matter how the remaining rounds go', { n: cut })}{early ? t(' ({w} wins locks a seat, or no one left can catch them).', { w: early }) : t(' (not enough players left can catch them, counting ties against them).')}</p>;
 }
 
