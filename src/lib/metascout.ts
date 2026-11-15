@@ -217,7 +217,7 @@ export const eventCut = (ev: { meta?: { top_cut?: number } | null } | null | und
  * has already locked early is counted in. Returns a map of player name → 'wins' | 'math'.
  */
 /** A player's name for matching across sources (deck pages vs Melee standings differ in case and accents). */
-export const lockKey = (name: string) => String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export const lockKey = (name: string) => String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 /** Still being played (Swiss or playoff): live, or within a few days and not marked finished. */
 export const inProgress = (ev: TEvent & { status?: string }) =>
