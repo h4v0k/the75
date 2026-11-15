@@ -218,12 +218,19 @@ export const eventCut = (ev: { meta?: { top_cut?: number } | null } | null | und
  */
 export function topCutLocks(ev: TEvent, players: { name: string; record?: string | null; pts?: number | null }[]) {
   const out = new Map<string, 'wins' | 'math'>();
-  const st = ev.meta?.structure, swiss = Number(st?.swiss_rounds) || 0;
-  if (!ev.meta?.live || !swiss) return out;
+  const st = ev.meta?.structure;
+  // The World Championship runs 14 Swiss rounds and sends anyone who reaches the win threshold before the last round
+  // straight to the Top 8 (fact sheet; 10 wins at Worlds 30 and since). Used when MetaScout's structure lacks them.
+  const worlds = /world championship/i.test(ev.name || '');
+  const swiss = Number(st?.swiss_rounds) || (worlds ? 14 : 0);
+  // Within a few days of the event: MetaScout's live flag can lag, and a finished Swiss is caught below anyway.
+  const recent = Date.now() - new Date(ev.date + 'T00:00:00Z').getTime() < 4 * 864e5;
+  if (!swiss || !(ev.meta?.live || recent)) return out;
   const done = Math.max(Number(ev.meta?.standings_round) || 0, Number(ev.meta?.rounds_done) || 0);
   const left = swiss - done;
   if (!done || left <= 0) return out; // before round 1 nobody's locked; after the Swiss the finishes say it
-  const cut = Number(st?.top_cut) || eventCut(ev), early = Number(st?.early_qualify_wins) || 0;
+  const cut = Number(st?.top_cut) || eventCut(ev);
+  const early = Number(st?.early_qualify_wins) || Number((st as { early_qualify_wins_likely?: number } | null | undefined)?.early_qualify_wins_likely) || (worlds ? 10 : 0);
   const field = players.map(p => {
     const [w, , d] = String(p.record || '').split('-').map(n => parseInt(n, 10) || 0);
     return { name: p.name, wins: w, pts: p.pts ?? w * 3 + d };
