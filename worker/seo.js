@@ -109,7 +109,20 @@ const crumbs = items => ({
   itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + path })),
 });
 const cta = text => `<p class="seo-cta"><a href="/signup">${esc(text)}</a></p>`;
-const cardList = rows => `<ul>${rows.map(([q, name, note]) => `<li>${esc(q)} ${esc(name)}${note ? ` <small>(${esc(note)})</small>` : ''}</li>`).join('')}</ul>`;
+/** A card's name, linked to its card page when it has one (tournament decks play it and it isn't a basic land). */
+export const cardName = (links, name) => { const id = !BASICS.has(name) && links?.[name]; return id ? `<a href="/cards/${id}">${esc(name)}</a>` : esc(name); };
+const cardList = (rows, links) => `<ul>${rows.map(([q, name, note]) => `<li>${esc(q)} ${cardName(links, name)}${note ? ` <small>(${esc(note)})</small>` : ''}</li>`).join('')}</ul>`;
+// Card name -> oracle id for every card with a page (scripts/seo-cards.mjs writes it at build time); kept per instance.
+let linksFile = null;
+export async function cardLinks(req, env) {
+  linksFile ||= (async () => {
+    const r = await env.ASSETS.fetch(new Request(new URL('/data/seo/links.json', req.url)));
+    if (!r.ok || !(r.headers.get('Content-Type') || '').includes('json')) throw new Error(`no card links (${r.status})`);
+    return r.json();
+  })();
+  linksFile.catch(() => { linksFile = null; });
+  return linksFile.catch(() => ({}));
+}
 const notFound = async (req, env, title) => shellPage(req, env, { title: `${title} · the75`, status: 404, cache: 'public, max-age=60' });
 
 /* ---------------- pages ---------------- */
@@ -123,7 +136,7 @@ async function metaPage(req, env, url) {
   if (!w) return shellPage(req, env, { title: `${fmt(f)} metagame · the75`, path });
   const rows = (w.archetypes || []).slice(0, 40);
   const when = monthYear(snap.updated_at);
-  const title = `${fmt(f)} metagame${when ? ` (${when})` : ''}: top decks and meta share · the75`;
+  const title = `${fmt(f)} meta${when ? ` (${when})` : ''}: top decks and metagame share · the75`;
   const desc = `The ${fmt(f)} meta from ${w.decks} decks in ${w.events} MTGO and paper events over the last 30 days. Top decks: ${rows.slice(0, 4).map(a => `${a.name} ${pct(a.share)}`).join(', ')}.`;
   const body = `<div class="wrap page seo">
 <h1>${esc(fmt(f))} metagame</h1>
@@ -138,13 +151,14 @@ ${cta(`Build and test your ${fmt(f)} deck on the75`)}
 }
 
 async function archetypePage(req, env, id) {
-  const snap = await snapshot(`arch:${id}`);
+  const [snap, links] = await Promise.all([snapshot(`arch:${id}`), cardLinks(req, env)]);
   const a = snap?.data;
   if (!a?.name) return notFound(req, env, 'Archetype not found');
   const F = fmt(a.format);
   const path = `/meta/archetype/${id}`;
   const core = (a.main || []).filter(c => !BASICS.has(c.card)).sort((x, y) => y.incl * y.avg - x.incl * x.avg).slice(0, 4).map(c => c.card);
-  const title = `${a.name} ${F} decklist, sideboard and meta share · the75`;
+  const when = monthYear(snap.updated_at);
+  const title = `${a.name} ${F} decklist${when ? ` (${when})` : ''}: sideboard and meta share · the75`;
   const desc = `${a.name} is ${pct(a.share30)} of the ${F} metagame over the last 30 days, with ${a.count60} tournament results in 60 days.${core.length ? ` Core cards: ${core.join(', ')}.` : ''} Average list, sideboard and the winningest decklists.`;
   const decks = (a.decks || []).slice(0, 25);
   const body = `<div class="wrap page seo">
@@ -152,10 +166,10 @@ async function archetypePage(req, env, id) {
 <h1>${esc(a.name)}</h1>
 <p>${esc(a.name)} is ${pct(a.share30)} of the ${esc(F)} metagame over the last 30 days, with ${esc(a.count60)} results in the last 60 days. Updated ${esc(longDate(snap.updated_at))}.</p>
 <h2>Average main deck</h2>
-${cardList((a.main || []).map(c => [Math.round(c.avg) || 1, c.card, c.incl < 1 ? `in ${Math.round(c.incl * 100)}% of lists` : '']))}
-${(a.side || []).length ? `<h2>Sideboard</h2>\n${cardList(a.side.map(c => [Math.round(c.avg) || 1, c.card, c.incl < 1 ? `in ${Math.round(c.incl * 100)}% of lists` : '']))}` : ''}
+${cardList((a.main || []).map(c => [Math.round(c.avg) || 1, c.card, c.incl < 1 ? `in ${Math.round(c.incl * 100)}% of lists` : '']), links)}
+${(a.side || []).length ? `<h2>Sideboard</h2>\n${cardList(a.side.map(c => [Math.round(c.avg) || 1, c.card, c.incl < 1 ? `in ${Math.round(c.incl * 100)}% of lists` : '']), links)}` : ''}
 ${decks.length ? `<h2>Recent results</h2>\n<ul>${decks.map(d => `<li><a href="/lists/${enc(d.id)}">${esc([finishLabel(d.finish) || d.record, d.player].filter(Boolean).join(' · '))}</a> at ${esc(d.event)}, ${esc(day(d.date))} (${esc(SOURCE[d.source] || d.source)})</li>`).join('')}</ul>` : ''}
-${(a.spicy || []).length ? `<h2>Spicy tech</h2>\n<ul>${a.spicy.slice(0, 10).map(s => `<li>${esc(s.card)}, played by ${esc(s.player)} (${esc(finishLabel(s.finish) || 'finished')} at ${esc(s.event)})</li>`).join('')}</ul>` : ''}
+${(a.spicy || []).length ? `<h2>Spicy tech</h2>\n<ul>${a.spicy.slice(0, 10).map(s => `<li>${cardName(links, s.card)}, played by ${esc(s.player)} (${esc(finishLabel(s.finish) || 'finished')} at ${esc(s.event)})</li>`).join('')}</ul>` : ''}
 ${cta(`Copy this ${a.name} list to the75 and make it yours`)}
 </div>`;
   return shellPage(req, env, { title, desc, path, body, jsonld: crumbs([['the75', '/'], [`${F} metagame`, `/meta?format=${a.format}`], [a.name, path]]) });
@@ -197,9 +211,10 @@ ${cta('Import any of these lists into the75 in one click')}
 async function listPage(req, env, id) {
   const d = (await msGet(`decks?id=eq.${enc(id)}&select=id,event_id,source,format,date,player,deck_name,main,side,finish,record,archetype_id`))[0];
   if (!d) return notFound(req, env, 'List not found');
-  const [ev, a] = await Promise.all([
+  const [ev, a, links] = await Promise.all([
     msGet(`events?id=eq.${enc(d.event_id)}&select=id,name,date,players`).then(r => r[0]).catch(() => null),
     d.archetype_id != null ? msGet(`archetypes?id=eq.${d.archetype_id}&select=id,name`).then(r => r[0]).catch(() => null) : null,
+    cardLinks(req, env),
   ]);
   const name = a?.name || d.deck_name || 'Decklist';
   const F = fmt(d.format);
@@ -215,8 +230,8 @@ ${ev ? `<p><a href="/events/${enc(ev.id)}">&larr; ${esc(ev.name)}</a></p>` : ''}
 <h1>${esc(name)} by ${esc(d.player)}</h1>
 <p>${esc(F)}${a ? ` · <a href="/meta/archetype/${a.id}">${esc(a.name)}</a>` : ''} · ${esc(longDate(d.date))}${result ? ` · ${esc(result)}` : ''}</p>
 <h2>Main deck (${main.reduce((s, [, n]) => s + n, 0)})</h2>
-${cardList(main.map(([c, n]) => [n, c]))}
-${side.length ? `<h2>Sideboard (${side.reduce((s, [, n]) => s + n, 0)})</h2>\n${cardList(side.map(([c, n]) => [n, c]))}` : ''}
+${cardList(main.map(([c, n]) => [n, c]), links)}
+${side.length ? `<h2>Sideboard (${side.reduce((s, [, n]) => s + n, 0)})</h2>\n${cardList(side.map(([c, n]) => [n, c]), links)}` : ''}
 ${cta('Copy this list to the75: price it, tune the mana and print a registration sheet')}
 </div>`;
   return shellPage(req, env, { title, desc, path, body, jsonld: crumbs([['the75', '/'], ...(ev ? [[ev.name, `/events/${enc(ev.id)}`]] : []), [`${d.player}'s ${name}`, path]]) });
@@ -249,7 +264,7 @@ async function cardPage(req, env, id) {
   const legalIn = legal.filter(([, v]) => v === 'l' || v === 'r').map(([f]) => fmt(f));
   const use = c.use || [];
   const price = c.u != null ? `$${c.u.toFixed(2)}` : '';
-  const title = `${c.n}: price, legality and the decks that play it · the75`;
+  const title = `${c.n} (MTG): price, legality and the decks that play it · the75`;
   const desc = [`${c.n}${c.m ? ` ${c.m}` : ''}, ${c.t}.`,
     legalIn.length ? `Legal in ${legalIn.join(', ')}.` : 'Not legal in any constructed format the75 covers.',
     price ? `From ${price}.` : '',
@@ -281,9 +296,23 @@ const STATIC = {
   '/tools/life': ['Magic life counter · the75', 'A free life counter for Magic: The Gathering with poison, energy, a storm count and a game history, right in your browser.'],
 };
 const metaLinks = `<p>Metagame: ${META_FORMATS.map(f => `<a href="/meta?format=${f}">${fmt(f)}</a>`).join(' · ')}</p>`;
+// The Magic Tournament Rules' recommended Swiss rounds (same bands as src/lib/swisscut.ts ROUND_BANDS).
+const ROUND_BANDS = [[2, 2, 1], [3, 4, 2], [5, 8, 3], [9, 16, 4], [17, 32, 5], [33, 64, 6], [65, 128, 7], [129, 226, 8], [227, 409, 9], [410, null, 10]];
+const MORE = {
+  '/tools/rounds': `<h2>How many Swiss rounds for my tournament?</h2>
+<p>The Magic Tournament Rules recommend this many Swiss rounds for each player count. The calculator also shows which records make a Top 4, 8, 16, 32 or 64 cut.</p>
+<table><thead><tr><th>Players</th><th>Swiss rounds</th></tr></thead><tbody>
+${ROUND_BANDS.map(([a, b, r]) => `<tr><td>${b == null ? `${a}+` : a === b ? a : `${a}–${b}`}</td><td>${r}</td></tr>`).join('\n')}
+</tbody></table>
+<p>Playing today? The <a href="/tools/top8">Top 8 draw calculator</a> reads your event's standings and tells you who can safely draw.</p>`,
+  '/tools/top8': `<h2>Can I draw into Top 8?</h2>
+<p>Add the standings from screenshots of MTG Companion or paste them as text, pick yourself, and see whether an intentional draw in the last round of Swiss gets you into the top cut.</p>
+<p>Planning an event? See <a href="/tools/rounds">how many Swiss rounds it runs and the records that make the cut</a>.</p>`,
+  '/tools/events': `<p>Enter a ZIP code or city to see RCQs and Store Championships near you, from the Wizards Store &amp; Event Locator. Stores list their own events, so check the store's page for start time, entry fee and registration before you go.</p>`,
+};
 const staticPage = (req, env, p) => {
   const [title, desc] = STATIC[p];
-  const body = `<div class="wrap page seo"><h1>${esc(title.replace(/ · the75$/, ''))}</h1><p>${esc(desc)}</p>${metaLinks}</div>`;
+  const body = `<div class="wrap page seo"><h1>${esc(title.replace(/ · the75$/, ''))}</h1><p>${esc(desc)}</p>${MORE[p] || ''}${metaLinks}</div>`;
   return shellPage(req, env, { title, desc, path: p, body, cache: 'public, max-age=3600', jsonld: crumbs([['the75', '/'], [title.replace(/ · the75$/, ''), p]]) });
 };
 
@@ -320,7 +349,8 @@ ${decks.length ? `<h2>New decks</h2>\n<ul>${decks.map(d => `<li><a href="/decks/
 ${cta('Build your first deck on the75')}
 </div>`;
   const jsonld = [
-    { '@context': 'https://schema.org', '@type': 'WebSite', name: 'the75', url: SITE + '/' },
+    { '@context': 'https://schema.org', '@type': 'WebSite', name: 'the75', alternateName: ['the75.gg', 'the75 MTG'], url: SITE + '/' },
+    { '@context': 'https://schema.org', '@type': 'Organization', name: 'the75', url: SITE + '/', logo: SITE + '/brand/icon-512.png', slogan: '60 main · 15 side · 0 excuses', sameAs: ['https://x.com/the75gg'] },
     { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'the75', url: SITE + '/', applicationCategory: 'GameApplication', operatingSystem: 'Any', description: desc, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } },
   ];
   return shellPage(req, env, { title, desc, path: '/', body, jsonld });

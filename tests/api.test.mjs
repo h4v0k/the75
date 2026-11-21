@@ -382,7 +382,7 @@ await t('meta, archetype, event and list pages are pre-rendered for search engin
     const get = async p => { const r = await worker.fetch(new Request(ORIGIN + p), e2, ctx); return { status: r.status, html: await r.text(), headers: r.headers }; };
     let r = await get('/meta/archetype/7');
     assert.equal(r.status, 200);
-    assert.match(r.html, /<title>Mono-Red &lt;Kuldotha&gt; Pauper decklist, sideboard and meta share · the75<\/title>/);
+    assert.match(r.html, /<title>Mono-Red &lt;Kuldotha&gt; Pauper decklist \(October 2026\): sideboard and meta share · the75<\/title>/);
     assert.match(r.html, /<meta name="description" content="Mono-Red &lt;Kuldotha&gt; is 12\.3% of the Pauper metagame[^"]*Core cards: Kuldotha Rebirth, Fireblast\./);
     assert.match(r.html, /<link rel="canonical" href="https:\/\/the75\.gg\/meta\/archetype\/7">/);
     assert.match(r.html, /<div id="root"><div class="wrap page seo">[\s\S]*<h1>Mono-Red &lt;Kuldotha&gt;<\/h1>/);
@@ -393,7 +393,7 @@ await t('meta, archetype, event and list pages are pre-rendered for search engin
     assert.match(r.headers.get('Content-Security-Policy'), /script-src 'self' 'wasm-unsafe-eval' 'sha256-[A-Za-z0-9+/]+=*' https:\/\/static\.cloudflareinsights\.com;/);
     assert.equal((await get('/meta/archetype/8')).status, 404);
     r = await get('/meta?format=pauper');
-    assert.match(r.html, /<title>Pauper metagame \(October 2026\): top decks and meta share · the75<\/title>/);
+    assert.match(r.html, /<title>Pauper meta \(October 2026\): top decks and metagame share · the75<\/title>/);
     assert.match(r.html, /href="\/meta\/archetype\/7"/);
     assert.match((await get('/meta')).html, /canonical" href="https:\/\/the75\.gg\/meta\?format=modern"/);
     r = await get('/events/mtgo%3Ap1');
@@ -403,6 +403,9 @@ await t('meta, archetype, event and list pages are pre-rendered for search engin
     assert.match(r.html, /<title>zed&#39;s Mono-Red &lt;Kuldotha&gt; \(1st\) · Pauper Challenge 32 · Pauper decklist · the75<\/title>/);
     assert.match(r.html, /<h2>Main deck \(18\)<\/h2>/);
     assert.match((await get('/tools/top8')).html, /<title>Top 8 draw calculator · the75<\/title>/);
+    r = await get('/tools/rounds');
+    assert.match(r.html, /<h2>How many Swiss rounds for my tournament\?<\/h2>/);
+    assert.match(r.html, /<tr><td>33–64<\/td><td>6<\/td><\/tr>/); assert.match(r.html, /<tr><td>410\+<\/td><td>10<\/td><\/tr>/);
     // Anything the Worker has nothing to add to is the plain asset.
     assert.equal((await worker.fetch(new Request(ORIGIN + '/settings'), env, ctx).then(x => x.text())), 'asset');
     const sm = await (await worker.fetch(new Request(ORIGIN + '/sitemap-meta.xml'), env, ctx)).text();
@@ -463,7 +466,8 @@ await t('card pages: build-time data from tournament lists, pre-rendered for sea
     { id: 6, name: 'Rakdos Midrange', format: 'pioneer', share: 0.09, count: 50, main: [{ card: 'Fable of the Mirror-Breaker', incl: 0.95, avg: 3.6 }], side: [] },
     { id: 7, name: 'One-off', format: 'modern', share: 0.001, count: 1, main: [{ card: 'Lightning Bolt', incl: 1, avg: 4 }], side: [] },
   ];
-  const { shards, played } = buildCardSeo(cards, text, prints, archetypes);
+  const { shards, played, links } = buildCardSeo(cards, text, prints, archetypes);
+  assert.deepEqual(links, { 'Lightning Bolt': '4457ed35-7c10-48c8-9776-456485fdf070', 'Fable of the Mirror-Breaker // Reflection of Kiki-Jiki': 'bbbb0000-1111-2222-3333-444455556666', 'Fable of the Mirror-Breaker': 'bbbb0000-1111-2222-3333-444455556666' });
   const bolt = shards['44']['4457ed35-7c10-48c8-9776-456485fdf070'];
   assert.equal(bolt.u, 0.75);
   assert.deepEqual(bolt.use, [{ a: 5, n: 'Boros <Burn>', f: 'modern', s: 0.061, i: 1, v: 4, b: 'main' }], 'one entry per archetype, main board wins, 1-deck archetypes skipped');
@@ -474,6 +478,7 @@ await t('card pages: build-time data from tournament lists, pre-rendered for sea
   const shell = '<!doctype html><html><head><title>the75</title><meta name="description" content="x"></head><body><div id="root"></div></body></html>';
   const e2 = { ...env, ASSETS: { fetch: r => {
     const path = new URL(r.url).pathname;
+    if (path === '/data/seo/links.json') return new Response(JSON.stringify(links), { headers: { 'Content-Type': 'application/json' } });
     const m = path.match(/^\/data\/seo\/(\w\w)\.json$/);
     if (m) return shards[m[1]] ? new Response(JSON.stringify(shards[m[1]]), { headers: { 'Content-Type': 'application/json' } }) : new Response(shell, { headers: { 'Content-Type': 'text/html' } });
     return new Response(shell, { headers: { 'Content-Type': 'text/html' } });
@@ -481,12 +486,17 @@ await t('card pages: build-time data from tournament lists, pre-rendered for sea
   const get = async p => { const r = await worker.fetch(new Request(ORIGIN + p), e2, ctx); return { status: r.status, text: await r.text() }; };
   const r = await get('/cards/4457ed35-7c10-48c8-9776-456485fdf070');
   assert.equal(r.status, 200);
-  assert.match(r.text, /<title>Lightning Bolt: price, legality and the decks that play it · the75<\/title>/);
+  assert.match(r.text, /<title>Lightning Bolt \(MTG\): price, legality and the decks that play it · the75<\/title>/);
   assert.match(r.text, /<meta name="description" content="Lightning Bolt \{R\}, Instant\. Legal in Modern, Legacy, Vintage, Pauper, Premodern\. From \$0\.75\. Played in Boros &lt;Burn&gt; \(Modern\)\.">/);
   assert.match(r.text, /<li><a href="\/meta\/archetype\/5">Boros &lt;Burn&gt;<\/a> \(Modern, 6\.1% of the meta\): 4 in the main deck of 100% of lists<\/li>/);
   assert.match(r.text, /<li>Standard: Not legal<\/li>/);
   assert.match(r.text, /canonical" href="https:\/\/the75\.gg\/cards\/4457ed35-7c10-48c8-9776-456485fdf070"/);
   assert.equal((await get('/cards/44000000-0000-0000-0000-000000000000')).status, 404);
+  // Public decks link the cards that have pages; basics and unplayed cards stay plain text.
+  const c = client('10.7.0.9', e2);
+  await c('POST', '/api/auth/signup', { email: 'links@x.com', username: 'linker', password: 'longenough' });
+  const dk = (await c('POST', '/api/decks', { name: 'Burn', format: 'modern', is_public: true, cards: [{ o: O1, p: P1, q: 4, b: 'main', n: 'Lightning Bolt' }] })).data;
+  assert.match((await get('/decks/' + dk.id)).text, /<li>4 <a href="\/cards\/4457ed35-7c10-48c8-9776-456485fdf070">Lightning Bolt<\/a><\/li>/);
   // A shard that isn't there (an id from an older card file): the plain app page, with its canonical link.
   assert.equal((await get('/cards/00000000-0000-0000-0000-000000000000')).text, shell.replace('</head>', '<link rel="canonical" href="https://the75.gg/cards/00000000-0000-0000-0000-000000000000">\n<meta property="og:url" content="https://the75.gg/cards/00000000-0000-0000-0000-000000000000">\n</head>'));
 });
