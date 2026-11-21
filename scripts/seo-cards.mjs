@@ -2,6 +2,7 @@
 // card data is in data-build/. Writes, under dist/:
 //   data/seo/<xx>.json   per oracle-id prefix: name, cost, type, rules text, legality, default printing, cheapest
 //                        price, and the tournament archetypes that play the card (from MetaScout, read once per build)
+//   data/seo/links.json  card name -> oracle id for those same cards, so deck and archetype pages can link to them
 //   sitemap-cards.xml    the cards tournament decks play right now (a page only gets in if it has that to show)
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -48,6 +49,7 @@ export function buildCardSeo(cards, text, prints, archetypes) {
   for (const u of use.values()) { if (!usage.has(u.o)) usage.set(u.o, []); usage.get(u.o).push(u); }
   const shards = {};
   const played = [];
+  const links = {};
   for (const c of cards) {
     const t = text[c.i] || {};
     const x = t.faces ? t.faces.map(f => `${f.n}: ${f.x}`).join('\n') : t.x || '';
@@ -55,11 +57,15 @@ export function buildCardSeo(cards, text, prints, archetypes) {
     for (const p of prints[c.i] || []) for (const v of [p.u, p.uf, p.ue]) if (v != null && (price == null || v < price)) price = v;
     const u = (usage.get(c.i) || []).sort((a, b) => b.s - a.s).slice(0, 12)
       .map(({ a, n, f, s, incl, avg, b }) => ({ a, n, f, s: +s.toFixed(4), i: +incl.toFixed(2), v: +avg.toFixed(1), b }));
-    if (u.length) played.push(c.i);
+    if (u.length) {
+      played.push(c.i);
+      links[c.n] = c.i;
+      if (c.f && c.k !== 'split') links[c.f[0]] ??= c.i; // lists name double-faced cards by their front face
+    }
     const k = c.i.slice(0, 2);
     (shards[k] ||= {})[c.i] = { n: c.n, m: c.m, t: c.t, x, l: c.l, d: c.d, ...(price != null ? { u: price } : {}), ...(u.length ? { use: u } : {}) };
   }
-  return { shards, played };
+  return { shards, played, links };
 }
 
 /** Reads data-build/, asks MetaScout who plays what, and writes the shards and the card sitemap into `out`. */
@@ -71,8 +77,9 @@ export async function writeCardSeo(out, { site = 'https://the75.gg', fetchFn = f
   let archetypes = [];
   try { archetypes = await fetchArchetypes(fetchFn); }
   catch (e) { console.warn(`card pages: no tournament data (${e.message}); building without it`); }
-  const { shards, played } = buildCardSeo(cards, text, prints, archetypes);
+  const { shards, played, links } = buildCardSeo(cards, text, prints, archetypes);
   await mkdir(`${out}/data/seo`, { recursive: true });
+  await writeFile(`${out}/data/seo/links.json`, JSON.stringify(links));
   await Promise.all(Object.entries(shards).map(([k, v]) => writeFile(`${out}/data/seo/${k}.json`, JSON.stringify(v))));
   // Banned and restricted names per format, for the crawlable /formats page (same order as src/lib/types.ts FORMATS).
   const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern', 'cedh'];

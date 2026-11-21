@@ -5,7 +5,7 @@ import { confirmEmail, mailOn, passwordChangedEmail, resetEmail, sendMail, valid
 import { ImportError, fetchDeck, listUserDecks, parseLink } from './importers.js';
 import { readShotWithAI, splitUpload } from './shotai.js';
 import { locatorApi } from './locator.js';
-import { CSP, META_FORMATS, SITE, decksHub, esc, eventsSitemap, homePage, metaSitemap, seoPage, shellPage } from './seo.js';
+import { CSP, META_FORMATS, SITE, cardLinks, cardName, decksHub, esc, eventsSitemap, homePage, metaSitemap, seoPage, shellPage } from './seo.js';
 import { getReport, listReports, publishReports, reportsRoute } from './reports.js';
 import { priceHistory, snapshotPrices } from './prices.js';
 import { embedRoute } from './embed.js';
@@ -1309,7 +1309,8 @@ async function deckPage(req, env, url, id) {
     const art = /^[0-9a-f]{8}-/.test(d.cover || '') ? `https://cards.scryfall.io/art_crop/front/${d.cover[0]}/${d.cover[1]}/${d.cover}.jpg` : null;
     // The list as plain HTML for search engines, until the app replaces it.
     const board = b => { const by = new Map(); for (const c of cards) if (c.b === b && c.n) by.set(c.n, (by.get(c.n) || 0) + (c.q || 0)); return [...by].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])); };
-    const list = rows => `<ul>${rows.map(([n, q]) => `<li>${q} ${esc(n)}</li>`).join('')}</ul>`;
+    const links = await cardLinks(req, env);
+    const list = rows => `<ul>${rows.map(([n, q]) => `<li>${q} ${cardName(links, n)}</li>`).join('')}</ul>`;
     const main = board('main'), side = board('side'), cmdr = board('cmdr');
     const body = `<div class="wrap page seo"><h1>${esc(d.name)}</h1><p>${esc(fmtName)} deck by <a href="/users/${encodeURIComponent(d.username)}">${esc(d.username)}</a></p>`
       + (d.description ? `<p>${esc(d.description.trim().slice(0, 500))}</p>` : '')
