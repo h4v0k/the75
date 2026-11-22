@@ -459,6 +459,7 @@ const ja: Record<string, string> = {
   "Email or username": "メールアドレスまたはユーザー名",
   "Email:": "メールアドレス：",
   "Embed code": "埋め込みコード",
+  "Paste this into a blog post, store page or forum that allows HTML. It shows the top 10 decks, kept up to date.": "HTMLが使えるブログ記事、ストアのページ、掲示板に貼り付けてください。トップ10デッキを常に最新の状態で表示します。",
   "Embed on a website": "ウェブサイトに埋め込む",
   "Empty deck": "空のデッキ",
   "Enchantment": "エンチャント",

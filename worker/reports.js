@@ -3,6 +3,7 @@
 // served three ways: crawlable pages (/reports, /reports/<format>, /reports/<format>/<week>), JSON for the app
 // (/api/reports...) and RSS (/reports/feed.xml, /reports/<format>/feed.xml) for feed readers, Discord and social tools.
 import { META_FORMATS, SITE, esc, finishLabel, msGet, shellPage } from './seo.js';
+import { archetypePath } from '../src/lib/slug.js';
 
 const LABEL = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper', premodern: 'Premodern' };
 const enc = encodeURIComponent;
@@ -163,10 +164,11 @@ What to cover, most notable first: the biggest share changes, the MTGO Challenge
 }
 
 /** Writes this week's report for every format that doesn't have one yet. Returns how many were written. */
-export async function publishReports(env, t = Date.now()) {
+export async function publishReports(env, t = Date.now(), onWritten = null) {
   const week = weekOf(t);
   const have = new Set((await env.DB.prepare('SELECT format FROM meta_reports WHERE week = ?').bind(week).all()).results.map(r => r.format));
   let n = 0;
+  const written = [];
   for (const f of META_FORMATS) {
     if (have.has(f)) continue;
     try {
@@ -175,8 +177,10 @@ export async function publishReports(env, t = Date.now()) {
       r.summary = await writeSummary(env, r);
       await env.DB.prepare('INSERT OR IGNORE INTO meta_reports (format, week, data, created_at) VALUES (?, ?, ?, ?)').bind(f, week, JSON.stringify(r), r.generated_at).run();
       n++;
+      written.push(reportPath({ format: f, week }), `/reports/${f}`, `/meta?format=${f}`, ...(r.newArchetypes || []).filter(a => a.id != null).map(a => archetypePath(a.id, a.name, f)));
     } catch (e) { console.error(`report ${f} ${week}`, e); }
   }
+  if (written.length && onWritten) await onWritten(['/reports', ...written]);
   return n;
 }
 
@@ -225,10 +229,11 @@ export async function listReports(env, format, max = 60) {
 /* ---------------- pages and feeds ---------------- */
 
 const reportPath = r => `/reports/${r.format}/${r.week}`;
-const archLink = (id, name) => id != null ? `<a href="/meta/archetype/${id}">${esc(name)}</a>` : esc(name);
+const archLinkIn = format => (id, name) => id != null ? `<a href="${archetypePath(id, name, format)}">${esc(name)}</a>` : esc(name);
 
 function reportBody(r) {
   const F = LABEL[r.format];
+  const archLink = archLinkIn(r.format);
   return `<div class="wrap page seo">
 <p><a href="/reports">&larr; All meta reports</a></p>
 <h1>${esc(reportTitle(r))}</h1>
@@ -260,7 +265,7 @@ ${items.map(r => `<item><title>${esc(r.title)}</title><link>${SITE}${esc(reportP
 }
 
 /** /reports pages and feeds; null for any other path under /reports (the app shows its not-found page). */
-export async function reportsRoute(req, env, url) {
+export async function reportsRoute(req, env, url, lang = 'en') {
   const p = url.pathname.replace(/\/+$/, '') || '/';
   let m;
   try { await ensureReports(env); } catch (e) { console.error(e); }
@@ -274,23 +279,25 @@ export async function reportsRoute(req, env, url) {
 <ul>${rows.map(r => `<li><a href="${esc(reportPath(r))}">${esc(r.title)}</a>: ${esc(r.summary)}</li>`).join('')}</ul></div>`;
   if (p === '/reports') {
     const rows = await listReports(env, null, 60);
-    return shellPage(req, env, { title: 'Weekly Magic meta reports · the75', desc: 'Weekly metagame reports for Standard, Pioneer, Modern, Legacy, Pauper and Premodern: top decks, risers, new archetypes, new cards and event winners.', path: '/reports', body: list(rows, 'Weekly meta reports'), head: feeds(), jsonld: crumbs([['the75', '/'], ['Meta reports', '/reports']]) });
+    return shellPage(req, env, { lang, title: 'Weekly Magic meta reports · the75', desc: 'Weekly metagame reports for Standard, Pioneer, Modern, Legacy, Pauper and Premodern: top decks, risers, new archetypes, new cards and event winners.', path: '/reports', body: list(rows, 'Weekly meta reports'), head: feeds(), jsonld: crumbs([['the75', '/'], ['Meta reports', '/reports']]) });
   }
   if ((m = p.match(/^\/reports\/([a-z]+)$/)) && LABEL[m[1]]) {
     const F = LABEL[m[1]];
     const rows = await listReports(env, m[1], 60);
-    return shellPage(req, env, { title: `${F} meta reports, week by week · the75`, desc: `Every weekly ${F} metagame report: top decks, risers and fallers, new archetypes, new cards and event winners.`, path: `/reports/${m[1]}`, body: list(rows, `${F} meta reports`), head: feeds(m[1]), jsonld: crumbs([['the75', '/'], ['Meta reports', '/reports'], [F, `/reports/${m[1]}`]]) });
+    return shellPage(req, env, { lang, title: `${F} meta reports, week by week · the75`, desc: `Every weekly ${F} metagame report: top decks, risers and fallers, new archetypes, new cards and event winners.`, path: `/reports/${m[1]}`, body: list(rows, `${F} meta reports`), head: feeds(m[1]), jsonld: crumbs([['the75', '/'], ['Meta reports', '/reports'], [F, `/reports/${m[1]}`]]) });
   }
   if ((m = p.match(/^\/reports\/([a-z]+)\/(latest|\d{4}-\d{2}-\d{2})$/))) {
     const r = await getReport(env, m[1], m[2]);
-    if (!r) return shellPage(req, env, { title: 'Report not found · the75', status: 404, cache: 'public, max-age=60' });
+    if (!r) return shellPage(req, env, { lang, title: 'Report not found · the75', status: 404, cache: 'public, max-age=60' });
     const F = LABEL[r.format];
     return shellPage(req, env, {
-      title: `${reportTitle(r)} · the75`, desc: r.summary, path: reportPath(r), body: reportBody(r), head: feeds(r.format),
+      lang, title: `${reportTitle(r)} · the75`, desc: r.summary, path: reportPath(r), body: reportBody(r), head: feeds(r.format),
       // "latest" changes every week; a dated report never does.
       cache: m[2] === 'latest' ? 'public, max-age=600' : 'public, max-age=86400',
       jsonld: [crumbs([['the75', '/'], ['Meta reports', '/reports'], [F, `/reports/${r.format}`], [`${nice(r.from)} to ${nice(r.to)}`, reportPath(r)]]),
-        { '@context': 'https://schema.org', '@type': 'Article', headline: reportTitle(r), description: r.summary, datePublished: r.generated_at, dateModified: r.generated_at, mainEntityOfPage: SITE + reportPath(r), author: { '@type': 'Organization', name: 'the75', url: SITE }, publisher: { '@type': 'Organization', name: 'the75', url: SITE } }],
+        { '@context': 'https://schema.org', '@type': 'Article', headline: reportTitle(r), description: r.summary, datePublished: r.generated_at, dateModified: r.generated_at, inLanguage: 'en',
+          mainEntityOfPage: SITE + reportPath(r), image: [SITE + '/brand/og.png'], articleSection: `${F} metagame`, keywords: [`${F} meta`, `${F} metagame`, 'MTG', ...r.top.slice(0, 5).map(a => a.name)],
+          author: { '@type': 'Organization', name: 'the75', url: SITE }, publisher: { '@type': 'Organization', name: 'the75', url: SITE, logo: { '@type': 'ImageObject', url: SITE + '/brand/icon-512.png' } } }],
     });
   }
   return null;

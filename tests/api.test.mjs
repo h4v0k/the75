@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { d1 } from './d1-shim.mjs';
 import worker from '../worker/index.js';
 import { syncPreviews, upcomingSets } from '../worker/previews.js';
+import { INDEXNOW_KEY, pingIndexNow } from '../worker/indexnow.js';
+import { readFileSync } from 'node:fs';
 
 const env = { DB: d1(), ASSETS: { fetch: () => new Response('asset') } };
 // waitUntil work (emails) is collected so tests can wait for it.
@@ -366,9 +368,12 @@ await t('meta, archetype, event and list pages are pre-rendered for search engin
     [/archetypes\?id=in\.\(7\)/, [{ id: 7, name: 'Mono-Red <Kuldotha>' }]],
     [/archetypes\?id=eq\.7&/, [{ id: 7, name: 'Mono-Red <Kuldotha>' }]],
     [/decks\?id=eq\.mtgo%3A1&/, [{ id: 'mtgo:1', event_id: 'mtgo:p1', source: 'mtgo', format: 'pauper', date: '2026-10-18', player: 'zed', main: { Mountain: 14, 'Kuldotha Rebirth': 4 }, side: { 'Molten Rain': 2 }, finish: 1, record: '7-1', archetype_id: 7 }]],
-    [/snapshots\?key=like\.arch:\*/, [{ key: 'arch:7', updated_at: '2026-10-19T10:00:00Z', n: 41 }, { key: 'arch:9', updated_at: '2026-10-19T10:00:00Z', n: 1 }]],
+    [/snapshots\?key=like\.arch:\*/, [{ key: 'arch:7', updated_at: '2026-10-19T10:00:00Z', n: 41, name: 'Mono-Red <Kuldotha>', format: 'pauper' }, { key: 'arch:9', updated_at: '2026-10-19T10:00:00Z', n: 1 }]],
     [/^events\?format=in/, [{ id: 'mtgo:p1', date: '2026-10-18' }]],
-    [/^decks\?format=in/, [{ id: 'mtgo:1', date: '2026-10-18' }]],
+    [/^decks\?format=in/, [{ id: 'mtgo:1', date: '2026-10-18', player: 'zed' }]],
+    [/^decks\?player=ilike\.ZED&/, [{ id: 'mtgo:1', player: 'zed', format: 'pauper', date: '2026-10-18', record: '7-1', finish: 1, archetype_id: 7, event_id: 'mtgo:p1' }]],
+    [/^decks\?player=ilike\.zed&/, [{ id: 'mtgo:1', player: 'zed', format: 'pauper', date: '2026-10-18', record: '7-1', finish: 1, archetype_id: 7, event_id: 'mtgo:p1' }]],
+    [/^events\?id=in\.\(%22mtgo%3Ap1%22\)/, [{ id: 'mtgo:p1', name: 'Pauper Challenge 32', date: '2026-10-18', kind: 'challenge', players: 120 }]],
   ];
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (u, init) => {
@@ -380,11 +385,17 @@ await t('meta, archetype, event and list pages are pre-rendered for search engin
   };
   try {
     const get = async p => { const r = await worker.fetch(new Request(ORIGIN + p), e2, ctx); return { status: r.status, html: await r.text(), headers: r.headers }; };
-    let r = await get('/meta/archetype/7');
+    const A7 = '/meta/archetype/7-mono-red-kuldotha-pauper';
+    // The bare number (and any old name) moves permanently to the archetype's readable address, query kept.
+    let r = await get('/meta/archetype/7?x=1');
+    assert.equal(r.status, 301); assert.equal(r.headers.get('Location'), ORIGIN + A7 + '?x=1');
+    assert.equal((await get('/meta/archetype/7-old-name')).headers.get('Location'), ORIGIN + A7);
+    r = await get(A7);
     assert.equal(r.status, 200);
     assert.match(r.html, /<title>Mono-Red &lt;Kuldotha&gt; Pauper decklist \(October 2026\): sideboard and meta share · the75<\/title>/);
     assert.match(r.html, /<meta name="description" content="Mono-Red &lt;Kuldotha&gt; is 12\.3% of the Pauper metagame[^"]*Core cards: Kuldotha Rebirth, Fireblast\./);
-    assert.match(r.html, /<link rel="canonical" href="https:\/\/the75\.gg\/meta\/archetype\/7">/);
+    assert.match(r.html, /<link rel="canonical" href="https:\/\/the75\.gg\/meta\/archetype\/7-mono-red-kuldotha-pauper">/);
+    assert.match(r.html, /<link rel="alternate" hreflang="en" href="https:\/\/the75\.gg\/meta\/archetype\/7-mono-red-kuldotha-pauper">\n<link rel="alternate" hreflang="ja" href="https:\/\/the75\.gg\/ja\/meta\/archetype\/7-mono-red-kuldotha-pauper">\n<link rel="alternate" hreflang="x-default" href="https:\/\/the75\.gg\/meta\/archetype\/7-mono-red-kuldotha-pauper">/);
     assert.match(r.html, /<div id="root"><div class="wrap page seo">[\s\S]*<h1>Mono-Red &lt;Kuldotha&gt;<\/h1>/);
     assert.match(r.html, /<li>4 Kuldotha Rebirth<\/li>/);
     assert.match(r.html, /href="\/lists\/mtgo%3A1"/);
@@ -394,11 +405,34 @@ await t('meta, archetype, event and list pages are pre-rendered for search engin
     assert.equal((await get('/meta/archetype/8')).status, 404);
     r = await get('/meta?format=pauper');
     assert.match(r.html, /<title>Pauper meta \(October 2026\): top decks and metagame share · the75<\/title>/);
-    assert.match(r.html, /href="\/meta\/archetype\/7"/);
+    assert.match(r.html, /href="\/meta\/archetype\/7-mono-red-kuldotha-pauper"/);
+    // The Japanese site: Japanese title and description, its own canonical, links that stay on /ja, and redirects that do too.
+    r = await get('/ja' + A7);
+    assert.equal(r.status, 200);
+    assert.match(r.html, /<title>Mono-Red &lt;Kuldotha&gt;（パウパー）デッキリスト 2026年10月：サイドボードとメタシェア · the75<\/title>/);
+    assert.match(r.html, /<meta name="description" content="Mono-Red &lt;Kuldotha&gt;は過去30日間のパウパーメタゲームの12\.3%を占め/);
+    assert.match(r.html, /<link rel="canonical" href="https:\/\/the75\.gg\/ja\/meta\/archetype\/7-mono-red-kuldotha-pauper">/);
+    assert.match(r.html, /<meta property="og:locale" content="ja_JP">/);
+    assert.match(r.html, /href="\/ja\/lists\/mtgo%3A1"/); assert.match(r.html, /href="\/ja\/meta\?format=pauper"/); assert.doesNotMatch(r.html, /href="\/lists\//);
+    assert.equal((await get('/ja/meta/archetype/7')).headers.get('Location'), ORIGIN + '/ja' + A7);
+    assert.match((await get('/ja/meta?format=pauper')).html, /<title>パウパーのメタゲーム（2026年10月）：トップデッキとシェア · the75<\/title>/);
+    assert.match((await get('/ja/events/mtgo%3Ap1')).html, /優勝：zed（Mono-Red &lt;Kuldotha&gt;）。/);
+    assert.match((await get('/ja/tools/top8')).html, /<title>トップ8 IDカリキュレーター · the75<\/title>/);
+    r = await get('/ja/brand/og.png'); assert.equal(r.status, 301); assert.equal(r.headers.get('Location'), ORIGIN + '/brand/og.png');
     assert.match((await get('/meta')).html, /canonical" href="https:\/\/the75\.gg\/meta\?format=modern"/);
     r = await get('/events/mtgo%3Ap1');
     assert.match(r.html, /<title>Pauper Challenge 32 \(Pauper, 2026-10-18\) results and decklists · the75<\/title>/);
     assert.match(r.html, /Won by zed with Mono-Red &lt;Kuldotha&gt;\. Top 8: Mono-Red &lt;Kuldotha&gt;, Elves\./);
+    // Player pages: every result, one address per player, thin (one event) pages kept out of the index.
+    r = await get('/players/zed');
+    assert.equal(r.status, 200);
+    assert.match(r.html, /<title>zed: MTG tournament results and decklists · the75<\/title>/);
+    assert.match(r.html, /1 event, 1 Top 8, best finish 1st at Pauper Challenge 32\. Plays Mono-Red &lt;Kuldotha&gt; in Pauper\./);
+    assert.match(r.html, /<a href="\/lists\/mtgo%3A1">Mono-Red &lt;Kuldotha&gt;<\/a> \(<a href="\/meta\/archetype\/7-mono-red-kuldotha-pauper">Pauper<\/a>\) at <a href="\/events\/mtgo%3Ap1">Pauper Challenge 32<\/a>, 1st/);
+    assert.match(r.html, /<meta name="robots" content="noindex, follow">/);
+    r = await get('/players/ZED'); assert.equal(r.status, 301); assert.equal(r.headers.get('Location'), ORIGIN + '/players/zed');
+    assert.equal((await get('/players/nobody')).status, 404);
+    assert.match((await get('/events/mtgo%3Ap1')).html, /<li><a href="\/players\/zed">zed<\/a> \(<a href="\/lists\/mtgo%3A1">list<\/a>\)/);
     r = await get('/lists/mtgo%3A1');
     assert.match(r.html, /<title>zed&#39;s Mono-Red &lt;Kuldotha&gt; \(1st\) · Pauper Challenge 32 · Pauper decklist · the75<\/title>/);
     assert.match(r.html, /<h2>Main deck \(18\)<\/h2>/);
@@ -409,12 +443,16 @@ await t('meta, archetype, event and list pages are pre-rendered for search engin
     // Anything the Worker has nothing to add to is the plain asset.
     assert.equal((await worker.fetch(new Request(ORIGIN + '/settings'), env, ctx).then(x => x.text())), 'asset');
     const sm = await (await worker.fetch(new Request(ORIGIN + '/sitemap-meta.xml'), env, ctx)).text();
-    assert.match(sm, /\/meta\/archetype\/7<\/loc><lastmod>2026-10-19/); assert.doesNotMatch(sm, /archetype\/9/); assert.match(sm, /meta\?format=premodern/);
+    assert.match(sm, /<loc>https:\/\/the75\.gg\/meta\/archetype\/7-mono-red-kuldotha-pauper<\/loc><lastmod>2026-10-19<\/lastmod><xhtml:link rel="alternate" hreflang="en" href="https:\/\/the75\.gg\/meta\/archetype\/7-mono-red-kuldotha-pauper"\/><xhtml:link rel="alternate" hreflang="ja" href="https:\/\/the75\.gg\/ja\/meta\/archetype\/7-mono-red-kuldotha-pauper"\/>/);
+    assert.match(sm, /<loc>https:\/\/the75\.gg\/ja\/meta\/archetype\/7-mono-red-kuldotha-pauper<\/loc>/);
+    assert.doesNotMatch(sm, /archetype\/9/); assert.match(sm, /meta\?format=premodern/);
     const se = await (await worker.fetch(new Request(ORIGIN + '/sitemap-events.xml'), env, ctx)).text();
-    assert.match(se, /\/events\/mtgo%3Ap1</); assert.match(se, /\/lists\/mtgo%3A1</);
+    assert.match(se, /\/events\/mtgo%3Ap1</); assert.match(se, /\/lists\/mtgo%3A1</); assert.match(se, /<loc>https:\/\/the75\.gg\/players\/zed<\/loc><lastmod>2026-10-18/);
+    assert.doesNotMatch(se, /\/ja\//); // English only: the stored copy has to fit in one D1 row
     // MetaScout down: the plain app page (still with its canonical link), not an error.
     globalThis.fetch = async () => new Response('nope', { status: 503 });
-    assert.equal((await get('/meta/archetype/7')).html, shell.replace('</head>', '<link rel="canonical" href="https://the75.gg/meta/archetype/7">\n<meta property="og:url" content="https://the75.gg/meta/archetype/7">\n</head>'));
+    const u7 = 'https://the75.gg' + A7;
+    assert.equal((await get(A7)).html, shell.replace('</head>', `<link rel="canonical" href="${u7}">\n<meta property="og:url" content="${u7}">\n<link rel="alternate" hreflang="en" href="${u7}">\n<link rel="alternate" hreflang="ja" href="https://the75.gg/ja${A7}">\n<link rel="alternate" hreflang="x-default" href="${u7}">\n</head>`));
     // ...and the sitemaps fall back to their last good copy, even once it's due for a rebuild.
     env.DB._db.prepare("UPDATE seo_cache SET updated_at = '2026-01-01T00:00:00Z'").run();
     r = await worker.fetch(new Request(ORIGIN + '/sitemap-events.xml'), env, ctx);
@@ -448,7 +486,7 @@ await t('embeds: public decks and the metagame, framable anywhere, private decks
   globalThis.fetch = async () => new Response(JSON.stringify([{ data: { windows: { 30: { all: { decks: 900, events: 40, archetypes: [{ id: 7, name: 'Red <Deck>', share: 0.12, delta: 0 }, { id: null, name: 'Other', share: 0.06, delta: 0 }] } } } }, updated_at: '2026-10-19' }]), { headers: { 'Content-Type': 'application/json' } });
   try {
     const m = await (await worker.fetch(new Request(ORIGIN + '/embed/meta/pauper'), env, ctx)).text();
-    assert.match(m, /<i style="width:100\.0%"><\/i><span>1\. <a href="https:\/\/the75\.gg\/meta\/archetype\/7\?utm_source=embed[^"]*" target="_blank" rel="noopener">Red &lt;Deck&gt;<\/a><\/span><span>12\.0%<\/span>/);
+    assert.match(m, /<i style="width:100\.0%"><\/i><span>1\. <a href="https:\/\/the75\.gg\/meta\/archetype\/7-red-deck-pauper\?utm_source=embed[^"]*" target="_blank" rel="noopener">Red &lt;Deck&gt;<\/a><\/span><span>12\.0%<\/span>/);
     assert.match(m, /<span>2\. Other<\/span>/);
     assert.equal((await worker.fetch(new Request(ORIGIN + '/embed/meta/cedh'), env, ctx)).status, 404);
   } finally { globalThis.fetch = realFetch; }
@@ -466,8 +504,11 @@ await t('card pages: build-time data from tournament lists, pre-rendered for sea
     { id: 6, name: 'Rakdos Midrange', format: 'pioneer', share: 0.09, count: 50, main: [{ card: 'Fable of the Mirror-Breaker', incl: 0.95, avg: 3.6 }], side: [] },
     { id: 7, name: 'One-off', format: 'modern', share: 0.001, count: 1, main: [{ card: 'Lightning Bolt', incl: 1, avg: 4 }], side: [] },
   ];
-  const { shards, played, links } = buildCardSeo(cards, text, prints, archetypes);
-  assert.deepEqual(links, { 'Lightning Bolt': '4457ed35-7c10-48c8-9776-456485fdf070', 'Fable of the Mirror-Breaker // Reflection of Kiki-Jiki': 'bbbb0000-1111-2222-3333-444455556666', 'Fable of the Mirror-Breaker': 'bbbb0000-1111-2222-3333-444455556666' });
+  const { shards, played, links, bySlug } = buildCardSeo(cards, text, prints, archetypes, { '4457ed35-7c10-48c8-9776-456485fdf070': '稲妻' });
+  const FABLE = 'fable-of-the-mirror-breaker-reflection-of-kiki-jiki';
+  assert.deepEqual(links, { 'Lightning Bolt': 'lightning-bolt', 'Fable of the Mirror-Breaker // Reflection of Kiki-Jiki': FABLE, 'Fable of the Mirror-Breaker': FABLE });
+  assert.equal(bySlug.li['lightning-bolt'], '4457ed35-7c10-48c8-9776-456485fdf070');
+  assert.deepEqual([...played].sort(), [FABLE, 'lightning-bolt']);
   const bolt = shards['44']['4457ed35-7c10-48c8-9776-456485fdf070'];
   assert.equal(bolt.u, 0.75);
   assert.deepEqual(bolt.use, [{ a: 5, n: 'Boros <Burn>', f: 'modern', s: 0.061, i: 1, v: 4, b: 'main' }], 'one entry per archetype, main board wins, 1-deck archetypes skipped');
@@ -479,26 +520,47 @@ await t('card pages: build-time data from tournament lists, pre-rendered for sea
   const e2 = { ...env, ASSETS: { fetch: r => {
     const path = new URL(r.url).pathname;
     if (path === '/data/seo/links.json') return new Response(JSON.stringify(links), { headers: { 'Content-Type': 'application/json' } });
+    const sl = path.match(/^\/data\/seo\/s\/(\w\w)\.json$/);
+    if (sl) return bySlug[sl[1]] ? new Response(JSON.stringify(bySlug[sl[1]]), { headers: { 'Content-Type': 'application/json' } }) : new Response(shell, { headers: { 'Content-Type': 'text/html' } });
     const m = path.match(/^\/data\/seo\/(\w\w)\.json$/);
     if (m) return shards[m[1]] ? new Response(JSON.stringify(shards[m[1]]), { headers: { 'Content-Type': 'application/json' } }) : new Response(shell, { headers: { 'Content-Type': 'text/html' } });
     return new Response(shell, { headers: { 'Content-Type': 'text/html' } });
   } } };
   const get = async p => { const r = await worker.fetch(new Request(ORIGIN + p), e2, ctx); return { status: r.status, text: await r.text() }; };
-  const r = await get('/cards/4457ed35-7c10-48c8-9776-456485fdf070');
+  // Old links by oracle id move to the card's name.
+  const old = await worker.fetch(new Request(ORIGIN + '/cards/4457ed35-7c10-48c8-9776-456485fdf070'), e2, ctx);
+  assert.equal(old.status, 301); assert.equal(old.headers.get('Location'), ORIGIN + '/cards/lightning-bolt');
+  const r = await get('/cards/lightning-bolt');
   assert.equal(r.status, 200);
   assert.match(r.text, /<title>Lightning Bolt \(MTG\): price, legality and the decks that play it · the75<\/title>/);
   assert.match(r.text, /<meta name="description" content="Lightning Bolt \{R\}, Instant\. Legal in Modern, Legacy, Vintage, Pauper, Premodern\. From \$0\.75\. Played in Boros &lt;Burn&gt; \(Modern\)\.">/);
-  assert.match(r.text, /<li><a href="\/meta\/archetype\/5">Boros &lt;Burn&gt;<\/a> \(Modern, 6\.1% of the meta\): 4 in the main deck of 100% of lists<\/li>/);
+  assert.match(r.text, /<li><a href="\/meta\/archetype\/5-boros-burn-modern">Boros &lt;Burn&gt;<\/a> \(Modern, 6\.1% of the meta\): 4 in the main deck of 100% of lists<\/li>/);
   assert.match(r.text, /<li>Standard: Not legal<\/li>/);
-  assert.match(r.text, /canonical" href="https:\/\/the75\.gg\/cards\/4457ed35-7c10-48c8-9776-456485fdf070"/);
+  assert.match(r.text, /canonical" href="https:\/\/the75\.gg\/cards\/lightning-bolt"/);
+  // The Japanese card page leads with the Japanese name.
+  const ja = await get('/ja/cards/lightning-bolt');
+  assert.match(ja.text, /<title>稲妻（MTG）：価格・使用可能フォーマット・採用デッキ · the75<\/title>/);
+  assert.match(ja.text, /<meta name="description" content="稲妻（Lightning Bolt） \{R\}、Instant。モダン、レガシー、ヴィンテージ、パウパー、プレモダンで使用可能。\$0\.75から。/);
+  assert.match(ja.text, /canonical" href="https:\/\/the75\.gg\/ja\/cards\/lightning-bolt"/);
   assert.equal((await get('/cards/44000000-0000-0000-0000-000000000000')).status, 404);
+  assert.equal((await get('/cards/no-such-card')).status, 200); // no slug file for it: the app's own not-found page
   // Public decks link the cards that have pages; basics and unplayed cards stay plain text.
   const c = client('10.7.0.9', e2);
   await c('POST', '/api/auth/signup', { email: 'links@x.com', username: 'linker', password: 'longenough' });
   const dk = (await c('POST', '/api/decks', { name: 'Burn', format: 'modern', is_public: true, cards: [{ o: O1, p: P1, q: 4, b: 'main', n: 'Lightning Bolt' }] })).data;
-  assert.match((await get('/decks/' + dk.id)).text, /<li>4 <a href="\/cards\/4457ed35-7c10-48c8-9776-456485fdf070">Lightning Bolt<\/a><\/li>/);
+  assert.match((await get('/decks/' + dk.id)).text, /<li>4 <a href="\/cards\/lightning-bolt">Lightning Bolt<\/a><\/li>/);
   // A shard that isn't there (an id from an older card file): the plain app page, with its canonical link.
-  assert.equal((await get('/cards/00000000-0000-0000-0000-000000000000')).text, shell.replace('</head>', '<link rel="canonical" href="https://the75.gg/cards/00000000-0000-0000-0000-000000000000">\n<meta property="og:url" content="https://the75.gg/cards/00000000-0000-0000-0000-000000000000">\n</head>'));
+  const u0 = 'https://the75.gg/cards/00000000-0000-0000-0000-000000000000';
+  assert.equal((await get('/cards/00000000-0000-0000-0000-000000000000')).text, shell.replace('</head>', `<link rel="canonical" href="${u0}">\n<meta property="og:url" content="${u0}">\n<link rel="alternate" hreflang="en" href="${u0}">\n<link rel="alternate" hreflang="ja" href="https://the75.gg/ja/cards/00000000-0000-0000-0000-000000000000">\n<link rel="alternate" hreflang="x-default" href="${u0}">\n</head>`));
+});
+await t('IndexNow: new pages are sent in both languages, with the key file the site serves', async () => {
+  let sent;
+  const status = await pingIndexNow(['/reports/modern/2026-11-23', '/meta?format=modern'], async (u, init) => { sent = { u, body: JSON.parse(init.body) }; return new Response('', { status: 202 }); });
+  assert.equal(status, 202); assert.equal(sent.u, 'https://api.indexnow.org/indexnow');
+  assert.deepEqual(sent.body, { host: 'the75.gg', key: INDEXNOW_KEY, keyLocation: `https://the75.gg/${INDEXNOW_KEY}.txt`,
+    urlList: ['https://the75.gg/reports/modern/2026-11-23', 'https://the75.gg/ja/reports/modern/2026-11-23', 'https://the75.gg/meta?format=modern', 'https://the75.gg/ja/meta?format=modern'] });
+  assert.equal(readFileSync(new URL(`../public/${INDEXNOW_KEY}.txt`, import.meta.url), 'utf8'), INDEXNOW_KEY);
+  assert.equal(await pingIndexNow([], () => { throw new Error('no call'); }), null);
 });
 await t('weekly meta reports: written once a week, served as pages, JSON, RSS and in the sitemap', async () => {
   const shell = '<!doctype html><html><head><title>the75</title><meta name="description" content="x"></head><body><div id="root"></div></body></html>';
@@ -538,7 +600,7 @@ await t('weekly meta reports: written once a week, served as pages, JSON, RSS an
     assert.match(r.text, /<title>Pauper meta report: [A-Z][a-z]{2} \d+ to [A-Z][a-z]{2} \d+, \d{4} · the75<\/title>/);
     assert.match(r.text, /<link rel="canonical" href="https:\/\/the75\.gg\/reports\/pauper\/\d{4}-\d{2}-\d{2}">/);
     assert.match(r.text, /"@type":"Article"/);
-    assert.match(r.text, /<h2>Falling<\/h2><ul><li><a href="\/meta\/archetype\/8">Elves<\/a>: 5\.0% \(-3\.0\)/);
+    assert.match(r.text, /<h2>Falling<\/h2><ul><li><a href="\/meta\/archetype\/8-elves-pauper">Elves<\/a>: 5\.0% \(-3\.0\)/);
     assert.equal(r.headers.get('Cache-Control'), 'public, max-age=86400');
     // "latest" points search engines at the dated page.
     assert.match((await get('/reports/pauper/latest')).text, new RegExp(`canonical" href="https://the75\\.gg/reports/pauper/${week}"`));

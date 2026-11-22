@@ -1,6 +1,7 @@
 // The matchup matrix as a table (src/lib/matrix.ts): rows are the deck that won or lost, columns its opponents.
 // Cell colours come from the same scale as the PNG (cellColor in src/lib/matrix.ts) for the current theme, so the table
 // and the image never disagree; on a phone it scrolls sideways with the deck names pinned. The Image button draws the same matrix as a PNG (src/lib/matriximage.ts) in the current theme.
+import { archetypePath } from '../lib/slug';
 import { useEffect, useState } from 'react';
 import { Link } from '../router';
 import { toast } from '../state';
@@ -62,7 +63,7 @@ export function MatchupMatrix({ m, title, subtitle, fileName, intro }: { m: Matr
           <tbody>{m.decks.map((d, i) => (
             <tr key={d.id ?? 'other'} className={d.other ? 'other' : ''}>
               <th className="mx-rh" scope="row">
-                {d.id != null ? <Link className="mx-name" to={`/meta/archetype/${d.id}`}>{d.name}</Link> : <span className="mx-name">{d.name}</span>}
+                {d.id != null ? <Link className="mx-name" to={archetypePath(d.id, d.name)}>{d.name}</Link> : <span className="mx-name">{d.name}</span>}
                 <span className="mx-sub"><span>{Math.round(d.share * 100)}%</span>{!d.other && <ColorPips colors={d.colors} />}</span>
               </th>
               <Cell c={m.overall[i]} overall theme={theme} />

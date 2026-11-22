@@ -1,4 +1,5 @@
 // Weekly meta reports (written by the Worker every Monday, worker/reports.js): the archive and one report.
+import { archetypePath } from '../lib/slug';
 import { useState } from 'react';
 import { Link, navigate } from '../router';
 import { toast } from '../state';
@@ -16,7 +17,7 @@ import { t, tn, dateLocale } from '../lib/i18n';
 
 const enc = encodeURIComponent;
 const shortDate = (d: string, year = false) => new Date(d + 'T00:00:00Z').toLocaleDateString(dateLocale, { month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' });
-const archLink = (id: number | null | undefined, name: string) => id != null ? <Link to={`/meta/archetype/${id}`}>{name}</Link> : <>{name}</>;
+const archLink = (id: number | null | undefined, name: string) => id != null ? <Link to={archetypePath(id, name)}>{name}</Link> : <>{name}</>;
 
 export function ReportsPage({ format }: { format?: string }) {
   const f = format && ms.META_FORMATS.includes(format as Format) ? format as Format : undefined;

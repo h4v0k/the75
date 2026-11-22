@@ -1,10 +1,12 @@
 // Tournament results: the metagame, archetypes, events and individual tournament lists (data from MetaScout).
+import { archetypePath } from '../lib/slug';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, navigate, setQuery, useRoute } from '../router';
 import { pref, setPref, toast, useAuth, useDb } from '../state';
 import { Empty, ErrorBox, Segmented, Spinner, Tag, copyText, useAsync, useDebounced } from '../components/ui';
 import { ColorPips } from '../components/DeckTile';
 import { MatchupMatrix } from '../components/MatchupMatrix';
+import { EmbedCode } from '../components/deck/DeckModals';
 import { eventMatrix } from '../lib/matrix';
 import { DeckView, type ViewMode } from '../components/deck/Views';
 import { openCardPreview } from '../components/CardPreview';
@@ -75,7 +77,7 @@ function Ticker({ rows }: { rows: ms.ArchShare[] }) {
   const strip = (hidden: boolean) => (
     <div className="ticker-strip" aria-hidden={hidden || undefined}>
       {items.map(r => (
-        <Link key={r.id} to={`/meta/archetype/${r.id}`} className="tick" tabIndex={hidden ? -1 : undefined}>
+        <Link key={r.id} to={archetypePath(r.id, r.name)} className="tick" tabIndex={hidden ? -1 : undefined}>
           <span className="tick-name">{r.name}</span>
           <span className="tick-share">{ms.pct(r.share)}</span>
           <Delta value={r.delta} />
@@ -115,7 +117,7 @@ function MoversRow({ rows }: { rows: ms.ArchShare[] }) {
   const col = (title: string, list: ms.ArchShare[]) => (
     <div className="movers-col">
       <h3>{title}</h3>
-      {list.length ? <ol>{list.map(r => <li key={r.id}><Link to={`/meta/archetype/${r.id}`}>{r.name}</Link><span className="mv-right"><span className="muted">{ms.pct(r.share)}</span> <Delta value={r.delta} /></span></li>)}</ol> : <p className="muted small">{t('None this period.')}</p>}
+      {list.length ? <ol>{list.map(r => <li key={r.id}><Link to={archetypePath(r.id, r.name)}>{r.name}</Link><span className="mv-right"><span className="muted">{ms.pct(r.share)}</span> <Delta value={r.delta} /></span></li>)}</ol> : <p className="muted small">{t('None this period.')}</p>}
     </div>
   );
   return <section className="panel movers">{col(t('Biggest gainers'), up)}{col(t('Biggest drops'), down)}</section>;
@@ -182,7 +184,7 @@ export function MetaPage() {
                   </>
                 );
                 return r.id != null
-                  ? <Link key={r.id} to={`/meta/archetype/${r.id}`} className="quote">{body}</Link>
+                  ? <Link key={r.id} to={archetypePath(r.id, r.name)} className="quote">{body}</Link>
                   : <div key={`other-${i}`} className="quote other">{body}</div>;
               })}
             </div>
@@ -192,6 +194,11 @@ export function MetaPage() {
       )}
 
       <BreakoutsSection format={format} db={db} />
+      <details className="panel meta-embed">
+        <summary>{t('Embed on a website')}</summary>
+        <EmbedCode src={`/embed/meta/${format}`} href={`/meta?format=${format}`} height={470} title={t('{format} metagame', { format: FORMAT_LABEL[format] || format }) + ' · the75'}
+          note={t('Paste this into a blog post, store page or forum that allows HTML. It shows the top 10 decks, kept up to date.')} />
+      </details>
     </div>
   );
 }
@@ -212,7 +219,7 @@ function BreakoutsSection({ format, db }: { format: Format; db: Db | null }) {
             <ul className="plain-list">
               {d.newArchetypes.map(a => (
                 <li key={a.id}>
-                  <Link to={`/meta/archetype/${a.id}`}>{a.name}</Link> <ColorPips colors={a.colors} />
+                  <Link to={archetypePath(a.id, a.name)}>{a.name}</Link> <ColorPips colors={a.colors} />
                   <div className="muted small">{t('First seen {date}', { date: fmtDate(a.firstSeen) })} · {tn(a.count, '{n} deck', '{n} decks')} · {t('best finish {finish}', { finish: ms.finishLabel(a.bestFinish) || '—' })} · <Link to={listLink(a.deckId)}>{t('see a list')}</Link></div>
                 </li>
               ))}
@@ -225,7 +232,7 @@ function BreakoutsSection({ format, db }: { format: Format; db: Db | null }) {
             <ul className="plain-list">
               {d.rising.map(a => (
                 <li key={a.id}>
-                  <Link to={`/meta/archetype/${a.id}`}>{a.name}</Link> <Delta value={a.delta} />
+                  <Link to={archetypePath(a.id, a.name)}>{a.name}</Link> <Delta value={a.delta} />
                   <div className="muted small">{t('{from} to {to} this week', { from: ms.pct(a.sharePrev), to: ms.pct(a.share7) })} · {t('{n} decks', { n: a.count7 })}</div>
                 </li>
               ))}
@@ -251,7 +258,7 @@ function BreakoutsSection({ format, db }: { format: Format; db: Db | null }) {
             <ul className="plain-list">
               {d.spicy.map((c, i) => (
                 <li key={`${c.card}-${i}`}>
-                  <b><CardName name={c.card} db={db} /></b> {t('in')} <Link to={`/meta/archetype/${c.archId}`}>{c.archName}</Link>
+                  <b><CardName name={c.card} db={db} /></b> {t('in')} <Link to={archetypePath(c.archId, c.archName)}>{c.archName}</Link>
                   <div className="muted small">{t('Only {pct} play it', { pct: ms.pct(c.incl, 0) })} · <Link to={listLink(c.deckId)}>{c.player}</Link>, {t('{finish} at {event}', { finish: ms.finishLabel(c.finish) || t('played'), event: c.event })}</div>
                 </li>
               ))}
@@ -274,6 +281,9 @@ export function ArchetypePage({ id }: { id: number }) {
   const [recentMode, setRecentMode] = useState<'top8' | 'all'>('top8');
   const ad = r.data?.data;
   useTitle(ad && t('{name} · {format} deck', { name: ad.name, format: FORMAT_LABEL[ad.format] || ad.format }));
+  // /meta/archetype/295 (or a name it had before) settles on its full address, /meta/archetype/295-boros-energy-modern.
+  const { path } = useRoute();
+  useEffect(() => { if (ad && path !== archetypePath(id, ad.name, ad.format)) navigate(archetypePath(id, ad.name, ad.format) + location.search, { replace: true }); }, [ad?.name, ad?.format, id]);
 
   if (r.loading) return <Spinner />;
   if (r.error) return <div className="wrap page"><ErrorBox error={r.error} onRetry={r.reload} /></div>;
@@ -537,7 +547,7 @@ export function EventsPage() {
               {leagues.data.data.leagues.map(l => (
                 <tr key={l.id}>
                   <td className="name"><Link to={listLink(l.id)}>{l.player}</Link></td>
-                  <td>{l.archId != null ? <Link to={`/meta/archetype/${l.archId}`}>{l.archName}</Link> : l.archName}</td>
+                  <td>{l.archId != null ? <Link to={archetypePath(l.archId, l.archName)}>{l.archName}</Link> : l.archName}</td>
                   <td>{fmtDate(l.date)}</td>
                 </tr>
               ))}
@@ -605,7 +615,7 @@ export function PlayerPage({ name }: { name: string }) {
             <div className="admin-tile"><b>{top8s}</b><span className="muted small">{t('Top 8s')}</span></div>
             <div className="admin-tile"><b>{best ? ms.finishLabel(best.finish) : '—'}</b><span className="muted small">{t('Best finish')}{best?.event ? `, ${fmtDate(best.date)}` : ''}</span></div>
           </div>
-          {decks.length > 0 && <p className="small player-decks"><b>{t('Plays:')}</b> {decks.map((d, i) => <span key={d.name + d.format}>{i ? ' · ' : ''}{d.id != null ? <Link to={`/meta/archetype/${d.id}`}>{d.name}</Link> : d.name} <span className="muted">({FORMAT_LABEL[d.format] || d.format}, {d.n})</span></span>)}</p>}
+          {decks.length > 0 && <p className="small player-decks"><b>{t('Plays:')}</b> {decks.map((d, i) => <span key={d.name + d.format}>{i ? ' · ' : ''}{d.id != null ? <Link to={archetypePath(d.id, d.name)}>{d.name}</Link> : d.name} <span className="muted">({FORMAT_LABEL[d.format] || d.format}, {d.n})</span></span>)}</p>}
           <div className="filters">
             {formats.length > 1 && <select value={fmt} onChange={e => setFmt(e.target.value as Format | '')} aria-label={t('Format')}><option value="">{t('All formats')}</option>{formats.map(f => <option key={f} value={f}>{FORMAT_LABEL[f] || f}</option>)}</select>}
             {rows.some(d => d.event?.kind === 'league') && <label className="row-gap small"><input type="checkbox" checked={leagues} onChange={e => setLeagues(e.target.checked)} />{t('Include MTGO leagues')}</label>}
@@ -704,7 +714,7 @@ function DeclaredField({ ev }: { ev: ms.TEvent }) {
           {dm.rows.map(r => (
             <tr key={r.name}>
               <td className="name">
-                {r.id != null ? <Link to={`/meta/archetype/${r.id}`}>{r.name}</Link> : r.name} <ColorPips colors={r.colors || ''} />
+                {r.id != null ? <Link to={archetypePath(r.id, r.name)}>{r.name}</Link> : r.name} <ColorPips colors={r.colors || ''} />
                 <div className="meta-bar"><span style={{ width: `${(r.n / top) * 100}%` }} /></div>
               </td>
               <td className="num">{r.n}</td>
@@ -819,7 +829,7 @@ export function EventPage({ id }: { id: string }) {
                     <td>{(live ? offOf(d)?.r ?? d.finish : d.finish) ? (live ? `#${offOf(d)?.r ?? d.finish}` : d.finish! <= 32 ? ms.finishLabel(d.finish, cut) : `#${d.finish}`) : <span className="muted">—</span>}</td>
                     <td className="name"><Link to={listLink(d.id)}>{d.player}</Link><LockTag how={lockOf(d)} cut={cut} /></td>
                     <td className="rec num">{(live && offOf(d)?.rec) || d.record || <span className="muted">—</span>}</td>
-                    <td>{d.archetype_id != null ? <Link to={`/meta/archetype/${d.archetype_id}`}>{archName(d)}</Link> : <span className="muted">{archName(d)}</span>}</td>
+                    <td>{d.archetype_id != null ? <Link to={archetypePath(d.archetype_id, archName(d))}>{archName(d)}</Link> : <span className="muted">{archName(d)}</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -947,7 +957,7 @@ export function TournamentDeckPage({ id }: { id: string }) {
               <h1>{deck.deck_name || arch?.name || t('Tournament list')}</h1>
               <p className="muted list-byline">
                 {t('by')} <b>{deck.player}</b> · {FORMAT_LABEL[deck.format] || deck.format}
-                {arch && <> · <Link to={`/meta/archetype/${arch.id}`}>{arch.name}</Link></>}
+                {arch && <> · <Link to={archetypePath(arch.id, arch.name)}>{arch.name}</Link></>}
                 {ev && <> · <Link to={eventLink(ev.id)}>{ev.name}</Link></>}
                 {' '}· {fmtDate(deck.date)}
                 {deck.finish ? <> · {ms.finishLabel(deck.finish)}</> : null}

@@ -197,7 +197,7 @@ await t('site tools: card with picture, archetype share, decklist embed, card us
   assert.ok((await run('card', { name: 'zzzz nothing' })).error);
   const a = await run('archetype', { name: 'pixie', format: 'standard' });
   assert.equal(a.archetype, 'Boros Pixie'); assert.equal(a.meta_share['30d_all'].share_pct, 12.3); assert.equal(a.meta_share['30d_all'].rank, 1);
-  assert.deepEqual(a.core_cards, ['4 Nurturing Pixie']); assert.equal(a.page, 'https://the75.gg/meta/archetype/1');
+  assert.deepEqual(a.core_cards, ['4 Nurturing Pixie']); assert.equal(a.page, 'https://the75.gg/meta/archetype/1-boros-pixie-standard');
   assert.ok(!JSON.stringify(a).includes('0.55'), 'no win rates');
   assert.equal((await run('archetype', { name: 'mono g landfall', format: 'standard' })).archetype, 'Mono-Green Landfall');
   const dl = await run('decklist', { event_id: EV, player: 'odenhimer' });

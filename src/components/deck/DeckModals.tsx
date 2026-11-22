@@ -5,7 +5,7 @@ import { PrintTile } from '../../pages/Cards';
 import { Link } from '../../router';
 import { toast, useDb } from '../../state';
 import { usePrintings } from '../../hooks';
-import { cardText, loadDb } from '../../lib/data';
+import { cardPath, cardText, loadDb } from '../../lib/data';
 import { finishOf, legality, LEGAL_LABEL, linePrice, money } from '../../lib/cards';
 import { copyLimit } from '../../lib/legality';
 import { EXPORT_FILE, exportList, type ExportStyle } from '../../lib/decklist';
@@ -60,7 +60,7 @@ export function CardModal({ line, format, editable, isCover, onClose, onChange, 
           <div className="row-gap wrap-row">
             <span className="big-price">{money(linePrice(line))}<span className="muted small"> {t('each')}</span></span>
             <a className="btn primary" href={buyUrl(line.print, f, c, line.n)} target="_blank" rel="noopener noreferrer"><Icon name="cart" />{t('Buy this printing')}</a>
-            {c && <Link className="btn" to={`/cards/${c.i}`}>{t('Card page')}</Link>}
+            {c && <Link className="btn" to={cardPath(c)}>{t('Card page')}</Link>}
             {editable && <button className="btn ghost" onClick={onCover} disabled={isCover}><Icon name="image" />{isCover ? t('Deck cover') : t('Use as deck cover')}</button>}
           </div>
         </div>
@@ -150,7 +150,7 @@ export function ExportModal({ lines, name, embedId, onClose }: { lines: Line[]; 
       <p className="muted small">{HINT[style]}</p>
       <textarea className="list-input" rows={16} readOnly value={text} aria-label={t('Exported list')} onFocus={e => e.currentTarget.select()} />
       {lines.some(l => l.b === 'maybe') && <label className="check-row"><input type="checkbox" checked={maybe} onChange={e => setMaybe(e.target.checked)} /> {t('Include “Considering” cards')}</label>}
-      {embedId && <EmbedCode id={embedId} name={name} />}
+      {embedId && <EmbedCode src={`/embed/decks/${embedId}`} href={`/decks/${embedId}`} title={`${name} on the75`} />}
     </Modal>
   );
 }
@@ -173,14 +173,14 @@ export function SettingsModal({ deck, onClose, onSave }: { deck: DeckRow; onClos
   );
 }
 
-/** Public decks: HTML to show the list on a blog or forum (worker/embed.js), with a plain link under it. */
-function EmbedCode({ id, name }: { id: string; name: string }) {
+/** HTML to show a the75 widget (worker/embed.js) on a blog or forum, with a plain link to the page under it. */
+export function EmbedCode({ src, href, title, height = 560, note }: { src: string; href: string; title: string; height?: number; note?: string }) {
   const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const code = `<iframe src="https://the75.gg/embed/decks/${id}" width="100%" height="560" style="border:0;border-radius:8px" title="${esc(name)} on the75" loading="lazy"></iframe>\n<p><a href="https://the75.gg/decks/${id}">${esc(name)} on the75</a></p>`;
+  const code = `<iframe src="https://the75.gg${src}" width="100%" height="${height}" style="border:0;border-radius:8px" title="${esc(title)}" loading="lazy"></iframe>\n<p><a href="https://the75.gg${href}">${esc(title)}</a></p>`;
   return (
     <div className="embed-code">
       <h3>{t('Embed on a website')}</h3>
-      <p className="muted small">{t('Paste this into a blog post or forum that allows HTML. It shows the list and links back here.')} {t('For light pages, add')} <code>?theme=light</code> {t('to the address.')}</p>
+      <p className="muted small">{note || t('Paste this into a blog post or forum that allows HTML. It shows the list and links back here.')} {t('For light pages, add')} <code>?theme=light</code> {t('to the address.')}</p>
       <textarea className="list-input" rows={4} readOnly value={code} aria-label={t('Embed code')} onFocus={e => e.currentTarget.select()} />
       <button className="btn" onClick={async () => toast((await copyText(code)) ? t('Copied') : t('Couldn’t copy'), 'ok')}><Icon name="copy" />{t('Copy embed code')}</button>
     </div>

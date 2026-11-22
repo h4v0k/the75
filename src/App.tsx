@@ -88,7 +88,7 @@ const ROUTES: [string, (p: Record<string, string>) => ReactElement][] = [
   ['/previews', () => <PreviewsPage />],
   ['/previews/:code', p => /^[a-z0-9]{2,8}$/.test(p.code) ? <PreviewSetPage key={p.code} code={p.code} /> : <NotFound />],
   ['/meta', () => <MetaPage />],
-  ['/meta/archetype/:id', p => /^\d{1,9}$/.test(p.id) ? <ArchetypePage id={+p.id} /> : <NotFound />],
+  ['/meta/archetype/:id', p => /^\d{1,9}(-[a-z0-9-]+)?$/.test(p.id) ? <ArchetypePage id={parseInt(p.id, 10)} /> : <NotFound />],
   ['/reports', () => <ReportsPage />],
   ['/reports/:format', p => <ReportsPage key={p.format} format={p.format} />],
   ['/reports/:format/:week', p => <ReportPage key={p.format + p.week} format={p.format} week={p.week} />],
