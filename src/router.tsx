@@ -1,12 +1,26 @@
 // A small path router: <Link>, navigate(), useRoute().
 import { useEffect, useState, type AnchorHTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 
+// The Japanese site lives under /ja (/ja/cards/x is /cards/x in Japanese). Pages and links work with the address
+// without /ja; navigate() and <Link> put it back, so the whole visit stays on the Japanese site.
+export const BASE = /^\/ja(\/|$)/.test(location.pathname) ? '/ja' : '';
+/** The page's address without the /ja prefix. */
+export const stripBase = (p: string) => (BASE && (p === BASE || p.startsWith(BASE + '/')) ? p.slice(BASE.length) || '/' : p);
+// Files, the API and embeds have one version; anything already on /ja is left alone.
+const OWN = /^\/(api|embed|data|assets|brand)\//;
+/** A site address with the /ja prefix added on the Japanese site. */
+export const withBase = (to: string) => {
+  if (!BASE || !to.startsWith('/') || to.startsWith('//') || OWN.test(to) || stripBase(to.split(/[?#]/)[0]) !== to.split(/[?#]/)[0]) return to;
+  return BASE + (to === '/' ? '' : to.startsWith('/?') || to.startsWith('/#') ? to.slice(1) : to);
+};
+
 type Listener = () => void;
 const listeners = new Set<Listener>();
 const emit = () => listeners.forEach(f => f());
 window.addEventListener('popstate', emit);
 
 export function navigate(to: string, opts: { replace?: boolean } = {}) {
+  to = withBase(to);
   if (to === location.pathname + location.search) return;
   opts.replace ? history.replaceState(null, '', to) : history.pushState(null, '', to);
   emit();
@@ -22,7 +36,7 @@ export const setQuery = (patch: Record<string, string | number | null | undefine
 export function useRoute() {
   const [, set] = useState(0);
   useEffect(() => { const f = () => set(x => x + 1); listeners.add(f); return () => { listeners.delete(f); }; }, []);
-  return { path: location.pathname, query: new URLSearchParams(location.search) };
+  return { path: stripBase(location.pathname), query: new URLSearchParams(location.search) };
 }
 
 export function match(pattern: string, path: string): Record<string, string> | null {
@@ -43,5 +57,5 @@ export function Link({ to, children, ...rest }: { to: string; children: ReactNod
     e.preventDefault();
     navigate(to);
   };
-  return <a href={to} {...rest} onClick={onClick}>{children}</a>;
+  return <a href={withBase(to)} {...rest} onClick={onClick}>{children}</a>;
 }

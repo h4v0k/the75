@@ -3,6 +3,7 @@
 // winners, the weekly meta report, RCQs and Store Championships near a place, and rules questions Ask a judge has
 // already answered. Card pictures and decklists don't go through the model: the tools add them to the reply as
 // Discord embeds (`out.embeds`), and the model only says what it found.
+import { archetypePath } from '../src/lib/slug.js';
 import { SITE, msFn, msGet, msRpc } from './seo.js';
 import { listReports } from './reports.js';
 import { geocode, nearbyEvents, KINDS } from './locator.js';
@@ -149,7 +150,7 @@ async function archetype(get, { name, format }) {
   const core = (d.main || []).filter(c => c.incl >= 0.6).slice(0, 14).map(c => `${c.avg} ${c.card}`);
   const flex = (d.main || []).filter(c => c.incl < 0.6 && c.incl >= 0.25).slice(0, 8).map(c => `${c.card} (${pct(c.incl)}% of lists)`);
   const side = (d.side || []).slice(0, 8).map(c => `${c.avg} ${c.card} (${pct(c.incl)}%)`);
-  return { archetype: a.name, format: a.format, page: `${SITE}/meta/archetype/${a.id}`, updated_at: snap?.updated_at,
+  return { archetype: a.name, format: a.format, page: SITE + archetypePath(a.id, a.name, a.format), updated_at: snap?.updated_at,
     meta_share: share, note: Object.keys(share).length ? undefined : 'Not in the current meta windows (too few recent lists).',
     lists_last_60_days: d.count60 ?? null,
     trend_weekly_share_pct: (d.trend || []).slice(-8).map(t => ({ week: t.week, share_pct: pct(t.share) })),
@@ -213,7 +214,7 @@ async function breakouts(get, { format }) {
   const b = s?.data;
   if (!b) return { error: 'No breakout data for that format right now.' };
   return { format: fmt, updated_at: s.updated_at, page: `${SITE}/meta?format=${fmt}`,
-    new_archetypes: (b.newArchetypes || []).slice(0, 5).map(a => ({ deck: a.name, first_seen: a.firstSeen, lists: a.count, best_finish: a.bestFinish, page: `${SITE}/meta/archetype/${a.id}` })),
+    new_archetypes: (b.newArchetypes || []).slice(0, 5).map(a => ({ deck: a.name, first_seen: a.firstSeen, lists: a.count, best_finish: a.bestFinish, page: SITE + archetypePath(a.id, a.name, format) })),
     rising_this_week: (b.rising || []).slice(0, 5).map(a => ({ deck: a.name, share_7d_pct: pct(a.share7), previous_pct: pct(a.sharePrev), change_pts: pts(a.delta) })),
     spicy_cards_in_top_finishes: (b.spicy || []).slice(0, 5).map(x => ({ card: x.card, deck: x.archName, player: x.player, finish: x.finish, event: x.event, date: x.date })),
     new_cards_in_the_meta: (b.newCards || []).slice(0, 5).map(c => ({ card: c.card, first_seen: c.firstSeen, decks: c.decks, top8s: c.top8, in: (c.archetypes || []).slice(0, 3) })) };

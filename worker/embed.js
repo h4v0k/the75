@@ -2,6 +2,7 @@
 // month). Small standalone pages, no app and no scripts, meant for an <iframe>; every link opens the75 in a new tab
 // and is tagged utm_source=embed so the traffic can be counted. ?theme=light for light pages.
 import { META_FORMATS, SITE, esc, msGet } from './seo.js';
+import { archetypePath } from '../src/lib/slug.js';
 
 const LABEL = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper', premodern: 'Premodern', cedh: 'cEDH' };
 const enc = encodeURIComponent;
@@ -60,7 +61,7 @@ async function metaEmbed(format, theme) {
   const max = Math.max(0.0001, ...rows.map(a => a.share));
   const body = `<h1><a href="${tag(`/meta?format=${format}`, 'meta')}" target="_blank" rel="noopener">${esc(LABEL[format])} metagame</a></h1>
 <p class="sub">Last 30 days · ${w.decks.toLocaleString('en-US')} decks from MTGO and paper events</p>
-${rows.map((a, i) => `<div class="row"><i style="width:${Math.max(2, (a.share / max) * 100).toFixed(1)}%"></i><span>${i + 1}. ${a.id != null ? `<a href="${tag(`/meta/archetype/${a.id}`, 'meta')}" target="_blank" rel="noopener">${esc(a.name)}</a>` : esc(a.name)}</span><span>${pct(a.share)}</span></div>`).join('')}
+${rows.map((a, i) => `<div class="row"><i style="width:${Math.max(2, (a.share / max) * 100).toFixed(1)}%"></i><span>${i + 1}. ${a.id != null ? `<a href="${tag(archetypePath(a.id, a.name, format), 'meta')}" target="_blank" rel="noopener">${esc(a.name)}</a>` : esc(a.name)}</span><span>${pct(a.share)}</span></div>`).join('')}
 <div class="foot">${mark}<a href="${tag(`/reports/${format}/latest`, 'meta')}" target="_blank" rel="noopener">This week's ${esc(LABEL[format])} report &rarr;</a></div>`;
   return page(`${LABEL[format]} metagame on the75`, body, theme);
 }

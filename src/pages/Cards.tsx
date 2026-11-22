@@ -8,7 +8,7 @@ import { PriceHistory } from '../components/PriceHistory';
 import { toast, useAuth, useDb } from '../state';
 import { usePrintings } from '../hooks';
 import * as api from '../lib/api';
-import { cardText, displayName, displayPid, loadText, setIcon } from '../lib/data';
+import { cardByKey, cardPath, cardText, displayName, displayPid, loadText, setIcon } from '../lib/data';
 import { searchCards, type CardSort } from '../lib/search';
 import { SearchForm } from '../components/SearchForm';
 import { LEGAL_LABEL, fmtDate, legality, money, printPrice, RARITY_LABEL } from '../lib/cards';
@@ -59,7 +59,7 @@ export function CardsPage() {
           <p className="muted small">{tn(res.total, '{n} card', '{n} cards', { n: res.total.toLocaleString() })}</p>
           <div className="card-grid">
             {res.hits.slice(0, shown).map(c => (
-              <Link key={c.i} to={`/cards/${c.i}`} className="card-cell" data-preview={displayPid(c)}>
+              <Link key={c.i} to={cardPath(c)} className="card-cell" data-preview={displayPid(c)}>
                 <CardImg pid={displayPid(c)} alt={c.n} />
               </Link>
             ))}
@@ -101,8 +101,10 @@ function SearchHelp({ onClose }: { onClose: () => void }) {
 export function CardPage({ id }: { id: string }) {
   const { db, error } = useDb();
   const { user, setUser } = useAuth();
-  const card = db?.byId.get(id);
-  const prints = usePrintings(card ? id : undefined);
+  const card = db ? cardByKey(db, id) : undefined;
+  const prints = usePrintings(card?.i);
+  // Older links by oracle id (and any other spelling) settle on the card's name in the address bar.
+  useEffect(() => { if (card && cardPath(card) !== `/cards/${id}`) navigate(cardPath(card) + location.search, { replace: true }); }, [card?.i, id]);
   const [tx, setTx] = useState<CardText | undefined>();
   const [pid, setPid] = useState<string>('');
   // On the Japanese site the picture starts as a Japanese printing; picking a printing below shows that one.

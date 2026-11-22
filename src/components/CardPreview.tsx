@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { CardImg, Icon, Mana, Modal, RulesText } from './ui';
 import { Link } from '../router';
 import { Rulings } from './Rulings';
-import { cardText, displayPid } from '../lib/data';
+import { cardPath, cardText, displayPid } from '../lib/data';
 import type { Card, CardText } from '../lib/types';
 import { t } from '../lib/i18n';
 
@@ -36,7 +36,7 @@ function CardPreviewModal({ p, onClose }: { p: Preview; onClose: () => void }) {
           {c && <div className="face-line"><span className="face-type">{c.t}</span><Mana cost={c.m} /></div>}
           {tx?.faces ? tx.faces.map((fc, i) => <div key={i} className="card-face"><b>{fc.n}</b> <Mana cost={fc.m} size={13} /><RulesText text={fc.x} /></div>) : <RulesText text={tx?.x} />}
           {c && <Rulings oid={c.i} />}
-          {c && <div className="row-gap wrap-row"><Link className="btn primary" to={`/cards/${c.i}`} onClick={onClose}>{t('Card page')}</Link></div>}
+          {c && <div className="row-gap wrap-row"><Link className="btn primary" to={cardPath(c)} onClick={onClose}>{t('Card page')}</Link></div>}
         </div>
       </div>
     </Modal>

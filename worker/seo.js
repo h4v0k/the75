@@ -4,6 +4,8 @@
 // structured data, and puts a plain HTML version of the page inside #root, which React replaces as soon as it starts.
 // Tournament data comes from MetaScout's public, read-only database, the same one src/lib/metascout.ts reads.
 
+import { UUID_RE, archetypePath } from '../src/lib/slug.js';
+
 export const SITE = 'https://the75.gg';
 const MS = 'https://lahrijpkftuyfbkartqs.supabase.co/rest/v1/';
 // MetaScout's public key (the same one the app ships): it can only read the published tables.
@@ -11,6 +13,11 @@ const MS_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJ
 export const META_FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern'];
 const LABEL = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper', premodern: 'Premodern', cedh: 'cEDH' };
 const fmt = f => LABEL[f] || f;
+// The Japanese site (/ja/...) gets Japanese titles and descriptions; page bodies stay English, since the app replaces
+// them with its Japanese version as soon as it starts (and that is what search engines index after rendering).
+const LABEL_JA = { standard: 'スタンダード', pioneer: 'パイオニア', modern: 'モダン', legacy: 'レガシー', vintage: 'ヴィンテージ', pauper: 'パウパー', premodern: 'プレモダン', cedh: 'cEDH' };
+const fmtJa = f => LABEL_JA[f] || f;
+const SOURCE_JA = { mtgo: 'MTGO', melee: '紙', topdeck: '紙' };
 const SOURCE = { mtgo: 'MTGO', melee: 'paper', topdeck: 'paper' };
 // Keep in sync with public/_headers (this file builds pages, so it needs the same policy). static.cloudflareinsights.com
 // and cloudflareinsights.com are Cloudflare Web Analytics' beacon, which Cloudflare adds to pages when it's turned on.
@@ -23,7 +30,10 @@ const pct = x => (x == null ? '—' : `${(x * 100).toFixed(1)}%`);
 const day = d => String(d || '').slice(0, 10);
 const longDate = d => { const t = new Date(day(d) + 'T00:00:00Z'); return isNaN(t) ? day(d) : t.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); };
 const monthYear = d => { const t = new Date(d); return isNaN(t) ? '' : t.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }); };
+const monthYearJa = d => { const t = new Date(d); return isNaN(t) ? '' : `${t.getUTCFullYear()}年${t.getUTCMonth() + 1}月`; };
+const longDateJa = d => { const t = new Date(day(d) + 'T00:00:00Z'); return isNaN(t) ? day(d) : `${t.getUTCFullYear()}年${t.getUTCMonth() + 1}月${t.getUTCDate()}日`; };
 export const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+const finishJa = n => !n ? '' : n === 1 ? '優勝' : n === 2 ? '準優勝' : n <= 4 ? 'トップ4' : n <= 8 ? 'トップ8' : n <= 16 ? 'トップ16' : n <= 32 ? 'トップ32' : `${n}位`;
 export const finishLabel = n => !n ? '' : n === 1 ? '1st' : n === 2 ? '2nd' : n <= 4 ? 'Top 4' : n <= 8 ? 'Top 8' : n <= 16 ? 'Top 16' : n <= 32 ? 'Top 32' : ordinal(n);
 const BASICS = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes', 'Snow-Covered Plains', 'Snow-Covered Island', 'Snow-Covered Swamp', 'Snow-Covered Mountain', 'Snow-Covered Forest']);
 
@@ -57,7 +67,7 @@ const snapshot = async key => (await msGet(`snapshots?key=eq.${enc(key)}&select=
  * The page names this deploy's hashed CSS/JS, which the next deploy removes, so by default browsers must check back before
  * reusing a stored copy (`no-cache`); a stale copy that still slips through reloads itself once (index.html).
  */
-export async function shellPage(req, env, { title, desc, image, path, jsonld, head: extra = '', body, robots, status = 200, cache = 'no-cache' }) {
+export async function shellPage(req, env, { title, desc, image, path, jsonld, head: extra = '', body, robots, status = 200, cache = 'no-cache', lang = 'en' }) {
   const res = await env.ASSETS.fetch(new Request(new URL('/', req.url)));
   if (!res.ok) return env.ASSETS.fetch(req);
   // Replacer functions, so "$&" and friends in names stay literal.
@@ -77,15 +87,23 @@ export async function shellPage(req, env, { title, desc, image, path, jsonld, he
     html = set(html, /(<meta property="og:image" content=")[^"]*(")/, image);
     html = set(html, /(<meta name="twitter:image" content=")[^"]*(")/, image);
   }
+  const ja = lang === 'ja';
+  if (ja) html = html.replace(/<html lang="[^"]*"/, '<html lang="ja"');
   let head = extra ? extra + '\n' : '';
   // Thin pages (unplayed cards, unfinished decks, empty profiles) stay out of the index but their links still count.
   if (robots) head += `<meta name="robots" content="${esc(robots)}">\n`;
-  if (path) head += `<link rel="canonical" href="${esc(SITE + path)}">\n<meta property="og:url" content="${esc(SITE + path)}">\n`;
+  if (path) {
+    // Every page has an English and a Japanese version; each names both, and the English one as the default.
+    const own = ja ? jaPath(path) : path;
+    head += `<link rel="canonical" href="${esc(SITE + own)}">\n<meta property="og:url" content="${esc(SITE + own)}">\n`;
+    head += `<link rel="alternate" hreflang="en" href="${esc(SITE + path)}">\n<link rel="alternate" hreflang="ja" href="${esc(SITE + jaPath(path))}">\n<link rel="alternate" hreflang="x-default" href="${esc(SITE + path)}">\n`;
+    if (ja) head += '<meta property="og:locale" content="ja_JP">\n';
+  }
   // JSON-LD is data, not script: browsers never run it, so the CSP doesn't need to allow it. "<" is escaped so no
   // name can close the tag.
   if (jsonld) head += `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>\n`;
   if (head) html = html.replace('</head>', () => head + '</head>');
-  if (body) html = html.replace(/<div id="root"><\/div>/, () => `<div id="root">${body}</div>`);
+  if (body) html = html.replace(/<div id="root"><\/div>/, () => `<div id="root">${ja ? jaLinks(body) : body}</div>`);
 
   const headers = new Headers(res.headers);
   for (const h of ['Content-Length', 'ETag', 'Content-Encoding']) headers.delete(h);
@@ -104,15 +122,19 @@ export async function shellPage(req, env, { title, desc, image, path, jsonld, he
   return new Response(html, { status, headers });
 }
 
+/** A site path's Japanese version: /cards/x -> /ja/cards/x, / -> /ja. */
+export const jaPath = p => (p === '/' ? '/ja' : '/ja' + p);
+// Links inside a Japanese page go to Japanese pages (files, the API and embeds have one version).
+const jaLinks = html => html.replace(/href="\/(?!ja\b|api\/|data\/|embed\/|assets\/|brand\/)([^"]*)"/g, (_, rest) => `href="${jaPath('/' + rest)}"`);
 const crumbs = items => ({
   '@context': 'https://schema.org', '@type': 'BreadcrumbList',
   itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + path })),
 });
 const cta = text => `<p class="seo-cta"><a href="/signup">${esc(text)}</a></p>`;
 /** A card's name, linked to its card page when it has one (tournament decks play it and it isn't a basic land). */
-export const cardName = (links, name) => { const id = !BASICS.has(name) && links?.[name]; return id ? `<a href="/cards/${id}">${esc(name)}</a>` : esc(name); };
+export const cardName = (links, name) => { const slug = !BASICS.has(name) && links?.[name]; return slug ? `<a href="/cards/${slug}">${esc(name)}</a>` : esc(name); };
 const cardList = (rows, links) => `<ul>${rows.map(([q, name, note]) => `<li>${esc(q)} ${cardName(links, name)}${note ? ` <small>(${esc(note)})</small>` : ''}</li>`).join('')}</ul>`;
-// Card name -> oracle id for every card with a page (scripts/seo-cards.mjs writes it at build time); kept per instance.
+// Card name -> URL slug for every card tournament decks play (scripts/seo-cards.mjs writes it at build time); kept per instance.
 let linksFile = null;
 export async function cardLinks(req, env) {
   linksFile ||= (async () => {
@@ -123,43 +145,53 @@ export async function cardLinks(req, env) {
   linksFile.catch(() => { linksFile = null; });
   return linksFile.catch(() => ({}));
 }
-const notFound = async (req, env, title) => shellPage(req, env, { title: `${title} · the75`, status: 404, cache: 'public, max-age=60' });
+const notFound = async (req, env, title, lang) => shellPage(req, env, { title: `${title} · the75`, status: 404, cache: 'public, max-age=60', lang });
+/** A permanent redirect to `path` (its Japanese version on the Japanese site), keeping the query string. */
+const moved = (req, path, lang) => { const u = new URL(req.url); return Response.redirect(new URL((lang === 'ja' ? jaPath(path) : path) + u.search, u).toString(), 301); };
 
 /* ---------------- pages ---------------- */
 
-async function metaPage(req, env, url) {
+async function metaPage(req, env, url, lang) {
+  const J = lang === 'ja';
   const q = url.searchParams.get('format');
   const f = META_FORMATS.includes(q) ? q : 'modern';
   const snap = await snapshot(`meta:${f}`);
   const w = snap?.data?.windows?.['30']?.all;
   const path = `/meta?format=${f}`;
-  if (!w) return shellPage(req, env, { title: `${fmt(f)} metagame · the75`, path });
+  if (!w) return shellPage(req, env, { title: J ? `${fmtJa(f)}のメタゲーム · the75` : `${fmt(f)} metagame · the75`, path, lang });
   const rows = (w.archetypes || []).slice(0, 40);
   const when = monthYear(snap.updated_at);
-  const title = `${fmt(f)} meta${when ? ` (${when})` : ''}: top decks and metagame share · the75`;
-  const desc = `The ${fmt(f)} meta from ${w.decks} decks in ${w.events} MTGO and paper events over the last 30 days. Top decks: ${rows.slice(0, 4).map(a => `${a.name} ${pct(a.share)}`).join(', ')}.`;
+  const tops = rows.slice(0, 4).map(a => `${a.name} ${pct(a.share)}`);
+  const title = J ? `${fmtJa(f)}のメタゲーム${when ? `（${monthYearJa(snap.updated_at)}）` : ''}：トップデッキとシェア · the75`
+    : `${fmt(f)} meta${when ? ` (${when})` : ''}: top decks and metagame share · the75`;
+  const desc = J ? `過去30日間のMTGOと紙の大会${w.events}件、${w.decks}デッキから集計した${fmtJa(f)}のメタゲーム。上位デッキ：${tops.join('、')}。`
+    : `The ${fmt(f)} meta from ${w.decks} decks in ${w.events} MTGO and paper events over the last 30 days. Top decks: ${tops.join(', ')}.`;
   const body = `<div class="wrap page seo">
 <h1>${esc(fmt(f))} metagame</h1>
 <p>${esc(w.decks)} decks from ${esc(w.events)} MTGO and paper events in the last 30 days, updated ${esc(longDate(snap.updated_at))}.</p>
 <p>${META_FORMATS.map(x => x === f ? `<b>${fmt(x)}</b>` : `<a href="/meta?format=${x}">${fmt(x)}</a>`).join(' · ')}</p>
 <table><thead><tr><th>#</th><th>Archetype</th><th>Share</th><th>Change</th><th>Top 8s</th></tr></thead><tbody>
-${rows.map((a, i) => `<tr><td>${i + 1}</td><td>${a.id != null ? `<a href="/meta/archetype/${a.id}">${esc(a.name)}</a>` : esc(a.name)}</td><td>${pct(a.share)}</td><td>${a.delta > 0 ? '+' : ''}${(a.delta * 100).toFixed(1)}</td><td>${esc(a.top8)}</td></tr>`).join('\n')}
+${rows.map((a, i) => `<tr><td>${i + 1}</td><td>${a.id != null ? `<a href="${archetypePath(a.id, a.name, f)}">${esc(a.name)}</a>` : esc(a.name)}</td><td>${pct(a.share)}</td><td>${a.delta > 0 ? '+' : ''}${(a.delta * 100).toFixed(1)}</td><td>${esc(a.top8)}</td></tr>`).join('\n')}
 </tbody></table>
 ${cta(`Build and test your ${fmt(f)} deck on the75`)}
 </div>`;
-  return shellPage(req, env, { title, desc, path, body, jsonld: crumbs([['the75', '/'], [`${fmt(f)} metagame`, path]]) });
+  return shellPage(req, env, { title, desc, path, body, lang, jsonld: crumbs([['the75', '/'], [`${fmt(f)} metagame`, path]]) });
 }
 
-async function archetypePage(req, env, id) {
+async function archetypePage(req, env, id, asked, lang) {
+  const J = lang === 'ja';
   const [snap, links] = await Promise.all([snapshot(`arch:${id}`), cardLinks(req, env)]);
   const a = snap?.data;
-  if (!a?.name) return notFound(req, env, 'Archetype not found');
+  if (!a?.name) return notFound(req, env, 'Archetype not found', lang);
   const F = fmt(a.format);
-  const path = `/meta/archetype/${id}`;
+  const path = archetypePath(id, a.name, a.format);
+  if (asked !== path) return moved(req, path, lang); // /meta/archetype/295 (or an old name) -> /meta/archetype/295-boros-energy-modern
   const core = (a.main || []).filter(c => !BASICS.has(c.card)).sort((x, y) => y.incl * y.avg - x.incl * x.avg).slice(0, 4).map(c => c.card);
   const when = monthYear(snap.updated_at);
-  const title = `${a.name} ${F} decklist${when ? ` (${when})` : ''}: sideboard and meta share · the75`;
-  const desc = `${a.name} is ${pct(a.share30)} of the ${F} metagame over the last 30 days, with ${a.count60} tournament results in 60 days.${core.length ? ` Core cards: ${core.join(', ')}.` : ''} Average list, sideboard and the winningest decklists.`;
+  const title = J ? `${a.name}（${fmtJa(a.format)}）デッキリスト${when ? ` ${monthYearJa(snap.updated_at)}` : ''}：サイドボードとメタシェア · the75`
+    : `${a.name} ${F} decklist${when ? ` (${when})` : ''}: sideboard and meta share · the75`;
+  const desc = J ? `${a.name}は過去30日間の${fmtJa(a.format)}メタゲームの${pct(a.share30)}を占め、60日間の大会結果は${a.count60}件。${core.length ? `主要カード：${core.join('、')}。` : ''}平均リスト、サイドボード、勝ち上がったデッキリスト。`
+    : `${a.name} is ${pct(a.share30)} of the ${F} metagame over the last 30 days, with ${a.count60} tournament results in 60 days.${core.length ? ` Core cards: ${core.join(', ')}.` : ''} Average list, sideboard and the winningest decklists.`;
   const decks = (a.decks || []).slice(0, 25);
   const body = `<div class="wrap page seo">
 <p><a href="/meta?format=${esc(a.format)}">&larr; ${esc(F)} metagame</a></p>
@@ -172,16 +204,17 @@ ${decks.length ? `<h2>Recent results</h2>\n<ul>${decks.map(d => `<li><a href="/l
 ${(a.spicy || []).length ? `<h2>Spicy tech</h2>\n<ul>${a.spicy.slice(0, 10).map(s => `<li>${cardName(links, s.card)}, played by ${esc(s.player)} (${esc(finishLabel(s.finish) || 'finished')} at ${esc(s.event)})</li>`).join('')}</ul>` : ''}
 ${cta(`Copy this ${a.name} list to the75 and make it yours`)}
 </div>`;
-  return shellPage(req, env, { title, desc, path, body, jsonld: crumbs([['the75', '/'], [`${F} metagame`, `/meta?format=${a.format}`], [a.name, path]]) });
+  return shellPage(req, env, { title, desc, path, body, lang, jsonld: crumbs([['the75', '/'], [`${F} metagame`, `/meta?format=${a.format}`], [a.name, path]]) });
 }
 
-async function eventPage(req, env, id) {
+async function eventPage(req, env, id, lang) {
+  const J = lang === 'ja';
   const ev = (await msGet(`events?id=eq.${enc(id)}&select=id,source,ext_id,status,format,name,kind,date,players,url,meta`))[0];
-  if (!ev) return notFound(req, env, 'Event not found');
+  if (!ev) return notFound(req, env, 'Event not found', lang);
   if (ev.status === 'duplicate' && ev.ext_id) { // an empty MTGO row sharing a real event's number: send crawlers to the real one
     const real = (await msGet(`events?source=eq.${enc(ev.source)}&ext_id=eq.${enc(ev.ext_id)}&status=eq.done&select=id&limit=1`))[0];
-    if (real) return Response.redirect(new URL(`/events/${enc(real.id)}`, req.url).toString(), 301);
-    return notFound(req, env, 'Event not found');
+    if (real) return moved(req, `/events/${enc(real.id)}`, lang);
+    return notFound(req, env, 'Event not found', lang);
   }
   const decks = await msGet(`decks?event_id=eq.${enc(id)}&select=id,player,finish,record,archetype_id,deck_name&order=finish.asc.nullslast,wins.desc.nullslast,id.asc&limit=1000`);
   const ids = [...new Set(decks.map(d => d.archetype_id).filter(n => Number.isInteger(n)))].slice(0, 300);
@@ -192,8 +225,11 @@ async function eventPage(req, env, id) {
   const winner = decks.find(d => d.finish === 1);
   const cut = Number(ev.meta?.top_cut) >= 2 && Number(ev.meta?.top_cut) <= 64 ? Number(ev.meta.top_cut) : 8;
   const top8 = decks.filter(d => d.finish && d.finish <= cut);
-  const title = `${ev.name} (${F}, ${day(ev.date)}) results and decklists · the75`;
-  const desc = [`${F} ${ev.players ? `${ev.players}-player ` : ''}${SOURCE[ev.source] || ''} event on ${longDate(ev.date)}.`,
+  const title = J ? `${ev.name}（${fmtJa(ev.format)}、${day(ev.date)}）結果とデッキリスト · the75` : `${ev.name} (${F}, ${day(ev.date)}) results and decklists · the75`;
+  const desc = J ? [`${longDateJa(ev.date)}開催の${fmtJa(ev.format)}${ev.players ? `${ev.players}人` : ''}${SOURCE_JA[ev.source] ? `${SOURCE_JA[ev.source]}の` : ''}大会。`,
+    winner ? `優勝：${winner.player}（${arch(winner)}）。` : '',
+    top8.length > 1 ? `トップ${cut}：${[...new Set(top8.map(arch))].join('、')}。` : '',
+    'すべてのデッキリスト、順位、使用デッキの内訳。'].join('') : [`${F} ${ev.players ? `${ev.players}-player ` : ''}${SOURCE[ev.source] || ''} event on ${longDate(ev.date)}.`,
     winner ? `Won by ${winner.player} with ${arch(winner)}.` : '',
     top8.length > 1 ? `Top ${cut}: ${[...new Set(top8.map(arch))].join(', ')}.` : '',
     'Every decklist, standings and the field breakdown.'].filter(Boolean).join(' ');
@@ -202,15 +238,16 @@ async function eventPage(req, env, id) {
 <p><a href="/events?format=${esc(ev.format)}">&larr; ${esc(F)} tournaments</a></p>
 <h1>${esc(ev.name)}</h1>
 <p>${esc(F)} · ${esc(longDate(ev.date))}${ev.players ? ` · ${esc(ev.players)} players` : ''} · ${esc(SOURCE[ev.source] || ev.source)}</p>
-${shown.length ? `<h2>Standings and decklists</h2>\n<ol>${shown.map(d => `<li><a href="/lists/${enc(d.id)}">${esc(d.player)}</a>: ${d.archetype_id != null && names.get(d.archetype_id) ? `<a href="/meta/archetype/${d.archetype_id}">${esc(arch(d))}</a>` : esc(arch(d))}${d.record ? ` (${esc(d.record)})` : ''}</li>`).join('')}</ol>` : ''}
+${shown.length ? `<h2>Standings and decklists</h2>\n<ol>${shown.map(d => `<li><a href="/players/${enc(d.player)}">${esc(d.player)}</a> (<a href="/lists/${enc(d.id)}">list</a>): ${d.archetype_id != null && names.get(d.archetype_id) ? `<a href="${archetypePath(d.archetype_id, names.get(d.archetype_id), ev.format)}">${esc(arch(d))}</a>` : esc(arch(d))}${d.record ? ` (${esc(d.record)})` : ''}</li>`).join('')}</ol>` : ''}
 ${cta('Import any of these lists into the75 in one click')}
 </div>`;
-  return shellPage(req, env, { title, desc, path, body, jsonld: crumbs([['the75', '/'], [`${F} tournaments`, `/events?format=${ev.format}`], [ev.name, path]]) });
+  return shellPage(req, env, { title, desc, path, body, lang, jsonld: crumbs([['the75', '/'], [`${F} tournaments`, `/events?format=${ev.format}`], [ev.name, path]]) });
 }
 
-async function listPage(req, env, id) {
+async function listPage(req, env, id, lang) {
+  const J = lang === 'ja';
   const d = (await msGet(`decks?id=eq.${enc(id)}&select=id,event_id,source,format,date,player,deck_name,main,side,finish,record,archetype_id`))[0];
-  if (!d) return notFound(req, env, 'List not found');
+  if (!d) return notFound(req, env, 'List not found', lang);
   const [ev, a, links] = await Promise.all([
     msGet(`events?id=eq.${enc(d.event_id)}&select=id,name,date,players`).then(r => r[0]).catch(() => null),
     d.archetype_id != null ? msGet(`archetypes?id=eq.${d.archetype_id}&select=id,name`).then(r => r[0]).catch(() => null) : null,
@@ -223,18 +260,56 @@ async function listPage(req, env, id) {
   const sorted = o => Object.entries(o || {}).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
   const main = sorted(d.main), side = sorted(d.side);
   const key = main.filter(([c]) => !BASICS.has(c)).slice(0, 5).map(([c]) => c);
-  const title = `${d.player}'s ${name}${result ? ` (${result})` : ''}${ev ? ` · ${ev.name}` : ''} · ${F} decklist · the75`;
-  const desc = `${F} ${name} decklist piloted by ${d.player}${result ? ` to ${result}` : ''}${ev ? ` at ${ev.name}` : ''} on ${longDate(d.date)}.${key.length ? ` Plays ${key.join(', ')}.` : ''} Main deck and sideboard.`;
+  const rJa = finishJa(d.finish) || d.record;
+  const title = J ? `${d.player}の${name}${rJa ? `（${rJa}）` : ''}${ev ? ` · ${ev.name}` : ''} · ${fmtJa(d.format)}デッキリスト · the75`
+    : `${d.player}'s ${name}${result ? ` (${result})` : ''}${ev ? ` · ${ev.name}` : ''} · ${F} decklist · the75`;
+  const desc = J ? `${longDateJa(d.date)}${ev ? `、${ev.name}` : ''}で${d.player}が使用した${fmtJa(d.format)}の${name}${rJa ? `（${rJa}）` : ''}。${key.length ? `採用カード：${key.join('、')}。` : ''}メインデッキとサイドボード。` : `${F} ${name} decklist piloted by ${d.player}${result ? ` to ${result}` : ''}${ev ? ` at ${ev.name}` : ''} on ${longDate(d.date)}.${key.length ? ` Plays ${key.join(', ')}.` : ''} Main deck and sideboard.`;
   const body = `<div class="wrap page seo">
 ${ev ? `<p><a href="/events/${enc(ev.id)}">&larr; ${esc(ev.name)}</a></p>` : ''}
-<h1>${esc(name)} by ${esc(d.player)}</h1>
-<p>${esc(F)}${a ? ` · <a href="/meta/archetype/${a.id}">${esc(a.name)}</a>` : ''} · ${esc(longDate(d.date))}${result ? ` · ${esc(result)}` : ''}</p>
+<h1>${esc(name)} by <a href="/players/${enc(d.player)}">${esc(d.player)}</a></h1>
+<p>${esc(F)}${a ? ` · <a href="${archetypePath(a.id, a.name, d.format)}">${esc(a.name)}</a>` : ''} · ${esc(longDate(d.date))}${result ? ` · ${esc(result)}` : ''}</p>
 <h2>Main deck (${main.reduce((s, [, n]) => s + n, 0)})</h2>
 ${cardList(main.map(([c, n]) => [n, c]), links)}
 ${side.length ? `<h2>Sideboard (${side.reduce((s, [, n]) => s + n, 0)})</h2>\n${cardList(side.map(([c, n]) => [n, c]), links)}` : ''}
 ${cta('Copy this list to the75: price it, tune the mana and print a registration sheet')}
 </div>`;
-  return shellPage(req, env, { title, desc, path, body, jsonld: crumbs([['the75', '/'], ...(ev ? [[ev.name, `/events/${enc(ev.id)}`]] : []), [`${d.player}'s ${name}`, path]]) });
+  return shellPage(req, env, { title, desc, path, body, lang, jsonld: crumbs([['the75', '/'], ...(ev ? [[ev.name, `/events/${enc(ev.id)}`]] : []), [`${d.player}'s ${name}`, path]]) });
+}
+
+// Player pages: someone searching a player's name finds every result and list MetaScout has for them.
+async function playerPage(req, env, asked, lang) {
+  const J = lang === 'ja';
+  const exact = asked.replace(/[*,()"\\]/g, '');
+  const rows = await msGet(`decks?player=ilike.${enc(exact)}&select=id,player,format,date,record,finish,archetype_id,event_id,deck_name&order=date.desc,id.asc&limit=200`);
+  if (!rows.length) return notFound(req, env, 'Player not found', lang);
+  const name = rows[0].player;
+  const path = `/players/${enc(name)}`;
+  if (asked !== name) return moved(req, path, lang); // one address per player, however the name was typed
+  const evIds = [...new Set(rows.map(r => r.event_id).filter(Boolean))].slice(0, 200);
+  const archIds = [...new Set(rows.map(r => r.archetype_id).filter(n => Number.isInteger(n)))].slice(0, 200);
+  const [events, archs] = await Promise.all([
+    evIds.length ? msGet(`events?id=in.(${evIds.map(i => `"${i.replace(/"/g, '')}"`).map(enc).join(',')})&select=id,name,date,kind,players`) : [],
+    archIds.length ? msGet(`archetypes?id=in.(${archIds.join(',')})&select=id,name`) : [],
+  ]);
+  const evBy = new Map(events.map(e => [e.id, e])), archBy = new Map(archs.map(a => [a.id, a.name]));
+  const real = rows.filter(r => evBy.get(r.event_id)?.kind !== 'league');
+  const top8 = real.filter(r => r.finish && r.finish <= 8);
+  const best = real.filter(r => r.finish).sort((a, b) => a.finish - b.finish)[0];
+  const decks = [...new Set(rows.map(r => archBy.get(r.archetype_id) || r.deck_name).filter(Boolean))].slice(0, 4);
+  const formats = [...new Set(rows.map(r => r.format))];
+  const bestEv = best && evBy.get(best.event_id);
+  const title = J ? `${name}：MTGの大会結果とデッキリスト · the75` : `${name}: MTG tournament results and decklists · the75`;
+  const desc = J ? `${name}のマジックの大会結果：${real.length}大会、トップ8 ${top8.length}回${bestEv ? `、最高成績は${bestEv.name}での${finishJa(best.finish)}` : ''}。使用デッキ：${decks.join('、')}。`
+    : `${name}'s Magic: The Gathering results: ${real.length} event${real.length === 1 ? '' : 's'}, ${top8.length} Top 8${top8.length === 1 ? '' : 's'}${bestEv ? `, best finish ${finishLabel(best.finish)} at ${bestEv.name}` : ''}. Plays ${decks.join(', ')} in ${formats.map(fmt).join(', ')}.`;
+  const body = `<div class="wrap page seo">
+<h1>${esc(name)}</h1>
+<p>${esc(real.length)} events, ${esc(top8.length)} Top 8s · ${esc(formats.map(fmt).join(', '))}</p>
+<h2>Results</h2>
+<ul>${rows.slice(0, 100).map(r => { const e = evBy.get(r.event_id); const an = archBy.get(r.archetype_id); return `<li>${esc(day(r.date))}: <a href="/lists/${enc(r.id)}">${esc(an || r.deck_name || 'Decklist')}</a>${an && r.archetype_id != null ? ` (<a href="${archetypePath(r.archetype_id, an, r.format)}">${esc(fmt(r.format))}</a>)` : ` (${esc(fmt(r.format))})`}${e ? ` at <a href="/events/${enc(e.id)}">${esc(e.name)}</a>` : ''}${finishLabel(r.finish) || r.record ? `, ${esc(finishLabel(r.finish) || r.record)}` : ''}</li>`; }).join('')}</ul>
+${cta('Import any of these lists into the75 in one click')}
+</div>`;
+  // A player with one league 5-0 is a thin page: reachable, but kept out of the index.
+  return shellPage(req, env, { title, desc, path, body, lang, robots: real.length >= 2 ? undefined : 'noindex, follow', jsonld: [crumbs([['the75', '/'], ['Tournaments', '/events'], [name, path]]), { '@context': 'https://schema.org', '@type': 'Person', name, url: SITE + path }] });
 }
 
 // Card pages read the per-card files scripts/seo-cards.mjs writes at build time (served from this deploy's assets), so
@@ -256,16 +331,40 @@ async function cardSeo(req, env, id) {
   return (await seoShards.get(k))[id] || null;
 }
 
-async function cardPage(req, env, id) {
-  const c = await cardSeo(req, env, id);
-  if (!c) return notFound(req, env, 'Card not found');
-  const path = `/cards/${id}`;
+// Slug -> oracle id, one file per slug prefix (scripts/seo-cards.mjs); kept per instance like the card files.
+const slugShards = new Map();
+async function slugToId(req, env, slug) {
+  const k = slug.slice(0, 2);
+  if (!slugShards.has(k)) {
+    const p = (async () => {
+      const r = await env.ASSETS.fetch(new Request(new URL(`/data/seo/s/${k}.json`, req.url)));
+      if (!r.ok || !(r.headers.get('Content-Type') || '').includes('json')) throw new Error(`no slug file ${k} (${r.status})`);
+      return r.json();
+    })();
+    slugShards.set(k, p);
+    p.catch(() => slugShards.delete(k));
+  }
+  return (await slugShards.get(k))[slug] || null;
+}
+
+async function cardPage(req, env, key, lang) {
+  const J = lang === 'ja';
+  const id = UUID_RE.test(key) ? key : await slugToId(req, env, key);
+  const c = id && await cardSeo(req, env, id);
+  if (!c) return notFound(req, env, 'Card not found', lang);
+  // Old links by oracle id move to the card's name.
+  if (c.s && key !== c.s) return moved(req, `/cards/${c.s}`, lang);
+  const path = `/cards/${c.s || id}`;
   const legal = FORMAT_ORDER.map((f, i) => [f, c.l?.[i] || 'n']);
   const legalIn = legal.filter(([, v]) => v === 'l' || v === 'r').map(([f]) => fmt(f));
   const use = c.use || [];
   const price = c.u != null ? `$${c.u.toFixed(2)}` : '';
-  const title = `${c.n} (MTG): price, legality and the decks that play it · the75`;
-  const desc = [`${c.n}${c.m ? ` ${c.m}` : ''}, ${c.t}.`,
+  const nj = c.j || c.n;
+  const title = J ? `${nj}（MTG）：価格・使用可能フォーマット・採用デッキ · the75` : `${c.n} (MTG): price, legality and the decks that play it · the75`;
+  const desc = J ? [`${nj}${c.j ? `（${c.n}）` : ''}${c.m ? ` ${c.m}` : ''}、${c.t}。`,
+    legalIn.length ? `${legal.filter(([, v]) => v === 'l' || v === 'r').map(([f]) => fmtJa(f)).join('、')}で使用可能。` : '',
+    price ? `${price}から。` : '',
+    use.length ? `採用デッキ：${use.slice(0, 3).map(u => `${u.n}（${fmtJa(u.f)}）`).join('、')}。` : ''].join('') : [`${c.n}${c.m ? ` ${c.m}` : ''}, ${c.t}.`,
     legalIn.length ? `Legal in ${legalIn.join(', ')}.` : 'Not legal in any constructed format the75 covers.',
     price ? `From ${price}.` : '',
     use.length ? `Played in ${use.slice(0, 3).map(u => `${u.n} (${fmt(u.f)})`).join(', ')}.` : ''].filter(Boolean).join(' ');
@@ -278,11 +377,11 @@ ${c.x ? c.x.split('\n').map(l => `<p>${esc(l)}</p>`).join('\n') : ''}
 <h2>Format legality</h2>
 <ul>${legal.map(([f, v]) => `<li>${esc(fmt(f))}: ${LEGAL[v] || LEGAL.n}</li>`).join('')}</ul>
 ${use.length ? `<h2>Tournament decks playing ${esc(c.n)}</h2>
-<ul>${use.map(u => `<li><a href="/meta/archetype/${u.a}">${esc(u.n)}</a> (${esc(fmt(u.f))}, ${pct(u.s)} of the meta): ${u.v} ${u.b === 'side' ? 'in the sideboard' : 'in the main deck'} of ${Math.round(u.i * 100)}% of lists</li>`).join('')}</ul>` : ''}
+<ul>${use.map(u => `<li><a href="${archetypePath(u.a, u.n, u.f)}">${esc(u.n)}</a> (${esc(fmt(u.f))}, ${pct(u.s)} of the meta): ${u.v} ${u.b === 'side' ? 'in the sideboard' : 'in the main deck'} of ${Math.round(u.i * 100)}% of lists</li>`).join('')}</ul>` : ''}
 ${cta(`Add ${c.n} to a deck on the75`)}
 </div>`;
   // A card no tournament deck plays is only its rules text, which Scryfall and Gatherer already have: kept out of the index.
-  return shellPage(req, env, { title, desc, image, path, body, robots: use.length ? undefined : 'noindex, follow', cache: 'public, max-age=3600', jsonld: crumbs([['the75', '/'], ['Cards', '/cards'], [c.n, path]]) });
+  return shellPage(req, env, { title, desc, image, path, body, lang, robots: use.length ? undefined : 'noindex, follow', cache: 'public, max-age=3600', jsonld: crumbs([['the75', '/'], ['Cards', '/cards'], [c.n, path]]) });
 }
 
 // Tool and hub pages: a real title, description and a short crawlable intro that links into the data pages.
@@ -310,10 +409,19 @@ ${ROUND_BANDS.map(([a, b, r]) => `<tr><td>${b == null ? `${a}+` : a === b ? a : 
 <p>Planning an event? See <a href="/tools/rounds">how many Swiss rounds it runs and the records that make the cut</a>.</p>`,
   '/tools/events': `<p>Enter a ZIP code or city to see RCQs and Store Championships near you, from the Wizards Store &amp; Event Locator. Stores list their own events, so check the store's page for start time, entry fee and registration before you go.</p>`,
 };
-const staticPage = (req, env, p) => {
-  const [title, desc] = STATIC[p];
+const STATIC_JA = {
+  '/cards': ['MTGカード検索 · the75', 'マジック：ザ・ギャザリングの全カードと全版を検索。価格、使用可能フォーマット、採用している大会デッキも。'],
+  '/tools/top8': ['トップ8 IDカリキュレーター · the75', 'トップ8に残れる？順位表を入れると、スイス最終戦で合意の引き分け（ID）をしても安全な人がわかります。'],
+  '/tools/events': ['MTGイベント検索：近くのRCQとストアチャンピオンシップ · the75', '25・50・100マイル以内のRCQ、ストアチャンピオンシップなどマジックの大会を探せます。'],
+  '/tools/ocelot': ['オセロットの誇り計算機 · the75', '《オセロットの誇り》で終了ステップ後にトークンがいくつになるかを計算します。'],
+  '/tools/guess': ['デッキ当て：相手のデッキは？ · the75', '相手が見せたカードを入力すると、当てはまる大会アーキタイプと他に警戒すべきカードがわかります。'],
+  '/tools/rounds': ['スイスラウンド数とトップ8カット表 · the75', '参加人数ごとのマジックの大会のスイスラウンド数と、カットに残るための成績。'],
+  '/tools/life': ['MTGライフカウンター · the75', '毒カウンター、エネルギー、ストームカウント、ゲーム履歴付きの無料マジック用ライフカウンター。'],
+};
+const staticPage = (req, env, p, lang) => {
+  const [title, desc] = (lang === 'ja' && STATIC_JA[p]) || STATIC[p];
   const body = `<div class="wrap page seo"><h1>${esc(title.replace(/ · the75$/, ''))}</h1><p>${esc(desc)}</p>${MORE[p] || ''}${metaLinks}</div>`;
-  return shellPage(req, env, { title, desc, path: p, body, cache: 'public, max-age=3600', jsonld: crumbs([['the75', '/'], [title.replace(/ · the75$/, ''), p]]) });
+  return shellPage(req, env, { title, desc, path: p, body, lang, cache: 'public, max-age=3600', jsonld: crumbs([['the75', '/'], [title.replace(/ · the75$/, ''), p]]) });
 };
 
 /** The top archetypes per format from the meta snapshots; a format MetaScout can't answer for is left out. */
@@ -326,10 +434,11 @@ async function topDecks(n) {
  * The home page. `reports` is listReports() output and `decks` the newest public, complete decks ({ id, name, format,
  * username }), both read by worker/index.js since they live in D1.
  */
-export async function homePage(req, env, { reports = [], decks = [] } = {}) {
+export async function homePage(req, env, { reports = [], decks = [], lang = 'en' } = {}) {
   const top = await topDecks(5).catch(() => []);
-  const title = 'the75 · MTG deck builder for Modern, Pioneer, Standard and more';
-  const desc = 'A free Magic: The Gathering deck builder for 60-card formats with sideboards, and cEDH. Every printing, format legality, TCGplayer prices, deck import from Moxfield and MTGGoldfish, DCI registration sheets, and MTGO and paper tournament results.';
+  const J = lang === 'ja';
+  const title = J ? 'the75 · モダン、パイオニア、スタンダードなどのMTGデッキビルダー' : 'the75 · MTG deck builder for Modern, Pioneer, Standard and more';
+  const desc = J ? 'サイドボード付きの60枚フォーマットとcEDHのための無料マジック：ザ・ギャザリングのデッキビルダー。全版のカード、フォーマット適正、TCGplayer価格、MoxfieldやMTGGoldfishからのデッキ取り込み、DCIデッキ登録用紙、MTGOと紙の大会結果。' : 'A free Magic: The Gathering deck builder for 60-card formats with sideboards, and cEDH. Every printing, format legality, TCGplayer prices, deck import from Moxfield and MTGGoldfish, DCI registration sheets, and MTGO and paper tournament results.';
   const body = `<div class="wrap page seo">
 <h1>the75: a Magic deck builder for 60-card formats</h1>
 <p>Build, price and share Standard, Pioneer, Modern, Legacy, Vintage, Pauper and Premodern decks with a 15-card sideboard. 60 main, 15 side, 0 excuses.</p>
@@ -341,7 +450,7 @@ export async function homePage(req, env, { reports = [], decks = [] } = {}) {
 <li>The <a href="/meta">metagame</a>, <a href="/events">tournament results</a> and <a href="/reports">weekly meta reports</a> from MTGO and paper events.</li>
 </ul>
 ${top.map(([f, rows]) => `<h2>Top ${esc(fmt(f))} decks</h2>
-<ol>${rows.map(a => `<li>${a.id != null ? `<a href="/meta/archetype/${a.id}">${esc(a.name)}</a>` : esc(a.name)} (${pct(a.share)})</li>`).join('')}</ol>
+<ol>${rows.map(a => `<li>${a.id != null ? `<a href="${archetypePath(a.id, a.name, f)}">${esc(a.name)}</a>` : esc(a.name)} (${pct(a.share)})</li>`).join('')}</ol>
 <p><a href="/meta?format=${f}">Full ${esc(fmt(f))} metagame</a></p>`).join('\n')}
 ${reports.length ? `<h2>This week's meta reports</h2>\n<ul>${reports.slice(0, 6).map(r => `<li><a href="/reports/${esc(r.format)}/${esc(r.week)}">${esc(r.title)}</a></li>`).join('')}</ul>` : ''}
 ${decks.length ? `<h2>New decks</h2>\n<ul>${decks.map(d => `<li><a href="/decks/${esc(d.id)}">${esc(d.name)}</a>: ${esc(fmt(d.format))} by ${esc(d.username)}</li>`).join('')}</ul>\n<p><a href="/decks">Browse all decks</a></p>` : ''}
@@ -353,28 +462,30 @@ ${cta('Build your first deck on the75')}
     { '@context': 'https://schema.org', '@type': 'Organization', name: 'the75', url: SITE + '/', logo: SITE + '/brand/icon-512.png', slogan: '60 main · 15 side · 0 excuses', sameAs: ['https://x.com/the75gg'] },
     { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'the75', url: SITE + '/', applicationCategory: 'GameApplication', operatingSystem: 'Any', description: desc, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } },
   ];
-  return shellPage(req, env, { title, desc, path: '/', body, jsonld });
+  return shellPage(req, env, { title, desc, path: '/', body, jsonld, lang });
 }
 
 /** /decks: the newest public, complete decks (read from D1 by worker/index.js). */
-export async function decksHub(req, env, decks = []) {
-  const title = 'Magic: The Gathering decks · the75';
-  const desc = 'Browse Standard, Pioneer, Modern, Legacy, Vintage, Pauper and Premodern decks built on the75, with prices, legality and exact printings.';
+export async function decksHub(req, env, decks = [], lang = 'en') {
+  const J = lang === 'ja';
+  const title = J ? 'マジック：ザ・ギャザリングのデッキ · the75' : 'Magic: The Gathering decks · the75';
+  const desc = J ? 'the75で作られたスタンダード、パイオニア、モダン、レガシー、ヴィンテージ、パウパー、プレモダンのデッキを価格・フォーマット適正・使用版つきで。' : 'Browse Standard, Pioneer, Modern, Legacy, Vintage, Pauper and Premodern decks built on the75, with prices, legality and exact printings.';
   const body = `<div class="wrap page seo"><h1>Magic decks</h1><p>${esc(desc)}</p>
 ${decks.length ? `<ul>${decks.map(d => `<li><a href="/decks/${esc(d.id)}">${esc(d.name)}</a>: ${esc(fmt(d.format))} by <a href="/users/${enc(d.username)}">${esc(d.username)}</a></li>`).join('')}</ul>` : ''}
 <p>Looking for tournament lists? ${META_FORMATS.map(f => `<a href="/meta?format=${f}">${fmt(f)} metagame</a>`).join(' · ')}</p>
 ${cta('Build a deck on the75')}</div>`;
-  return shellPage(req, env, { title, desc, path: '/decks', body, jsonld: crumbs([['the75', '/'], ['Decks', '/decks']]) });
+  return shellPage(req, env, { title, desc, path: '/decks', body, lang, jsonld: crumbs([['the75', '/'], ['Decks', '/decks']]) });
 }
 
-async function eventsHub(req, env) {
+async function eventsHub(req, env, lang) {
+  const J = lang === 'ja';
   const rows = await msGet(`events?format=in.(${META_FORMATS.join(',')})&status=eq.done&kind=neq.league&select=id,name,format,date,players,source&order=date.desc,id.asc&limit=60`);
-  const title = 'Magic tournament results and decklists · the75';
-  const desc = 'Recent MTGO Challenges, RCQs, Regional Championships and Pro Tours, with every decklist, standings and the field breakdown.';
+  const title = J ? 'マジックの大会結果とデッキリスト · the75' : 'Magic tournament results and decklists · the75';
+  const desc = J ? '最近のMTGOチャレンジ、RCQ、地域チャンピオンシップ、プロツアーのすべてのデッキリスト、順位、使用デッキの内訳。' : 'Recent MTGO Challenges, RCQs, Regional Championships and Pro Tours, with every decklist, standings and the field breakdown.';
   const body = `<div class="wrap page seo"><h1>Magic tournament results</h1><p>${esc(desc)}</p>
 <ul>${rows.map(e => `<li><a href="/events/${enc(e.id)}">${esc(e.name)}</a>: ${esc(fmt(e.format))}, ${esc(longDate(e.date))}${e.players ? `, ${esc(e.players)} players` : ''} (${esc(SOURCE[e.source] || e.source)})</li>`).join('')}</ul>
 ${metaLinks}</div>`;
-  return shellPage(req, env, { title, desc, path: '/events', body, jsonld: crumbs([['the75', '/'], ['Tournaments', '/events']]) });
+  return shellPage(req, env, { title, desc, path: '/events', body, lang, jsonld: crumbs([['the75', '/'], ['Tournaments', '/events']]) });
 }
 
 const FORMAT_ABOUT = {
@@ -384,32 +495,34 @@ const FORMAT_ABOUT = {
   pauper: 'Only cards printed at common.', premodern: 'Fourth Edition through Scourge (1995–2003), with a community banned list.',
   cedh: 'Competitive Commander: 100-card singleton decks led by a commander, with the official Commander banned list.',
 };
-async function formatsPage(req, env) {
+async function formatsPage(req, env, lang) {
+  const J = lang === 'ja';
   const r = await env.ASSETS.fetch(new Request(new URL('/data/seo/formats.json', req.url)));
   const lists = r.ok && (r.headers.get('Content-Type') || '').includes('json') ? await r.json() : {};
-  const title = 'Magic formats and ban lists · the75';
-  const desc = 'The current banned and restricted lists for Standard, Pioneer, Modern, Legacy, Vintage, Pauper and Premodern.';
+  const title = J ? 'マジックのフォーマットと禁止リスト · the75' : 'Magic formats and ban lists · the75';
+  const desc = J ? 'スタンダード、パイオニア、モダン、レガシー、ヴィンテージ、パウパー、プレモダンの最新の禁止・制限リスト。' : 'The current banned and restricted lists for Standard, Pioneer, Modern, Legacy, Vintage, Pauper and Premodern.';
   const names = xs => xs.map(n => esc(n)).join(', ');
   const body = `<div class="wrap page seo"><h1>Magic formats and ban lists</h1><p>${esc(desc)}</p>
 ${FORMAT_ORDER.map(f => { const l = lists[f] || {}; return `<h2>${esc(fmt(f))}</h2><p>${esc(FORMAT_ABOUT[f])}</p>
 ${l.banned?.length ? `<p><b>Banned (${l.banned.length}):</b> ${names(l.banned)}</p>` : ''}${l.restricted?.length ? `<p><b>Restricted (${l.restricted.length}):</b> ${names(l.restricted)}</p>` : ''}${META_FORMATS.includes(f) ? `<p><a href="/meta?format=${f}">${esc(fmt(f))} metagame</a></p>` : ''}`; }).join('\n')}
 </div>`;
-  return shellPage(req, env, { title, desc, path: '/formats', body, cache: 'public, max-age=3600', jsonld: crumbs([['the75', '/'], ['Formats', '/formats']]) });
+  return shellPage(req, env, { title, desc, path: '/formats', body, lang, cache: 'public, max-age=3600', jsonld: crumbs([['the75', '/'], ['Formats', '/formats']]) });
 }
 
 /** The crawlable page for this URL, or null when the Worker has nothing to add (the static asset is served as is). */
-export async function seoPage(req, env, url) {
+export async function seoPage(req, env, url, lang = 'en') {
   const p = url.pathname.replace(/\/+$/, '') || '/';
   let m;
   try {
-    if (p === '/meta') return await metaPage(req, env, url);
-    if ((m = p.match(/^\/meta\/archetype\/(\d{1,9})$/))) return await archetypePage(req, env, +m[1]);
-    if (p === '/events') return await eventsHub(req, env);
-    if ((m = p.match(/^\/events\/([^/]{1,200})$/))) return await eventPage(req, env, decodeURIComponent(m[1]));
-    if ((m = p.match(/^\/lists\/([^/]{1,200})$/))) return await listPage(req, env, decodeURIComponent(m[1]));
-    if ((m = p.match(/^\/cards\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/))) return await cardPage(req, env, m[1]);
-    if (p === '/formats') return await formatsPage(req, env);
-    if (STATIC[p]) return await staticPage(req, env, p);
+    if (p === '/meta') return await metaPage(req, env, url, lang);
+    if ((m = p.match(/^\/meta\/archetype\/((\d{1,9})(?:-[a-z0-9-]{1,200})?)$/))) return await archetypePage(req, env, +m[2], p, lang);
+    if (p === '/events') return await eventsHub(req, env, lang);
+    if ((m = p.match(/^\/events\/([^/]{1,200})$/))) return await eventPage(req, env, decodeURIComponent(m[1]), lang);
+    if ((m = p.match(/^\/lists\/([^/]{1,200})$/))) return await listPage(req, env, decodeURIComponent(m[1]), lang);
+    if ((m = p.match(/^\/players\/([^/]{1,100})$/))) return await playerPage(req, env, decodeURIComponent(m[1]), lang);
+    if ((m = p.match(/^\/cards\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z0-9][a-z0-9-]{0,200})$/))) return await cardPage(req, env, m[1], lang);
+    if (p === '/formats') return await formatsPage(req, env, lang);
+    if (STATIC[p]) return await staticPage(req, env, p, lang);
   } catch (e) {
     // MetaScout down or a bad id: the plain app page still works, it just isn't pre-rendered.
     console.error(e);
@@ -419,19 +532,23 @@ export async function seoPage(req, env, url) {
 
 /* ---------------- sitemaps ---------------- */
 
-const urlset = urls => new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([p, mod]) => `<url><loc>${esc(SITE + p)}</loc>${mod ? `<lastmod>${esc(day(mod))}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`,
+// With `both`, each page is listed in English and Japanese and each entry names both versions (Google's
+// hreflang-in-sitemap form). The events sitemap is kept in a D1 row (about 2 MB at most), so it lists English only;
+// its Japanese pages are found from the hreflang links on every page.
+const alternates = p => `<xhtml:link rel="alternate" hreflang="en" href="${esc(SITE + p)}"/><xhtml:link rel="alternate" hreflang="ja" href="${esc(SITE + jaPath(p))}"/><xhtml:link rel="alternate" hreflang="x-default" href="${esc(SITE + p)}"/>`;
+export const urlset = (urls, { both = true } = {}) => new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.flatMap(([p, mod]) => (both ? [p, jaPath(p)] : [p]).map(loc => `<url><loc>${esc(SITE + loc)}</loc>${mod ? `<lastmod>${esc(day(mod))}</lastmod>` : ''}${both ? alternates(p) : ''}</url>`)).join('\n')}\n</urlset>\n`,
   { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
 
 /** Format meta pages and every archetype with at least two results in the last 60 days. */
 export async function metaSitemap() {
-  const snaps = await msGet(`snapshots?key=like.arch:*&select=key,updated_at,n:data->count60&limit=5000`, 3600);
+  const snaps = await msGet(`snapshots?key=like.arch:*&select=key,updated_at,n:data->count60,name:data->>name,format:data->>format&limit=5000`, 3600);
   return urlset([
     ...META_FORMATS.map(f => [`/meta?format=${f}`]),
-    ...snaps.filter(s => +s.n >= 2).map(s => [`/meta/archetype/${s.key.slice(5)}`, s.updated_at]),
+    ...snaps.filter(s => +s.n >= 2).map(s => [archetypePath(+s.key.slice(5), s.name, s.format), s.updated_at]),
   ]);
 }
 
-/** Finished events from the last 120 days, and the Top 8 lists from the last 60. */
+/** Finished events from the last 120 days, and the Top 8 lists and their players from the last 60. */
 export async function eventsSitemap() {
   const since = d => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
   const fmts = `format=in.(${META_FORMATS.join(',')})`;
@@ -446,7 +563,9 @@ export async function eventsSitemap() {
   };
   const [events, lists] = await Promise.all([
     pages(`events?${fmts}&status=eq.done&kind=neq.league&date=gte.${since(120)}&select=id,date&order=date.desc,id.asc`, 10),
-    pages(`decks?${fmts}&finish=lte.8&date=gte.${since(60)}&select=id,date&order=date.desc,id.asc`, 10),
+    pages(`decks?${fmts}&finish=lte.8&date=gte.${since(60)}&select=id,date,player&order=date.desc,id.asc`, 10),
   ]);
-  return urlset([...events.map(e => [`/events/${enc(e.id)}`, e.date]), ...lists.map(d => [`/lists/${enc(d.id)}`, d.date])]);
+  const players = new Map();
+  for (const d of lists) if (d.player && !players.has(d.player)) players.set(d.player, d.date); // newest first, so the latest result
+  return urlset([...events.map(e => [`/events/${enc(e.id)}`, e.date]), ...lists.map(d => [`/lists/${enc(d.id)}`, d.date]), ...[...players].map(([n, date]) => [`/players/${enc(n)}`, date])], { both: false });
 }

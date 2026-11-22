@@ -4,6 +4,7 @@ import type { Card, CardText, Printing, SetInfo } from './types';
 import { lang } from './i18n';
 import { setKanjiTable } from './search';
 import { fold } from './kana';
+import { UUID_RE, cardSlugs } from './slug';
 
 declare global { interface Window { __T75_DATA__?: string } }
 let VER = (typeof window !== 'undefined' && window.__T75_DATA__ && window.__T75_DATA__ !== '%DATA%' ? window.__T75_DATA__ : 'none');
@@ -106,6 +107,17 @@ export function loadDb(): Promise<Db> {
   })().catch(e => { dbP = null; throw e; });
   return dbP;
 }
+
+// Card URLs use the card's name (/cards/lightning-bolt; see slug.js). Worked out once per page load from the card list.
+let slugs: { db: Db; byId: Map<string, string>; bySlug: Map<string, string> } | null = null;
+function slugIndex(db: Db) {
+  if (slugs?.db !== db) { const byId = cardSlugs(db.cards); slugs = { db, byId, bySlug: new Map([...byId].map(([id, s]) => [s, id])) }; }
+  return slugs;
+}
+/** A card's page: /cards/<slug>, or /cards/<oracle id> before the card list has loaded (that address still works). */
+export const cardPath = (c: { i: string }) => `/cards/${(dbNow && slugIndex(dbNow).byId.get(c.i)) || c.i}`;
+/** The card for the last part of a /cards/ address: its slug, or its oracle id (older links). */
+export const cardByKey = (db: Db, key: string): Card | undefined => (UUID_RE.test(key) ? db.byId.get(key) : db.byId.get(slugIndex(db).bySlug.get(key) || ''));
 
 export function findCard(db: Db, name: string): Card | undefined {
   const n = norm(name);

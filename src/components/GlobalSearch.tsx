@@ -3,11 +3,12 @@
 //   Tournaments, Meta, Reports, tournament lists, players → players, events, archetypes and cards in tournament results
 //   Decks → archetypes, cards and brewers in community decks
 //   everywhere else → cards (Enter with nothing picked opens the full card search)
+import { archetypePath } from '../lib/slug';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { CardImg, Icon, Mana } from './ui';
 import { useDb } from '../state';
 import { searchCards } from '../lib/search';
-import { displayName, displayPid } from '../lib/data';
+import { cardPath, displayName, displayPid } from '../lib/data';
 import { match, navigate, useRoute } from '../router';
 import * as api from '../lib/api';
 import * as ms from '../lib/metascout';
@@ -89,7 +90,7 @@ async function tournamentHits(q: string): Promise<Hit[]> {
       sub: (p.lists >= 40 ? t('40+ lists') : tn(p.lists, '{n} list', '{n} lists')) + ' · ' + t('latest {what}', { what: [p.deck_name, fmtName(p.format), fmtDate(p.date)].filter(Boolean).join(', ') }) })),
     ...events.map(e => ({ key: `ev:${e.id}`, group: 'Events', to: `/events/${enc(e.id)}`, label: e.name, thumb: icon('trophy'),
       sub: [fmtName(e.format), fmtDate(e.date), e.players ? t('{n} players', { n: e.players.toLocaleString() }) : '', ms.CATEGORY_SHORT[ms.categorize(e)]].filter(Boolean).join(' · ') })),
-    ...archs.map(a => ({ key: `ar:${a.id}`, group: 'Decks', to: `/meta/archetype/${a.id}`, label: a.name, sub: t('{format} archetype', { format: fmtName(a.format) }), thumb: icon('list') })),
+    ...archs.map(a => ({ key: `ar:${a.id}`, group: 'Decks', to: archetypePath(a.id, a.name, a.format), label: a.name, sub: t('{format} archetype', { format: fmtName(a.format) }), thumb: icon('list') })),
   ];
 }
 
@@ -126,7 +127,7 @@ function modeFor(path: string): Mode {
       enter: q => `/decks?q=${enc(q)}`,
     };
   }
-  return { id: 'cards', placeholder: t('Search cards'), now: (q, db) => cardHits(db, q, 12, (_, id) => `/cards/${id}`), enter: q => `/cards?q=${enc(q)}` };
+  return { id: 'cards', placeholder: t('Search cards'), now: (q, db) => cardHits(db, q, 12, (_, id) => cardPath({ i: id })), enter: q => `/cards?q=${enc(q)}` };
 }
 
 const GROUP_ORDER = ['Preview cards', 'Players', 'Events', 'Decks', 'Archetypes', 'Cards', 'Brewers'];

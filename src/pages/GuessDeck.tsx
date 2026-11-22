@@ -1,5 +1,6 @@
 // Toolbox → Guess the deck: type the cards your opponent has shown and see which archetypes fit, with what else to
 // expect. Archetypes and their card stats come from MetaScout; the ranking is in lib/guessdeck.ts.
+import { archetypePath } from '../lib/slug';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from '../router';
 import { ErrorBox, Icon, Segmented, Spinner } from '../components/ui';
@@ -94,7 +95,7 @@ export function GuessDeckPage() {
             <section key={g.id} className={`t8-card tl-guess ${i === 0 ? 'tl-best' : ''}`}>
               <div className="tl-guess-head">
                 <div>
-                  <h2><Link to={`/meta/archetype/${g.id}`}>{g.name}</Link> <ColorPips colors={g.colors} /></h2>
+                  <h2><Link to={archetypePath(g.id, g.name)}>{g.name}</Link> <ColorPips colors={g.colors} /></h2>
                   <p className="muted t8-small tl-top0">{tn(seen.length, '{pct} of the meta · plays {matched} of the {n} card you’ve seen', '{pct} of the meta · plays {matched} of the {n} cards you’ve seen', { pct: pctText(g.share), matched: g.matched })}{g.missing.length ? t(' (not {cards})', { cards: g.missing.join(', ') }) : ''}</p>
                 </div>
                 <b className="tl-prob">{pctText(g.p)}</b>

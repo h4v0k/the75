@@ -1,3 +1,4 @@
+import { archetypePath } from '../lib/slug';
 import { useEffect, useState } from 'react';
 import { DeckGrid } from '../components/DeckTile';
 import { NewDeckModal } from '../components/NewDeck';
@@ -47,7 +48,7 @@ export function Home() {
               <h3><Icon name="bolt" />{t('Top {format} decks, last 30 days', { format: FORMAT_LABEL[fmt] })}</h3>
               <ol className="mini-meta">
                 {top.archetypes.filter(a => a.id != null).slice(0, 8).map(a => (
-                  <li key={a.id}><Link to={`/meta/archetype/${a.id}`}><span className="mm-name">{a.name}</span><ColorPips colors={a.colors} /><span className="mm-share">{ms.pct(a.share)}</span></Link></li>
+                  <li key={a.id}><Link to={archetypePath(a.id, a.name)}><span className="mm-name">{a.name}</span><ColorPips colors={a.colors} /><span className="mm-share">{ms.pct(a.share)}</span></Link></li>
                 ))}
               </ol>
               <p className="muted small">{t('{decks} decks from {events} events · updated {when}', { decks: top.decks, events: top.events, when: ago(meta!.updated_at) })} · <Link to={`/meta?format=${fmt}`}>{t('Full meta')}</Link></p>
