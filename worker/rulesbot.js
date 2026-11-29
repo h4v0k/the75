@@ -67,6 +67,17 @@ const today = () => new Date().toISOString().slice(0, 10);
 export const spentToday = async db => (await db.prepare("SELECT COALESCE(SUM(cost), 0) AS c FROM rules_log WHERE at >= ? AND kind <> 'exam'").bind(today()).first()).c;
 export const logUse = (db, { user, scope, kind, cost: c = 0, cached = false }) =>
   db.prepare('INSERT INTO rules_log (user_id, scope, kind, cost, cached, at) VALUES (?, ?, ?, ?, ?, ?)').bind(user || null, scope, kind, c, cached ? 1 : 0, new Date().toISOString()).run();
+/** Holds `est` dollars of today's budget for a call about to run: one conditional INSERT, so parallel calls can't all pass the check.
+ *  Returns the row id, or null when the day's budget (spent plus held plus `est`) wouldn't fit. */
+export async function reserve(db, { user, scope, est, budget }) {
+  const r = await db.prepare("INSERT INTO rules_log (user_id, scope, kind, cost, cached, at) SELECT ?, ?, 'hold', ?, 0, ? WHERE (SELECT COALESCE(SUM(cost), 0) FROM rules_log WHERE at >= ? AND kind <> 'exam') + ? <= ?")
+    .bind(user || null, scope, est, new Date().toISOString(), today(), est, budget).run();
+  return r.meta.changes ? r.meta.last_row_id : null;
+}
+/** Replaces a hold with what the call really cost. */
+export const settle = (db, id, { kind, cost: c }) => db.prepare('UPDATE rules_log SET kind = ?, cost = ? WHERE id = ?').bind(kind, c, id).run();
+/** Drops a hold when the call failed. */
+export const release = (db, id) => db.prepare("DELETE FROM rules_log WHERE id = ? AND kind = 'hold'").bind(id).run();
 export async function usage(db) {
   const day = await db.prepare("SELECT scope, kind, COUNT(*) AS n, SUM(cached) AS cached, ROUND(SUM(cost), 4) AS cost FROM rules_log WHERE at >= ? GROUP BY scope, kind").bind(today()).all();
   const week = await db.prepare('SELECT COUNT(*) AS n, ROUND(COALESCE(SUM(cost), 0), 4) AS cost FROM rules_log WHERE at >= ?').bind(new Date(Date.now() - 7 * 864e5).toISOString()).first();

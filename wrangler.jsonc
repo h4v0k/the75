@@ -38,6 +38,12 @@
   "durable_objects": { "bindings": [{ "name": "ASK", "class_name": "AskRunner" }] },
   "migrations": [{ "tag": "v1-ask-runner", "new_sqlite_classes": ["AskRunner"] }],
   "triggers": { "crons": ["*/2 * * * *", "0 6 * * 1", "17 * * * *", "23 11 * * *"] },
+  // Per-address request limits (Workers Rate Limiting): RL_SEARCH guards the public search lists, RL_API every write and outbound call.
+  // The code skips a limit whose binding is missing, so these fail open.
+  "ratelimits": [
+    { "name": "RL_SEARCH", "namespace_id": "7501", "simple": { "limit": 60, "period": 60 } },
+    { "name": "RL_API", "namespace_id": "7502", "simple": { "limit": 300, "period": 60 } }
+  ],
   "observability": { "enabled": true },
   "previews": {}
 }

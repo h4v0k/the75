@@ -143,7 +143,8 @@ export async function readShotWithAI(env, body, fail) {
   const imageParts = images.map(d => `{"type":"image","source":{"type":"base64","media_type":"${mediaType}","data":"${d}"}}`).join(',');
   // Some models (Opus among them) refuse a forced tool_choice, so the model is asked to use the tool and a
   // plain JSON answer in text is accepted too (see below).
-  const model = retry ? (env.SHOT_MODEL_RECOUNT || RECOUNT_MODEL) : (env.SHOT_MODEL || MODEL);
+  // Only admins get the Opus recount: `retry` comes from the client, so for everyone else a recount stays on Sonnet.
+  const model = retry && body?.admin ? (env.SHOT_MODEL_RECOUNT || RECOUNT_MODEL) : (env.SHOT_MODEL || MODEL);
   const head = JSON.stringify({ model, max_tokens: 8000, tools: [TOOL], tool_choice: { type: 'auto' } });
   const request = `${head.slice(0, -1)},"messages":[{"role":"user","content":[${imageParts},${JSON.stringify(content).slice(1, -1)}]}]}`;
   let res;

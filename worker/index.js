@@ -131,6 +131,18 @@ async function limit(env, key, max, windowSec, cost = 1) {
 }
 /** Takes back exactly the attempt(s) a limit() call recorded (its returned rowids), so only failures end up counting. */
 /** Card-picture reading: everyone signed in. SHOT_AI_PUBLIC = "0" limits it to admins again. */
+/** AI features (card-picture reads, Ask a judge) need a confirmed email, so throwaway sign-ups can't spend the API budget. Admins are exempt. */
+function needConfirmedEmail(u) {
+  if (!u.is_admin && !u.email_verified) fail(403, 'Confirm your email to use AI features.', undefined, { need_email_confirm: true });
+}
+/** Cloudflare Workers Rate Limiting binding (wrangler.jsonc "ratelimits"), keyed on the caller's address. Fails open if the binding is missing or errors. */
+async function edgeLimit(env, binding, key) {
+  const b = env[binding];
+  if (!b) return;
+  let ok = true;
+  try { ok = (await b.limit({ key })).success !== false; } catch (e) { console.error('ratelimit', binding, e); }
+  if (!ok) fail(429, 'Too many requests. Wait a minute and try again.', { 'Retry-After': '60' });
+}
 const shotAIFor = (env, u) => !!env.ANTHROPIC_API_KEY && !!u && (!!u.is_admin || env.SHOT_AI_PUBLIC !== '0');
 /** Card-picture reads per person per day. */
 const SHOT_AI_PER_DAY = 10, SHOT_AI_PER_DAY_ADMIN = 25; // admins get more, for testing
@@ -314,13 +326,13 @@ async function listDecks(env, url, user) {
   else if (q.get('following') === '1') { if (!user) fail(401, 'Sign in first'); where.push('d.is_public = 1 AND d.owner IN (SELECT followee FROM follows WHERE follower = ?)'); args.push(user.id); }
   else if (!seesPrivate(user)) where.push('d.is_public = 1');
   if (q.get('format') && FORMATS.includes(q.get('format'))) { where.push('d.format = ?'); args.push(q.get('format')); }
-  if (q.get('q')) { where.push('(d.name LIKE ? OR d.archetype LIKE ?)'); const s = `%${q.get('q').slice(0, 60).replace(/[%_]/g, '')}%`; args.push(s, s); }
+  if (q.get('q')) { where.push('(d.name LIKE ? OR d.archetype LIKE ?)'); const s = `%${q.get('q').slice(0, 64).replace(/[%_]/g, '')}%`; args.push(s, s); }
   if (q.get('card')) { where.push('d.names LIKE ?'); args.push(`%|${q.get('card').toLowerCase().slice(0, 160).replace(/[%_]/g, '')}|%`); }
   if (q.get('featured') === '1') where.push('d.featured = 1');
   if (!mine && q.get('complete') !== '0') where.push(COMPLETE());
   const order = { likes: 'd.like_count DESC, d.updated_at DESC, d.id DESC', views: 'd.view_count DESC, d.updated_at DESC, d.id DESC', new: 'd.created_at DESC, d.id DESC' }[q.get('sort')] || 'd.updated_at DESC, d.id DESC';
   const per = Math.min(60, Math.max(1, +q.get('per') || 24));
-  const page = Math.max(0, +q.get('page') || 0);
+  const page = Math.min(200, Math.max(0, +q.get('page') || 0));
   const rows = await env.DB.prepare(`SELECT ${DECK_LIST_COLS}${mine ? ', d.names' : ''} FROM decks d JOIN users u ON u.id = d.owner WHERE ${where.join(' AND ') || '1'} ORDER BY ${order} LIMIT ? OFFSET ?`)
     .bind(...args, per + 1, page * per).all();
   // Your own decks also carry their card names, so My decks can flag cards that stopped being legal.
@@ -605,9 +617,11 @@ async function api(req, env, ctx, url) {
     const origin = req.headers.get('Origin');
     if (origin ? origin !== url.origin : req.headers.get('Sec-Fetch-Site') !== 'same-origin') fail(403, 'Cross-site request blocked');
   }
+  const ip = req.headers.get('CF-Connecting-IP') || 'local';
+  // Per-address edge limit on routes that write to D1 or call other sites, before any D1 read (fails open without the binding).
+  if ((m !== 'GET' && m !== 'HEAD') || p === '/api/locator/events' || p === '/api/import/profile') await edgeLimit(env, 'RL_API', ip);
   await migrate(env.DB);
   const user = await currentUser(req, env);
-  const ip = req.headers.get('CF-Connecting-IP') || 'local';
   const net = ipBucket(ip); // for sign-in limits: the address's /64 on IPv6
   let r;
 
@@ -773,16 +787,26 @@ async function api(req, env, ctx, url) {
     }
     const answers = scope === 'policy' && Array.isArray(b.answers) ? b.answers.slice(0, 6).map(a => ({ question: String(a?.question || '').slice(0, 300), answer: String(a?.answer || '').slice(0, 500) })).filter(a => a.answer) : [];
     const rule = scope === 'cr' || b.skip || Number(b.round) >= 2;
+    needConfirmedEmail(u);
     const perUser = Math.max(1, Number(st.per_user_daily) || 15);
     try { await limit(env, `rulesai:${rule ? 'rule' : 'intake'}:${u.id}`, u.is_admin ? 500 : rule ? perUser : perUser * 3, 86400); }
     catch (e) { if (e instanceof HttpError && e.status === 429) fail(429, `You’ve used today’s ${perUser} questions. Try again tomorrow.`); throw e; }
-    if (!u.is_admin && await bot.spentToday(env.DB) >= Number(st.daily_budget || 5)) fail(503, 'Ask a judge has reached today’s limit. Try again tomorrow.');
+    // Reserve an estimated cost in the log atomically (only while the day's total plus the estimate fits the budget), so parallel calls
+    // can't all pass the check; the row is corrected to the real cost afterwards, or removed if the call fails.
+    let hold = null;
+    if (!u.is_admin) {
+      hold = await bot.reserve(env.DB, { user: u.id, scope, est: rule ? 0.3 : 0.05, budget: Number(st.daily_budget || 5) });
+      if (!hold) fail(503, 'Ask a judge has reached today’s limit. Try again tomorrow.');
+    }
     let r;
-    if (scope === 'cr') r = await bot.askRules(env, c, question);
-    else if (!rule) { r = await bot.intake(env, c, question, answers); if (r.ready) r = { ...(await bot.council(env, c, question, answers)), intakeCost: r.cost }; }
-    else r = await bot.council(env, c, question, answers);
+    try {
+      if (scope === 'cr') r = await bot.askRules(env, c, question);
+      else if (!rule) { r = await bot.intake(env, c, question, answers); if (r.ready) r = { ...(await bot.council(env, c, question, answers)), intakeCost: r.cost }; }
+      else r = await bot.council(env, c, question, answers);
+    } catch (e) { if (hold) await bot.release(env.DB, hold).catch(() => {}); throw e; }
     const spent = (r.cost || 0) + (r.intakeCost || 0);
-    await bot.logUse(env.DB, { user: u.id, scope, kind: r.questions ? 'intake' : 'answer', cost: spent });
+    if (hold) await bot.settle(env.DB, hold, { kind: r.questions ? 'intake' : 'answer', cost: spent });
+    else await bot.logUse(env.DB, { user: u.id, scope, kind: r.questions ? 'intake' : 'answer', cost: spent });
     const { steps, bad, ...out } = r;
     return json(u.is_admin ? { ...out, cost: spent, steps, bad } : out);
   }
@@ -954,6 +978,7 @@ async function api(req, env, ctx, url) {
         if (!up.meta) fail(400, 'Bad upload');
         const b = { ...up.meta, images: up.images, admin: !!u.is_admin };
         if (!shotAIFor(env, u)) fail(503, 'Reading card pictures isn’t switched on yet.');
+        needConfirmedEmail(u);
         // 10 a day per person, and a ceiling for the whole site so a burst can't run up the bill.
         const cap = u.is_admin ? SHOT_AI_PER_DAY_ADMIN : SHOT_AI_PER_DAY;
         let mine;
@@ -961,7 +986,7 @@ async function api(req, env, ctx, url) {
         try { mine = await limit(env, b?.retry ? `shot-ai-retry:${u.id}` : `shot-ai:${u.id}`, cap, 86400); }
         catch (e) { if (e instanceof HttpError && e.status === 429) fail(429, `You’ve used today’s ${cap} card-picture reads. Text screenshots and pasted lists still work.`); throw e; }
         let all;
-        try { all = await limit(env, 'shot-ai:all', Number(env.SHOT_AI_DAILY) || 1500, 86400); }
+        try { all = await limit(env, 'shot-ai:all', Number(env.SHOT_AI_DAILY) || 200, 86400); }
         catch (e) { await refund(env, mine); if (e instanceof HttpError && e.status === 429) fail(429, 'Card-picture reading is busy today. Try again tomorrow, or paste the list.'); throw e; }
         try { return json({ deck: await readShotWithAI(env, b, fail) }); }
         catch (e) { await refund(env, mine); await refund(env, all); throw e; }
@@ -1368,6 +1393,18 @@ async function previewPage(req, env, url, code, lang = 'en') {
   return shellPage(req, env, { title, desc, path: `/previews/${set.code}`, body, lang, cache: 'public, max-age=1800' });
 }
 
+/** One-minute edge copies of anonymous responses (callers only use these when the request has no session cookie). */
+const edgeKey = (req, tag) => { const u = new URL(req.url); u.searchParams.set('__edge', tag); return new Request(u.toString()); };
+const edgeGet = async (req, tag) => (typeof caches !== 'undefined' ? caches.default.match(edgeKey(req, tag)) : undefined);
+function edgePut(ctx, req, tag, res) {
+  if (typeof caches === 'undefined' || res.status !== 200) return;
+  const copy = new Response(res.clone().body, res);
+  copy.headers.set('Cache-Control', 'public, max-age=60');
+  copy.headers.delete('Set-Cookie');
+  ctx?.waitUntil?.(caches.default.put(edgeKey(req, tag), copy).catch(e => console.error(e)));
+}
+const EDGE_PAGE = /^\/(?:decks(?:\/[A-Za-z0-9]{6,16})?|users\/[A-Za-z0-9_]{1,20})?\/?$/;
+
 /** A sitemap from `build`, kept at the edge for an hour. */
 async function cachedXml(req, ctx, build) {
   const edge = typeof caches !== 'undefined' ? caches.default : null;
@@ -1446,7 +1483,19 @@ async function appPage(req, env, url, lang = 'en') {
  * Every app page, in English or (lang 'ja', reached as /ja/...) Japanese. `url` is the page's address without /ja.
  * Each pre-rendered page falls back to the plain app page when its data can't be read.
  */
-async function sitePage(req, env, url, lang) {
+async function sitePage(req, env, url, lang, ctx) {
+  // Anonymous visitors get a one-minute shared copy of the server-rendered pages; signed-in requests always render fresh.
+  if (req.method === 'GET' && EDGE_PAGE.test(url.pathname) && !cookies(req)[COOKIE]) {
+    const tag = 'page-' + lang;
+    const hit = await edgeGet(new Request(url.toString()), tag);
+    if (hit) return hit;
+    const res = await sitePageRender(req, env, url, lang);
+    edgePut(ctx, new Request(url.toString()), tag, res);
+    return res;
+  }
+  return sitePageRender(req, env, url, lang);
+}
+async function sitePageRender(req, env, url, lang) {
   let m;
   if (req.method === 'GET' && (m = url.pathname.match(/^\/decks\/([A-Za-z0-9]{6,16})\/?$/))) return deckPage(req, env, url, m[1], lang);
   // Crawlable home, decks, profile and preview pages; on any failure the plain app page is served instead.
@@ -1496,13 +1545,20 @@ export default {
         const inner = new URL(url);
         inner.pathname = m[1] || '/';
         if (/^\/(api|embed|data|assets|brand)\//.test(inner.pathname) || /\.[a-z0-9]{2,12}$/i.test(inner.pathname)) return Response.redirect(inner.toString(), 301);
-        return sitePage(new Request(inner, req), env, inner, 'ja');
+        return sitePage(new Request(inner, req), env, inner, 'ja', ctx);
       }
-      return sitePage(req, env, url, 'en');
+      return sitePage(req, env, url, 'en', ctx);
     }
     // Discord sends /ask here, signed (worker/discordbot.js). Not a page of ours, so it skips the same-origin check.
     if (url.pathname === ENDPOINT_PATH) {
-      try { await migrate(env.DB); return await discordInteractions(req, env, ctx); }
+      try {
+        // Unsigned junk is turned away before any D1 read: the headers must at least look like Discord's (hex Ed25519 signature, timestamp).
+        if (req.method === 'POST') {
+          if (!/^[0-9a-f]{128}$/i.test(req.headers.get('X-Signature-Ed25519') || '') || !/^\d{1,15}$/.test(req.headers.get('X-Signature-Timestamp') || '')) return new Response('invalid request signature', { status: 401 });
+          await edgeLimit(env, 'RL_API', 'discord:' + (req.headers.get('CF-Connecting-IP') || 'local'));
+        }
+        await migrate(env.DB); return await discordInteractions(req, env, ctx);
+      }
       catch (e) { console.error('discord', e); return json({ error: 'Something went wrong' }, 500); }
     }
     if (url.pathname.startsWith('/api/img/')) return cardImage(req, url);
@@ -1512,7 +1568,19 @@ export default {
     if (url.pathname.startsWith('/api/prices/')) {
       try { return await priceHistory(req, env, ctx, url); } catch (e) { console.error(e); return json({ error: 'Price history isn’t available right now.' }, 500); }
     }
-    try { return await api(req, env, ctx, url); }
+    try {
+      // Public search lists: rate limited per address, and the anonymous answers are shared at the edge for a minute.
+      if (req.method === 'GET' && (url.pathname === '/api/decks' || url.pathname === '/api/users')) {
+        const anon = !cookies(req)[COOKIE];
+        const hit = anon && await edgeGet(req, 'api');
+        if (hit) return hit;
+        await edgeLimit(env, 'RL_SEARCH', req.headers.get('CF-Connecting-IP') || 'local');
+        const res = await api(req, env, ctx, url);
+        if (anon) edgePut(ctx, req, 'api', res);
+        return res;
+      }
+      return await api(req, env, ctx, url);
+    }
     catch (e) {
       // retry_after mirrors the Retry-After header in the body, since the app reads error bodies, not headers.
       if (e instanceof HttpError) return json({ error: e.message, ...e.extra, ...(e.headers?.['Retry-After'] ? { retry_after: +e.headers['Retry-After'] } : {}) }, e.status, e.headers);
