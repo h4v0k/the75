@@ -320,9 +320,12 @@ await t('answer loop: tool call, then a text answer, with the watch list in the 
 });
 
 await t('/ask end to end: PING, bad signature, deferred reply, the answer posted to Discord, limits', async () => {
-  // The Worker migrates this database itself on the first request (unsigned: refused).
+  // Unsigned junk is refused before the database is touched.
   const env = { DB: d1(), ANTHROPIC_API_KEY: 'k' };
   assert.equal((await worker.fetch(new Request('https://the75.gg' + bot.ENDPOINT_PATH, { method: 'POST', body: '{}' }), env, { waitUntil() {} })).status, 401);
+  // A Discord-shaped request with a bad signature migrates the database, then is refused.
+  const fake = { 'X-Signature-Ed25519': '0'.repeat(128), 'X-Signature-Timestamp': '1700000000' };
+  assert.equal((await worker.fetch(new Request('https://the75.gg' + bot.ENDPOINT_PATH, { method: 'POST', headers: fake, body: '{}' }), env, { waitUntil() {} })).status, 401);
   for (const [k, v] of [['public_key', pubHex], ['app_id', '123456789'], ['bot_token', 'x']]) await env.DB.prepare('INSERT INTO watch_settings (key, value) VALUES (?, ?)').bind('discord_' + k, v).run();
   const pending = [], ctx = { waitUntil: p => pending.push(p) };
   const posted = [], ai = [];
