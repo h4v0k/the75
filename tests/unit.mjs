@@ -737,8 +737,11 @@ t('fireshoes-format screenshot: two columns, sections, header, totals', () => {
     // A recount carries the mismatches, and zoomed sections go along as extra images.
     await readShotWithAI({ ANTHROPIC_API_KEY: 'k' }, { images: ['AAAA', 'BBBB', 'CCCC'], mediaType: 'image/jpeg', retry: { previous: { main: [] }, problems: ['Land: the image says 22, this read has 21'] } }, fail);
     assert.equal(sent.messages[0].content.filter(c => c.type === 'image').length, 3);
-    assert.equal(sent.model, 'claude-opus-5-5'); // recounts use the stronger model
+    assert.equal(sent.model, 'claude-sonnet-5-5'); // non-admin recounts stay on Sonnet (cost guard)
     assert.ok(sent.messages[0].content.at(-1).text.includes('the image says 22, this read has 21'));
+    // Admin recounts still get the stronger model.
+    await readShotWithAI({ ANTHROPIC_API_KEY: 'k' }, { images: ['AAAA'], mediaType: 'image/jpeg', admin: true, retry: { previous: { main: [] }, problems: ['x'] } }, fail);
+    assert.equal(sent.model, 'claude-opus-5-5');
     assert.equal(r.format, 'legacy'); assert.deepEqual(r.printed.type_totals, { land: 18 });
   } finally { globalThis.fetch = real; }
   const cards = ['Bayou', 'Swamp', 'Thoughtseize', 'Fatal Push'].map((n, i) => ({ i: 'o' + i, n, t: '' }));
