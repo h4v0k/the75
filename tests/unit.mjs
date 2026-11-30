@@ -1253,6 +1253,10 @@ t('judge cards: finds the cards a question names', () => {
   assert.equal(pick([pr({ id: 'lea', set_type: 'core', frame: '1993', released_at: '1993-08-05', collector_number: '161' }),
     pr({ id: 'm10', set_type: 'core', frame: '2003', released_at: '2009-07-17', collector_number: '146' }), pr({ id: 'm11', set_type: 'core', frame: '2003', released_at: '2010-07-16', collector_number: '149' })]), 'm10'); // modern frame first
   assert.equal(pick([pr({ id: 'leg', frame: '1993', released_at: '1994-06-01', collector_number: '1' }), pr({ id: 'chr', frame: '1993', released_at: '1995-07-01', collector_number: '1' })]), 'leg'); // old-frame only: earliest
+  // Never a foil-only printing when a nonfoil one exists, even an earlier one; finishes list nonfoil first.
+  assert.equal(pick([pr({ id: 'foil-only', finishes: ['foil'], released_at: '2024-01-01', collector_number: '1' }), pr({ id: 'reg', finishes: ['nonfoil', 'foil'], released_at: '2024-02-01', collector_number: '50' })]), 'reg');
+  assert.equal(pick([pr({ id: 'p-foil', promo: true, finishes: ['foil'], released_at: '2024-01-01' }), pr({ id: 'p-reg', promo: true, finishes: ['nonfoil'], released_at: '2023-01-01' })]), 'p-reg');
+  assert.equal(C.printing({ id: 'x', set: 's', collector_number: '1', rarity: 'rare', released_at: '2024-01-01', finishes: ['foil', 'nonfoil'] }).f, 'nf');
   n++; console.log('ok', 'default picture is the original printing');
 }
 

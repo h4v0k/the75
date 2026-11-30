@@ -58,7 +58,8 @@ export function printing(c) {
     r: RARITY[c.rarity] || 's',
     d: c.released_at,
     a: c.artist || c.card_faces?.[0]?.artist || '',
-    f: (c.finishes || []).map(f => (f === 'nonfoil' ? 'n' : f === 'foil' ? 'f' : 'e')).join(''),
+    // Nonfoil first, so a printing that comes both ways defaults to nonfoil.
+    f: ['nonfoil', 'foil', 'etched'].filter(f => (c.finishes || []).includes(f)).map(f => (f === 'nonfoil' ? 'n' : f === 'foil' ? 'f' : 'e')).join(''),
   };
   // The front image lives at cards.scryfall.io/<size>/front/<id[0]>/<id[1]>/<id>.jpg. Double-faced
   // printings have a back image too; split and adventure cards don't.
@@ -84,7 +85,9 @@ export function isOriginalCandidate(c) {
   return c.lang === 'en' && !c.digital && !c.promo && hasImage(c) && ORIGINAL_SET_TYPE.has(c.set_type)
     && c.border_color === 'black' && !c.full_art && !c.textless
     && !(c.frame_effects || []).some(f => ['showcase', 'extendedart', 'etched', 'inverted', 'fullart'].includes(f))
-    && !(c.promo_types || []).length;
+    && !(c.promo_types || []).length
+    // A foil-only printing (collector boosters, Jumpstart foils) is never the default: decks default to nonfoil.
+    && (!c.finishes || c.finishes.includes('nonfoil'));
 }
 
 /** Default-picture choice between two printings (each { q, sc, d, n }): the earliest plain printing in the modern frame
@@ -112,6 +115,7 @@ export function defaultScore(c) {
   if (!c.full_art) s += 10;
   if (c.frame === '2015' || c.frame === 'future') s += 10;
   if (c.prices?.usd) s += 5;
+  if (!c.finishes || c.finishes.includes('nonfoil')) s += 30; // prefer printings that come nonfoil
   if (hasImage(c)) s += 200;
   if (c.lang === 'en') s += 300;
   return s;

@@ -117,7 +117,7 @@ export function CardPage({ id }: { id: string }) {
   useEffect(() => { if (card && prints && !prints.some(p => p.id === pid)) setPid(card.d); }, [card?.i, prints]);
   useEffect(() => setPicked(false), [card?.i]);
   const print = prints?.find(p => p.id === pid);
-  useEffect(() => { if (print && !print.f.includes(finish)) setFinish((print.f[0] as Finish) || 'n'); }, [print?.id]);
+  useEffect(() => { if (print && !print.f.includes(finish)) setFinish(print.f.includes('n') ? 'n' : (print.f[0] as Finish) || 'n'); }, [print?.id]);
   const sorted = useMemo(() => {
     if (!prints) return [];
     const list = [...prints];

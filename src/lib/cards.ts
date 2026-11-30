@@ -34,7 +34,8 @@ export const RARITY_LABEL: Record<string, string> = { c: t('Common'), u: t('Unco
 export function finishOf(l: { f?: 'f' | 'e'; print?: Printing }): Finish {
   const avail = l.print?.f || 'n';
   if (l.f && avail.includes(l.f)) return l.f;
-  return (avail[0] as Finish) || 'n';
+  // No finish chosen: nonfoil when the printing comes nonfoil, else whatever it comes in (foil-only promos).
+  return avail.includes('n') ? 'n' : (avail[0] as Finish) || 'n';
 }
 export function printPrice(p: Printing | undefined, f: Finish): number | null {
   if (!p) return null;
