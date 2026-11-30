@@ -66,14 +66,16 @@ export function DeckPage({ id }: { id: string }) {
   const [arch, setArch] = useState<ArchMatch | null>(null);
   const mainSig = ready ? lines.filter(l => l.b === 'main' || l.b === 'cmdr').map(l => `${l.b === 'cmdr' ? 'C:' : ''}${l.q} ${l.card?.n || l.n}`).sort().join('|') : '';
   useEffect(() => {
-    if (!db || !row || !mainSig || user?.hide_spicy) { setArch(null); return; }
+    if (!db || !row || !mainSig) { setArch(null); return; }
     let live = true;
     const deck = lines.filter(l => l.b === 'main').map(l => ({ name: l.card?.n || l.n, qty: l.q }));
     const colors = [...new Set(deck.flatMap(d => ((lines.find(l => (l.card?.n || l.n) === d.name)?.card?.m || '').match(/\{([WUBRG])\}/g) || []).map(x => x[1])))].join('');
     const commanders = lines.filter(l => l.b === 'cmdr').map(l => l.card?.f?.[0] || l.card?.n || l.n);
     const t = setTimeout(() => closestArchetype(db, row.format, deck, colors, commanders).then(a => live && setArch(a)), 600);
     return () => { live = false; clearTimeout(t); };
-  }, [db, row?.format, mainSig, user?.hide_spicy]);
+  }, [db, row?.format, mainSig]);
+  // Spicy tags are opt-in, like the rotation tags: a checkbox above the list, remembered in the browser.
+  const [showSpicy, setShowSpicy] = useState(pref('spicy', '') === '1');
 
   // Standard rotation preview: an opt-in checkbox marks the cards leaving Standard at the next rotation.
   const rot = useRotation(row?.format, lines, ready);
@@ -314,7 +316,8 @@ export function DeckPage({ id }: { id: string }) {
   const legal = ready && isLegal(lines, row.format);
   const me = massEntry(lines.filter(l => l.b !== 'maybe'));
   const cardRefs = new Map(lines.filter(l => l.card).map(l => [l.card!.n.toLowerCase(), { name: l.card!.n, image: l.p }]));
-  const spicyNames = arch && !user?.hide_spicy ? spicyCards(arch, lines.filter(l => l.b !== 'maybe' && l.b !== 'cmdr').map(l => ({ name: l.card?.n || l.n, board: l.b === 'side' ? 'side' as const : 'main' as const, basic: /\bBasic\b/.test(l.card?.t || '') }))) : new Map<string, number>();
+  const spicyAll = arch ? spicyCards(arch, lines.filter(l => l.b !== 'maybe' && l.b !== 'cmdr').map(l => ({ name: l.card?.n || l.n, board: l.b === 'side' ? 'side' as const : 'main' as const, basic: /\bBasic\b/.test(l.card?.t || '') }))) : new Map<string, number>();
+  const spicyNames = showSpicy ? spicyAll : new Map<string, number>();
   const viewProps = { format: row.format, group, sort, editable, highlight, spicy: spicyNames, spicyArch: arch?.name, rotating: rot.rotating, rotatingDate: rot.date, onOpen: (l: Line) => setModal({ kind: 'card', key: keyOf(l) }), onQty: (l: Line, q: number) => changeLine(l, { q }) };
   const cmd = isCommander(row.format); // cEDH: commander zone, no sideboard, none of the 60-card tools
   const illegal = ready ? [...new Set(lines.filter(l => l.b !== 'maybe' && cardProblem(l, row.format)?.level === 'bad').map(l => l.card?.n || l.n))] : [];
@@ -404,7 +407,12 @@ export function DeckPage({ id }: { id: string }) {
               {illegal.length > 0 && (
                 <div className="notice bad" role="status"><Icon name="warn" size={16} /> {illegal.length === 1 ? t('{names} isn’t legal in {format} anymore (banned or rotated out).', { names: illegal[0], format: FORMAT_LABEL[row.format] }) : illegal.length > 4 ? t('{names} and {n} more aren’t legal in {format} anymore (banned or rotated out).', { names: illegal.slice(0, 4).join(', '), n: illegal.length - 4, format: FORMAT_LABEL[row.format] }) : t('{names} aren’t legal in {format} anymore (banned or rotated out).', { names: illegal.join(', '), format: FORMAT_LABEL[row.format] })}</div>
               )}
-              {spicyNames.size > 0 && <p className="muted small spicy-legend"><span className="spicy">{t('Spicy')}</span> {spicyNames.size === 1 ? t('marks a card few recent {archetype} lists play.', { archetype: arch?.name ?? '' }) : t('marks {n} cards few recent {archetype} lists play.', { n: spicyNames.size, archetype: arch?.name ?? '' })} <Link to="/settings">{t('Turn off')}</Link></p>}
+              {spicyAll.size > 0 && (
+                <div className="rotation-bar spicy-bar">
+                  <label className="check-row" title={t('Cards few recent {archetype} lists play', { archetype: arch?.name ?? '' })}><input type="checkbox" checked={showSpicy} onChange={e => { setShowSpicy(e.target.checked); setPref('spicy', e.target.checked ? '1' : ''); }} />{t('Show spicy picks')}</label>
+                  {showSpicy && <span className="muted"><span className="spicy">{t('Spicy')}</span> {spicyAll.size === 1 ? t('marks a card few recent {archetype} lists play.', { archetype: arch?.name ?? '' }) : t('marks {n} cards few recent {archetype} lists play.', { n: spicyAll.size, archetype: arch?.name ?? '' })}</span>}
+                </div>
+              )}
               {ready && lines.length > 0 && <RotationBar r={rot} />}
               <div className="deck-toolbar">
                 <Segmented label={t('Board')} value={board} onChange={setBoard} options={cmd ? [
@@ -493,7 +501,7 @@ export function DeckPage({ id }: { id: string }) {
         </Modal>
       )}
       {modal?.kind === 'card' && modalLine && (
-        <CardModal line={modalLine} format={row.format} editable={isOwner} isCover={row.cover === modalLine.p}
+        <CardModal line={modalLine} format={row.format} rotatingDate={rot.show && rot.rotating.has(modalLine.card?.n || modalLine.n) ? rot.date : undefined} editable={isOwner} isCover={row.cover === modalLine.p}
           onClose={() => setModal(null)} onChange={p => { if (!editing) { setEditing(true); setQuery({ edit: '1' }); } changeLine(modalLine, p); }}
           onCover={() => { patchRow({ cover: modalLine.p }); lastSummary.current = ''; toast(t('Deck cover updated'), 'ok'); }} />
       )}

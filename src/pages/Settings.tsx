@@ -89,13 +89,6 @@ export function SettingsPage() {
         </div>
       </section>
 
-      <section className="panel">
-        <h2>{t('Deck pages')}</h2>
-        <label className="mana-check"><input type="checkbox" checked={!user.hide_spicy} onChange={async e => {
-          try { setUser(await api.updateMe({ hide_spicy: !e.target.checked })); } catch (err: any) { toast(err.message, 'bad'); }
-        }} /> {t('Mark spicy picks (cards few winning lists of the deck’s archetype play; never on brews)')}</label>
-      </section>
-
       {user.is_admin && <section className="panel">
         <h2>{t('Admin')}</h2>
         <label className="mana-check"><input type="checkbox" checked={!!user.admin_private} onChange={async e => {

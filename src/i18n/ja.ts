@@ -1783,5 +1783,8 @@ const ja: Record<string, string> = {
   "{n} card in the 75 leaves Standard when {set} prereleases.": "{set}のプレリリースで、75枚のうち{n}枚がスタンダードから落ちます。",
   "{n} cards in the 75 leave Standard when {set} prereleases.": "{set}のプレリリースで、75枚のうち{n}枚がスタンダードから落ちます。",
   "Only cards in Considering rotate.": "落ちるのは検討中のカードだけです。",
+  "Show spicy picks": "スパイシーなカードを表示",
+  "Cards few recent {archetype} lists play": "最近の{archetype}のリストではほとんど使われていないカード",
+  "Rotates out {date}": "{date}に落ちる",
 };
 export default ja;

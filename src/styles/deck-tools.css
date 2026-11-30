@@ -86,3 +86,4 @@
 .rot-key { padding: 1px 4px; margin-right: 2px; vertical-align: 1px; }
 /* Phones: the word takes room from card names, so the list shows just the ↻ (the note above the list explains it). */
 @media (max-width: 560px) { .text-view .rotating .rot-label, .table-view .rotating .rot-label { display: none; } .text-view .rotating, .table-view .rotating { padding: 2px 4px; } }
+.spicy-bar + .rotation-bar, .rotation-bar + .spicy-bar { margin-top: -4px; }

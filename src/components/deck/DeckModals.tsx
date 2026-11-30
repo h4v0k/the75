@@ -17,8 +17,10 @@ import { t, tn } from '../../lib/i18n';
 
 export type LinePatch = { q?: number; b?: Board; p?: string; f?: Finish };
 
-export function CardModal({ line, format, editable, isCover, onClose, onChange, onCover }: {
+export function CardModal({ line, format, editable, isCover, onClose, onChange, onCover, rotatingDate }: {
   line: Line; format: Format; editable: boolean; isCover: boolean;
+  /** Set when the card leaves Standard at the next rotation and the deck page's rotation checkbox is on. */
+  rotatingDate?: string;
   onClose: () => void; onChange: (p: LinePatch) => void; onCover: () => void;
 }) {
   const { db } = useDb();
@@ -41,7 +43,7 @@ export function CardModal({ line, format, editable, isCover, onClose, onChange, 
           {c && <div className="face-line"><span className="face-type">{c.t}</span><Mana cost={c.m} /></div>}
           {tx?.faces ? tx.faces.map((fc, i) => <div key={i} className="card-face"><b>{fc.n}</b> <Mana cost={fc.m} size={13} /><RulesText text={fc.x} /></div>) : <RulesText text={tx?.x} />}
           {c && <Rulings oid={c.i} />}
-          {c && <p className="muted small">{FORMAT_LABEL[format]}: <b className={legality(c, format) === 'l' ? 'ok-text' : 'bad-text'}>{LEGAL_LABEL[legality(c, format)]}</b>{isCommander(format) ? (max === Infinity ? ' · ' + t('any number') : max > 1 ? ' · ' + t('up to {max}', { max }) : ' · ' + t('singleton')) : max !== 4 && max !== Infinity ? ' · ' + t('up to {max}', { max }) : max === Infinity ? ' · ' + t('any number') : ''}</p>}
+          {c && <p className="muted small">{FORMAT_LABEL[format]}: <b className={legality(c, format) === 'l' ? 'ok-text' : 'bad-text'}>{LEGAL_LABEL[legality(c, format)]}</b>{isCommander(format) ? (max === Infinity ? ' · ' + t('any number') : max > 1 ? ' · ' + t('up to {max}', { max }) : ' · ' + t('singleton')) : max !== 4 && max !== Infinity ? ' · ' + t('up to {max}', { max }) : max === Infinity ? ' · ' + t('any number') : ''}{rotatingDate && <> · <span className="rotating" title={t('Rotates out of Standard on {date}. Legal until then.', { date: rotatingDate })}><span aria-hidden="true">↻</span><span className="rot-label">{t('Rotates out {date}', { date: rotatingDate })}</span></span></>}</p>}
           {editable && (
             <div className="card-modal-edit">
               <div className="qty-row">
