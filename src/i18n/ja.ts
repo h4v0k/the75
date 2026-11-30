@@ -1775,5 +1775,13 @@ const ja: Record<string, string> = {
   " (not enough players left can catch them, counting ties against them).": "（同点も不利として数えても、追いつける選手が足りない）。",
   "How each of the most-played decks has done against the others at this event only, every round played so far. Updates as rounds finish.": "このイベントのみで、主要デッキ同士がこれまでの全ラウンドでどうだったか。ラウンド終了ごとに更新されます。",
   "In the Top {n}: the Swiss is over": "トップ {n} 入り（スイスラウンド終了）",
+  "Rotating": "落ちる",
+  "Rotates out of Standard on {date}. Legal until then.": "{date}にスタンダードから落ちます。それまでは使用可能です。",
+  "Leaving: {sets}": "落ちるセット：{sets}",
+  "Show cards rotating out on {date}": "{date}のローテーションで落ちるカードを表示",
+  "Nothing here rotates. Still legal after rotation.": "落ちるカードはありません。ローテーション後も使用可能です。",
+  "{n} card in the 75 leaves Standard when {set} prereleases.": "{set}のプレリリースで、75枚のうち{n}枚がスタンダードから落ちます。",
+  "{n} cards in the 75 leave Standard when {set} prereleases.": "{set}のプレリリースで、75枚のうち{n}枚がスタンダードから落ちます。",
+  "Only cards in Considering rotate.": "落ちるのは検討中のカードだけです。",
 };
 export default ja;

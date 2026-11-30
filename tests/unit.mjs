@@ -622,6 +622,21 @@ t('text proxies: 85% size, nine to a page, faces and symbols', () => {
   assert.ok(pdf.includes('153 214.2 re') || /\b149\.76 211\.\d+ re\b/.test(pdf) || pdf.includes(' re S')); // card boxes drawn
   assert.ok(!pdf.includes('?3:'));
 });
+t('standard rotation: a card rotates only if no printing is in a set that stays', () => {
+  const sets = { woe: { n: 'Wilds of Eldraine', t: 'expansion', d: '2023-09-08' }, dsk: { n: 'Duskmourn', t: 'expansion', d: '2024-09-27' }, fdn: { n: 'Foundations', t: 'core', d: '2024-11-15' }, tdm: { n: 'Tarkir: Dragonstorm', t: 'expansion', d: '2025-04-11' }, tdc: { n: 'Tarkir: Dragonstorm Commander', t: 'commander', d: '2025-04-11' }, plst: { n: 'The List', t: 'promo', d: '2025-06-01' } };
+  const pr = (s, d) => ({ id: s, s, n: '1', r: 'r', d, a: '', f: 'n' });
+  const card = (over = {}) => ({ i: 'x', n: 'X', m: '', v: 1, t: 'Instant', c: '', ci: '', l: 'llllllnn', k: 'normal', d: 'x', ...over });
+  assert.equal(mod.rotatesOut(card(), [pr('woe', '2023-09-08')], sets), true);
+  assert.equal(mod.rotatesOut(card(), [pr('dsk', '2024-09-27'), pr('fdn', '2024-11-15')], sets), false); // reprinted in Foundations
+  assert.equal(mod.rotatesOut(card(), [pr('woe', '2023-09-08'), pr('tdm', '2025-04-11')], sets), false); // reprinted in a 2025 set
+  assert.equal(mod.rotatesOut(card(), [pr('woe', '2023-09-08'), pr('tdc', '2025-04-11'), pr('plst', '2025-06-01')], sets), true); // Commander decks and promos don't count
+  assert.equal(mod.rotatesOut(card({ l: 'nlllllnn' }), [pr('woe', '2023-09-08')], sets), false); // not in Standard now
+  assert.equal(mod.rotatesOut(card({ bl: 1 }), [pr('woe', '2023-09-08')], sets), false); // basics never rotate
+  assert.equal(mod.rotatesOut(card(), [], sets), false);
+  assert.equal(mod.rotationUpcoming(undefined, '2026-11-29'), true);
+  assert.equal(mod.rotationUpcoming(undefined, '2027-01-29'), false);
+});
+
 t('spicy picks only for close archetype matches, never basics', () => {
   const arch = { id: 1, name: 'Boros Energy', similarity: 0.8, decks: 50, main: [{ card: 'Guide of Souls', incl: 1, avg: 4 }, { card: 'Static Prison', incl: 0.1, avg: 1 }], side: [{ card: 'Wear // Tear', incl: 0.7, avg: 1 }] };
   const lines = [{ name: 'Guide of Souls', board: 'main', basic: false }, { name: 'Static Prison', board: 'main', basic: false }, { name: 'Goblin Bombardment', board: 'main', basic: false }, { name: 'Mountain', board: 'main', basic: true }, { name: 'Wear // Tear', board: 'side', basic: false }];

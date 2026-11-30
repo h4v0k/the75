@@ -20,6 +20,9 @@ export type ViewProps = {
   /** Spicy cards (rare in the matched archetype's lists): name → share of lists that play it. */
   spicy?: Map<string, number>;
   spicyArch?: string;
+  /** Cards leaving Standard at the next rotation (English names), when the deck page's rotation toggle is on. */
+  rotating?: Set<string>;
+  rotatingDate?: string;
 };
 
 const key = (l: Line) => `${l.o}|${l.p}|${l.b}|${l.f || ''}`;
@@ -30,6 +33,13 @@ function Spicy({ p, l }: { p: ViewProps; l: Line }) {
   if (!p.spicy?.has(n)) return null;
   const incl = p.spicy.get(n)!;
   return <span className="spicy" title={t('Spicy: in {share} of recent {archetype} lists', { share: incl ? `${Math.round(incl * 100)}%` : t('none'), archetype: p.spicyArch || t('archetype') })} aria-label={t('Spicy pick')}>{t('Spicy')}</span>;
+}
+
+function Rotating({ p, l, compact }: { p: ViewProps; l: Line; compact?: boolean }) {
+  const n = l.card?.n || l.n;
+  if (!p.rotating?.has(n)) return null;
+  const why = t('Rotates out of Standard on {date}. Legal until then.', { date: p.rotatingDate || '' });
+  return <span className={`rotating ${compact ? 'compact' : ''}`} title={why} aria-label={why}><span aria-hidden="true">↻</span>{!compact && <span className="rot-label">{t('Rotating')}</span>}</span>;
 }
 
 function Problem({ l, format }: { l: Line; format: Format }) {
@@ -68,7 +78,7 @@ export function TextView(p: ViewProps) {
                 <button className="row-main" onClick={() => p.onOpen?.(l)} disabled={!p.onOpen}>
                   <span className="qty">{l.q}</span>
                   <span className="name">{l.card?.n || l.n}</span>
-                  <span className="row-tags"><Spicy p={p} l={l} /><FinishTag l={l} /><Problem l={l} format={p.format} /></span>
+                  <span className="row-tags"><Rotating p={p} l={l} /><Spicy p={p} l={l} /><FinishTag l={l} /><Problem l={l} format={p.format} /></span>
                   <span className="row-cost"><Mana cost={l.card?.m} size={13} /></span>
                   <span className="price">{money(linePrice(l))}</span>
                 </button>
@@ -95,7 +105,7 @@ export function VisualView(p: ViewProps) {
                 <button onClick={() => p.onOpen?.(l)} aria-label={`${l.q} ${l.n}`}>
                   <CardImg pid={l.p || l.card?.d} alt={l.n} />
                   <span className="qty-badge">{l.q}</span>
-                  <span className="visual-tags"><Spicy p={p} l={l} /><Problem l={l} format={p.format} /></span>
+                  <span className="visual-tags"><Rotating p={p} l={l} /><Spicy p={p} l={l} /><Problem l={l} format={p.format} /></span>
                 </button>
                 {p.editable && p.onQty && <QtyControls l={l} onQty={p.onQty} />}
               </div>
@@ -119,6 +129,7 @@ export function StacksView(p: ViewProps) {
               <button key={key(l)} className={`stack-card ${isHl(p, l) ? 'hl' : ''}`} onClick={() => p.onOpen?.(l)} aria-label={`${l.q} ${l.n}`}>
                 <CardImg pid={l.p || l.card?.d} alt={l.n} />
                 <span className="qty-badge">{l.q}</span>
+                <Rotating p={p} l={l} compact />
               </button>
             ))}
           </div>
@@ -141,7 +152,7 @@ export function TableView(p: ViewProps) {
             {g.lines.map(l => (
               <tr key={key(l)} className={isHl(p, l) ? 'hl' : ''} data-preview={l.p || l.card?.d || undefined} onClick={() => p.onOpen?.(l)}>
                 <td className="num">{l.q}</td>
-                <td className="name">{l.card?.n || l.n} <Spicy p={p} l={l} /></td>
+                <td className="name">{l.card?.n || l.n} <Rotating p={p} l={l} /> <Spicy p={p} l={l} /></td>
                 <td><Mana cost={l.card?.m} size={13} /></td>
                 <td>{mainType(l.card?.t)}</td>
                 <td>{printLabel(l.print) || '—'}{finishOf(l) !== 'n' && <span className="muted"> · {FINISH_LABEL[finishOf(l)]}</span>}</td>

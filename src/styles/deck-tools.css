@@ -72,3 +72,17 @@
 .legal-nav { margin: 4px 0 18px; }
 .foot-legal { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 6px 0; font-size: 13px; }
 .auth-legal { margin-top: 12px; }
+
+/* Standard rotation preview (deck page toggle). Quiet on purpose: amber outline, no fill, only when the toggle is on. */
+.rotating { display: inline-flex; align-items: center; gap: 3px; font-family: var(--mono); font-size: 9.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; line-height: 1; padding: 2px 5px; color: var(--warn); border: 1px dashed color-mix(in srgb, var(--warn) 60%, transparent); border-radius: 3px; white-space: nowrap; cursor: help; flex: none; }
+.rotating > span { font-size: 11px; letter-spacing: 0; }
+.visual-tags .rotating { background: var(--panel); border-style: solid; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.rotating.compact { position: absolute; top: 4px; right: 38px; width: 22px; height: 22px; padding: 0; justify-content: center; border-radius: 999px; background: var(--panel); border-style: solid; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+.rotating.compact > span { font-size: 13px; }
+.rotation-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0 8px; font-size: 13px; }
+.rotation-bar .check-row { margin: 0; }
+.rotation-bar .muted { font-size: 12.5px; }
+.rotating > span.rot-label { font-size: inherit; letter-spacing: inherit; }
+.rot-key { padding: 1px 4px; margin-right: 2px; vertical-align: 1px; }
+/* Phones: the word takes room from card names, so the list shows just the ↻ (the note above the list explains it). */
+@media (max-width: 560px) { .text-view .rotating .rot-label, .table-view .rotating .rot-label { display: none; } .text-view .rotating, .table-view .rotating { padding: 2px 4px; } }

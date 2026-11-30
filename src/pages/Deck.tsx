@@ -14,7 +14,8 @@ import { Link, navigate, setQuery, useRoute } from '../router';
 import { pref, setPref, toast, useAuth, useDb } from '../state';
 import { useLines, useTitle } from '../hooks';
 import * as api from '../lib/api';
-import { imgUrl } from '../lib/data';
+import { imgUrl, printingsFor } from '../lib/data';
+import { NEXT_ROTATION, rotatingNames, rotationDateLabel, rotationUpcoming } from '../lib/rotation';
 import { ago, autoCover, deckColors, fmtDate, linePrice, sum, type GroupMode, type SortKey } from '../lib/cards';
 import { exportList } from '../lib/decklist';
 import { RegSheetModal } from '../components/deck/RegSheet';
@@ -73,6 +74,20 @@ export function DeckPage({ id }: { id: string }) {
     const t = setTimeout(() => closestArchetype(db, row.format, deck, colors, commanders).then(a => live && setArch(a)), 600);
     return () => { live = false; clearTimeout(t); };
   }, [db, row?.format, mainSig, user?.hide_spicy]);
+
+  // Standard rotation preview: an opt-in checkbox marks the cards leaving Standard at the next rotation (Standard decks
+  // only, until the rotation date). Remembered in the browser.
+  const rotationOn = row?.format === 'standard' && rotationUpcoming();
+  const [showRot, setShowRot] = useState(pref('rotation', '') === '1');
+  const [rotating, setRotating] = useState<Set<string>>(new Set());
+  const cardSig = ready ? [...new Set(lines.map(l => l.card?.i || ''))].sort().join('|') : '';
+  useEffect(() => {
+    if (!db || !rotationOn || !showRot || !cardSig) { setRotating(new Set()); return; }
+    let live = true;
+    const oids = [...new Set(lines.map(l => l.card?.i).filter((x): x is string => !!x))];
+    printingsFor(oids).then(m => live && setRotating(rotatingNames(lines, m, db.sets)), () => {});
+    return () => { live = false; };
+  }, [db, rotationOn, showRot, cardSig]);
 
   /* ---------- load ---------- */
   const loadSeq = useRef(0);
@@ -311,7 +326,8 @@ export function DeckPage({ id }: { id: string }) {
   const me = massEntry(lines.filter(l => l.b !== 'maybe'));
   const cardRefs = new Map(lines.filter(l => l.card).map(l => [l.card!.n.toLowerCase(), { name: l.card!.n, image: l.p }]));
   const spicyNames = arch && !user?.hide_spicy ? spicyCards(arch, lines.filter(l => l.b !== 'maybe' && l.b !== 'cmdr').map(l => ({ name: l.card?.n || l.n, board: l.b === 'side' ? 'side' as const : 'main' as const, basic: /\bBasic\b/.test(l.card?.t || '') }))) : new Map<string, number>();
-  const viewProps = { format: row.format, group, sort, editable, highlight, spicy: spicyNames, spicyArch: arch?.name, onOpen: (l: Line) => setModal({ kind: 'card', key: keyOf(l) }), onQty: (l: Line, q: number) => changeLine(l, { q }) };
+  const viewProps = { format: row.format, group, sort, editable, highlight, spicy: spicyNames, spicyArch: arch?.name, rotating, rotatingDate: rotationDateLabel(), onOpen: (l: Line) => setModal({ kind: 'card', key: keyOf(l) }), onQty: (l: Line, q: number) => changeLine(l, { q }) };
+  const rotQty = sum(lines.filter(l => (l.b === 'main' || l.b === 'side') && rotating.has(l.card?.n || l.n)), l => l.q);
   const cmd = isCommander(row.format); // cEDH: commander zone, no sideboard, none of the 60-card tools
   const illegal = ready ? [...new Set(lines.filter(l => l.b !== 'maybe' && cardProblem(l, row.format)?.level === 'bad').map(l => l.card?.n || l.n))] : [];
 
@@ -401,6 +417,14 @@ export function DeckPage({ id }: { id: string }) {
                 <div className="notice bad" role="status"><Icon name="warn" size={16} /> {illegal.length === 1 ? t('{names} isn’t legal in {format} anymore (banned or rotated out).', { names: illegal[0], format: FORMAT_LABEL[row.format] }) : illegal.length > 4 ? t('{names} and {n} more aren’t legal in {format} anymore (banned or rotated out).', { names: illegal.slice(0, 4).join(', '), n: illegal.length - 4, format: FORMAT_LABEL[row.format] }) : t('{names} aren’t legal in {format} anymore (banned or rotated out).', { names: illegal.join(', '), format: FORMAT_LABEL[row.format] })}</div>
               )}
               {spicyNames.size > 0 && <p className="muted small spicy-legend"><span className="spicy">{t('Spicy')}</span> {spicyNames.size === 1 ? t('marks a card few recent {archetype} lists play.', { archetype: arch?.name ?? '' }) : t('marks {n} cards few recent {archetype} lists play.', { n: spicyNames.size, archetype: arch?.name ?? '' })} <Link to="/settings">{t('Turn off')}</Link></p>}
+              {rotationOn && ready && lines.length > 0 && (
+                <div className="rotation-bar">
+                  <label className="check-row" title={t('Leaving: {sets}', { sets: NEXT_ROTATION.leaving.join(', ') })}><input type="checkbox" checked={showRot} onChange={e => { setShowRot(e.target.checked); setPref('rotation', e.target.checked ? '1' : ''); }} />{t('Show cards rotating out on {date}', { date: rotationDateLabel() })}</label>
+                  {showRot && rotating.size === 0 && <span className="muted">{t('Nothing here rotates. Still legal after rotation.')}</span>}
+                  {showRot && rotating.size > 0 && rotQty === 0 && <span className="muted">{t('Only cards in Considering rotate.')}</span>}
+                  {showRot && rotQty > 0 && <span className="muted"><span className="rotating rot-key" aria-hidden="true"><span>↻</span></span> {tn(rotQty, '{n} card in the 75 leaves Standard when {set} prereleases.', '{n} cards in the 75 leave Standard when {set} prereleases.', { set: NEXT_ROTATION.newSet })}</span>}
+                </div>
+              )}
               <div className="deck-toolbar">
                 <Segmented label={t('Board')} value={board} onChange={setBoard} options={cmd ? [
                   { value: 'cmdr', label: <>{t('Commander')} <b>{counts.cmdr}</b></> },
