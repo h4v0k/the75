@@ -9,6 +9,7 @@ import { MatchupMatrix } from '../components/MatchupMatrix';
 import { EmbedCode } from '../components/deck/DeckModals';
 import { eventMatrix } from '../lib/matrix';
 import { DeckView, type ViewMode } from '../components/deck/Views';
+import { RotationBar, useRotation } from '../components/deck/Rotation';
 import { openCardPreview } from '../components/CardPreview';
 import { useLines, useTitle } from '../hooks';
 import * as ms from '../lib/metascout';
@@ -884,6 +885,7 @@ export function TournamentList({ id, header }: { id: string; header?: (d: { deck
   const { lines, ready, error: linesError } = useLines(conv.entries);
   const [mode, setMode] = useState<ViewMode>('text');
   const [busy, setBusy] = useState(false);
+  const rot = useRotation(deck?.format, lines, ready);
   const tArch = r.data?.arch?.name || deck?.deck_name;
   useTitle(deck && t("{player}'s {deck}", { player: deck.player, deck: tArch || t('decklist') }));
 
@@ -927,16 +929,17 @@ export function TournamentList({ id, header }: { id: string; header?: (d: { deck
       {linesError && <ErrorBox error={linesError} />}
       {!ready && !linesError ? <Spinner label={t('Loading cards…')} /> : (
         <>
+          <RotationBar r={rot} />
           <div className="list-total muted">{t('{n} main', { n: mainCount })} · {t('{n} sideboard', { n: sideCount })} · <b>{money(total)}</b> {t('on TCGplayer')}</div>
           <div className="list-boards">
             <section>
               <h3 className="side-head">{t('Main deck')} <span className="count">{mainCount}</span></h3>
-              {mainLines.length ? <DeckView mode={mode} lines={mainLines} format={deck.format} group="type" sort="mv" onOpen={previewLine} /> : <p className="muted">{t('No main deck cards.')}</p>}
+              {mainLines.length ? <DeckView mode={mode} lines={mainLines} format={deck.format} group="type" sort="mv" onOpen={previewLine} rotating={rot.rotating} rotatingDate={rot.date} /> : <p className="muted">{t('No main deck cards.')}</p>}
             </section>
             {sideLines.length > 0 && (
               <section>
                 <h3 className="side-head">{t('Sideboard')} <span className="count">{sideCount}</span></h3>
-                <DeckView mode={mode} lines={sideLines} format={deck.format} group="none" sort="mv" onOpen={previewLine} />
+                <DeckView mode={mode} lines={sideLines} format={deck.format} group="none" sort="mv" onOpen={previewLine} rotating={rot.rotating} rotatingDate={rot.date} />
               </section>
             )}
           </div>

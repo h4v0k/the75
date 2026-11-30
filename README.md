@@ -57,7 +57,7 @@ Every deck page has a **Mana** button (anyone viewing the deck can open it; it o
 
 ## Standard rotation preview
 
-Standard deck pages have a **Show cards rotating out** checkbox (off by default, remembered in the browser) that marks every card leaving Standard at the next rotation with a small ↻ Rotating tag, plus a count of how many of the 75 go. A card rotates when none of its printings is in a premier or core set released since the cutoff, or in a set kept on purpose (Foundations), so reprints are handled. The rotation date, the new set and the cutoff live in `src/lib/rotation.ts` (`NEXT_ROTATION`): update it once a year when Wizards announces the next rotation. After the date the checkbox hides itself.
+Standard deck pages and tournament lists (Challenges, events, an archetype's featured list) have a **Show cards rotating out** checkbox (off by default, one setting remembered in the browser for all of them; `src/components/deck/Rotation.tsx`) that marks every card leaving Standard at the next rotation with a small ↻ Rotating tag, plus a count of how many of the 75 go. A card rotates when none of its printings is in a premier or core set released since the cutoff, or in a set kept on purpose (Foundations), so reprints are handled. The rotation date, the new set and the cutoff live in `src/lib/rotation.ts` (`NEXT_ROTATION`): update it once a year when Wizards announces the next rotation. After the date the checkbox hides itself.
 
 ## Deck registration sheets
 
