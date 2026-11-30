@@ -1258,6 +1258,15 @@ t('judge cards: finds the cards a question names', () => {
   assert.equal(pick([pr({ id: 'p-foil', promo: true, finishes: ['foil'], released_at: '2024-01-01' }), pr({ id: 'p-reg', promo: true, finishes: ['nonfoil'], released_at: '2023-01-01' })]), 'p-reg');
   assert.equal(C.printing({ id: 'x', set: 's', collector_number: '1', rarity: 'rare', released_at: '2024-01-01', finishes: ['foil', 'nonfoil'] }).f, 'nf');
   n++; console.log('ok', 'default picture is the original printing');
+  // Banned & Restricted overrides (data-src/legality-overrides.json) win over Scryfall's file until it catches up.
+  const all = { standard: 'not_legal', pioneer: 'legal', modern: 'legal', legacy: 'legal', vintage: 'legal', pauper: 'not_legal', premodern: 'not_legal', commander: 'legal' };
+  const at = (row, f) => row.core.l[C.FORMATS.indexOf(f)];
+  const brood = C.oracleRows({ oracle_id: 'b', name: 'Basking Broodscale', legalities: all });
+  assert.equal(at(brood, 'modern'), 'b'); assert.equal(at(brood, 'legacy'), 'l'); assert.equal(at(brood, 'pioneer'), 'l');
+  const amalia = C.oracleRows({ oracle_id: 'a', name: 'Amalia Benavides Aguirre', legalities: { ...all, pioneer: 'banned' } });
+  assert.equal(at(amalia, 'pioneer'), 'l');
+  assert.equal(at(C.oracleRows({ oracle_id: 'x', name: 'Lightning Bolt', legalities: all }), 'modern'), 'l');
+  n++; console.log('ok', 'legality overrides for new bans');
 }
 
 {

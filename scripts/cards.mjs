@@ -15,7 +15,7 @@
 //   ja.json, jr.json, ji.json, kj.json  Japanese names, their readings, Japanese pictures and the kanji table
 //                    (from data-src/, see scripts/names-ja.mjs), loaded only by the Japanese site
 //   meta.json        when the data was made and how big it is
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { createInterface } from 'node:readline';
@@ -29,8 +29,23 @@ const UA = { 'User-Agent': 'the75/1.0 (deck builder; https://github.com/h4v0k/th
 // Commander, Scryfall's "commander" legality). New formats go on the end so existing positions never move.
 export const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern', 'cedh'];
 const SCRYFALL_KEY = { cedh: 'commander' };
-const legal = (c, f) => c.legalities?.[SCRYFALL_KEY[f] || f];
+const legal = (c, f) => OVERRIDES_FOR(c)?.[SCRYFALL_KEY[f] || f] || c.legalities?.[SCRYFALL_KEY[f] || f];
+const OVERRIDES_FOR = c => OVERRIDES.get((c.name || '').toLowerCase());
 const LEGAL_CODE = { legal: 'l', banned: 'b', restricted: 'r', not_legal: 'n' };
+
+// Banned & Restricted changes announced since Scryfall's last file (data-src/legality-overrides.json), applied on top of
+// Scryfall's legality so a ban is on the site the day it's announced. name (lower case) -> { format: Scryfall status }.
+export function loadOverrides(path = new URL('../data-src/legality-overrides.json', import.meta.url)) {
+  const m = new Map();
+  if (!existsSync(path)) return m;
+  for (const x of JSON.parse(readFileSync(path, 'utf8')).changes || []) {
+    if (!FORMATS.includes(x.format) || !LEGAL_CODE[x.status === 'legal' ? 'legal' : x.status]) throw new Error(`legality override: bad entry ${JSON.stringify(x)}`);
+    const k = x.card.toLowerCase();
+    m.set(k, { ...m.get(k), [SCRYFALL_KEY[x.format] || x.format]: x.status });
+  }
+  return m;
+}
+const OVERRIDES = loadOverrides();
 
 const SKIP_LAYOUT = new Set(['token', 'double_faced_token', 'emblem', 'art_series', 'vanguard', 'planar', 'scheme', 'augment', 'host', 'reversible_card_token']);
 const SKIP_SET_TYPE = new Set(['token', 'memorabilia', 'minigame', 'alchemy', 'treasure_chest', 'vanguard']);

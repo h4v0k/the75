@@ -1,0 +1,13 @@
+{
+  "_about": "Banned & Restricted changes applied on top of Scryfall's legality at build time, so a ban shows on the site the day it is announced instead of whenever Scryfall's daily file catches up. Once Scryfall agrees, an entry changes nothing and can be deleted. status: banned | restricted | legal (unban). Formats: standard, pioneer, modern, legacy, vintage, pauper, premodern, cedh.",
+  "changes": [
+    { "date": "2026-11-30", "format": "pioneer", "card": "Wildgrowth Walker", "status": "banned" },
+    { "date": "2026-11-30", "format": "pioneer", "card": "Badgermole Cub", "status": "banned" },
+    { "date": "2026-11-30", "format": "pioneer", "card": "Academic Dispute", "status": "banned" },
+    { "date": "2026-11-30", "format": "pioneer", "card": "Monstrous Rage", "status": "banned" },
+    { "date": "2026-11-30", "format": "pioneer", "card": "Amalia Benavides Aguirre", "status": "legal" },
+    { "date": "2026-11-30", "format": "modern", "card": "Basking Broodscale", "status": "banned" },
+    { "date": "2026-11-30", "format": "modern", "card": "Malevolent Rumble", "status": "banned" }
+  ],
+  "source": "https://magic.wizards.com/en/news/announcements/banned-and-restricted-november-30-2026"
+}
