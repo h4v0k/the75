@@ -1186,6 +1186,8 @@ await t('set previews: copied from Scryfall with images, served newest first, fa
     { code: 'ttrk', name: 'Star Trek Tokens', released_at: '2026-11-13', set_type: 'token', digital: false },
     { code: 'old', name: 'Old Set', released_at: '2025-01-01', set_type: 'expansion', digital: false },
     { code: 'ya26', name: 'Alchemy', released_at: '2026-11-20', set_type: 'alchemy', digital: true },
+    { code: 'punk', name: 'Prismatic Pride', released_at: '2026-11-13', set_type: 'funny', digital: false, parent_set_code: 'unk' }, // playtest cards: never
+    { code: 'unk', name: 'Unknown Event', released_at: '2026-11-01', set_type: 'funny', digital: false },
   ];
   assert.deepEqual(upcomingSets(sets, T).map(s => s.code), ['trk', 'trc']);
   const img = id => `https://cards.scryfall.io/normal/front/${id[0]}/${id[1]}/${id}.jpg`;
@@ -1195,6 +1197,7 @@ await t('set previews: copied from Scryfall with images, served newest first, fa
     card(K, 'Captain James T. Kirk', { cn: 1, preview: { source: 'Wizards of the Coast', source_uri: 'https://magic.wizards.com/x', previewed_at: '2026-10-20' } }),
     card(S, 'Mr. Spock', { cn: 2, colors: ['U', 'W'], preview: { source: 'Some Creator', source_uri: 'javascript:alert(1)', previewed_at: '2026-10-21' } }),
     card(V, 'Captain James T. Kirk', { cn: 300, border_color: 'borderless', preview: { previewed_at: '2026-10-21' } }),
+    card('dddddddd-0000-0000-0000-000000000004', 'Playtest Tribble', { cn: 'PT1', promo_types: ['playtest'], preview: { previewed_at: '2026-10-21' } }), // never stored
   ];
   const calls = [];
   const fake = async u => {
@@ -1216,7 +1219,7 @@ await t('set previews: copied from Scryfall with images, served newest first, fa
   const get = async p => { const res = await worker.fetch(new Request(ORIGIN + p), e3, ctx); return { status: res.status, headers: res.headers, body: res.headers.get('Content-Type')?.includes('json') ? await res.json() : new Uint8Array(await res.arrayBuffer()) }; };
   let res = await get('/api/previews');
   assert.equal(res.status, 200);
-  assert.deepEqual(res.body.sets.map(s => [s.code, s.cards, s.latest]), [['trk', 3, '2026-10-21']]); // TRC has no cards yet
+  assert.deepEqual(res.body.sets.map(s => [s.code, s.cards, s.latest]), [['trk', 2, '2026-10-21']]); // TRC has no cards yet; Kirk's borderless version counts once
   res = await get('/api/previews/trk');
   assert.deepEqual(res.body.cards.map(c => c.name), ['Mr. Spock', 'Captain James T. Kirk', 'Captain James T. Kirk']);
   const spock = res.body.cards[0];
@@ -1236,6 +1239,12 @@ await t('set previews: copied from Scryfall with images, served newest first, fa
   calls.length = 0;
   assert.deepEqual(await syncPreviews(e3, { fetch: fake, t: T + 3600e3, pause: 0 }), { sets: 2, cards: 3, images: 1, removed: 0 });
   assert.equal(calls.filter(c => c.startsWith('https://cards.scryfall.io/')).length, 1);
+  // A playtest set stored before the block is deleted on the next run, with its cards and images.
+  await e3.PREVIEWS.prepare(`INSERT INTO preview_sets (code, name, released_at, set_type, parent, updated_at) VALUES ('punk', 'Prismatic Pride', '2026-11-13', 'funny', 'unk', 'x')`).run();
+  await e3.PREVIEWS.prepare(`INSERT INTO preview_cards (id, set_code, name, data, first_seen) VALUES ('p1', 'punk', 'Ashiok, Genderfear', '{"img":[]}', 'x')`).run();
+  await e3.PREVIEWS.prepare(`INSERT INTO preview_images (id, face, type, body) VALUES ('p1', 0, 'image/jpeg', 'AA==')`).run();
+  await syncPreviews(e3, { fetch: fake, t: T + 7200e3, pause: 0 });
+  for (const tb of ['preview_sets WHERE code = \'punk\'', 'preview_cards WHERE set_code = \'punk\'', 'preview_images WHERE id = \'p1\'']) assert.equal((await e3.PREVIEWS.prepare(`SELECT COUNT(*) AS n FROM ${tb}`).first()).n, 0, tb);
   // 30 days after release the set, its cards and its images are deleted.
   assert.deepEqual(await syncPreviews(e3, { fetch: fake, t: Date.parse('2026-12-14T00:00:00Z'), pause: 0 }), { sets: 0, cards: 0, images: 0, removed: 2 });
   for (const tb of ['preview_sets', 'preview_cards', 'preview_images']) assert.equal((await e3.PREVIEWS.prepare(`SELECT COUNT(*) AS n FROM ${tb}`).first()).n, 0, tb);

@@ -62,7 +62,8 @@ export function PreviewSetPage({ code }: { code: string }) {
   const setOpen = (c: Card | null) => { setPicked(c); if (!c && cardQ) setQuery({ card: null }); };
   useEffect(() => { setPicked(null); }, [cardQ]);
   useTitle(r.data && t('{name} previews', { name: r.data.set.name }));
-  // Variant printings (borderless, showcase, …) sit behind their card unless asked for, so each card shows once.
+  // Variant printings (borderless, showcase, …) sit behind their card unless asked for, so each card shows once: the
+  // untagged printing with the lowest collector number (the regular one; Scryfall tags new variants late).
   const versions = useMemo(() => {
     const m = new Map<string, Card[]>();
     for (const c of r.data?.cards || []) { const k = c.oracle_id || c.id; m.set(k, [...(m.get(k) || []), c]); }
@@ -70,7 +71,7 @@ export function PreviewSetPage({ code }: { code: string }) {
   }, [r.data]);
   const shown = useMemo(() => {
     let list = r.data?.cards || [];
-    if (!variants) list = [...versions.values()].map(v => [...v].sort((a, b) => (a.variant ? 1 : 0) - (b.variant ? 1 : 0) || a.previewed_at.localeCompare(b.previewed_at))[0]);
+    if (!variants) list = [...versions.values()].map(v => [...v].sort((a, b) => (a.variant ? 1 : 0) - (b.variant ? 1 : 0) || (parseInt(a.cn, 10) || 1e6) - (parseInt(b.cn, 10) || 1e6) || a.previewed_at.localeCompare(b.previewed_at))[0]);
     list = list.filter(c => (!color || colorKey(c) === color || (color !== 'M' && color !== 'C' && c.colors.includes(color)))
       && (!type || c.type_line.includes(type)) && (!rarity || c.rarity === rarity));
     const num = (c: Card) => parseInt(c.cn, 10) || 1e6;

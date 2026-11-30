@@ -312,7 +312,7 @@ async function previews(env, { set }) {
   const cards = (await (code
     ? db.prepare('SELECT name, set_code, rarity, type_line, previewed_at, source FROM preview_cards WHERE set_code = ? ORDER BY previewed_at DESC LIMIT 15').bind(code)
     : db.prepare('SELECT name, set_code, rarity, type_line, previewed_at, source FROM preview_cards ORDER BY previewed_at DESC LIMIT 15')).all()).results;
-  const counts = new Map((await db.prepare('SELECT set_code, COUNT(*) AS n FROM preview_cards GROUP BY set_code').all()).results.map(r => [r.set_code, r.n]));
+  const counts = new Map((await db.prepare('SELECT set_code, COUNT(DISTINCT COALESCE(oracle_id, id)) AS n FROM preview_cards GROUP BY set_code').all()).results.map(r => [r.set_code, r.n]));
   return { sets: sets.map(x => ({ code: x.code, name: x.name, releases: x.released_at, cards_previewed: counts.get(x.code) || 0 })),
     latest_previews: cards.map(x => ({ card: x.name, set: x.set_code, rarity: x.rarity, type: x.type_line, previewed: x.previewed_at, by: x.source })),
     page: `${SITE}/previews${code ? '/' + enc(code.toLowerCase()) : ''}`, note: 'Show a previewed card’s picture with the card tool.' };

@@ -1385,7 +1385,10 @@ async function previewPage(req, env, url, code, lang = 'en') {
     const body = `<div class="wrap page seo"><h1>Magic set previews</h1><p>${esc(desc)}</p><ul>${sets.map(s => `<li><a href="/previews/${esc(s.code)}">${esc(s.name)}</a>: ${esc(s.cards)} cards previewed, releases ${esc(s.released_at)}</li>`).join('')}</ul></div>`;
     return shellPage(req, env, { title, desc, path: '/previews', body, lang, cache: 'public, max-age=1800' });
   }
-  const { set, cards = [] } = data;
+  const { set, cards: printings = [] } = data;
+  // One line per card, not per printing (borderless, showcase and other versions share an oracle id).
+  const seen = new Set();
+  const cards = printings.filter(c => { const k = c.oracle_id || c.id; if (seen.has(k)) return false; seen.add(k); return true; });
   const title = `${set.name} previews: every card revealed so far · the75`;
   const desc = `${cards.length} ${set.name} cards previewed so far${cards.length ? `, including ${cards.slice(0, 3).map(c => c.name).join(', ')}` : ''}. Releases ${set.released_at}.`;
   const body = `<div class="wrap page seo"><p><a href="/previews">&larr; Set previews</a></p><h1>${esc(set.name)} previews</h1><p>${esc(desc)}</p>

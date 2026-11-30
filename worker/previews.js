@@ -27,8 +27,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 /** The sets worth a gallery on day `t`: paper sets of a previewed type, releasing soon or just released. */
 export function upcomingSets(sets, t = Date.now()) {
   const from = day(t - KEEP_DAYS * 864e5), to = day(t + AHEAD_DAYS * 864e5);
-  return sets.filter(s => SET_TYPES.has(s.set_type) && !s.digital && s.released_at && s.released_at >= from && s.released_at <= to);
+  return sets.filter(s => SET_TYPES.has(s.set_type) && !s.digital && s.released_at && s.released_at >= from && s.released_at <= to && !isPlaytestSet(s));
 }
+
+/** Playtest-card sets (Unknown Event and its spin-offs like Prismatic Pride): event-only cards, never tournament legal,
+ *  so they never get a gallery. Scryfall files them as "funny" under Unknown Event (UNK). */
+export function isPlaytestSet(s) {
+  return s.code === 'unk' || s.parent_set_code === 'unk' || /\bplaytest\b|\bunknown event\b/i.test(s.name || '');
+}
+/** A playtest card in any set (Scryfall's promo type "playtest"). */
+export const isPlaytestCard = c => (c.promo_types || []).includes('playtest');
 
 /** One Scryfall card as a preview_cards row (without first_seen). */
 export function cardRow(c) {
@@ -83,7 +91,7 @@ export async function syncPreviews(env, { fetch: fetcher = fetch, t = Date.now()
       const page = await scryfall(fetcher, url);
       used++;
       if (!page) break;
-      const stmts = (page.data || []).filter(c => !c.digital && c.layout !== 'token' && c.layout !== 'art_series').map(c => {
+      const stmts = (page.data || []).filter(c => !c.digital && c.layout !== 'token' && c.layout !== 'art_series' && !isPlaytestCard(c)).map(c => {
         const r = cardRow(c);
         return db.prepare(`INSERT INTO preview_cards (id, set_code, oracle_id, name, cn, rarity, colors, type_line, data, source, source_uri, previewed_at, first_seen)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET oracle_id = excluded.oracle_id, name = excluded.name, cn = excluded.cn, rarity = excluded.rarity,
@@ -96,6 +104,13 @@ export async function syncPreviews(env, { fetch: fetcher = fetch, t = Date.now()
       url = page.has_more ? page.next_page : null;
     }
   }
+  // Playtest sets stored before the block: gone, with their cards and images.
+  const stale = (await db.prepare(`SELECT code FROM preview_sets WHERE code = 'unk' OR parent = 'unk' OR name LIKE '%playtest%' OR name LIKE '%unknown event%'`).all()).results.map(r => r.code);
+  for (const code of stale) await db.batch([
+    db.prepare('DELETE FROM preview_images WHERE id IN (SELECT id FROM preview_cards WHERE set_code = ?)').bind(code),
+    db.prepare('DELETE FROM preview_cards WHERE set_code = ?').bind(code),
+    db.prepare('DELETE FROM preview_sets WHERE code = ?').bind(code),
+  ]);
   // Sets released more than KEEP_DAYS ago leave the gallery for good, with their cards and images.
   const cutoff = day(t - KEEP_DAYS * 864e5);
   const old = (await db.prepare('SELECT code FROM preview_sets WHERE released_at < ?').bind(cutoff).all()).results.length;
@@ -154,7 +169,8 @@ export async function previewsApi(req, env, url) {
   }
   if (p === '/api/previews') {
     const today = day(Date.now());
-    const rows = await db.prepare(`SELECT s.code, s.name, s.released_at, s.set_type, s.icon, s.parent, COUNT(c.id) AS cards,
+    // cards = distinct cards previewed, not printings: a card's borderless and showcase versions count once.
+    const rows = await db.prepare(`SELECT s.code, s.name, s.released_at, s.set_type, s.icon, s.parent, COUNT(DISTINCT COALESCE(c.oracle_id, c.id)) AS cards,
       MAX(COALESCE(c.previewed_at, substr(c.first_seen, 1, 10))) AS latest FROM preview_sets s LEFT JOIN preview_cards c ON c.set_code = s.code
       WHERE s.released_at >= ? GROUP BY s.code HAVING cards > 0 ORDER BY s.released_at, s.parent IS NOT NULL, s.name`).bind(day(Date.now() - KEEP_DAYS * 864e5)).all();
     return pub({ today, sets: rows.results });
