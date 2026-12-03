@@ -8,7 +8,7 @@ import { useTitle } from '../hooks';
 import { lang, t, tn } from '../lib/i18n';
 import * as ms from '../lib/metascout';
 import {
-  CODE, EVENTS, FORMAT_CODE, GROUP_OF, endOf, findResult, icsHref, inMonth, matches, onDay, split, startKey, todayKey, when,
+  CHECKED, CODE, EVENTS, FORMAT_CODE, GROUP_OF, endOf, findResult, icsHref, inMonth, matches, onDay, split, startKey, todayKey, when,
   type CalEvent, type CalFormat, type Filter, type Group, type Platform,
 } from '../lib/calendar';
 
@@ -24,7 +24,7 @@ const FORMATS: [CalFormat | 'all', string][] = [
 const PLATFORM_LABEL: Record<Platform, string> = { paper: t('Paper'), mtgo: 'MTGO', arena: 'Arena', all: t('All platforms') };
 const KIND_LABEL: Record<CalEvent['kind'], string> = {
   pt: t('Pro Tour'), worlds: t('World Championship'), lch: t('Limited Championship'), rc: t('Regional Championship'), spot: t('Magic Spotlight'),
-  sq: t('MTGO Showcase Qualifier'), so: t('MTGO Showcase Open'), mocs: t('MTGO Champions Showcase'), superq: t('MTGO Super Qualifier'),
+  sq: t('MTGO Showcase Qualifier'), so: t('MTGO Showcase Open'), mocs: t('MTGO Champions Showcase'), superq: t('MTGO Super Qualifier'), mrcq: t('MTGO RC Qualifier'), schal: t('MTGO Showcase Challenge'), alcq: t('Arena Limited Championship Qualifier'),
   qw: t('Arena Qualifier Weekend'), ac: t('Arena Championship'), rcq: t('RCQ season'), set: t('Set release'), bnr: t('Banned & restricted'), rot: t('Standard rotation'),
 };
 const TOURNAMENT = (e: CalEvent) => !['set', 'bnr', 'rot', 'rcq'].includes(e.kind);
@@ -163,7 +163,7 @@ export function CalendarPage() {
         </>
       )}
 
-      <p className="muted cal-small">{t('Dates come from Wizards of the Coast and the organizers’ announcements; every event links its source. Check it before you book travel. Online start times are shown in your time zone.')}</p>
+      <p className="muted cal-small">{t('Dates come from Wizards of the Coast and the organizers’ announcements; every event links its source. Check it before you book travel. Online start times are shown in your time zone.')} {t('Schedule last checked {date}.', { date: asDate(CHECKED).toLocaleDateString(locale, { month: 'long', day: 'numeric', year: 'numeric' }) })}</p>
     </div>
   );
 }

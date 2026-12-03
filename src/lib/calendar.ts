@@ -5,13 +5,15 @@
 // The schedule is curated by hand from Wizards' announcements (each entry links its source), in calendar-data.js (plain
 // JS so the Worker can pre-render it for search engines too). To update: add or edit entries there. Dates are YYYY-MM-DD, `end` is inclusive. Online events with a fixed start time carry `utc`
 // so the page can show it in the reader's own time zone. `tba` marks a month that's announced without a day.
-import { EVENTS as RAW } from './calendar-data.js';
+import { EVENTS as RAW, CHECKED } from './calendar-data.js';
+export { CHECKED };
 
 export type Kind =
   | 'pt' | 'worlds' | 'lch'          // Pro Tours, World Championship, Magic Limited Championship
   | 'rc' | 'spot'                    // Regional Championships, Magic Spotlight Series
   | 'sq' | 'so' | 'mocs' | 'superq'  // MTGO: Showcase Qualifiers, Showcase Opens, Champions Showcase, Super Qualifiers
-  | 'qw' | 'ac'                      // Arena: Qualifier Weekends, Arena Championships
+  | 'mrcq' | 'schal'                 // MTGO: RC Qualifiers, Showcase Challenges
+  | 'qw' | 'ac' | 'alcq'             // Arena: Qualifier Weekends, Arena Championships, Arena Limited Championship Qualifiers
   | 'rcq'                            // RCQ season windows
   | 'set' | 'bnr' | 'rot';           // set releases, banned & restricted, Standard rotation
 
@@ -49,13 +51,13 @@ export type CalEvent = {
 export const GROUP_OF: Record<Kind, Group> = {
   pt: 'majors', worlds: 'majors', lch: 'majors',
   rc: 'rc', spot: 'spot',
-  sq: 'online', so: 'online', mocs: 'online', superq: 'online', qw: 'online', ac: 'online',
+  sq: 'online', so: 'online', mocs: 'online', superq: 'online', mrcq: 'online', schal: 'online', qw: 'online', ac: 'online', alcq: 'online',
   rcq: 'rcq',
   set: 'sets', bnr: 'sets', rot: 'sets',
 };
 export const CODE: Record<Kind, string> = {
   pt: 'PT', worlds: 'WORLDS', lch: 'LCH', rc: 'RC', spot: 'SPOT', sq: 'SQ', so: 'SO', mocs: 'MOCS', superq: 'SUPER Q',
-  qw: 'QW', ac: 'AC', rcq: 'RCQ', set: 'SET', bnr: 'B&R', rot: 'ROT',
+  mrcq: 'MTGO RCQ', schal: 'SC', qw: 'QW', ac: 'AC', alcq: 'ALCQ', rcq: 'RCQ', set: 'SET', bnr: 'B&R', rot: 'ROT',
 };
 export const FORMAT_CODE: Record<CalFormat, string> = {
   standard: 'STD', modern: 'MOD', pioneer: 'PIO', legacy: 'LEG', vintage: 'VIN', pauper: 'PAU', limited: 'LTD', cube: 'CUBE',

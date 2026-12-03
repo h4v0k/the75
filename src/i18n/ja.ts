@@ -1847,5 +1847,9 @@ const ja: Record<string, string> = {
   "hosted by {host}": "主催：{host}",
   "{month} · day to be announced": "{month}・日付未定",
   "{n} days ago": "{n}日前",
+  "MTGO RC Qualifier": "MTGO RC予選",
+  "MTGO Showcase Challenge": "MTGOショーケース・チャレンジ",
+  "Arena Limited Championship Qualifier": "アリーナ・リミテッド・チャンピオンシップ予選",
+  "Schedule last checked {date}.": "日程の最終確認：{date}。",
 };
 export default ja;

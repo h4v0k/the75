@@ -426,7 +426,7 @@ function calendarExtra(now = new Date()) {
   const today = now.toISOString().slice(0, 10);
   const end = e => e.end || e.start;
   const up = CALENDAR.filter(e => end(e) >= today).sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
-  const label = e => (e.kind === 'rc' && e.region ? `RC ${e.region}` : { pt: 'Pro Tour', worlds: 'Worlds', lch: 'Limited Championship', spot: 'Spotlight', sq: 'MTGO', so: 'MTGO', mocs: 'MTGO', superq: 'MTGO', qw: 'Arena', ac: 'Arena', rcq: 'RCQ season', set: 'Set release', bnr: 'B&R', rot: 'Rotation' }[e.kind] || '');
+  const label = e => (e.kind === 'rc' && e.region ? `RC ${e.region}` : { pt: 'Pro Tour', worlds: 'Worlds', lch: 'Limited Championship', spot: 'Spotlight', sq: 'MTGO', so: 'MTGO', mocs: 'MTGO', superq: 'MTGO', mrcq: 'MTGO', schal: 'MTGO', qw: 'Arena', ac: 'Arena', alcq: 'Arena', rcq: 'RCQ season', set: 'Set release', bnr: 'B&R', rot: 'Rotation' }[e.kind] || '');
   const html = `<h2>Upcoming</h2><ul>${up.map(e => `<li>${esc(e.tba ? e.start.slice(0, 7) : e.end && e.end !== e.start ? `${e.start} to ${e.end}` : e.start)}: <a href="${esc(e.source)}" rel="noopener">${esc(e.name)}</a> (${esc(label(e))}${e.place ? `, ${esc(e.place)}` : ''})${e.feeds ? `. Feeds ${esc(e.feeds)}` : ''}</li>`).join('')}</ul>
 <p>Looking for RCQs near you? Use the <a href="/tools/events">event locator</a>. Results: <a href="/events">tournaments</a>.</p>`;
   const jsonld = up.filter(e => ['pt', 'worlds', 'lch', 'rc', 'spot'].includes(e.kind) && e.place && !e.tba && !/to be announced/.test(e.place)).slice(0, 40).map(e => ({
