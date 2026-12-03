@@ -1540,7 +1540,7 @@ export default {
         catch (e) { console.error(e); return new Response('Unavailable', { status: 503, headers: { 'Retry-After': '600' } }); }
       }
       // Competitive calendar files: /calendar.ics (subscribable, filterable like /calendar) and /calendar/<id>.ics.
-      if (req.method === 'GET' && (url.pathname === '/calendar.ics' || /^\/calendar\/[a-z0-9-]+\.ics$/.test(url.pathname))) {
+      if ((req.method === 'GET' || req.method === 'HEAD') && (url.pathname === '/calendar.ics' || /^\/calendar\/[a-z0-9-]+\.ics$/.test(url.pathname))) {
         const one = url.pathname.match(/^\/calendar\/([a-z0-9-]+)\.ics$/)?.[1];
         const list = one ? CALENDAR_EVENTS.filter(e => e.id === one) : feedEvents(url.searchParams);
         if (one && !list.length) return new Response('Not found', { status: 404 });
