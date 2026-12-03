@@ -47,6 +47,7 @@ const RulesFullPage = lazy(() => import('./pages/RulesFull').then(m => ({ defaul
 const GlossaryPage = lazy(() => import('./pages/Rules').then(m => ({ default: m.GlossaryPage })));
 const PolicyDocPage = lazy(() => import('./pages/Policy').then(m => ({ default: m.PolicyDocPage })));
 const JudgePage = lazy(() => import('./pages/Judge').then(m => ({ default: m.JudgePage })));
+const CalendarPage = lazy(() => import('./pages/Calendar').then(m => ({ default: m.CalendarPage })));
 const EventLocatorPage = lazy(() => import('./pages/EventLocator').then(m => ({ default: m.EventLocatorPage })));
 const ReportsPage = lazy(() => import('./pages/Reports').then(m => ({ default: m.ReportsPage })));
 const ReportPage = lazy(() => import('./pages/Reports').then(m => ({ default: m.ReportPage })));
@@ -94,6 +95,7 @@ const ROUTES: [string, (p: Record<string, string>) => ReactElement][] = [
   ['/reports/:format/:week', p => <ReportPage key={p.format + p.week} format={p.format} week={p.week} />],
   ['/events', () => <EventsPage />],
   ['/events/:id', p => <EventPage id={p.id} />],
+  ['/calendar', () => <CalendarPage />],
   ['/lists/:id', p => <TournamentDeckPage id={p.id} />],
   ['/players/:name', p => <PlayerPage key={p.name} name={p.name} />],
   ['/users/:name', p => <ProfilePage username={p.name} />],
@@ -161,6 +163,7 @@ function TopBar() {
     ['/meta', t('Meta')],
     ['/reports', t('Reports')],
     ['/events', t('Tournaments')],
+    ['/calendar', t('Calendar')],
     ['/formats', t('Formats & bans')],
     ...(user ? [['/my/decks', t('My decks')]] : []),
   ];

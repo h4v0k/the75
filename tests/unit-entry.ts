@@ -23,3 +23,6 @@ export { cutTable } from '../src/lib/swisscut';
 export { linkRefs, searchRules, chapterOf, parentOf, termIndex, linkTerms, glossaryId, wordForms } from '../src/lib/rules';
 export { searchPolicy, linkPolicy, citeLabel, sectionUrl } from '../src/lib/policy';
 export { rotatesOut, rotationUpcoming } from '../src/lib/rotation';
+export { EVENTS as CALENDAR, when, split, matches, inMonth, onDay, findResult, ics, endOf } from '../src/lib/calendar';
+export { ROTATION_DATE } from '../src/lib/calendar-data.js';
+export { NEXT_ROTATION } from '../src/lib/rotation';

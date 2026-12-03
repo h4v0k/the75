@@ -1449,7 +1449,7 @@ async function buildSitemap(env) {
   const rows = await env.DB.prepare(`SELECT id, updated_at FROM decks WHERE is_public = 1 AND ${COMPLETE('')} ORDER BY updated_at DESC, id DESC LIMIT 5000`).all();
   const brewers = await env.DB.prepare(`SELECT DISTINCT u.username FROM users u JOIN decks d ON d.owner = u.id WHERE d.is_public = 1 AND ${COMPLETE()} LIMIT 5000`).all();
   const reports = await env.DB.prepare('SELECT format, week FROM meta_reports ORDER BY week DESC LIMIT 2000').all();
-  return urlset(['/', '/decks', '/cards', '/meta', '/events', '/formats', '/tools/top8', '/tools/events', '/tools/ocelot', '/tools/guess', '/tools/rounds', '/tools/life', '/previews', '/reports', ...META_FORMATS.map(f => `/reports/${f}`)].map(p => [p])
+  return urlset(['/', '/decks', '/cards', '/meta', '/events', '/calendar', '/formats', '/tools/top8', '/tools/events', '/tools/ocelot', '/tools/guess', '/tools/rounds', '/tools/life', '/previews', '/reports', ...META_FORMATS.map(f => `/reports/${f}`)].map(p => [p])
     .concat(reports.results.map(r => [`/reports/${r.format}/${r.week}`, r.week]))
     .concat(rows.results.map(d => [`/decks/${d.id}`, d.updated_at]))
     .concat(brewers.results.map(u => [`/users/${encodeURIComponent(u.username)}`])));

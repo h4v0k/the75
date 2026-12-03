@@ -144,6 +144,11 @@ export async function archetypesById(ids: number[]) {
 }
 /** Finished events (not MTGO leagues) from the last `days` days, newest first, plus events with standings but no public
  *  decklists yet (standings_round set; their lists replace the standings once published). */
+/** Big events since a date (Pro Tours, RCs, Spotlights, opens, MTGO Showcase and Super Qualifiers, live ones too), for
+ *  linking the competitive calendar to results. One request; no leagues or Challenges. */
+export async function calendarResults(since: string): Promise<Pick<TEvent, 'id' | 'source' | 'format' | 'name' | 'date' | 'players' | 'status'>[]> {
+  return rest(`events?date=gte.${since}&kind=neq.league&or=(players.gte.64,name.ilike.*showcase*,name.ilike.*qualifier*,name.ilike.*championship*,name.ilike.*pro%20tour*,name.ilike.*spotlight*)&select=id,source,format,name,date,players,status&order=date.desc,players.desc.nullslast&limit=1000`);
+}
 export async function recentEvents(f: Format | 'all', days = 60): Promise<TEvent[]> {
   const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
   const fmt = f === 'all' ? `format=in.(${TOURNAMENT_FORMATS.join(',')})` : `format=eq.${f}`;

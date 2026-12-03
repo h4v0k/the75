@@ -30,6 +30,12 @@ Public decks and the metagame can be shown on other sites: `/embed/decks/<id>` a
 
 Every Monday at 06:00 UTC (the cron in `wrangler.jsonc`) the Worker writes one report per format from MetaScout's snapshots into D1 (`meta_reports`, `worker/reports.js`): the last seven days' top decks, risers and fallers, new archetypes, new cards, spicy tech, the biggest events and their winners, and a short plain-English summary. If the cron hasn't run, the first visit to `/reports` that week writes any missing ones. Each report has a permanent page at `/reports/<format>/<Monday's date>` (`/reports/<format>/latest` is the newest), pre-rendered for search engines and drawn by the app (`src/pages/Reports.tsx`). RSS: `/reports/feed.xml` for all formats and `/reports/<format>/feed.xml` for one, for feed readers, Discord webhooks and social scheduling tools. Dated reports are in `/sitemap.xml`.
 
+## Competitive calendar
+
+`/calendar` (`src/pages/Calendar.tsx`) is the big-event schedule, paper and online: Pro Tours, Worlds, the Limited Championship, Regional Championships, Magic Spotlights, MTGO Showcase Qualifiers/Opens/Champions Showcases (and Super Qualifiers once announced), Arena Qualifier Weekends and Championships, RCQ season windows, set releases, Standard rotation and B&R dates. Filters for type, platform and format, a list or month view, countdowns, `.ics` downloads per event or for the whole filtered list, and Results / Live standings links once an event shows up in MetaScout. It's separate from the Event locator (`/tools/events`, local RCQs and Store Championships); RCQ seasons link there.
+
+The schedule is hand-curated in `src/lib/calendar-data.js` from Wizards' announcements, one entry per event with its source link. Plain JS so the Worker pre-renders the same list (and schema.org Events) for search engines. To update, edit that file; `tests/unit.mjs` checks the entries and that `ROTATION_DATE` matches `NEXT_ROTATION` in `src/lib/rotation.ts`.
+
 ## Importing decks from other sites
 
 `/import` moves a player's decks in from other deck builders, three ways, and shows every deck for review before saving (Commander decks are skipped, formats are taken from the other site or guessed from card legality, and decks already imported from the same place are flagged):

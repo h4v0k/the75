@@ -437,6 +437,10 @@ await t('meta, archetype, event and list pages are pre-rendered for search engin
     assert.match(r.html, /<title>zed&#39;s Mono-Red &lt;Kuldotha&gt; \(1st\) · Pauper Challenge 32 · Pauper decklist · the75<\/title>/);
     assert.match(r.html, /<h2>Main deck \(18\)<\/h2>/);
     assert.match((await get('/tools/top8')).html, /<title>Top 8 draw calculator · the75<\/title>/);
+    r = await get('/calendar');
+    assert.match(r.html, /<title>Magic competitive calendar: Pro Tours, Regionals, Spotlights and qualifiers · the75<\/title>/);
+    assert.match(r.html, /2027-12-03 to 2027-12-05: <a href="https:\/\/magic\.wizards\.com\/[^"]+" rel="noopener">Magic World Championship 33<\/a> \(Worlds, MagicCon: Amsterdam, Netherlands\)/);
+    assert.match(r.html, /"@type":"Event","name":"Magic World Championship 33","startDate":"2027-12-03","endDate":"2027-12-05"/);
     r = await get('/tools/rounds');
     assert.match(r.html, /<h2>How many Swiss rounds for my tournament\?<\/h2>/);
     assert.match(r.html, /<tr><td>33–64<\/td><td>6<\/td><\/tr>/); assert.match(r.html, /<tr><td>410\+<\/td><td>10<\/td><\/tr>/);

@@ -1284,5 +1284,49 @@ t('judge cards: finds the cards a question names', () => {
   n++; console.log('ok', 'ordinals, cut-aware finishes, fresh Top 8 leads');
 }
 
+
+t('calendar: data is well formed, countdowns, filters, results matching and .ics', () => {
+  const { CALENDAR: E, when, split, matches, inMonth, onDay, findResult, ics, endOf, ROTATION_DATE, NEXT_ROTATION } = mod;
+  assert.equal(ROTATION_DATE, NEXT_ROTATION.date, 'calendar-data.js ROTATION_DATE must match rotation.ts');
+  const ids = new Set();
+  for (const e of E) {
+    assert.ok(!ids.has(e.id), `duplicate id ${e.id}`); ids.add(e.id);
+    assert.match(e.start, /^\d{4}-\d{2}-\d{2}$/, e.id);
+    if (e.end) assert.ok(e.end >= e.start, `${e.id} ends before it starts`);
+    assert.match(e.source, /^https:\/\//, e.id);
+    if (e.utc) assert.ok(!isNaN(Date.parse(e.utc)), e.id);
+  }
+  const pt = E.find(e => e.id === 'pt-nauctis');
+  assert.deepEqual(when(pt, '2027-02-20'), { state: 'soon', days: 6 });
+  assert.equal(when(pt, '2027-02-27').state, 'now');
+  assert.deepEqual(when(pt, '2027-03-02'), { state: 'past', days: 2 });
+  const ac = E.find(e => e.id === 'ac-14');
+  assert.equal(endOf(ac), '2027-03-31'); assert.equal(when(ac, '2027-03-15').state, 'now'); assert.equal(onDay(ac, '2027-03-15'), false);
+  const { upcoming, past } = split(E, '2027-01-01');
+  assert.ok(upcoming.every((e, i) => !i || upcoming[i - 1].start <= e.start || upcoming[i - 1].utc), 'upcoming sorted');
+  assert.ok(past.length && past.every(e => endOf(e) < '2027-01-01'));
+  assert.ok(upcoming.some(e => e.id === 'rcq-26-3'), 'a running RCQ season stays upcoming');
+  const f = (o) => ({ group: 'all', platform: 'all', format: 'all', ...o });
+  assert.ok(E.filter(e => matches(e, f({ group: 'rc' }))).every(e => e.kind === 'rc'));
+  assert.ok(E.filter(e => matches(e, f({ platform: 'mtgo' }))).every(e => e.platform === 'mtgo' || e.platform === 'all'));
+  assert.ok(E.filter(e => matches(e, f({ format: 'pioneer' }))).some(e => e.kind === 'spot'));
+  assert.ok(!matches(pt, f({ format: 'standard' })) && matches(pt, f({ format: 'modern' })));
+  assert.ok(inMonth(E, '2027-01').some(e => e.id === 'rc-27-stlouis') && inMonth(E, '2027-01').some(e => e.id === 'rcq-26-3'));
+  const stl = E.find(e => e.id === 'rc-27-stlouis');
+  const rows = [
+    { id: 'a', name: 'SCG CON St. Louis Regional Championship', date: '2027-01-23', source: 'melee', format: 'standard' },
+    { id: 'b', name: 'St. Louis Modern 1K', date: '2027-01-23', source: 'melee', format: 'modern' },
+    { id: 'c', name: 'Pioneer Showcase Qualifier', date: '2026-12-06', source: 'mtgo', format: 'pioneer' },
+  ];
+  assert.equal(findResult(stl, rows)?.id, 'a');
+  assert.equal(findResult(E.find(e => e.id === 'sq-26-pioneer'), rows)?.id, 'c');
+  assert.equal(findResult(E.find(e => e.id === 'sq-26-modern'), rows), null);
+  assert.equal(findResult(E.find(e => e.id === 'set-nauctis'), rows), null);
+  const cal = ics([stl, E.find(e => e.id === 'sq-26-pioneer')], new Date('2026-12-03T00:00:00Z'));
+  assert.match(cal, /DTSTART;VALUE=DATE:20270122\r\nDTEND;VALUE=DATE:20270125/);
+  assert.match(cal, /DTSTART:20261206T160000Z/);
+  assert.match(cal, /SUMMARY:RC US: St. Louis\\, Missouri/);
+});
+
 console.log(`\n${n} unit checks passed`);
 await readFile('package.json');

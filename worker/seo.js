@@ -5,6 +5,7 @@
 // Tournament data comes from MetaScout's public, read-only database, the same one src/lib/metascout.ts reads.
 
 import { UUID_RE, archetypePath } from '../src/lib/slug.js';
+import { EVENTS as CALENDAR } from '../src/lib/calendar-data.js';
 
 export const SITE = 'https://the75.gg';
 const MS = 'https://lahrijpkftuyfbkartqs.supabase.co/rest/v1/';
@@ -389,6 +390,7 @@ const STATIC = {
   '/cards': ['Magic card search · the75', 'Search every Magic: The Gathering card and printing, with prices, format legality and the tournament decks that play it.'],
   '/tools/top8': ['Top 8 draw calculator · the75', 'Can you draw into Top 8? Enter the standings and see who is safe to intentionally draw in the last round of Swiss.'],
   '/tools/events': ['Magic event locator: RCQs and Store Championships near you · the75', 'Find Magic: The Gathering RCQs, Store Championships and other tournaments within 25, 50 or 100 miles of you.'],
+  '/calendar': ['Magic competitive calendar: Pro Tours, Regionals, Spotlights and qualifiers · the75', 'Every upcoming Pro Tour, World Championship, Regional Championship, Magic Spotlight, MTGO Showcase Qualifier and Arena Qualifier Weekend, plus RCQ seasons, set releases and ban dates.'],
   '/tools/ocelot': ['Ocelot Pride calculator · the75', 'How many tokens you have after your end step with Ocelot Pride: a calculator for Magic: The Gathering.'],
   '/tools/guess': ['Guess the deck: what is my opponent playing? · the75', 'Type the cards your opponent has shown and see which tournament archetypes fit, and what else to expect from them.'],
   '/tools/rounds': ['Swiss rounds and Top 8 cut table · the75', 'How many Swiss rounds a Magic tournament runs for any number of players, and the record you need to make the cut.'],
@@ -413,15 +415,34 @@ const STATIC_JA = {
   '/cards': ['MTGカード検索 · the75', 'マジック：ザ・ギャザリングの全カードと全版を検索。価格、使用可能フォーマット、採用している大会デッキも。'],
   '/tools/top8': ['トップ8 IDカリキュレーター · the75', 'トップ8に残れる？順位表を入れると、スイス最終戦で合意の引き分け（ID）をしても安全な人がわかります。'],
   '/tools/events': ['MTGイベント検索：近くのRCQとストアチャンピオンシップ · the75', '25・50・100マイル以内のRCQ、ストアチャンピオンシップなどマジックの大会を探せます。'],
+  '/calendar': ['MTG大会カレンダー：プロツアー、地域チャンピオンシップ、スポットライト、予選 · the75', '今後のプロツアー、世界選手権、地域チャンピオンシップ、マジック・スポットライト、MTGOショーケース予選、アリーナ予選ウィークエンド、RCQシーズン、新セット発売日、禁止改定日の一覧。'],
   '/tools/ocelot': ['オセロットの誇り計算機 · the75', '《オセロットの誇り》で終了ステップ後にトークンがいくつになるかを計算します。'],
   '/tools/guess': ['デッキ当て：相手のデッキは？ · the75', '相手が見せたカードを入力すると、当てはまる大会アーキタイプと他に警戒すべきカードがわかります。'],
   '/tools/rounds': ['スイスラウンド数とトップ8カット表 · the75', '参加人数ごとのマジックの大会のスイスラウンド数と、カットに残るための成績。'],
   '/tools/life': ['MTGライフカウンター · the75', '毒カウンター、エネルギー、ストームカウント、ゲーム履歴付きの無料マジック用ライフカウンター。'],
 };
+// /calendar: the upcoming schedule as a plain list, and schema.org Events for the paper tournaments.
+function calendarExtra(now = new Date()) {
+  const today = now.toISOString().slice(0, 10);
+  const end = e => e.end || e.start;
+  const up = CALENDAR.filter(e => end(e) >= today).sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+  const label = e => (e.kind === 'rc' && e.region ? `RC ${e.region}` : { pt: 'Pro Tour', worlds: 'Worlds', lch: 'Limited Championship', spot: 'Spotlight', sq: 'MTGO', so: 'MTGO', mocs: 'MTGO', superq: 'MTGO', qw: 'Arena', ac: 'Arena', rcq: 'RCQ season', set: 'Set release', bnr: 'B&R', rot: 'Rotation' }[e.kind] || '');
+  const html = `<h2>Upcoming</h2><ul>${up.map(e => `<li>${esc(e.tba ? e.start.slice(0, 7) : e.end && e.end !== e.start ? `${e.start} to ${e.end}` : e.start)}: <a href="${esc(e.source)}" rel="noopener">${esc(e.name)}</a> (${esc(label(e))}${e.place ? `, ${esc(e.place)}` : ''})${e.feeds ? `. Feeds ${esc(e.feeds)}` : ''}</li>`).join('')}</ul>
+<p>Looking for RCQs near you? Use the <a href="/tools/events">event locator</a>. Results: <a href="/events">tournaments</a>.</p>`;
+  const jsonld = up.filter(e => ['pt', 'worlds', 'lch', 'rc', 'spot'].includes(e.kind) && e.place && !e.tba && !/to be announced/.test(e.place)).slice(0, 40).map(e => ({
+    '@context': 'https://schema.org', '@type': 'Event', name: e.name, startDate: e.start, endDate: end(e), url: e.source,
+    eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+    location: { '@type': 'Place', name: e.place, address: e.place }, ...(e.host ? { organizer: { '@type': 'Organization', name: e.host } } : {}),
+    description: [e.feeds && `Feeds ${e.feeds}.`, e.note].filter(Boolean).join(' ') || `Magic: The Gathering ${label(e)}.`,
+  }));
+  return { html, jsonld };
+}
 const staticPage = (req, env, p, lang) => {
   const [title, desc] = (lang === 'ja' && STATIC_JA[p]) || STATIC[p];
-  const body = `<div class="wrap page seo"><h1>${esc(title.replace(/ · the75$/, ''))}</h1><p>${esc(desc)}</p>${MORE[p] || ''}${metaLinks}</div>`;
-  return shellPage(req, env, { title, desc, path: p, body, lang, cache: 'public, max-age=3600', jsonld: crumbs([['the75', '/'], [title.replace(/ · the75$/, ''), p]]) });
+  const cal = p === '/calendar' ? calendarExtra() : null;
+  const body = `<div class="wrap page seo"><h1>${esc(title.replace(/ · the75$/, ''))}</h1><p>${esc(desc)}</p>${cal ? cal.html : MORE[p] || ''}${metaLinks}</div>`;
+  const crumb = crumbs([['the75', '/'], [title.replace(/ · the75$/, ''), p]]);
+  return shellPage(req, env, { title, desc, path: p, body, lang, cache: 'public, max-age=3600', jsonld: cal ? [crumb, ...cal.jsonld] : crumb });
 };
 
 /** The top archetypes per format from the meta snapshots; a format MetaScout can't answer for is left out. */
@@ -454,7 +475,7 @@ ${top.map(([f, rows]) => `<h2>Top ${esc(fmt(f))} decks</h2>
 <p><a href="/meta?format=${f}">Full ${esc(fmt(f))} metagame</a></p>`).join('\n')}
 ${reports.length ? `<h2>This week's meta reports</h2>\n<ul>${reports.slice(0, 6).map(r => `<li><a href="/reports/${esc(r.format)}/${esc(r.week)}">${esc(r.title)}</a></li>`).join('')}</ul>` : ''}
 ${decks.length ? `<h2>New decks</h2>\n<ul>${decks.map(d => `<li><a href="/decks/${esc(d.id)}">${esc(d.name)}</a>: ${esc(fmt(d.format))} by ${esc(d.username)}</li>`).join('')}</ul>\n<p><a href="/decks">Browse all decks</a></p>` : ''}
-<p><a href="/cards">Card search</a> · <a href="/formats">Formats and ban lists</a> · <a href="/previews">Set previews</a> · <a href="/tools/events">Event locator</a> · <a href="/tools/top8">Top 8 calculator</a></p>
+<p><a href="/cards">Card search</a> · <a href="/formats">Formats and ban lists</a> · <a href="/previews">Set previews</a> · <a href="/tools/events">Event locator</a> · <a href="/calendar">Competitive calendar</a> · <a href="/tools/top8">Top 8 calculator</a></p>
 ${cta('Build your first deck on the75')}
 </div>`;
   const jsonld = [
