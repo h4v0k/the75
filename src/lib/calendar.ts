@@ -5,7 +5,7 @@
 // The schedule is curated by hand from Wizards' announcements (each entry links its source), in calendar-data.js (plain
 // JS so the Worker can pre-render it for search engines too). To update: add or edit entries there. Dates are YYYY-MM-DD, `end` is inclusive. Online events with a fixed start time carry `utc`
 // so the page can show it in the reader's own time zone. `tba` marks a month that's announced without a day.
-import { EVENTS as RAW, CHECKED } from './calendar-data.js';
+import { EVENTS as RAW, CHECKED, toIcs } from './calendar-data.js';
 export { CHECKED };
 
 export type Kind =
@@ -113,25 +113,19 @@ export function inMonth(list: CalEvent[], ym: string) {
 export const onDay = (e: CalEvent, key: string) => e.kind !== 'rcq' && !e.tba && startKey(e) <= key && (e.utc ? startKey(e) : endOf(e)) >= key;
 
 // ---------- calendar files ----------
-const icsEsc = (s: string) => s.replace(/[\\,;]/g, m => '\\' + m).replace(/\n/g, '\\n');
-const icsDay = (key: string) => key.replace(/-/g, '');
-const nextDay = (key: string) => new Date((dayNum(key) + 1) * 864e5).toISOString().slice(0, 10);
-const icsStamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-/** One VEVENT: timed for online events with a start time, all-day otherwise. */
-function vevent(e: CalEvent, now: Date) {
-  const lines = ['BEGIN:VEVENT', `UID:${e.id}@the75.gg`, `DTSTAMP:${icsStamp(now)}`];
-  if (e.utc) { const s = new Date(e.utc); lines.push(`DTSTART:${icsStamp(s)}`, `DTEND:${icsStamp(new Date(s.getTime() + 9 * 3600000))}`); }
-  else lines.push(`DTSTART;VALUE=DATE:${icsDay(e.start)}`, `DTEND;VALUE=DATE:${icsDay(nextDay(endOf(e)))}`);
-  const desc = [e.feeds && `Feeds: ${e.feeds}`, e.note, e.host && `Hosted by ${e.host}`, e.source].filter(Boolean).join('\n');
-  lines.push(`SUMMARY:${icsEsc(e.kind === 'rc' && e.region ? `RC ${e.region}: ${e.place}` : e.name)}`);
-  if (e.place) lines.push(`LOCATION:${icsEsc(e.place)}`);
-  lines.push(`DESCRIPTION:${icsEsc(desc)}`, `URL:${e.source}`, 'END:VEVENT');
-  return lines;
-}
-export function ics(list: CalEvent[], now = new Date()) {
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//the75.gg//Competitive calendar//EN', 'X-WR-CALNAME:the75 · Magic competitive calendar', ...list.flatMap(e => vevent(e, now)), 'END:VCALENDAR'].join('\r\n');
-}
-export const icsHref = (list: CalEvent[]) => 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics(list));
+// The .ics text is built in calendar-data.js so the Worker serves the same files: /calendar.ics (everything upcoming,
+// or ?show=&platform=&format=, subscribable) and /calendar/<id>.ics (one event). iPhone Safari won't save a data: link,
+// so the buttons point at those addresses.
+export const ics = (list: CalEvent[], now = new Date()) => toIcs(list as unknown as Record<string, unknown>[], now);
+export const icsUrl = (f?: Partial<Filter>) => {
+  const q = new URLSearchParams();
+  if (f?.group && f.group !== 'all') q.set('show', f.group);
+  if (f?.platform && f.platform !== 'all') q.set('platform', f.platform);
+  if (f?.format && f.format !== 'all') q.set('format', f.format);
+  const s = q.toString();
+  return '/calendar.ics' + (s ? '?' + s : '');
+};
+export const eventIcsUrl = (e: CalEvent) => `/calendar/${encodeURIComponent(e.id)}.ics`;
 
 // ---------- results ----------
 type ResultEvent = { id: string; name: string; date: string; source: string; format?: string };

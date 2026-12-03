@@ -441,6 +441,14 @@ await t('meta, archetype, event and list pages are pre-rendered for search engin
     assert.match(r.html, /<title>Magic competitive calendar: Pro Tours, Regionals, Spotlights and qualifiers · the75<\/title>/);
     assert.match(r.html, /2027-12-03 to 2027-12-05: <a href="https:\/\/magic\.wizards\.com\/[^"]+" rel="noopener">Magic World Championship 33<\/a> \(Worlds, MagicCon: Amsterdam, Netherlands\)/);
     assert.match(r.html, /"@type":"Event","name":"Magic World Championship 33","startDate":"2027-12-03","endDate":"2027-12-05"/);
+    let ical = await worker.fetch(new Request(ORIGIN + '/calendar/pt-nauctis.ics'), env, ctx);
+    assert.equal(ical.status, 200); assert.match(ical.headers.get('Content-Type'), /^text\/calendar/);
+    let body = await ical.text();
+    assert.match(body, /^BEGIN:VCALENDAR\r\n/); assert.match(body, /DTSTART;VALUE=DATE:20270226\r\nDTEND;VALUE=DATE:20270301/);
+    assert.ok(body.split('\r\n').every(l => new TextEncoder().encode(l).length <= 75), 'lines folded');
+    assert.equal((await worker.fetch(new Request(ORIGIN + '/calendar/nope.ics'), env, ctx)).status, 404);
+    body = await (await worker.fetch(new Request(ORIGIN + '/calendar.ics?show=majors'), env, ctx)).text();
+    assert.match(body, /UID:worlds-33@the75\.gg/); assert.doesNotMatch(body, /UID:rc-27-stlouis/);
     r = await get('/tools/rounds');
     assert.match(r.html, /<h2>How many Swiss rounds for my tournament\?<\/h2>/);
     assert.match(r.html, /<tr><td>33–64<\/td><td>6<\/td><\/tr>/); assert.match(r.html, /<tr><td>410\+<\/td><td>10<\/td><\/tr>/);

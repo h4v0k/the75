@@ -1,5 +1,6 @@
 // the75 Worker: the /api/* routes (accounts, decks, comments, reports) on Cloudflare D1.
 // Everything else is the static site, served straight from assets without running this code.
+import { EVENTS as CALENDAR_EVENTS, toIcs, feedEvents } from '../src/lib/calendar-data.js';
 import { MIGRATIONS } from './schema.js';
 import { confirmEmail, mailOn, passwordChangedEmail, resetEmail, sendMail, validEmail } from './mail.js';
 import { ImportError, fetchDeck, listUserDecks, parseLink } from './importers.js';
@@ -1537,6 +1538,13 @@ export default {
       if (req.method === 'GET' && (url.pathname === '/sitemap-meta.xml' || url.pathname === '/sitemap-events.xml')) {
         try { return await cachedXml(req, ctx, () => storedXml(env, url.pathname)); }
         catch (e) { console.error(e); return new Response('Unavailable', { status: 503, headers: { 'Retry-After': '600' } }); }
+      }
+      // Competitive calendar files: /calendar.ics (subscribable, filterable like /calendar) and /calendar/<id>.ics.
+      if (req.method === 'GET' && (url.pathname === '/calendar.ics' || /^\/calendar\/[a-z0-9-]+\.ics$/.test(url.pathname))) {
+        const one = url.pathname.match(/^\/calendar\/([a-z0-9-]+)\.ics$/)?.[1];
+        const list = one ? CALENDAR_EVENTS.filter(e => e.id === one) : feedEvents(url.searchParams);
+        if (one && !list.length) return new Response('Not found', { status: 404 });
+        return new Response(toIcs(list), { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': `inline; filename="${one || 'the75-calendar'}.ics"`, 'Cache-Control': 'public, max-age=3600' } });
       }
       if (req.method === 'GET' && url.pathname.startsWith('/embed/')) {
         try { await migrate(env.DB); const page = await embedRoute(req, env, url); if (page) return page; }

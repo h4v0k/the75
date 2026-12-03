@@ -1851,5 +1851,6 @@ const ja: Record<string, string> = {
   "MTGO Showcase Challenge": "MTGOショーケース・チャレンジ",
   "Arena Limited Championship Qualifier": "アリーナ・リミテッド・チャンピオンシップ予選",
   "Schedule last checked {date}.": "日程の最終確認：{date}。",
+  "Subscribe (stays up to date)": "購読する（自動で更新）",
 };
 export default ja;

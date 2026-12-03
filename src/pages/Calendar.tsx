@@ -8,7 +8,7 @@ import { useTitle } from '../hooks';
 import { lang, t, tn } from '../lib/i18n';
 import * as ms from '../lib/metascout';
 import {
-  CHECKED, CODE, EVENTS, FORMAT_CODE, GROUP_OF, endOf, findResult, icsHref, inMonth, matches, onDay, split, startKey, todayKey, when,
+  CHECKED, CODE, EVENTS, FORMAT_CODE, GROUP_OF, endOf, eventIcsUrl, findResult, icsUrl, inMonth, matches, onDay, split, startKey, todayKey, when,
   type CalEvent, type CalFormat, type Filter, type Group, type Platform,
 } from '../lib/calendar';
 
@@ -145,7 +145,7 @@ export function CalendarPage() {
               {g.items.map(e => <EventRow key={e.id} e={e} today={today} result={results.get(e.id)} />)}
             </section>
           ))}
-          {upcoming.length > 0 && <p className="cal-ics"><a className="btn small" href={icsHref(upcoming)} download="the75-calendar.ics"><Icon name="calendar" size={14} />{tn(upcoming.length, 'Add this event to your calendar', 'Add these {n} events to your calendar')}</a></p>}
+          {upcoming.length > 0 && <p className="cal-ics"><a className="btn small" href={icsUrl(filter)}><Icon name="calendar" size={14} />{tn(upcoming.length, 'Add this event to your calendar', 'Add these {n} events to your calendar')}</a> <a className="btn small ghost" href={`webcal://${location.host}${icsUrl(filter)}`}><Icon name="calendar" size={14} />{t('Subscribe (stays up to date)')}</a></p>}
           {past.length > 0 && (
             <section className="cal-past">
               <button type="button" className="btn ghost" aria-expanded={showPast} onClick={() => setShowPast(s => !s)}>
@@ -207,7 +207,7 @@ function EventRow({ e, today, result }: { e: CalEvent; today: string; result?: {
           {fallback && <Link className="btn small" to={fallback}><Icon name="trophy" size={14} />{t('Tournament results')}</Link>}
           {e.kind === 'rcq' && state !== 'past' && <Link className="btn small primary" to="/tools/events"><Icon name="pin" size={14} />{t('Find RCQs near you')}</Link>}
           {e.kind === 'bnr' && <Link className="btn small" to="/formats"><Icon name="shield" size={14} />{t('Ban lists')}</Link>}
-          {state !== 'past' && !e.tba && <a className="btn small" href={icsHref([e])} download={`${e.id}.ics`}><Icon name="calendar" size={14} />{t('Add to calendar')}</a>}
+          {state !== 'past' && !e.tba && <a className="btn small" href={eventIcsUrl(e)}><Icon name="calendar" size={14} />{t('Add to calendar')}</a>}
           <a className="btn small ghost" href={e.source} target="_blank" rel="noopener noreferrer"><Icon name="external" size={14} />{t('Source')}</a>
         </div>
       </div>

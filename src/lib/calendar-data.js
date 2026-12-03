@@ -114,3 +114,51 @@ export const EVENTS = [
   { id: 'worlds-33', kind: 'worlds', name: 'Magic World Championship 33', start: '2027-12-03', end: '2027-12-05', formats: ['standard', 'limited'], platform: 'paper', place: 'MagicCon: Amsterdam, Netherlands', note: 'Draft and Standard', source: S.con27, match: ['World Championship'] },
 ];
 
+
+// ---------- .ics files (shared by the app and the Worker's /calendar.ics and /calendar/<id>.ics) ----------
+const GROUPS = { pt: 'majors', worlds: 'majors', lch: 'majors', rc: 'rc', spot: 'spot', rcq: 'rcq', set: 'sets', bnr: 'sets', rot: 'sets' };
+/** The filter group of a kind (everything not listed is MTGO/Arena). */
+export const groupOf = kind => GROUPS[kind] || 'online';
+const dayNum = key => Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10)) / 864e5;
+const lastOfMonth = key => new Date(Date.UTC(+key.slice(0, 4), +key.slice(5, 7), 0)).toISOString().slice(0, 10);
+const endKey = e => (e.tba ? lastOfMonth(e.start) : e.end || e.start);
+const nextDay = key => new Date((dayNum(key) + 1) * 864e5).toISOString().slice(0, 10);
+const esc = s => String(s).replace(/[\\,;]/g, m => '\\' + m).replace(/\r?\n/g, '\\n');
+const stamp = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+// Lines over 75 octets are folded (RFC 5545); Apple Calendar is fussy about long DESCRIPTION lines.
+function fold(line) {
+  const out = []; let cur = '', bytes = 0;
+  for (const ch of line) {
+    const b = new TextEncoder().encode(ch).length;
+    if (bytes + b > (out.length ? 74 : 75)) { out.push(cur); cur = ''; bytes = 0; }
+    cur += ch; bytes += b;
+  }
+  out.push(cur);
+  return out.join('\r\n ');
+}
+function vevent(e, now) {
+  const lines = ['BEGIN:VEVENT', `UID:${e.id}@the75.gg`, `DTSTAMP:${stamp(now)}`];
+  if (e.utc) { const s = new Date(e.utc); lines.push(`DTSTART:${stamp(s)}`, `DTEND:${stamp(new Date(s.getTime() + 9 * 3600000))}`); }
+  else lines.push(`DTSTART;VALUE=DATE:${e.start.replace(/-/g, '')}`, `DTEND;VALUE=DATE:${nextDay(endKey(e)).replace(/-/g, '')}`);
+  const desc = [e.feeds && `Feeds: ${e.feeds}`, e.note, e.host && `Hosted by ${e.host}`, e.tba && 'Day to be announced', e.source].filter(Boolean).join('\n');
+  lines.push(`SUMMARY:${esc(e.kind === 'rc' && e.region ? `RC ${e.region}: ${e.place}` : e.name)}`);
+  if (e.place) lines.push(`LOCATION:${esc(e.place)}`);
+  lines.push(`DESCRIPTION:${esc(desc)}`, `URL:${e.source}`, 'END:VEVENT');
+  return lines;
+}
+/** A calendar file for these events: timed for online events with a start time, all-day otherwise. */
+export function toIcs(list, now = new Date()) {
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//the75.gg//Competitive calendar//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'X-WR-CALNAME:the75 · Magic competitive calendar', 'REFRESH-INTERVAL;VALUE=DURATION:PT12H', 'X-PUBLISHED-TTL:PT12H',
+    ...list.flatMap(e => vevent(e, now)), 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
+}
+/** Events for /calendar.ics: everything not yet over (plus the last 30 days, so a subscribed calendar keeps recent ones),
+ *  narrowed by ?show= (group), ?platform= and ?format= like the page. */
+export function feedEvents(params, today = new Date().toISOString().slice(0, 10)) {
+  const show = params.get('show'), platform = params.get('platform'), format = params.get('format');
+  const from = new Date((dayNum(today) - 30) * 864e5).toISOString().slice(0, 10);
+  return EVENTS.filter(e => endKey(e) >= from
+    && (!show || groupOf(e.kind) === show)
+    && (!platform || e.platform === 'all' || e.platform === platform)
+    && (!format || (e.formats ? e.formats.includes(format) : e.kind === 'set' || e.kind === 'bnr')));
+}
