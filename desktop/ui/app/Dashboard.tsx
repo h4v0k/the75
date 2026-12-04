@@ -38,7 +38,7 @@ export function Dashboard({ go }: { go: (p: Page, match?: string) => void }) {
             <tbody>{data.recent.map(m => (
               <tr key={m.id} className="clickable" onClick={() => go('matches', m.id)}>
                 <td>{ago(m.startedAt)}</td><td>{fmtName(m.format)}</td><td>{m.deckName || m.myArch || '—'}</td><td>{m.opp}</td><td>{m.oppArch || '—'}</td>
-                <td><Result r={m.result} /> <span className="muted small">{m.wins}–{m.losses}</span></td>
+                <td><Result r={m.result} m={m} /> <span className="muted small">{m.wins}–{m.losses}</span></td>
               </tr>
             ))}</tbody>
           </table>

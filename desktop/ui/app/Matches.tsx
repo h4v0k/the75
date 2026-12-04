@@ -3,8 +3,8 @@ import { useMemo, useState } from 'react';
 import { all, get, put } from '../lib/store';
 import { decksNow, deleteMatch, editMatch } from '../lib/tracker';
 import { filterMatches } from '../../core/stats.ts';
-import type { GameEvent } from '../../core/types.ts';
-import { CardName, Empty, Modal, Result, fmtDate, fmtName, fmtTime, toast, useLoad } from './bits';
+import type { GameEvent, MatchRec } from '../../core/types.ts';
+import { CardName, Empty, Modal, Result, noResult, fmtDate, fmtName, fmtTime, toast, useLoad } from './bits';
 
 export function Matches({ initial }: { initial: string | null }) {
   const [open, setOpen] = useState<string | null>(initial);
@@ -39,7 +39,7 @@ export function Matches({ initial }: { initial: string | null }) {
               <td>{m.platform === 'arena' ? 'Arena' : 'MTGO'}</td><td>{fmtName(m.format)}</td><td className="ellipsis">{m.event || '—'}</td>
               <td>{m.deckName || m.myArch || '—'}</td><td>{m.opp}</td><td>{m.oppArch || '—'}{m.oppArch && !m.oppArchUser && (m.oppArchSure ?? 1) < 0.5 ? '?' : ''}</td>
               <td>{m.games.map(g => <span key={g.n} className={`pip ${g.won === true ? 'w' : g.won === false ? 'l' : ''}`} title={`Game ${g.n}${g.onPlay === true ? ' on the play' : g.onPlay === false ? ' on the draw' : ''}`} />)}</td>
-              <td><Result r={m.result} /></td>
+              <td><Result r={m.result} m={m} /></td>
             </tr>
           ))}</tbody>
         </table>
@@ -66,7 +66,9 @@ function MatchDetail({ id, onBack }: { id: string; onBack: () => void }) {
       <div className="match-head">
         <h1>{m.deckName || m.myArch || 'My deck'} <span className="muted">vs</span> {m.oppArch || 'Unknown deck'}</h1>
         <p className="muted">{m.platform === 'arena' ? 'MTG Arena' : 'MTGO'} · {fmtName(m.format)}{m.event ? ` · ${m.event}` : ''} · {fmtDate(m.startedAt)} {fmtTime(m.startedAt)} · {m.me || 'me'} vs <b>{m.opp}</b></p>
-        <p className="big-result"><Result r={m.result} /> {m.wins}–{m.losses}{m.draws ? `–${m.draws}` : ''}</p>
+        <p className="big-result"><Result r={m.result} m={m} /> {m.wins}–{m.losses}{m.draws ? `–${m.draws}` : ''}</p>
+        {(noResult(m) || m.resultUser) && <label className="field inline"><span>{m.resultUser ? 'Result (set by you)' : 'The log ended without a result. Set it:'}</span>
+          <select value={m.result} onChange={e => editMatch(m.id, { result: e.target.value as MatchRec['result'] })}><option value="">No result</option><option value="W">Win</option><option value="L">Loss</option><option value="D">Draw</option></select></label>}
       </div>
       <div className="edit-row">
         <label className="field"><span>My deck</span>

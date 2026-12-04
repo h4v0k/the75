@@ -267,6 +267,9 @@ t('conceding mid-game ends the game and, at 0-1, the match (no result line follo
   assert.equal(m.result, 'L', 'a 0-2 concession is a finished match even while the file is open');
   const up = toMatch(readGameLog(dat('d', [...head.slice(0, 6), '@PB has lost the game.', '@PA wins the game.', '@PA leads the match 1-0', '@P@PA joined the game.', '@P@PB joined the game.', '@PTurn 1: A', '@PA has conceded from the match.'])), 'A', { closed: false }).match;
   assert.equal(up.result, 'L', 'conceding the match at 1-0 up still loses it');
+  // Conceding during sideboarding: nothing of game 2 logged but the concession.
+  const sb = toMatch(readGameLog(dat('s', [...head.slice(0, 9), '@PA has conceded from the game.'])), 'A', { closed: false }).match;
+  assert.deepEqual([sb.games.length, sb.wins, sb.losses, sb.result], [2, 0, 2, 'L']);
   // Conceding a game is not conceding the match: 1-0 up, concede game 2 → 1-1 and the match goes on.
   const g2 = [...head.slice(0, 6), '@PB has lost the game.', '@PA wins the game.', '@PA leads the match 1-0', '@P@PA joined the game.', '@P@PB joined the game.', '@PTurn 1: A', '@PA has conceded from the game.'];
   const level = toMatch(readGameLog(dat('e', g2)), 'A', { closed: false }).match;

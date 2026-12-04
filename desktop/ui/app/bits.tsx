@@ -30,7 +30,10 @@ export const recText = (r: Rate) => `${r.w}–${r.l}${r.d ? '–' + r.d : ''}`;
 export const FORMAT_NAMES: Record<string, string> = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper', premodern: 'Premodern', limited: 'Limited', cedh: 'cEDH', explorer: 'Explorer', historic: 'Historic', alchemy: 'Alchemy', timeless: 'Timeless', brawl: 'Brawl' };
 export const fmtName = (f?: string) => (f ? FORMAT_NAMES[f] || f : '—');
 
-export function Result({ r }: { r: string }) {
+/** A match with no result that started more than 6 hours ago isn't being played: its log just ended without one. */
+export const noResult = (m: { result: string; startedAt: number }) => !m.result && Date.now() - m.startedAt > 6 * 3600e3;
+export function Result({ r, m }: { r: string; m?: { result: string; startedAt: number } }) {
+  if (m && noResult(m)) return <span className="res draw" title="The log ended without a result. Open the match to set it.">?</span>;
   const cls = r === 'W' ? 'res win' : r === 'L' ? 'res loss' : r === 'D' ? 'res draw' : 'res live';
   return <span className={cls}>{r || 'Live'}</span>;
 }

@@ -62,6 +62,7 @@ export type MatchRec = {
   mySide?: Record<string, number>;
   oppArchUser?: boolean;      // the player set oppArch: keep it when the log is read again
   formatUser?: boolean;
+  resultUser?: boolean;       // result set by hand (a log that ends without one): re-reads keep it
   deckUser?: boolean;
   tags: string[];
   notes: string;

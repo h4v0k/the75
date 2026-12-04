@@ -58,6 +58,7 @@ export function saveMatch(next: MatchRec, events?: GameEvent[][]): Promise<boole
       if (old.deckUser) { m.deckId = old.deckId; m.deckName = old.deckName; m.deckUser = true; }
       if (old.oppArchUser) { m.oppArch = old.oppArch; m.oppArchUser = true; m.oppArchSure = 1; }
       if (old.formatUser) { m.format = old.format; m.formatUser = true; }
+      if (old.resultUser && !m.result) { m.result = old.result; m.endedAt = old.endedAt ?? m.endedAt; m.resultUser = true; }
       m.games = m.games.map((g, i) => ({ ...g, sbIn: g.sbIn ?? old.games[i]?.sbIn, sbOut: g.sbOut ?? old.games[i]?.sbOut }));
     }
     if (events) await store.put('replays', { ...(await store.get('replays', m.id) || {}), id: m.id, games: events });
@@ -77,6 +78,7 @@ export function editMatch(id: string, patch: Partial<MatchRec>) {
     const m = { ...old, ...patch, updatedAt: Date.now() };
     if ('oppArch' in patch) m.oppArchUser = true;
     if ('format' in patch) m.formatUser = true;
+    if ('result' in patch) { m.resultUser = !!patch.result; m.endedAt = patch.result ? (m.endedAt || Date.now()) : undefined; }
     if ('deckId' in patch || 'deckName' in patch) m.deckUser = true;
     await store.put('matches', m); await markDirty('matches', id); changed(); scheduleStream();
   });
