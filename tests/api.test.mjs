@@ -1363,4 +1363,22 @@ await t('desktop app: link with a code, sync matches and drafts, deck match log,
   await c('DELETE', '/api/me/sessions', {});
   assert.equal((await app('GET', '/api/desktop/me', undefined, tok2)).status, 401);
 });
+await t('desktop installers: served from R2, download links only once uploaded', async () => {
+  const get = async path => worker.fetch(new Request(ORIGIN + path), env, ctx);
+  assert.equal((await get('/desktop/download/windows')).status, 404, 'no bucket binding yet');
+  assert.deepEqual(await (await get('/api/desktop/latest')).json(), { version: null, windows: null, mac: null });
+  const files = { 'desktop/latest.json': JSON.stringify({ windows: { version: '0.1.0', key: 'desktop/0.1.0-7/the75-Desktop_0.1.0_x64-setup.exe', name: 'the75-Desktop_0.1.0_x64-setup.exe', extra: { msi: { key: 'desktop/0.1.0-7/x.msi', name: 'x.msi' } } } }), 'desktop/0.1.0-7/the75-Desktop_0.1.0_x64-setup.exe': 'MZ-installer', 'desktop/0.1.0-7/x.msi': 'msi' };
+  const obj = k => (k in files ? { size: files[k].length, body: files[k], json: async () => JSON.parse(files[k]) } : null);
+  env.DOWNLOADS = { get: async k => obj(k), head: async k => obj(k) };
+  try {
+    const l = await (await get('/api/desktop/latest')).json();
+    assert.deepEqual(l, { version: '0.1.0', windows: '/desktop/download/windows', mac: null });
+    const r = await get('/desktop/download/windows');
+    assert.equal(r.status, 200); assert.equal(await r.text(), 'MZ-installer');
+    assert.match(r.headers.get('Content-Disposition'), /attachment; filename="the75-Desktop_0\.1\.0_x64-setup\.exe"/);
+    assert.equal(r.headers.get('X-Robots-Tag'), 'noindex');
+    assert.equal(await (await get('/desktop/download/windows/msi')).text(), 'msi');
+    assert.equal((await get('/desktop/download/mac')).status, 404);
+  } finally { delete env.DOWNLOADS; }
+});
 console.log(`\n${n} API checks passed`);

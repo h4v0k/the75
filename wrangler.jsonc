@@ -35,6 +35,9 @@
   // reports. Hourly at :17, worker/previews.js copies new-set previews from Scryfall Daily at 11:23 UTC, worker/freshness.js emails admins if MetaScout's data is stale (worker/index.js scheduled() tells them apart).
   // Discord /ask answers run in this Durable Object's alarm (worker/discordbot.js AskRunner): up to 15 minutes, where
   // waitUntil after the "thinking…" reply only gets about 30 seconds.
+  // the75 Desktop installers (worker/desktop.js serves them at /desktop/download/*); private, uploaded by
+  // desktop/scripts/publish.mjs.
+  "r2_buckets": [{ "binding": "DOWNLOADS", "bucket_name": "the75-downloads" }],
   "durable_objects": { "bindings": [{ "name": "ASK", "class_name": "AskRunner" }] },
   "migrations": [{ "tag": "v1-ask-runner", "new_sqlite_classes": ["AskRunner"] }],
   "triggers": { "crons": ["*/2 * * * *", "0 6 * * 1", "17 * * * *", "23 11 * * *"] },

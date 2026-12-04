@@ -151,10 +151,16 @@ export async function desktopApi(req, env, url, h) {
     return out({ status: 'ok', token, user: { id: u.id, username: u.username, avatar: u.avatar } });
   }
 
-  // Where to download the app (Worker variables DESKTOP_VERSION, DESKTOP_WINDOWS_URL, DESKTOP_MAC_URL); public.
+  // Where to download the app: the installers in R2 (see downloadRoute), or Worker variables DESKTOP_WINDOWS_URL /
+  // DESKTOP_MAC_URL if set. Public.
   if (p === '/api/desktop/latest' && m === 'GET') {
     const okUrl = v => (typeof v === 'string' && /^https:\/\/[^\s"<>]+$/.test(v) ? v : null);
-    return h.json({ version: env.DESKTOP_VERSION || null, windows: okUrl(env.DESKTOP_WINDOWS_URL), mac: okUrl(env.DESKTOP_MAC_URL) }, 200, { ...cors, 'Cache-Control': 'public, max-age=300' });
+    const l = await latest(env);
+    return h.json({
+      version: env.DESKTOP_VERSION || l.windows?.version || l.mac?.version || null,
+      windows: okUrl(env.DESKTOP_WINDOWS_URL) || (l.windows ? '/desktop/download/windows' : null),
+      mac: okUrl(env.DESKTOP_MAC_URL) || (l.mac ? '/desktop/download/mac' : null),
+    }, 200, { ...cors, 'Cache-Control': 'public, max-age=300' });
   }
 
   // Reads are limited only at the edge (RL_API, no D1 cost); the D1 counter is kept for writes.
@@ -256,6 +262,30 @@ export async function deviceRoutes(req, env, url, p, m, need, h) {
     return h.json({ ok: true });
   }
   return null;
+}
+
+/** desktop/latest.json in the DOWNLOADS bucket: { windows: { version, key, name, size, at }, mac: {…} }. */
+async function latest(env) {
+  try { const o = await env.DOWNLOADS?.get('desktop/latest.json'); return o ? await o.json() : {}; } catch { return {}; }
+}
+
+/**
+ * GET /desktop/download/windows | /windows/msi | /mac: the newest installer from R2 (private bucket, served only here).
+ * Null for any other path.
+ */
+export async function downloadRoute(req, env, url) {
+  const m = url.pathname.match(/^\/desktop\/download\/(windows|mac)(?:\/(msi))?\/?$/);
+  if (!m || (req.method !== 'GET' && req.method !== 'HEAD')) return null;
+  const entry = (await latest(env))[m[1]];
+  const file = m[2] ? entry?.extra?.[m[2]] : entry;
+  if (!file?.key) return new Response('That installer isn’t available yet.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' } });
+  const obj = req.method === 'HEAD' ? await env.DOWNLOADS.head(file.key) : await env.DOWNLOADS.get(file.key);
+  if (!obj) return new Response('Not found', { status: 404 });
+  const name = String(file.name || file.key.split('/').pop()).replace(/[^\w.-]+/g, '-');
+  return new Response(req.method === 'HEAD' ? null : obj.body, { headers: {
+    'Content-Type': 'application/octet-stream', 'Content-Length': String(obj.size), 'Content-Disposition': `attachment; filename="${name}"`,
+    'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff',
+  } });
 }
 
 /** Statements that remove every desktop token of a user (sign out everywhere, password reset, account deletion). */

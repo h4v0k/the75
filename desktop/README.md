@@ -40,9 +40,14 @@ The formats are documented at the top of each reader in `core/`: `mtgo-gamelog.t
 
 ## Building
 
-Installers are built in the public repo [h4v0k/the75-desktop](https://github.com/h4v0k/the75-desktop) (free Actions minutes): run its **Build installers** workflow by hand, or push a version tag there (`v0.1.0`) to publish a release. Each run
-also keeps **the75-desktop-windows** and **the75-desktop-macos** under Artifacts. It checks this repo out with a
-read-only token (its secret `THE75_READ_TOKEN`), so the source stays private.
+Installers are hosted in the75's private R2 bucket (`the75-downloads`) and served at
+`the75.gg/desktop/download/windows` (and `/windows/msi`, `/mac`); the download buttons on the75.gg/desktop appear
+once one is uploaded.
+
+- **Windows:** Actions → Desktop → Run workflow (branch of your choice). It builds the installer and publishes it.
+  Needs the repo secret `CLOUDFLARE_API_TOKEN` (Account → Workers R2 Storage → Edit).
+- **Mac:** on a Mac, `rustup target add aarch64-apple-darwin x86_64-apple-darwin` once, then `npm run build -- --target universal-apple-darwin` in `desktop/` (one app for Apple Silicon and Intel), then
+  `npx wrangler login` once and `node scripts/publish.mjs mac "src-tauri/target/universal-apple-darwin/release/bundle/dmg/<file>.dmg"`.
 
 Locally (needs Rust and [Tauri's prerequisites](https://tauri.app/start/prerequisites/)):
 

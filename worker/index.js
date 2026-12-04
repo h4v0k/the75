@@ -20,7 +20,7 @@ export { AskRunner } from './discordbot.js';
 import * as bot from './rulesbot.js';
 import { listNotes, saveNote } from './judgenotes.js';
 import { JUDGE_SETS, VERDICTS } from './judgeset.js';
-import { DESKTOP_ORIGINS, desktopApi, desktopCors, deviceRoutes, revokeDesktop } from './desktop.js';
+import { DESKTOP_ORIGINS, desktopApi, desktopCors, deviceRoutes, downloadRoute, revokeDesktop } from './desktop.js';
 import { AT, UP, b64urlDecode, b64urlEncode, cborDecode, checkClientData, coseToJwk, parseAuthData, rpIdHashOk, verifyAssertion } from './webauthn.js';
 
 const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern', 'cedh'];
@@ -1565,6 +1565,10 @@ export default {
         const list = one ? CALENDAR_EVENTS.filter(e => e.id === one) : feedEvents(url.searchParams);
         if (one && !list.length) return new Response('Not found', { status: 404 });
         return new Response(toIcs(list), { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': `inline; filename="${one || 'the75-calendar'}.ics"`, 'Cache-Control': 'public, max-age=3600' } });
+      }
+      if (url.pathname.startsWith('/desktop/download/')) {
+        try { const res = await downloadRoute(req, env, url); if (res) return res; }
+        catch (e) { console.error(e); return new Response('Unavailable', { status: 503 }); }
       }
       if (req.method === 'GET' && url.pathname.startsWith('/embed/')) {
         try { await migrate(env.DB); const page = await embedRoute(req, env, url); if (page) return page; }
