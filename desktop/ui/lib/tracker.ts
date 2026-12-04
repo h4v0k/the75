@@ -365,12 +365,14 @@ async function readArena() {
     const bytes = await fsx.readRange(path, arena.pos, to);
     arena.pos += bytes.length; arena.read += bytes.length;
     const text = arena.dec.decode(bytes, { stream: true });
-    if (/==> |<== /.test(text)) arena.sawRequests = true;
+    if (/==> |<== |greToClientEvent/.test(text)) arena.sawRequests = true;
     feedArena(arena.state, text);
     await saveArena(arena.state, true);
   }
-  // Without Detailed Logs, Arena writes almost nothing we can use: say so after a good amount of log.
-  const detailed = arena.sawRequests ? true : arena.read > 300_000 ? false : null;
+  // Without Detailed Logs, Arena writes almost nothing we can use. With them on, request lines start as soon as it
+  // signs in, so 150 KB without one means they're off (a 275 KB log with a whole match had none). If the warning
+  // shows early, it clears itself the moment a request line turns up.
+  const detailed = arena.sawRequests ? true : arena.read > 150_000 ? false : null;
   if (!status.arena.found || status.arena.detailed !== detailed || status.arena.path !== path) setStatus({ arena: { path, found: true, detailed } });
 }
 async function saveArena(st: ArenaState, live = false) {
