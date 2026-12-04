@@ -39,6 +39,9 @@ export async function readRange(path: string, from: number, to: number): Promise
 }
 
 /** Files under `dir` whose names pass `want`, at most `depth` folders down. Folders that can't be read are skipped. */
+// Paths are built by hand in the walk (a join() per entry is a round trip to the app each time).
+const SEP = /Windows/i.test(navigator.userAgent) ? '\\' : '/';
+const child = (d: string, name: string) => (d.endsWith(SEP) ? d + name : d + SEP + name);
 export async function findFiles(dir: string, want: (name: string) => boolean, depth = 8, limit = 20000): Promise<string[]> {
   const out: string[] = [];
   const walk = async (d: string, left: number) => {
@@ -46,7 +49,7 @@ export async function findFiles(dir: string, want: (name: string) => boolean, de
     let entries;
     try { entries = await readDir(d); } catch { return; }
     for (const e of entries) {
-      const p = await join(d, e.name);
+      const p = child(d, e.name);
       if (e.isFile && want(e.name)) out.push(p);
       else if (e.isDirectory && left > 0) await walk(p, left - 1);
     }
@@ -55,7 +58,7 @@ export async function findFiles(dir: string, want: (name: string) => boolean, de
   return out;
 }
 export async function listDir(dir: string): Promise<string[]> {
-  try { return await Promise.all((await readDir(dir)).filter(e => e.isFile).map(e => join(dir, e.name))); } catch { return []; }
+  try { return (await readDir(dir)).filter(e => e.isFile).map(e => child(dir, e.name)); } catch { return []; }
 }
 
 /** Where MTGO keeps its data (game logs and mtgo.log): the ClickOnce folder on Windows, CrossOver bottles on a Mac. */
@@ -81,7 +84,8 @@ export const baseName = (p: string) => p.split(/[\\/]/).pop() || p;
 export const dirName = (p: string) => p.replace(/[\\/][^\\/]*$/, '');
 
 export async function pickFolder(title: string): Promise<string | null> {
-  const r = await openDialog({ directory: true, multiple: false, title });
+  // recursive: the folder's subfolders become readable too (MTGO keeps its logs several levels down).
+  const r = await openDialog({ directory: true, multiple: false, recursive: true, title });
   return typeof r === 'string' ? r : null;
 }
 export async function copy(text: string): Promise<boolean> {

@@ -3,10 +3,10 @@
 import assert from 'node:assert/strict';
 import { readGameLog, toMatch, likelyOwner } from '../core/mtgo-gamelog.ts';
 import { newMtgoLogState, feedMtgoLog, formatOf } from '../core/mtgo-log.ts';
-import { newArenaState, feedArena, arenaDrafts, arenaMatches, arenaTime } from '../core/arena-log.ts';
+import { newArenaState, feedArena, arenaDrafts, arenaMatches, arenaTime, arenaFormat } from '../core/arena-log.ts';
 import { enrichFromMtgoLog, mtgoDraftRec } from '../core/enrich.ts';
 import { guessArchetype, colorName } from '../core/archetype.ts';
-import { stats, sideboardGuide, filterMatches } from '../core/stats.ts';
+import { stats, sideboardGuide, filterMatches, sessions, eventRuns, matchups, toCsv } from '../core/stats.ts';
 import { overlayView } from '../core/overlay.ts';
 import { streamView, eventKind } from '../core/stream.ts';
 import type { MatchRec } from '../core/types.ts';
@@ -213,6 +213,64 @@ t('stream overlay: event, round, game score and event record', () => {
   assert.equal(streamView(ms, now + 9 * 3600e3).state, 'idle');
   assert.equal(eventKind('Play up to 5 rounds with your Modern deck'), 'League');
   assert.equal(eventKind('QuickDraft_SOS_20260831', 'arena'), 'Quick Draft');
+});
+
+t('sessions, event runs (league across days), matchups, CSV', () => {
+  const H = 3600e3, d0 = new Date(2026, 11, 1, 18).getTime();
+  const g = (n: number, won: boolean, onPlay: boolean, myHand = 7) => ({ n, onPlay, myHand, oppHand: 7, turns: 6, won, myCards: [], oppCards: [] });
+  const m = (id: string, t: number, result: 'W' | 'L', extra: Partial<MatchRec> = {}): MatchRec => ({ id, platform: 'mtgo', startedAt: t, endedAt: t + 0.5 * H, me: 'me', opp: 'o' + id,
+    games: result === 'W' ? [g(1, true, true), g(2, true, false, 6)] : [g(1, false, false), g(2, false, true)], wins: result === 'W' ? 2 : 0, losses: result === 'W' ? 0 : 2, draws: 0, result,
+    event: 'Modern League', eventId: '10397', format: 'modern', deckName: 'Eldrazi Ramp', oppArch: 'Boros Energy', tags: [], notes: '', updatedAt: 0, ...extra });
+  const ms = [m('a', d0, 'W'), m('b', d0 + 0.7 * H, 'L'), m('c', d0 + 1.4 * H, 'W', { oppArch: 'Izzet Murktide' }),
+    m('d', d0 + 26 * H, 'W'), m('e', d0 + 26.7 * H, 'W'),
+    m('f', d0 + 30 * H, 'L', { event: 'Modern Challenge 32', eventId: '555', notes: 'punted, "g2"' })];
+  const ss = sessions(ms);
+  assert.equal(ss.length, 3); assert.equal(ss[2].matches.length, 3); assert.deepEqual([ss[2].record.w, ss[2].record.l], [2, 1]);
+  const runs = eventRuns(ms);
+  assert.equal(runs.length, 2); const league = runs.find(r => r.kind === 'League')!;
+  assert.equal(league.matches.length, 5, 'a league stays one run across days'); assert.deepEqual([league.record.w, league.record.l], [4, 1]);
+  assert.equal(runs.find(r => r.kind === 'Challenge')!.record.l, 1);
+  assert.equal(filterMatches(ms, { kind: 'Challenge' }).length, 1);
+  const mu = matchups(ms.filter(x => x.deckName === 'Eldrazi Ramp'));
+  const boros = mu.find(x => x.opp === 'Boros Energy')!;
+  assert.equal(boros.n, 5); assert.deepEqual([boros.matches.w, boros.matches.l], [3, 2]);
+  assert.deepEqual([boros.g1.w, boros.g1.l], [3, 2]); assert.deepEqual([boros.onPlay.w, boros.onPlay.l], [3, 2]); assert.equal(boros.mull, 0.3);
+  const csv = toCsv(ms);
+  assert.equal(csv.trim().split('\n').length, 1 + 12); assert.ok(csv.includes('"punted, ""g2"""')); assert.ok(csv.includes(',League,'));
+});
+
+t('review fixes: Match Tied, double result lines, pre-game concedes, Arena day-first dates and draws', () => {
+  const tied = readGameLog(dat('t', ['@PA rolled a 1.', '@PB rolled a 3.', '@P@PA joined the game.', '@P@PB joined the game.', '@PA chooses to play first.', '@PTurn 1: A',
+    '@PB has conceded from the game.', '@PA wins the game.', '@PA leads the match 1-0', '@P@PA joined the game.', '@P@PB joined the game.', '@PB chooses to play first.', '@PTurn 1: B',
+    '@PA has lost the game.', '@PB wins the game.', 'Match Tied 1-1', '@PA has left the game.']));
+  const tm = toMatch(tied, 'A', { closed: false }).match;
+  assert.equal(tm.games.length, 2, 'no phantom game 3 from "Match Tied" or the second result line');
+  assert.deepEqual(tm.games.map(g => g.won), [true, false]); assert.equal(tm.result, '');
+  const pre = toMatch(readGameLog(dat('p', ['@PA rolled a 1.', '@PB rolled a 3.', '@P@PA joined the game.', '@P@PB joined the game.', '@PB has conceded from the game.', '@PA wins the game.', '@PA wins the match 1-0'])), 'A').match;
+  assert.equal(pre.result, 'W');
+  const s = stats([pre]); assert.equal(s.matches.w, 1); assert.equal(s.games.w + s.games.l, 0, 'a game nobody played is not a game win');
+  const st = newArenaState();
+  feedArena(st, '[UnityCrossThreadLogger]06/11/2026 14:00:00: Match to ABCDEFGHIJKLMNOP: x\n[UnityCrossThreadLogger]22/11/2026 14:00:00: y\n');
+  assert.equal(st.dateOrder, 'dm'); assert.equal(st.lastTime, new Date(2026, 10, 22, 14).getTime());
+  assert.equal(arenaTime('06/11/2026 14:00:00', 'dm'), new Date(2026, 10, 6, 14).getTime());
+  assert.equal(arenaFormat('Traditional_Ladder'), 'standard'); assert.equal(arenaFormat('Historic_Ladder'), 'historic'); assert.equal(arenaFormat('Play'), undefined);
+  const st2 = newArenaState(); st2.selfId = 'ME';
+  feedArena(st2, '{ "matchGameRoomStateChangedEvent": { "gameRoomInfo": { "gameRoomConfig": { "reservedPlayers": [ { "userId": "ME", "playerName": "me", "teamId": 1, "eventId": "Play" }, { "userId": "X", "playerName": "x", "teamId": 2, "eventId": "Play" } ], "matchId": "d1" }, "finalMatchResult": { "matchId": "d1", "resultList": [ { "scope": "MatchScope_Game", "result": "ResultType_Draw" }, { "scope": "MatchScope_Match", "result": "ResultType_Draw" } ] } } } }\n');
+  const [dm] = arenaMatches(st2); assert.equal(dm.result, 'D'); assert.equal(dm.draws, 1);
+});
+
+t('enrich: an event named by any game of the match', () => {
+  const st = newMtgoLogState(new Date(2026, 0, 13).getTime());
+  feedMtgoLog(st, [
+    `12:25:49 [INF] (Twitch Info|Username: John Smith Deck Used in Game ID: 1) [{"CatalogId":1,"Quantity":20,"InSideboard":false}]`,
+    `12:25:50 [INF] (Twitch Info|Game Play Status Update for Game ID: 1, Match ID: 77, Event ID: 77) {"Players":[{"Id":0,"Name":"John Smith"},{"Id":1,"Name":"RivalPlayer"}],"Cards":[]}`,
+    `12:30:00 [INF] (Twitch Info|Username: John Smith Deck Used in Game ID: 2) [{"CatalogId":1,"Quantity":20,"InSideboard":false}]`,
+    '12:30:00 [INF] (UI|CreateAndFlipToDuelScene) Details: League', 'EventId=11039', 'Description=Play up to three matches with your Draft deck', 'PlayFormatCd=HOBx3', 'GameStructureCd= HOBx3', '',
+    `12:30:01 [INF] (Twitch Info|Game Play Status Update for Game ID: 2, Match ID: 77, Event ID: 77) {"Players":[{"Id":0,"Name":"John Smith"},{"Id":1,"Name":"RivalPlayer"}],"Cards":[]}`, ''].join('\n'));
+  assert.equal(st.games.get('1')!.eventId, '', 'a match id is not taken as the event');
+  const { match } = toMatch(readGameLog(dat(G, lines)), 'John Smith');
+  const rich = enrichFromMtgoLog({ ...match, startedAt: new Date(2026, 0, 13, 12, 25).getTime() }, st, nameOf);
+  assert.equal(rich.eventId, '11039'); assert.equal(rich.format, 'limited');
 });
 
 console.log(`\n${n} desktop checks passed`);

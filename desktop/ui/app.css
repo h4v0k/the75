@@ -134,3 +134,11 @@ html:has(.stream-body), .stream-body { background: transparent; min-height: 0; o
 .st:hover .st-tools { display: flex; }
 .st-tools button { font-size: 11px; padding: 2px 7px; border-radius: 5px; border: 1px solid #3a404c; background: #22262e; color: #f2efe8; cursor: pointer; }
 .st-tools button.on { border-color: #3dd6b5; color: #3dd6b5; }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 4px 0 14px; }
+.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 7px 12px; color: var(--muted); font-weight: 700; cursor: pointer; }
+.tabs button.on { color: var(--accent); border-bottom-color: var(--accent); }
+.t-table tr.sel td { background: var(--accent-soft); }
+.t-table.matchups td { white-space: nowrap; }
+.big-rec { font: 800 16px var(--mono); }
+.round-list { margin: 0; padding-left: 18px; display: grid; gap: 3px; }

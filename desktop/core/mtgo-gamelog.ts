@@ -128,6 +128,9 @@ export function toMatch(log: RawGameLog, me: string, opts: { fileName?: string; 
     const { clean, cards } = cardsIn(r.text);
     const turnM = clean.match(/^Turn (\d+): (.+)$/);
     const { side, rest } = turnM ? { side: undefined, rest: clean } : who(clean);
+    if (!turnM && !side && /^Match Tied \d+-\d+/.test(clean)) continue; // between games, no player at the start
+    // A second result line for a game that already ended ("X has lost the game." then "Y wins the game.") isn't a new game.
+    if (!turnM && side && g && (g as Work).ended && /^(wins the game|has lost the game|has conceded)/.test(rest)) continue;
     if (!turnM && side && BETWEEN.test(rest)) {
       const s = rest.match(/^(wins|leads) the match (\d+)-(\d+)/);
       if (s) { matchScore = side === 'me' ? { me: +s[2], opp: +s[3] } : { me: +s[3], opp: +s[2] }; if (s[1] === 'wins') sawMatchEnd = true; }

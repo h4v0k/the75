@@ -1,6 +1,6 @@
 // Home: what the tracker sees right now, today's results and the latest matches and drafts.
 import { all } from '../lib/store';
-import { stats } from '../../core/stats.ts';
+import { sessions, stats } from '../../core/stats.ts';
 import { Empty, RateCell, Result, ago, fmtName, useLoad, useStatus } from './bits';
 import type { Page } from './App';
 
@@ -11,18 +11,23 @@ export function Dashboard({ go }: { go: (p: Page, match?: string) => void }) {
     matches.sort((a, b) => b.startedAt - a.startedAt);
     drafts.sort((a, b) => b.startedAt - a.startedAt);
     const today = new Date(); today.setHours(0, 0, 0, 0);
-    return { recent: matches.slice(0, 8), drafts: drafts.slice(0, 4), today: stats(matches.filter(m => m.startedAt >= today.getTime())), week: stats(matches.filter(m => m.startedAt >= Date.now() - 7 * 864e5)), total: matches.length };
+    const ss = sessions(matches);
+    const cur = ss[0] && Date.now() - ss[0].end < 90 * 60e3 ? ss[0] : null;
+    return { session: cur, recent: matches.slice(0, 8), drafts: drafts.slice(0, 4), today: stats(matches.filter(m => m.startedAt >= today.getTime())), week: stats(matches.filter(m => m.startedAt >= Date.now() - 7 * 864e5)), total: matches.length };
   });
   return (
     <div className="page">
       <h1>Dashboard</h1>
       {st.live && <div className="live-card"><b>Playing now:</b> game {st.live.game} vs {st.live.opp}, turn {st.live.turn}</div>}
       <div className="tiles">
+        <div className="tile"><span className="tile-label">This session</span>{data?.session ? <RateCell r={data.session.record} min={1} /> : <span className="muted small">No session going</span>}</div>
         <div className="tile"><span className="tile-label">Today</span>{data ? <RateCell r={data.today.matches} min={1} /> : '…'}</div>
         <div className="tile"><span className="tile-label">Last 7 days</span>{data ? <RateCell r={data.week.matches} /> : '…'}</div>
         <div className="tile"><span className="tile-label">Games, last 7 days</span>{data ? <RateCell r={data.week.games} /> : '…'}</div>
         <div className="tile"><span className="tile-label">MTGO</span><span>{st.mtgo.found ? `${st.mtgo.imported} game logs read${st.mtgo.user ? ` · ${st.mtgo.user}` : ''}` : 'MTGO’s folder wasn’t found. Set it in Settings.'}</span></div>
       </div>
+      {st.mtgo.error && <p className="notice warn">{st.mtgo.error}</p>}
+      {st.mtgo.found && st.mtgo.logs > 0 && st.mtgo.clientLog === false && <p className="notice warn">MTGO’s game logs were found but its mtgo.log wasn’t, so matches won’t show their event, format, registered deck or sideboarding. Check Settings → MTGO shows the folder MTGO is installed in, and let us know if it’s somewhere unusual.</p>}
       {st.arena.found && st.arena.detailed === false && <p className="notice warn">MTG Arena is writing short logs. In Arena, open Options → Account, turn on <b>Detailed Logs (Plugin Support)</b>, then restart Arena.</p>}
       <section>
         <div className="section-head"><h2>Latest matches</h2><button className="btn small" onClick={() => go('matches')}>All matches</button></div>

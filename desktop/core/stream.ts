@@ -23,7 +23,7 @@ export function eventKind(event = '', platform?: string): string {
   const kinds: [RegExp, string][] = [
     [/showcase challenge|showcase/, 'Showcase'], [/super qualifier/, 'Super Qualifier'], [/challenge/, 'Challenge'], [/prelim/, 'Preliminary'],
     [/qualifier|rcq|last chance/, 'Qualifier'], [/league|play up to/, 'League'], [/premier draft|premierdraft/, 'Premier Draft'],
-    [/quick ?draft|quickdraft/, 'Quick Draft'], [/traditional|trad_/, 'Traditional'], [/ladder|ranked/, 'Ranked'], [/draft/, 'Draft'],
+    [/quick ?draft|quickdraft/, 'Quick Draft'], [/ladder|ranked/, 'Ranked'], [/traditional|trad_/, 'Traditional'], [/draft/, 'Draft'],
     [/sealed/, 'Sealed'], [/2-man|8-man|queue/, 'Queue'], [/play$|^play\b|casual|tournament practice/, 'Casual'],
   ];
   for (const [re, k] of kinds) if (re.test(e)) return k;

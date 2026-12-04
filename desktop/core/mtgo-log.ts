@@ -111,7 +111,8 @@ function line(st: MtgoLogState, s: string) {
       const j = jsonAfter(msg);
       if (!j) return;
       const g = game(st, x[1], t); g.matchId = x[2];
-      if (!g.eventId) g.eventId = x[3];
+      // Leagues put the match id in this "Event ID"; take it only when it names an event we know.
+      if (!g.eventId && st.events.has(x[3])) g.eventId = x[3];
       const players = (j.Players || []).map((p: any) => ({ id: +p.Id, name: String(p.Name || ''), library: +p.LibraryCount || 0, hand: +p.HandCount || 0, life: +p.Life || 0 }));
       if (players.length) g.players = players.map((p: any) => p.name);
       st.live = { gameId: x[1], matchId: x[2], eventId: x[3], players, cards: (j.Cards || []).map((c: any) => ({ id: +c.Id, cat: +c.CatalogID, zone: String(c.Zone || c.ActualZone || ''), owner: +c.Owner })), t };

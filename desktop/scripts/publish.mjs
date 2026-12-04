@@ -4,14 +4,14 @@
 // Uses Wrangler: in CI with CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID; on your own computer after
 // `npx wrangler login`. the75.gg/desktop/download/<windows|mac> then serves the new file (worker/desktop.js).
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const BUCKET = 'the75-downloads';
 const [platform, main, ...more] = process.argv.slice(2);
-if (!['windows', 'mac'].includes(platform) || !main) { console.error('usage: publish.mjs windows|mac <installer> [<msi>]'); process.exit(1); }
+if (!['windows', 'mac'].includes(platform) || !main || !existsSync(main)) { console.error('usage: publish.mjs windows|mac <installer> [<msi>]'); process.exit(1); }
 const here = path.dirname(fileURLToPath(import.meta.url));
 const version = JSON.parse(readFileSync(path.join(here, '../src-tauri/tauri.conf.json'), 'utf8')).version;
 const build = process.env.GITHUB_RUN_NUMBER || new Date().toISOString().slice(0, 16).replace(/\D/g, '');
@@ -33,7 +33,7 @@ try { wrangler('r2', 'object', 'get', `${BUCKET}/desktop/latest.json`, '--file',
 catch { console.log('no latest.json yet; starting one'); }
 const entry = put(main);
 const extra = {};
-for (const f of more) if (/\.msi$/i.test(f)) extra.msi = put(f);
+for (const f of more) if (/\.msi$/i.test(f) && existsSync(f)) extra.msi = put(f); // an unmatched glob arrives as "*.msi"
 latest[platform] = Object.keys(extra).length ? { ...entry, extra } : entry;
 writeFileSync(tmp, JSON.stringify(latest, null, 2));
 wrangler('r2', 'object', 'put', `${BUCKET}/desktop/latest.json`, '--file', tmp, '--content-type', 'application/json', '--remote');

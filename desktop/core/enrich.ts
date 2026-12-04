@@ -38,7 +38,8 @@ export function enrichFromMtgoLog(match: MatchRec, log: MtgoLogState, nameOf: Na
   }
   if (!best) return match;
   const gs = best.sort((a, b) => +a.gameId - +b.gameId);
-  const ev = log.events.get(gs[0].eventId);
+  // Any of the match's games may carry the event (the first can open before MTGO writes the event's details).
+  const ev = gs.map(g => log.events.get(g.eventId)).find(Boolean);
   const out: MatchRec = { ...match, games: match.games.map(g => ({ ...g })) };
   if (ev) { out.event = ev.description || ev.kind || out.event; out.eventId = ev.eventId; out.format = formatOf(ev) || out.format; }
   const decks = gs.map(g => g.deck).filter((d): d is CatCount[] => !!d?.length);

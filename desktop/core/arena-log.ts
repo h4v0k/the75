@@ -8,10 +8,11 @@ import type { CardRef, DraftRec, MatchRec, Pick } from './types.ts';
 
 type PendingPack = { pack: number; pick: number; cards: number[]; t: number };
 type DraftWork = { rec: DraftRec; pending: Map<string, PendingPack> };
-export type ArenaMatch = { matchId: string; eventId: string; opp: string; games: { won: boolean; reason: string }[]; won: boolean | null; t: number };
+export type ArenaMatch = { matchId: string; eventId: string; opp: string; games: { won: boolean | null; reason: string }[]; won: boolean | null; t: number };
 
 export type ArenaState = {
   selfId?: string;
+  dateOrder?: 'md' | 'dm';        // how this log writes a/b/yyyy dates (it follows the computer's region)
   selfName?: string;
   lastTime: number;
   lastEvent?: string;            // last EventJoin name (player drafts name their event only there)
@@ -25,13 +26,22 @@ export type ArenaState = {
 
 export const newArenaState = (): ArenaState => ({ lastTime: 0, drafts: new Map(), matches: new Map(), rest: '', json: null, header: '' });
 
-/** "9/8/2026 8:01:16 PM", "2026/10/06 14:37:56", "10/5/2026 7:19:02 PM" → ms (local time). */
-export function arenaTime(s: string): number | null {
-  let m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4}) (\d{1,2}):(\d{2}):(\d{2})(?: ?([AP]M))?/i);
+/** Month first (US) or day first, from this computer's region. Used until a log's own dates settle it. */
+export function localeOrder(): 'md' | 'dm' {
+  try { const parts = new Intl.DateTimeFormat().formatToParts(new Date(2000, 10, 22)); return parts.findIndex(p => p.type === 'day') < parts.findIndex(p => p.type === 'month') ? 'dm' : 'md'; }
+  catch { return 'md'; }
+}
+
+/** "9/8/2026 8:01:16 PM", "2026/10/06 14:37:56", "22/10/2026 19:02:01" → ms (local time). `order` says whether a/b/yyyy
+ *  is month/day or day/month; a part above 12 decides it anyway. */
+export function arenaTime(s: string, order: 'md' | 'dm' = 'md'): number | null {
+  let m = s.match(/(\d{1,2})[/.](\d{1,2})[/.](\d{4}) (\d{1,2}):(\d{2}):(\d{2})(?: ?([AP]M))?/i);
   if (m) {
     let h = +m[4]; const pm = m[7]?.toUpperCase() === 'PM';
     if (m[7]) { if (h === 12) h = pm ? 12 : 0; else if (pm) h += 12; }
-    return new Date(+m[3], +m[1] - 1, +m[2], h, +m[5], +m[6]).getTime();
+    const a = +m[1], b = +m[2];
+    const dayFirst = a > 12 ? true : b > 12 ? false : order === 'dm';
+    return new Date(+m[3], (dayFirst ? b : a) - 1, dayFirst ? a : b, h, +m[5], +m[6]).getTime();
   }
   m = s.match(/(\d{4})[/-](\d{1,2})[/-](\d{1,2})[ T](\d{1,2}):(\d{2}):(\d{2})/);
   if (m) return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
@@ -112,11 +122,12 @@ function onJson(st: ArenaState, header: string, obj: any) {
     const opp = players.find(p => p !== me);
     if (me.playerName) st.selfName = me.playerName;
     const res: any[] = room.finalMatchResult.resultList || [];
-    const games = res.filter(r => r.scope === 'MatchScope_Game').map(r => ({ won: r.winningTeamId === me.teamId, reason: String(r.reason || '').replace('ResultReason_', '') }));
+    // No winning team (or a draw result) is a drawn game.
+    const games = res.filter(r => r.scope === 'MatchScope_Game').map(r => ({ won: r.winningTeamId == null || /Draw/i.test(r.result || '') ? null : r.winningTeamId === me.teamId, reason: String(r.reason || '').replace('ResultReason_', '') }));
     const m = res.find(r => r.scope === 'MatchScope_Match');
     st.matches.set(room.finalMatchResult.matchId, {
       matchId: room.finalMatchResult.matchId, eventId: me.eventId || '', opp: opp?.playerName || '', games,
-      won: m ? m.winningTeamId === me.teamId : null, t,
+      won: m && m.winningTeamId != null && !/Draw/i.test(m.result || '') ? m.winningTeamId === me.teamId : null, t,
     });
   }
 }
@@ -134,7 +145,9 @@ function line(st: ArenaState, s: string) {
   if (st.json) { scan(st, s + '\n'); return; }
   const self = s.match(/Match to ([A-Za-z0-9]{8,}):/) || s.match(/\] ?(?:[\d/: APM]+: )?([A-Za-z0-9]{8,}) to Match:/);
   if (self && !st.selfId) st.selfId = self[1];
-  const time = s.includes('[UnityCrossThreadLogger]') || /^\d/.test(s) ? arenaTime(s) : null;
+  // The first date that can only be read one way settles this log's order.
+  if (!st.dateOrder) { const d = s.match(/(\d{1,2})[/.](\d{1,2})[/.]\d{4} \d/); if (d && (+d[1] > 12 || +d[2] > 12)) st.dateOrder = +d[1] > 12 ? 'dm' : 'md'; }
+  const time = s.includes('[UnityCrossThreadLogger]') || /^\d/.test(s) ? arenaTime(s, st.dateOrder || localeOrder()) : null;
   if (time) st.lastTime = time;
   const brace = s.indexOf('{');
   if (brace < 0) { if (/^(<==|\[UnityCrossThreadLogger\](==>|<==))/.test(s) || /<== \w+\(/.test(s)) st.header = s; return; }
@@ -175,15 +188,25 @@ export function arenaDrafts(st: ArenaState): DraftRec[] {
   });
 }
 
+/** The format from an Arena event name ("Traditional_Ladder", "Historic_Ladder", "PremierDraft_SOS_…"). Arena's own
+ *  formats keep their names; "Play" queues can be any format, so they stay unknown. */
+export function arenaFormat(event: string): string | undefined {
+  const e = event.toLowerCase();
+  if (/draft|sealed|cube|jumpstart/.test(e)) return 'limited';
+  for (const f of ['explorer', 'historic', 'alchemy', 'timeless', 'brawl', 'pioneer', 'standard']) if (e.includes(f)) return f;
+  if (/ladder|constructed_event|traditional_cons/.test(e)) return 'standard';
+  return undefined;
+}
+
 /** Arena matches as tracker matches (results only: Arena's log doesn't name cards by player in a way we read yet). */
 export function arenaMatches(st: ArenaState, now = Date.now()): MatchRec[] {
   return [...st.matches.values()].map(m => {
-    const wins = m.games.filter(g => g.won).length, losses = m.games.filter(g => !g.won).length;
+    const wins = m.games.filter(g => g.won === true).length, losses = m.games.filter(g => g.won === false).length, draws = m.games.filter(g => g.won === null).length;
     return {
       id: 'arena:' + m.matchId, platform: 'arena', startedAt: m.t, endedAt: m.t, me: st.selfName || '', opp: m.opp,
-      games: m.games.map((g, i) => ({ n: i + 1, onPlay: null, myHand: null, oppHand: null, turns: 0, won: g.won, how: /concede/i.test(g.reason) ? (g.won ? 'opp-concede' : 'concede') : /timeout/i.test(g.reason) ? 'timeout' : undefined, myCards: [], oppCards: [] })),
-      wins, losses, draws: 0, result: m.won === null ? (wins > losses ? 'W' : losses > wins ? 'L' : 'D') : m.won ? 'W' : 'L',
-      event: m.eventId, format: /draft|sealed/i.test(m.eventId) ? 'limited' : undefined, tags: [], notes: '', updatedAt: now,
+      games: m.games.map((g, i) => ({ n: i + 1, onPlay: null, myHand: null, oppHand: null, turns: 0, won: g.won, how: g.won === null ? 'draw' : /concede/i.test(g.reason) ? (g.won ? 'opp-concede' : 'concede') : /timeout/i.test(g.reason) ? 'timeout' : undefined, myCards: [], oppCards: [] })),
+      wins, losses, draws, result: m.won === null ? (wins > losses ? 'W' : losses > wins ? 'L' : 'D') : m.won ? 'W' : 'L',
+      event: m.eventId, eventId: m.eventId, format: arenaFormat(m.eventId), tags: [], notes: '', updatedAt: now,
     } satisfies MatchRec;
   });
 }

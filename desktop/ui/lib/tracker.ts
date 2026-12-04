@@ -1,6 +1,6 @@
 // The tracker: watches the game clients' log files and turns them into matches, drafts and the overlay.
 // Everything here only reads files. It runs every two seconds while the app is open.
-import { readGameLog, toMatch, likelyOwner, type RawGameLog } from '../../core/mtgo-gamelog.ts';
+import { readGameLog, toMatch, type RawGameLog } from '../../core/mtgo-gamelog.ts';
 import { feedMtgoLog, newMtgoLogState, type MtgoLogState } from '../../core/mtgo-log.ts';
 import { arenaDrafts, arenaMatches, feedArena, newArenaState, type ArenaState } from '../../core/arena-log.ts';
 import { countsOf, draftRecord, enrichFromMtgoLog, mtgoDraftRec } from '../../core/enrich.ts';
@@ -15,7 +15,7 @@ import { candidates } from './meta';
 import { decks, markDirty, sync, account, type SiteDeck } from './account';
 
 export type Status = {
-  mtgo: { root?: string; found: boolean; logs: number; imported: number; user?: string; watching?: string; error?: string };
+  mtgo: { root?: string; found: boolean; logs: number; imported: number; user?: string; watching?: string; error?: string; clientLog?: boolean };
   arena: { path?: string; found: boolean; detailed: boolean | null; error?: string };
   sync: { linked: boolean; user?: string; last?: number; pending: number; error?: string };
   live?: { matchId: string; opp: string; game: number; turn: number };
@@ -130,9 +130,10 @@ const mtgo = {
   logs: new Map<string, MtgoFile>(),    // game logs we know, by path
   dirs: new Set<string>(),
   lastScan: 0, lastDirScan: 0,
-  clientLog: '' as string, clientPos: 0, clientState: null as MtgoLogState | null,
+  clientLog: '' as string, clientPos: 0, clientState: null as MtgoLogState | null, clientDec: new TextDecoder(),
   me: '' as string,
   pending: new Map<string, MtgoFile>(), // game logs to (re)read
+  counted: new Set<string>(), names: new Map<string, number>(), waitUntil: 0,
 };
 
 async function findMtgo(): Promise<string> {
@@ -162,20 +163,21 @@ async function scanMtgo(full: boolean) {
   const fresh = paths.filter(p => /\.dat$/i.test(p) && !mtgo.logs.has(p));
   const infos = (await Promise.all(fresh.map(fsx.info))).filter((x): x is fsx.FileInfo => !!x);
   for (const f of infos) mtgo.logs.set(f.path, { path: f.path, size: -1, mtime: 0 });
-  setStatus({ mtgo: { ...status.mtgo, root: mtgo.root, found: true, logs: mtgo.logs.size } });
+  setStatus({ mtgo: { ...status.mtgo, root: mtgo.root, found: true, logs: mtgo.logs.size, clientLog: !!mtgo.clientLog } });
 }
 
 async function readClientLog() {
   if (!mtgo.clientLog) return;
   const f = await fsx.info(mtgo.clientLog);
   if (!f) return;
-  if (!mtgo.clientState || f.size < mtgo.clientPos) { mtgo.clientState = newMtgoLogState(f.mtime || Date.now()); mtgo.clientPos = 0; }
+  if (!mtgo.clientState || f.size < mtgo.clientPos) { mtgo.clientState = newMtgoLogState(f.mtime || Date.now()); mtgo.clientPos = 0; mtgo.clientDec = new TextDecoder(); }
   if (f.size === mtgo.clientPos) return;
   // Big first read in 4 MB steps.
   const to = Math.min(f.size, mtgo.clientPos + 4 * 1024 * 1024);
   const bytes = await fsx.readRange(mtgo.clientLog, mtgo.clientPos, to);
   mtgo.clientPos += bytes.length;
-  feedMtgoLog(mtgo.clientState, new TextDecoder('utf-8').decode(bytes));
+  // One decoder per file, streaming, so a character split between two reads isn't garbled.
+  feedMtgoLog(mtgo.clientState, mtgo.clientDec.decode(bytes, { stream: true }));
   if (mtgo.clientState.user?.name && status.mtgo.user !== mtgo.clientState.user.name) setStatus({ mtgo: { ...status.mtgo, user: mtgo.clientState.user.name } });
   // Draft packs name their cards by MTGO id.
   const cats = [...mtgo.clientState.drafts.values()].flatMap(d => [...d.packs.flatMap(p => p.cats), ...d.picks.map(p => p.cat)]);
@@ -189,23 +191,37 @@ async function readClientLog() {
   }
 }
 
-async function myMtgoName(raws: RawGameLog[]): Promise<string> {
+const NEED_NAME = 'Waiting to learn your MTGO name: enter it in Settings → MTGO (or open MTGO once so mtgo.log has it).';
+async function myMtgoName(raws: { path: string; raw: RawGameLog }[]): Promise<string> {
   const s = await store.settings();
   if (s.mtgoName) return s.mtgoName;
   if (mtgo.clientState?.user?.name) return mtgo.clientState.user.name;
-  // Otherwise whoever is in the most logs: on one computer, that's its owner.
-  const counts = await store.kv<Record<string, number>>('mtgo-names', {});
-  const fromBatch = likelyOwner(raws);
-  for (const r of raws) for (const p of r.players) counts[p] = (counts[p] || 0) + 1;
-  await store.setKv('mtgo-names', counts);
-  const [best, n] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0] || ['', 0];
-  return n >= 2 ? best : fromBatch || '';
+  // Otherwise whoever is in the most logs (each log counted once): on one computer, that's its owner. Only with a
+  // clear majority; otherwise the player is asked.
+  for (const { path, raw } of raws) {
+    if (mtgo.counted.has(path)) continue;
+    mtgo.counted.add(path);
+    for (const p of raw.players) mtgo.names.set(p, (mtgo.names.get(p) || 0) + 1);
+  }
+  const [[best, n] = ['', 0], [, second] = ['', 0]] = [...mtgo.names].sort((a, b) => b[1] - a[1]);
+  return n >= 3 && n >= 2 * second ? best : '';
 }
 
 async function readGameLogs(myDecks: SiteDeck[]) {
   const now = Date.now();
   // Which logs to look at: anything never read, and logs written in the last few minutes (a match in progress).
+  // Wait until mtgo.log has been read through: it says who is signed in (and so which player is "me").
+  if (mtgo.clientLog && mtgo.clientState === null) return;
+  if (mtgo.clientLog) { const cf = await fsx.info(mtgo.clientLog); if (cf && mtgo.clientPos < cf.size) return; }
   const known = await store.kv<Record<string, number>>('mtgo-read', {});
+  const live = await store.kv<Record<string, number>>('mtgo-live', {});
+  // Logs read while their match was going: once quiet for 10 minutes, read them again so a match that stopped at
+  // 1-0 (a drop or a concession) is finished.
+  for (const [path, mtime] of Object.entries(live)) {
+    const f = mtgo.logs.get(path);
+    if (!f) continue;
+    if (now - mtime > 10 * 60e3) mtgo.pending.set(path, { path, size: f.size, mtime });
+  }
   const list = [...mtgo.logs.values()];
   const recent = await Promise.all(list.filter(f => f.size < 0 || now - f.mtime < 15 * 60e3).map(async f => ({ f, i: await fsx.info(f.path) })));
   for (const { f, i } of recent) {
@@ -215,24 +231,39 @@ async function readGameLogs(myDecks: SiteDeck[]) {
       if (known[f.path] !== i.mtime) mtgo.pending.set(f.path, { path: f.path, size: i.size, mtime: i.mtime });
     }
   }
-  if (!mtgo.pending.size) return;
+  if (!mtgo.pending.size || now < mtgo.waitUntil) return;
   // Newest first, 40 at a time, so a first import of years of logs doesn't freeze the app.
   const batch = [...mtgo.pending.values()].sort((a, b) => b.mtime - a.mtime).slice(0, 40);
   for (const f of batch) mtgo.pending.delete(f.path);
   const raws = await Promise.all(batch.map(async f => ({ f, raw: readGameLog(await fsx.readBytes(f.path), fsx.baseName(f.path)) })));
   // Each log counts once towards guessing who owns the computer (a live log is read again and again).
-  mtgo.me = await myMtgoName(raws.filter(r => known[r.f.path] === undefined).map(r => r.raw));
+  mtgo.me = await myMtgoName(raws.map(r => ({ path: r.f.path, raw: r.raw })));
+  if (!mtgo.me) {
+    // Nobody to call "me" yet: don't save matches the wrong way round. They're read again once the name is known
+    // (checked again in a minute, not every tick).
+    for (const { f } of raws) mtgo.pending.set(f.path, f);
+    mtgo.waitUntil = now + 60e3;
+    if (status.mtgo.error !== NEED_NAME) setStatus({ mtgo: { ...status.mtgo, error: NEED_NAME } });
+    return;
+  }
+  // A different "me" than last time (the name was set, or mtgo.log turned up): read everything again.
+  const prevMe = await store.kv<string>('mtgo-me', '');
+  if (prevMe && prevMe.toLowerCase() !== mtgo.me.toLowerCase()) { await store.setKv('mtgo-me', mtgo.me); await reimport(); return; }
+  if (!prevMe) await store.setKv('mtgo-me', mtgo.me);
+  if (status.mtgo.error === NEED_NAME) setStatus({ mtgo: { ...status.mtgo, error: undefined } });
   for (const { f, raw } of raws) {
-    if (!raw.records.length) continue;
+    if (!raw.records.length) { known[f.path] = f.mtime; continue; }
     const closed = now - f.mtime > 10 * 60e3;
     let { match, events } = toMatch(raw, mtgo.me, { fileName: fsx.baseName(f.path), closed });
     if (mtgo.clientState) match = enrichFromMtgoLog(match, mtgo.clientState, c => mtgoName(c));
     match = await nameDecks(match, myDecks);
     await saveMatch(match, events);
     known[f.path] = f.mtime;
+    if (closed) delete live[f.path]; else live[f.path] = f.mtime;
     if (!closed) await liveOverlay(match, events, myDecks);
   }
   await store.setKv('mtgo-read', known);
+  await store.setKv('mtgo-live', live);
   setStatus({ mtgo: { ...status.mtgo, imported: Object.keys(known).length, watching: mtgo.root } });
 }
 
@@ -257,7 +288,7 @@ let overlayShown = false;
 export async function toggleOverlay(on: boolean) { overlayShown = on; await fsx.showOverlay(on); if (on && lastView) await fsx.sendToOverlay(lastView); }
 
 /* ---------------- MTG Arena ---------------- */
-const arena = { path: '', pos: 0, state: newArenaState() as ArenaState, sawRequests: false, read: 0, prevDone: '' };
+const arena = { path: '', pos: 0, state: newArenaState() as ArenaState, sawRequests: false, read: 0, prevDone: '', dec: new TextDecoder() };
 async function readArena() {
   const s = await store.settings();
   const dir = s.arenaDir || await fsx.arenaLogDir();
@@ -274,12 +305,12 @@ async function readArena() {
     await store.setKv('arena-prev', prevKey);
   }
   arena.prevDone = prevKey;
-  if (path !== arena.path || f.size < arena.pos) { arena.path = path; arena.pos = 0; arena.state = newArenaState(); arena.read = 0; }
+  if (path !== arena.path || f.size < arena.pos) { arena.path = path; arena.pos = 0; arena.state = newArenaState(); arena.read = 0; arena.dec = new TextDecoder(); }
   if (f.size > arena.pos) {
     const to = Math.min(f.size, arena.pos + 4 * 1024 * 1024);
     const bytes = await fsx.readRange(path, arena.pos, to);
     arena.pos += bytes.length; arena.read += bytes.length;
-    const text = new TextDecoder().decode(bytes);
+    const text = arena.dec.decode(bytes, { stream: true });
     if (/==> |<== /.test(text)) arena.sawRequests = true;
     feedArena(arena.state, text);
     await saveArena(arena.state);
@@ -313,7 +344,7 @@ async function tick() {
     if (now - lastDecks > 30 * 60e3) { lastDecks = now; myDecksCache = await decks(true).catch(() => myDecksCache); }
     // MTGO
     try {
-      if (!mtgo.root || now - mtgo.lastScan > 5 * 60e3) {
+      if (!mtgo.root || now - mtgo.lastScan > 15 * 60e3) {
         const root = await findMtgo();
         if (root !== mtgo.root) { mtgo.root = root; mtgo.logs.clear(); mtgo.dirs.clear(); }
         if (!root) setStatus({ mtgo: { ...status.mtgo, found: false } });
@@ -350,8 +381,8 @@ export async function start() {
 export async function syncNow() { lastSync = 0; lastPull = 0; lastDecks = 0; await tick(); }
 /** Reads every MTGO game log again (after changing the MTGO name or folder). */
 export async function reimport() {
-  await store.setKv('mtgo-read', {});
-  mtgo.root = ''; mtgo.logs.clear(); mtgo.dirs.clear();
+  await store.setKv('mtgo-read', {}); await store.setKv('mtgo-live', {});
+  mtgo.root = ''; mtgo.logs.clear(); mtgo.dirs.clear(); mtgo.pending.clear(); mtgo.waitUntil = 0;
   await tick();
 }
 export const stop = () => { if (timer) clearTimeout(timer); };
