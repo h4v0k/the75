@@ -122,6 +122,7 @@ export function toMatch(log: RawGameLog, me: string, opts: { fileName?: string; 
   const events: GameEvent[][] = [];
   let g: Work | null = null, turn = 0, active: 'me' | 'opp' | undefined;
   let matchScore: { me: number; opp: number } | null = null, sawMatchEnd = false;
+  let matchConceder: 'me' | 'opp' | undefined;
   const owner = new Map<number, 'me' | 'opp'>(); // object id → controller, from who played or cast it
   const open = (t: number) => { g = newGame(games.length + 1); g.startedAt = t; games.push(g); events.push([]); turn = 0; active = undefined; owner.clear(); return g; };
   for (const r of log.records) {
@@ -156,7 +157,11 @@ export function toMatch(log: RawGameLog, me: string, opts: { fileName?: string; 
       } else if (/^wins the game/.test(rest)) {
         game.won = side === 'me'; game.ended = true; game.endedAt = r.t;
       } else if (/^has conceded/.test(rest)) {
+        // A concession ends the game by itself: conceding the match (or closing the window) writes no "wins the game"
+        // or "has lost the game" after it. When one does follow, the duplicate check above skips it.
         game.how = side === 'me' ? 'concede' : 'opp-concede';
+        game.won = side !== 'me'; game.ended = true; game.endedAt = r.t;
+        if (/match/.test(rest)) { sawMatchEnd = true; matchConceder = side; }
       } else if (/^has lost the game/.test(rest)) {
         game.won = side !== 'me'; game.ended = true; game.endedAt = r.t;
         if (/disconnect/.test(rest)) game.how = 'disconnect'; else if (/time/.test(rest)) game.how = 'timeout';
@@ -198,7 +203,8 @@ export function toMatch(log: RawGameLog, me: string, opts: { fileName?: string; 
   const match: MatchRec = {
     id: 'mtgo:' + log.token, platform: 'mtgo', startedAt: first, endedAt: finished ? last : undefined,
     me: meName, opp: oppName, games: out, wins: w, losses: l, draws: 0,
-    result: finished ? (w > l ? 'W' : l > w ? 'L' : 'D') : '',
+    // Conceding the match loses it whatever the game score was.
+    result: !finished ? '' : matchConceder ? (matchConceder === 'me' ? 'L' : 'W') : w > l ? 'W' : l > w ? 'L' : 'D',
     tags: [], notes: '', source: opts.fileName, updatedAt: opts.now || Date.now(),
   };
   return { match, events };

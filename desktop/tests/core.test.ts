@@ -259,6 +259,16 @@ t('review fixes: Match Tied, double result lines, pre-game concedes, Arena day-f
   const [dm] = arenaMatches(st2); assert.equal(dm.result, 'D'); assert.equal(dm.draws, 1);
 });
 
+t('conceding mid-game ends the game and, at 0-1, the match (no result line follows)', () => {
+  const head = ['@PA rolled a 1.', '@PB rolled a 3.', '@P@PA joined the game.', '@P@PB joined the game.', '@PA chooses to play first.', '@PTurn 1: A',
+    '@PA has lost the game.', '@PB wins the game.', '@PB leads the match 1-0', '@P@PA joined the game.', '@P@PB joined the game.', '@PA chooses to play first.', '@PTurn 1: A', '@PTurn 1: B'];
+  const m = toMatch(readGameLog(dat('c', [...head, '@PA has conceded from the game.'])), 'A', { closed: false }).match;
+  assert.deepEqual(m.games.map(g => g.won), [false, false]); assert.equal(m.games[1].how, 'concede');
+  assert.equal(m.result, 'L', 'a 0-2 concession is a finished match even while the file is open');
+  const up = toMatch(readGameLog(dat('d', [...head.slice(0, 6), '@PB has lost the game.', '@PA wins the game.', '@PA leads the match 1-0', '@P@PA joined the game.', '@P@PB joined the game.', '@PTurn 1: A', '@PA has conceded from the match.'])), 'A', { closed: false }).match;
+  assert.equal(up.result, 'L', 'conceding the match at 1-0 up still loses it');
+});
+
 t('enrich: an event named by any game of the match', () => {
   const st = newMtgoLogState(new Date(2026, 0, 13).getTime());
   feedMtgoLog(st, [
