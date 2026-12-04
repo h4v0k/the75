@@ -288,6 +288,8 @@ t('event runs end when complete; ladders are not events; CSV is spreadsheet-safe
   const lv = streamView([...ms.slice(0, 5), m('l5', 5, { result: '', games: [g(true)], wins: 1 })], d0 + 5.2 * H);
   assert.equal(lv.round, 1, 'round 1 of the second league'); assert.deepEqual(lv.record, { w: 0, l: 0, d: 0 });
   assert.ok(toCsv([ms[0]]).includes(`"'=HYPERLINK(""x"")"`));
+  assert.ok(toCsv([{ ...ms[0], opp: "-2+3+cmd|'/C calc'!A0", notes: '-5' }]).includes(",'-2+3+cmd"), 'a formula starting with a digit is escaped too');
+  assert.ok(toCsv([{ ...ms[0], notes: '-5' }]).trim().endsWith(',-5'), 'plain negative numbers are left alone');
   assert.equal(matchups([{ ...ms[0], games: ms[0].games.map(x => ({ ...x, myHand: null })) }])[0].mull, null);
 });
 

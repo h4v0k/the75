@@ -153,7 +153,11 @@ async function scanMtgo(full: boolean) {
     mtgo.dirs = new Set(found.filter(p => /\.dat$/i.test(p)).map(fsx.dirName));
     // The newest mtgo.log is this session's.
     const clientLogs = (await Promise.all(found.filter(p => /mtgo\.log$/i.test(p)).map(fsx.info))).filter((x): x is fsx.FileInfo => !!x).sort((a, b) => b.mtime - a.mtime);
-    if (clientLogs[0] && clientLogs[0].path !== mtgo.clientLog) { mtgo.clientLog = clientLogs[0].path; mtgo.clientPos = 0; mtgo.clientState = null; }
+    if (clientLogs[0] && clientLogs[0].path !== mtgo.clientLog) {
+      // The first-run wait for it counts from when it's found, not from launch.
+      if (!mtgo.clientLog && !mtgo.caughtUp) mtgo.startedWaiting = Date.now();
+      mtgo.clientLog = clientLogs[0].path; mtgo.clientPos = 0; mtgo.clientState = null;
+    }
     mtgo.lastScan = now;
   } else {
     // Between full scans, only the folders game logs were already in (new matches land there).
@@ -172,8 +176,8 @@ async function readClientLog() {
   if (!f) return;
   if (!mtgo.clientState || f.size < mtgo.clientPos) { mtgo.clientState = newMtgoLogState(f.mtime || Date.now()); mtgo.clientPos = 0; mtgo.clientDec = new TextDecoder(); }
   if (f.size === mtgo.clientPos) return;
-  // Big first read in 4 MB steps.
-  const to = Math.min(f.size, mtgo.clientPos + 16 * 1024 * 1024);
+  // A big first read goes in 8 MB steps (one per tick, so the window stays responsive).
+  const to = Math.min(f.size, mtgo.clientPos + 8 * 1024 * 1024);
   const bytes = await fsx.readRange(mtgo.clientLog, mtgo.clientPos, to);
   mtgo.clientPos += bytes.length;
   // One decoder per file, streaming, so a character split between two reads isn't garbled.
@@ -182,7 +186,8 @@ async function readClientLog() {
   // Draft packs name their cards by MTGO id.
   const cats = [...mtgo.clientState.drafts.values()].flatMap(d => [...d.packs.flatMap(p => p.cats), ...d.picks.map(p => p.cat)]);
   const games = [...mtgo.clientState.games.values()].flatMap(g => (g.deck || []).map(c => c.cat));
-  await resolveUnknown('m', [...cats, ...games].filter(c => !mtgoName(c)), 30);
+  // Names for brand-new cards from Scryfall: a failure here is a network hiccup, not a problem with mtgo.log.
+  await resolveUnknown('m', [...cats, ...games].filter(c => !mtgoName(c)), 30).catch(() => 0);
   for (const d of mtgo.clientState.drafts.values()) {
     if (!d.picks.length) continue;
     const rec = mtgoDraftRec(d, mtgo.clientState, c => mtgoName(c));

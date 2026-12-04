@@ -24,7 +24,7 @@ export function StatsPage() {
   const list = useMemo(() => filterMatches(matches || [], { platform, format, deck, kind, since }), [matches, platform, format, deck, kind, days]);
   // Events and sessions are built from all matches, then picked by when they started, so a league that began before
   // the period still shows its whole record.
-  const unclipped = useMemo(() => filterMatches(matches || [], { platform, format, deck, kind }), [matches, platform, format, deck, kind]);
+  const unclipped = useMemo(() => filterMatches(matches || [], { platform, format, deck, kind, unfinished: true }), [matches, platform, format, deck, kind]);
   const s = useMemo(() => stats(list, Math.min(days || 30, 60)), [list, days]);
   const sb = useMemo(() => sideboardGuide(list), [list]);
   return (
@@ -40,7 +40,7 @@ export function StatsPage() {
       </div>
       <div className="tabs" role="tablist">{([['overview', 'Overview'], ['decks', 'Decks & matchups'], ['events', 'Leagues & events'], ['sessions', 'Sessions']] as const).map(([k, l]) =>
         <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
-      {!list.length ? <Empty title="No finished matches here">Change the filters, or play a few matches.</Empty> : tab === 'decks' ? <DecksTab list={list} /> : tab === 'events' ? <EventsTab list={unclipped} since={since} /> : tab === 'sessions' ? <SessionsTab list={unclipped} since={since} /> : <>
+      {!(tab === 'events' || tab === 'sessions' ? unclipped : list).length ? <Empty title="No finished matches here">Change the filters, or play a few matches.</Empty> : tab === 'decks' ? <DecksTab list={list} /> : tab === 'events' ? <EventsTab list={unclipped} since={since} /> : tab === 'sessions' ? <SessionsTab list={unclipped} since={since} /> : <>
         <div className="tiles">
           <div className="tile"><span className="tile-label">Matches</span><RateCell r={s.matches} /></div>
           <div className="tile"><span className="tile-label">Games</span><RateCell r={s.games} /></div>
@@ -147,7 +147,7 @@ function EventsTab({ list, since }: { list: MatchRec[]; since?: number }) {
 
 /** Play sessions: matches with under 90 minutes between them. */
 function SessionsTab({ list, since }: { list: MatchRec[]; since?: number }) {
-  const ss = useMemo(() => sessions(list).filter(x => !since || x.end >= since), [list, since]);
+  const ss = useMemo(() => sessions(list.filter(m => m.result)).filter(x => !since || x.end >= since), [list, since]);
   const [open, setOpen] = useState<number | null>(null);
   const live = list.some(m => !m.result && Date.now() - m.startedAt < 3 * 3600e3);
   return (

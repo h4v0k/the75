@@ -5,9 +5,9 @@ import { eventKind, groupRuns } from './stream.ts';
 export type Rate = { w: number; l: number; d?: number; pct: number | null };
 const rate = (w: number, l: number, d = 0): Rate => ({ w, l, d, pct: w + l ? w / (w + l) : null });
 
-export type Filter = { platform?: string; format?: string; deck?: string; opp?: string; since?: number; until?: number; event?: string; kind?: string };
+export type Filter = { platform?: string; format?: string; deck?: string; opp?: string; since?: number; until?: number; event?: string; kind?: string; unfinished?: boolean };
 export function filterMatches(ms: MatchRec[], f: Filter): MatchRec[] {
-  return ms.filter(m => m.result
+  return ms.filter(m => (m.result || f.unfinished)
     && (!f.platform || m.platform === f.platform)
     && (!f.format || m.format === f.format)
     && (!f.deck || (m.deckName || m.myArch || '') === f.deck)
@@ -138,7 +138,7 @@ export function matchups(all: MatchRec[]): Matchup[] {
 /** Matches as CSV, one row per game, for spreadsheets. */
 export function toCsv(all: MatchRec[]): string {
   // Text that a spreadsheet would run as a formula (an opponent named "=HYPERLINK(…)") gets a leading apostrophe.
-  const q = (v: unknown) => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const q = (v: unknown) => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const head = ['match_id', 'date', 'client', 'format', 'event', 'event_type', 'my_deck', 'opponent', 'opp_deck', 'match_result', 'match_score', 'game', 'on_play', 'my_hand', 'opp_hand', 'turns', 'game_result', 'how', 'sideboard_in', 'sideboard_out', 'notes'];
   const rows = [head.join(',')];
   for (const m of [...all].sort((a, b) => a.startedAt - b.startedAt)) for (const g of m.games.length ? m.games : [null]) {

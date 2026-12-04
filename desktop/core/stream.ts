@@ -86,6 +86,8 @@ export function groupRuns(all: MatchRec[]): Run[] {
     const span = kind === 'League' ? 14 * 864e5 : 18 * 3600e3;
     let run = runs.find(r => r.key === key && m.startedAt - r.start < span && !runOver(r));
     if (!run) { run = { key, kind, event: m.event || '', platform: m.platform, start: m.startedAt, matches: [] }; runs.push(run); }
+    // A first match logged without the event's name takes it from a later one.
+    if (!run.event && m.event) { run.event = m.event; run.kind = kind; }
     run.matches.push(m);
   }
   return runs;
