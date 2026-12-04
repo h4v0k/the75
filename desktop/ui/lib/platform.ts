@@ -61,6 +61,27 @@ export async function listDir(dir: string): Promise<string[]> {
   try { return (await readDir(dir)).filter(e => e.isFile).map(e => child(dir, e.name)); } catch { return []; }
 }
 
+/**
+ * MTGO's mtgo.log lives in its program folder, not its data folder: Apps\2.0\<x>\<y>\mtgo..tion_<…>\Logs\mtgo.log,
+ * beside Apps\2.0\Data\… where the game logs are. Given any folder inside Apps\2.0, finds those (every installed
+ * version; the caller takes the newest).
+ */
+export async function mtgoClientLogs(inside: string): Promise<string[]> {
+  const m = inside.match(/^(.*?[\\/]Apps[\\/]2\.0)(?:[\\/]|$)/i);
+  if (!m) return [];
+  const apps = m[1], out: string[] = [];
+  const dirs = async (d: string) => { try { return (await readDir(d)).filter(e => e.isDirectory).map(e => e.name); } catch { return []; } };
+  for (const a of await dirs(apps)) {
+    if (/^(data|manifests)$/i.test(a)) continue;
+    for (const b of await dirs(child(apps, a)))
+      for (const c of await dirs(child(child(apps, a), b)))
+        if (/^mtgo/i.test(c)) {
+          const log = child(child(child(child(apps, a), b), c), 'Logs');
+          for (const n of await listDir(log)) if (/[\\/]mtgo\.log$/i.test(n)) out.push(n);
+        }
+  }
+  return out;
+}
 /** Where MTGO keeps its data (game logs and mtgo.log): the ClickOnce folder on Windows, CrossOver bottles on a Mac. */
 export async function mtgoRoots(): Promise<string[]> {
   const home = await homeDir();

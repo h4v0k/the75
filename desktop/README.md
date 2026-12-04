@@ -22,7 +22,7 @@ It only reads files. It never reads the games' memory, changes them, or talks to
 
 | Client | Files | Where |
 |---|---|---|
-| MTGO | `Match_GameLog_<match>.dat` (one per match) and `mtgo.log` | `%LOCALAPPDATA%\Apps\2.0\Data\…` on Windows; CrossOver bottles on a Mac |
+| MTGO | `Match_GameLog_<match>.dat` (one per match) and `mtgo.log` | Game logs: `%LOCALAPPDATA%\Apps\2.0\Data\…\Data\AppFiles\…`; `mtgo.log`: the program folder, `%LOCALAPPDATA%\Apps\2.0\<x>\<y>\mtgo..tion_…\Logs\mtgo.log`. Same layout in CrossOver bottles on a Mac |
 | MTG Arena | `Player.log` and `Player-prev.log` (needs **Options → Account → Detailed Logs**) | `%USERPROFILE%\AppData\LocalLow\Wizards Of The Coast\MTGA` / `~/Library/Logs/Wizards Of The Coast/MTGA` |
 
 The formats are documented at the top of each reader in `core/`: `mtgo-gamelog.ts` (the binary game logs),

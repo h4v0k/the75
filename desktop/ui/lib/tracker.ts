@@ -179,8 +179,10 @@ async function scanMtgo(full: boolean) {
     const found = await fsx.findFiles(mtgo.root, n => /^Match_GameLog_.+\.dat$/i.test(n) || n.toLowerCase() === 'mtgo.log', 9);
     paths = found;
     mtgo.dirs = new Set(found.filter(p => /\.dat$/i.test(p)).map(fsx.dirName));
-    // The newest mtgo.log is this session's.
-    const clientLogs = (await Promise.all(found.filter(p => /mtgo\.log$/i.test(p)).map(fsx.info))).filter((x): x is fsx.FileInfo => !!x).sort((a, b) => b.mtime - a.mtime);
+    // The newest mtgo.log is this session's. It's normally in MTGO's program folder (beside the data folder searched
+    // above); one found in the chosen folder itself counts too.
+    const candidates = [...new Set([...found.filter(p => /mtgo\.log$/i.test(p)), ...await fsx.mtgoClientLogs(mtgo.root), ...(paths.length ? await fsx.mtgoClientLogs(paths[0]) : [])])];
+    const clientLogs = (await Promise.all(candidates.map(fsx.info))).filter((x): x is fsx.FileInfo => !!x).sort((a, b) => b.mtime - a.mtime);
     if (clientLogs[0] && clientLogs[0].path !== mtgo.clientLog) {
       // The first-run wait for it counts from when it's found, not from launch.
       if (!mtgo.clientLog && !mtgo.caughtUp) mtgo.startedWaiting = Date.now();
