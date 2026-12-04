@@ -4,13 +4,13 @@ import { readGameLog, toMatch, type RawGameLog } from '../../core/mtgo-gamelog.t
 import { feedMtgoLog, newMtgoLogState, setLastWrite, type MtgoLogState } from '../../core/mtgo-log.ts';
 import { arenaBoardStates, arenaDrafts, arenaIds, arenaMatches, arenaReplay, feedArena, newArenaState, type ArenaState } from '../../core/arena-log.ts';
 import { countsOf, draftRecord, enrichFromMtgoLog, mtgoDraftRec } from '../../core/enrich.ts';
-import { guessArchetype, colorName } from '../../core/archetype.ts';
+import { guessArchetype } from '../../core/archetype.ts';
 import { overlayView, type OverlayView } from '../../core/overlay.ts';
 import { streamView, type StreamView } from '../../core/stream.ts';
 import type { DraftRec, GameEvent, MatchRec, BoardState } from '../../core/types.ts';
 import * as fsx from './platform';
 import * as store from './store';
-import { arenaName, card, cardDb, colorsOf, guessFormat, isLand, loadCards, mtgoName, resolveUnknown } from './cards';
+import { arenaName, card, cardDb, isLand, loadCards, mtgoName, resolveUnknown } from './cards';
 import { candidates } from './meta';
 import { decks, markDeleted, markDirty, sync, account, currentAcct, goneIds, type SiteDeck } from './account';
 
@@ -42,7 +42,8 @@ function carryOver(m: MatchRec, old: MatchRec | undefined): MatchRec {
   if (!old) return m;
   const out = { ...m };
   for (const k of ['event', 'eventId', 'myDeck', 'mySide', 'mtgoMatchId'] as const) if (out[k] === undefined && old[k] !== undefined) (out as any)[k] = old[k];
-  if (old.format && (out.format === undefined || (old.formatSource === 'log' && out.formatSource !== 'log'))) { out.format = old.format; out.formatSource = old.formatSource; }
+  // A format the client's log gave (or the player set) is kept; an old guess never comes back.
+  if (old.format && old.formatSource !== 'guess' && (out.format === undefined || (old.formatSource === 'log' && out.formatSource !== 'log'))) { out.format = old.format; out.formatSource = old.formatSource; }
   return out;
 }
 
@@ -134,23 +135,25 @@ function matchDeck(m: MatchRec, list: SiteDeck[]): SiteDeck | null {
   }
   return bestScore >= 0.8 ? best : null;
 }
+/** How sure an archetype match must be before it's shown. Below this the deck stays unnamed: no name beats a wrong one. */
+const ARCH_SURE = 0.6, ARCH_HITS = 3;
+/**
+ * Formats and deck names from facts only. The format comes from the client's own log (MTGO's event, Arena's event
+ * name), the player's pick, or the the75 deck the match was played with; never from which cards happen to be legal
+ * where (one banned card in a Modern game made that guess Vintage). Archetypes are named only within a known format
+ * and only on a strong match with real tournament lists; otherwise left blank for the player to fill in.
+ */
 async function nameDecks(m: MatchRec, myDecks: SiteDeck[]): Promise<MatchRec> {
   const out = { ...m };
   const seen = (side: 'my' | 'opp') => [...new Set(m.games.flatMap(g => side === 'my' ? g.myCards : g.oppCards))];
-  if (!out.format) { out.format = guessFormat([...seen('my'), ...seen('opp')]) || undefined; if (out.format) out.formatSource = 'guess'; }
+  if (!out.formatUser && out.formatSource === 'guess') { out.format = undefined; out.formatSource = undefined; }
   if (!out.deckUser && !out.deckId) { const d = matchDeck(out, myDecks); if (d) { out.deckId = d.id; out.deckName = d.name; } }
+  if (!out.format && out.deckId) { const d = myDecks.find(x => x.id === out.deckId); if (d?.format) { out.format = d.format; out.formatSource = 'deck'; } }
   const cands = out.format && out.format !== 'limited' ? await candidates(out.format) : [];
-  if (!out.oppArchUser) {
-    const g = cands.length ? guessArchetype(seen('opp'), cands) : null;
-    if (g) { out.oppArch = g.name; out.oppArchSure = g.sure; }
-    else { const known = nonLands(seen('opp')).filter(n => card(n)); if (known.length >= 3) { out.oppArch = colorName(colorsOf(known)); out.oppArchSure = 0.2; } }
-  }
-  if (!out.myArch) {
-    const mine = Object.keys(out.myDeck || {}).length ? Object.keys(out.myDeck!) : seen('my');
-    const g = cands.length ? guessArchetype(mine, cands) : null;
-    const known = nonLands(mine).filter(n => card(n));
-    out.myArch = g?.name || (known.length >= 3 ? colorName(colorsOf(known)) : undefined);
-  }
+  const pick = (cards: string[]) => { const g = cands.length ? guessArchetype(cards, cands) : null; return g && g.sure >= ARCH_SURE && g.hits >= ARCH_HITS ? g : null; };
+  if (!out.oppArchUser) { const g = pick(seen('opp')); out.oppArch = g?.name; out.oppArchSure = g?.sure; }
+  const g = pick(Object.keys(out.myDeck || {}).length ? Object.keys(out.myDeck!) : seen('my'));
+  out.myArch = g?.name;
   return out;
 }
 
@@ -412,6 +415,15 @@ async function saveArena(st: ArenaState, live = false) {
 /* ---------------- the loop ---------------- */
 let running = false, timer: ReturnType<typeof setTimeout> | null = null, lastSync = 0, lastPull = 0, lastDecks = 0, lastCards = 0;
 let myDecksCache: SiteDeck[] = [];
+let renamed = false;
+async function renameSaved() {
+  if (await store.kv<boolean>('naming-v2', false)) return;
+  for (const m of await store.all('matches')) {
+    const n = await nameDecks(m, myDecksCache);
+    if (n.format !== m.format || n.oppArch !== m.oppArch || n.myArch !== m.myArch || n.deckId !== m.deckId) await saveMatch(n);
+  }
+  await store.setKv('naming-v2', true);
+}
 async function tick() {
   if (running) return;
   running = true;
@@ -420,6 +432,8 @@ async function tick() {
     // Card data comes from the75.gg; offline, tracking goes on without it and it's tried again each minute.
     if (!cardDb() && now - lastCards > 60e3) { lastCards = now; await loadCards().catch(e => console.warn('card data', e)); }
     if (now - lastDecks > 30 * 60e3) { lastDecks = now; myDecksCache = await decks(true).catch(() => myDecksCache); }
+    // Once: matches saved before formats and deck names came from facts only lose their old guesses.
+    if (!renamed && cardDb()) { renamed = true; await renameSaved().catch(e => console.warn('rename', e)); }
     // MTGO
     try {
       if (reimportWanted) await doReimport();
