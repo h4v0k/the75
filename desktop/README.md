@@ -40,7 +40,7 @@ The formats are documented at the top of each reader in `core/`: `mtgo-gamelog.t
 
 ## Building
 
-Installers are built by GitHub Actions (`.github/workflows/desktop.yml`) on every change to `desktop/`: open the run
+Installers are built by GitHub Actions (`.github/workflows/desktop.yml`) when you run the Desktop workflow by hand or push a `desktop-v*` tag: open the run
 and download **the75-desktop-windows** or **the75-desktop-macos** from Artifacts. A tag like `desktop-v0.1.0` also
 makes a draft release.
 

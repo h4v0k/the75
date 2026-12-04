@@ -133,7 +133,7 @@ export async function desktopApi(req, env, url, h) {
     for (let i = 0; i < 3 && await env.DB.prepare('SELECT 1 FROM desktop_links WHERE code = ?').bind(code).first(); i++) code = linkCode();
     await env.DB.prepare('DELETE FROM desktop_links WHERE expires_at < ?').bind(h.now()).run();
     await env.DB.prepare('INSERT INTO desktop_links (code, poll_hash, name, created_at, expires_at) VALUES (?, ?, ?, ?, ?)').bind(code, await h.sha256(poll), cleanName(b.name), h.now(), later(LINK_MINUTES)).run();
-    return out({ code, poll, url: `${url.origin}/desktop/link?code=${code}`, expires_in: LINK_MINUTES * 60, interval: 3 });
+    return out({ code, poll, url: `${url.origin}/desktop/link?code=${code}`, expires_in: LINK_MINUTES * 60, interval: 5 });
   }
   if (p === '/api/desktop/link/poll' && m === 'POST') {
     await h.limit(env, `dpoll:${net}`, 400, 3600);
@@ -157,8 +157,8 @@ export async function desktopApi(req, env, url, h) {
     return h.json({ version: env.DESKTOP_VERSION || null, windows: okUrl(env.DESKTOP_WINDOWS_URL), mac: okUrl(env.DESKTOP_MAC_URL) }, 200, { ...cors, 'Cache-Control': 'public, max-age=300' });
   }
 
+  // Reads are limited only at the edge (RL_API, no D1 cost); the D1 counter is kept for writes.
   const u = await tokenUser(req, env, h);
-  await h.limit(env, `dapi:${u.id}`, 1200, 3600);
   if (p === '/api/desktop/me' && m === 'GET') return out({ user: { id: u.id, username: u.username, avatar: u.avatar }, device: { id: u.token_id, name: u.device } });
   if (p === '/api/desktop/token' && m === 'DELETE') {
     await env.DB.prepare('DELETE FROM desktop_tokens WHERE id = ?').bind(u.token_id).run();
@@ -178,6 +178,7 @@ export async function desktopApi(req, env, url, h) {
     return out({ matches: parse(ms), drafts: parse(ds), more: ms.results.length === 1000 || ds.results.length === 200 });
   }
   if (p === '/api/desktop/sync' && m === 'POST') {
+    await h.limit(env, `dsync:${u.id}`, 300, 3600);
     const b = await h.readBody(req);
     const matches = Array.isArray(b.matches) ? b.matches : [], drafts = Array.isArray(b.drafts) ? b.drafts : [];
     if (matches.length > 200 || drafts.length > 20) h.fail(413, 'Send fewer at a time');

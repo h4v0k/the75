@@ -238,7 +238,7 @@ async function liveOverlay(m: MatchRec, events: GameEvent[][], myDecks: SiteDeck
   else if (m.myDeck) deck = m.myDeck;
   else if (m.deckId) { const d = myDecks.find(x => x.id === m.deckId); if (d) { deck = {}; for (const c of d.cards) if (c.b === 'main') deck[c.n] = (deck[c.n] || 0) + c.q; } }
   lastView = overlayView({ game, events: events[events.length - 1] || [], me: m.me, opp: m.opp, deck, oppArch: m.oppArch });
-  setStatus({ live: m.result ? undefined : { matchId: m.id, opp: m.opp, game: game?.n || 1, turn: lastView.turn } });
+  setStatus({ live: m.result ? undefined : { matchId: m.id, opp: m.opp, game: game?.n || 1, turn: Math.ceil(lastView.turn / 2) } });
   if (s.overlay && !m.result) { await fsx.sendToOverlay(lastView); if (!overlayShown) { overlayShown = true; await fsx.showOverlay(true); } }
   if (m.result && overlayShown) { overlayShown = false; await fsx.sendToOverlay({ ...lastView, done: true }); }
 }
@@ -290,7 +290,7 @@ async function saveArena(st: ArenaState) {
 }
 
 /* ---------------- the loop ---------------- */
-let running = false, timer: ReturnType<typeof setTimeout> | null = null, lastSync = 0, lastDecks = 0, lastCards = 0;
+let running = false, timer: ReturnType<typeof setTimeout> | null = null, lastSync = 0, lastPull = 0, lastDecks = 0, lastCards = 0;
 let myDecksCache: SiteDeck[] = [];
 async function tick() {
   if (running) return;
@@ -299,7 +299,7 @@ async function tick() {
     const now = Date.now();
     // Card data comes from the75.gg; offline, tracking goes on without it and it's tried again each minute.
     if (!cardDb() && now - lastCards > 60e3) { lastCards = now; await loadCards().catch(e => console.warn('card data', e)); }
-    if (now - lastDecks > 10 * 60e3) { lastDecks = now; myDecksCache = await decks(true).catch(() => myDecksCache); }
+    if (now - lastDecks > 30 * 60e3) { lastDecks = now; myDecksCache = await decks(true).catch(() => myDecksCache); }
     // MTGO
     try {
       if (!mtgo.root || now - mtgo.lastScan > 5 * 60e3) {
@@ -315,9 +315,11 @@ async function tick() {
     // Backup
     const s = await store.settings();
     const a = await account();
-    if (a && s.sync && now - lastSync > 30e3) {
+    if (a && s.sync && now - lastSync > 60e3) {
       lastSync = now;
-      try { await sync(); setStatus({ sync: { linked: true, user: a.user.username || '', last: Date.now(), pending: 0 } }); }
+      const pull = now - lastPull > 30 * 60e3;
+      if (pull) lastPull = now;
+      try { await sync({ pull }); setStatus({ sync: { linked: true, user: a.user.username || '', last: Date.now(), pending: 0 } }); }
       catch (e) { setStatus({ sync: { ...status.sync, linked: !!(await account()), error: (e as Error).message } }); }
     } else if (!!a !== status.sync.linked) setStatus({ sync: { ...status.sync, linked: !!a, user: a?.user.username || undefined } });
   } finally {
@@ -331,7 +333,7 @@ export async function start() {
   const loop = async () => { await tick().catch(e => console.error(e)); timer = setTimeout(loop, 2000); };
   loop();
 }
-export async function syncNow() { lastSync = 0; lastDecks = 0; await tick(); }
+export async function syncNow() { lastSync = 0; lastPull = 0; lastDecks = 0; await tick(); }
 /** Reads every MTGO game log again (after changing the MTGO name or folder). */
 export async function reimport() {
   await store.setKv('mtgo-read', {});

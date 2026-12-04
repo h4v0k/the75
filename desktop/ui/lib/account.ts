@@ -78,14 +78,18 @@ export async function markDirty(kind: 'matches' | 'drafts', id: string) {
 }
 export const pending = async () => { const d = await kv<Dirty>('dirty', { matches: [], drafts: [] }); return d.matches.length + d.drafts.length; };
 
-export async function sync(): Promise<{ sent: number; got: number }> {
+/**
+ * Kept light on purpose (the75 runs on free plans): matches go up once they're finished (a match in progress changes
+ * every few seconds), and other computers' changes come down only when asked (`pull`): at startup and every half hour.
+ */
+export async function sync(opts: { pull?: boolean } = {}): Promise<{ sent: number; got: number }> {
   const a = await account();
   if (!a) return { sent: 0, got: 0 };
   let sent = 0, got = 0;
   try {
     // Down first, so a newer copy from another computer isn't overwritten.
     const since = await kv<number>('pulled', 0);
-    for (let round = 0, from = since, more = true; more && round < 20; round++) {
+    for (let round = 0, from = since, more = !!opts.pull; more && round < 20; round++) {
       const r = await call<{ matches: MatchRec[]; drafts: DraftRec[]; more: boolean }>('GET', `/sync?since=${from}`, undefined, a.token);
       for (const m of r.matches) { const mine = await get('matches', m.id); if (!mine || mine.updatedAt < m.updatedAt) { await put('matches', m); got++; } from = Math.max(from, m.updatedAt); }
       for (const d of r.drafts) { const mine = await get('drafts', d.id); if (!mine || mine.updatedAt < d.updatedAt) { await put('drafts', d); got++; } from = Math.max(from, d.updatedAt); }
@@ -93,6 +97,11 @@ export async function sync(): Promise<{ sent: number; got: number }> {
       more = r.more;
     }
     const todo = await kv<Dirty>('dirty', { matches: [], drafts: [] });
+    // Unfinished matches and drafts wait (they stay on the list).
+    const finished = await Promise.all(todo.matches.map(async id => !!(await get('matches', id))?.result));
+    todo.matches = todo.matches.filter((_, i) => finished[i]);
+    const draftsDone = await Promise.all(todo.drafts.map(async id => { const d = await get('drafts', id); return !d || d.done || Date.now() - d.updatedAt > 30 * 60e3; }));
+    todo.drafts = todo.drafts.filter((_, i) => draftsDone[i]);
     for (let i = 0, j = 0; i < todo.matches.length || j < todo.drafts.length; i += 100, j += 10) {
       const matches = (await Promise.all(todo.matches.slice(i, i + 100).map(id => get('matches', id)))).filter((x): x is MatchRec => !!x);
       const drafts = (await Promise.all(todo.drafts.slice(j, j + 10).map(id => get('drafts', id)))).filter((x): x is DraftRec => !!x);

@@ -355,6 +355,8 @@ function DesktopPanel() {
   const [data, setData] = useState<{ devices: api.Device[]; tracked: { matches: number; drafts: number } } | null>(null);
   const [err, setErr] = useState('');
   useEffect(() => { api.devices().then(setData, (e: Error) => setErr(e.message)); }, []);
+  // the75 Desktop is in testing and isn't mentioned anywhere until someone has linked it.
+  if (!data || (!data.devices.length && !data.tracked.matches && !data.tracked.drafts)) return null;
   const remove = async (d: api.Device) => {
     if (!data || !confirm(t('Unlink “{name}”? The app on that computer will stop syncing until it is linked again.', { name: d.name }))) return;
     try { await api.removeDevice(d.id); setData({ ...data, devices: data.devices.filter(x => x.id !== d.id) }); toast(t('Unlinked'), 'ok'); }
@@ -368,7 +370,7 @@ function DesktopPanel() {
   return (
     <section className="panel" id="desktop">
       <h2>{t('the75 Desktop')}</h2>
-      <p className="muted">{t('The desktop app tracks your MTGO and MTG Arena matches and drafts and syncs them here.')} <Link to="/desktop">{t('Get the app')}</Link></p>
+      <p className="muted">{t('The desktop app tracks your MTGO and MTG Arena matches and drafts and syncs them here.')}</p>
       {err && <p className="form-error" role="alert">{err}</p>}
       {!data && !err && <p className="muted small" role="status">{t('Loading…')}</p>}
       {data && (data.devices.length ? (

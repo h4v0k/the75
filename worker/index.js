@@ -1496,7 +1496,11 @@ async function appPage(req, env, url, lang = 'en') {
   const res = await env.ASSETS.fetch(req);
   if (req.method !== 'GET' || !res.ok || !(res.headers.get('Content-Type') || '').includes('text/html')) return res;
   const path = url.pathname.replace(/\/+$/, '') || '/';
-  try { return await shellPage(req, env, { path, lang }); } catch (e) { console.error(e); return res; }
+  let page;
+  try { page = await shellPage(req, env, { path, lang }); } catch (e) { console.error(e); page = res; }
+  // the75 Desktop is in testing: its pages work by direct link only and stay out of search results.
+  if (/^\/desktop(\/|$)/.test(path)) { page = new Response(page.body, page); page.headers.set('X-Robots-Tag', 'noindex, nofollow'); }
+  return page;
 }
 
 /**
