@@ -4,7 +4,9 @@
 // the game in progress for the overlay.
 //
 // Lines look like "12:25:49 [INF] (Category|Subject) message"; some are followed by "Key=Value" lines or a stack
-// trace. Lines carry the time but not the date, so the caller passes the day the log was written.
+// trace. Lines carry the time but not the date. Times are kept relative to the log's first day (each midnight the
+// session crosses adds a day); the caller sets `anchor` from the file's last-write time, and mtgoTime() turns a
+// relative time into a real one by counting back from there.
 
 export type CatCount = { cat: number; qty: number; side: boolean };
 export type EventInfo = { eventId: string; kind: string; description: string; format: string; structure: string };
@@ -17,9 +19,10 @@ export type MtgoDraft = { token: string; draftId: string; eventId?: string; desc
 
 export type MtgoLogState = {
   user?: { name: string; id: number };
-  day: number;                 // local midnight of the day being read
+  dayIdx: number;              // midnights crossed since the first line
+  anchor: number;              // local midnight of the day the last line was written (from the file's write time)
   lastSecs: number;            // seconds into the day of the last line, to notice midnight
-  lastTime: number;
+  lastTime: number;            // relative time of the last line
   events: Map<string, EventInfo>;
   lastEvent?: EventInfo;
   games: Map<string, MtgoGame>;
@@ -31,10 +34,15 @@ export type MtgoLogState = {
   details: { kind: string; fields: Record<string, string>; subject: string } | null;
 };
 
-export function newMtgoLogState(day: number): MtgoLogState {
-  const d = new Date(day); d.setHours(0, 0, 0, 0);
-  return { day: d.getTime(), lastSecs: -1, lastTime: d.getTime(), events: new Map(), games: new Map(), joinDecks: new Map(), drafts: new Map(), rest: '', details: null };
+const midnight = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+/** `lastWrite`: when the file was last written (its mtime), which dates its last line. */
+export function newMtgoLogState(lastWrite: number): MtgoLogState {
+  return { dayIdx: 0, anchor: midnight(lastWrite), lastSecs: -1, lastTime: 0, events: new Map(), games: new Map(), joinDecks: new Map(), drafts: new Map(), rest: '', details: null };
 }
+/** Call as the file grows, with its new write time. */
+export function setLastWrite(st: MtgoLogState, lastWrite: number) { st.anchor = midnight(lastWrite); }
+/** A relative time from this log as a real time (ms since epoch, local). */
+export const mtgoTime = (st: MtgoLogState, rel: number) => st.anchor + rel - st.dayIdx * 864e5;
 
 const LINE = /^(\d{2}):(\d{2}):(\d{2}) \[(\w+)\] \(([^|)]*)\|([^)]*)\) ?(.*)$/;
 const jsonAfter = (s: string): any => {
@@ -85,9 +93,9 @@ function line(st: MtgoLogState, s: string) {
   if (st.details) closeDetails(st);
   const secs = +m[1] * 3600 + +m[2] * 60 + +m[3];
   // A big step back in time means the log went past midnight.
-  if (st.lastSecs >= 0 && secs + 3600 < st.lastSecs) st.day += 864e5;
+  if (st.lastSecs >= 0 && secs + 3600 < st.lastSecs) st.dayIdx++;
   st.lastSecs = secs;
-  const t = st.day + secs * 1000;
+  const t = st.dayIdx * 864e5 + secs * 1000;
   st.lastTime = t;
   const [cat, subject, msg] = [m[5], m[6], m[7]];
   let x: RegExpMatchArray | null;
@@ -134,14 +142,14 @@ function line(st: MtgoLogState, s: string) {
       const j = jsonAfter(msg);
       if (!j?.DraftToken || !j.IsPickComplete) return;
       const d = draftOf(st, j.DraftToken, j.DraftID, t);
-      for (const pm of j.PicksMade || []) if (!st.user || pm.LoginID === st.user.id) for (const sel of pm.Selections || []) addPick(d, String(pm.PackID), +sel.CatalogID, Date.parse(pm.Time) || t);
+      for (const pm of j.PicksMade || []) if (!st.user || pm.LoginID === st.user.id) for (const sel of pm.Selections || []) addPick(d, String(pm.PackID), +sel.CatalogID, Date.parse(pm.Time) || mtgoTime(st, t));
       return;
     }
     if (/FlsBoosterDraftEndedMessage/.test(subject)) {
       const j = jsonAfter(msg);
       if (!j?.DraftToken) return;
       const d = draftOf(st, j.DraftToken, j.DraftID, t);
-      for (const pm of j.Picks || []) if (!st.user || pm.LoginID === st.user.id) for (const sel of pm.Selections || []) addPick(d, String(pm.PackID), +sel.CatalogID, Date.parse(pm.Time) || t);
+      for (const pm of j.Picks || []) if (!st.user || pm.LoginID === st.user.id) for (const sel of pm.Selections || []) addPick(d, String(pm.PackID), +sel.CatalogID, Date.parse(pm.Time) || mtgoTime(st, t));
       d.ended = true;
       return;
     }

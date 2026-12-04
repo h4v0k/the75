@@ -68,3 +68,14 @@ export type Settings = {
 export const DEFAULT_SETTINGS: Settings = { mtgoName: '', mtgoDir: '', arenaDir: '', overlay: true, sync: true };
 export const settings = async (): Promise<Settings> => ({ ...DEFAULT_SETTINGS, ...(await kv<Partial<Settings>>('settings', {})) });
 export const saveSettings = (s: Settings) => setKv('settings', s);
+
+/**
+ * One writer at a time for matches, drafts and the sync lists: the 2-second tracker, edits from the UI and sync all
+ * read-modify-write the same records, and IndexedDB awaits in between would let one overwrite another.
+ */
+let chain: Promise<unknown> = Promise.resolve();
+export function locked<T>(fn: () => Promise<T>): Promise<T> {
+  const run = chain.then(fn, fn);
+  chain = run.catch(() => undefined);
+  return run;
+}

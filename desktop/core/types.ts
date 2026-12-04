@@ -49,6 +49,8 @@ export type MatchRec = {
   draws: number;
   result: 'W' | 'L' | 'D' | '';   // '' while unfinished
   format?: string;            // 'modern', 'limited'…
+  formatSource?: 'log' | 'guess';   // from the client's log, or guessed from card legality
+  mtgoMatchId?: string;       // MTGO's match id, from mtgo.log
   event?: string;             // "Modern League", "Legacy Showcase Challenge"…
   eventId?: string;
   deckName?: string;          // my deck: name of a the75 deck or a guessed archetype

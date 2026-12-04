@@ -43,9 +43,11 @@ export const DESKTOP_MIGRATION = `CREATE TABLE desktop_links (
      deck_id TEXT,
      data TEXT NOT NULL,
      updated_at INTEGER NOT NULL,
+     seq INTEGER NOT NULL DEFAULT 0,
+     deleted INTEGER NOT NULL DEFAULT 0,
      PRIMARY KEY (user_id, id)
    );
-   CREATE INDEX tracked_matches_updated ON tracked_matches(user_id, updated_at);
+   CREATE INDEX tracked_matches_seq ON tracked_matches(user_id, seq);
    CREATE TABLE tracked_drafts (
      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
      id TEXT NOT NULL,
@@ -53,9 +55,11 @@ export const DESKTOP_MIGRATION = `CREATE TABLE desktop_links (
      started_at INTEGER NOT NULL,
      data TEXT NOT NULL,
      updated_at INTEGER NOT NULL,
+     seq INTEGER NOT NULL DEFAULT 0,
+     deleted INTEGER NOT NULL DEFAULT 0,
      PRIMARY KEY (user_id, id)
    );
-   CREATE INDEX tracked_drafts_updated ON tracked_drafts(user_id, updated_at)`;
+   CREATE INDEX tracked_drafts_seq ON tracked_drafts(user_id, seq)`;
 
 /** CORS headers for an allowed app origin (none for anyone else). */
 export function desktopCors(req) {
@@ -96,12 +100,15 @@ function draftItem(x, h) {
   return { id: x.id, platform: x.platform === 'arena' ? 'arena' : 'mtgo', started_at: intOr(x.startedAt, 0), data, updated_at: intOr(x.updatedAt, Date.now()) };
 }
 
+/** The id of the deck-log row a tracked match writes (same match → same row). */
+const deckLogId = async (h, userId, trackedId) => 't' + (await h.sha256(userId + '|' + trackedId)).replace(/[^A-Za-z0-9]/g, '').slice(0, 15);
+
 /** A finished tracked match on one of the owner's decks also goes in that deck's match log on the site. */
 async function toDeckLog(env, h, u, it, rec) {
   if (!it.deck_id || !it.result) return;
   const deck = await env.DB.prepare('SELECT owner FROM decks WHERE id = ?').bind(it.deck_id).first();
   if (!deck || deck.owner !== u.id) return;
-  const mid = 't' + (await h.sha256(u.id + '|' + it.id)).replace(/[^A-Za-z0-9]/g, '').slice(0, 15);
+  const mid = await deckLogId(h, u.id, it.id);
   const games = Array.isArray(rec.games) ? rec.games : [];
   const g = (f) => Math.max(0, Math.min(5, games.filter(f).length));
   const d = new Date(it.started_at || Date.now());
@@ -142,12 +149,12 @@ export async function desktopApi(req, env, url, h) {
     const row = await env.DB.prepare('SELECT * FROM desktop_links WHERE poll_hash = ?').bind(await h.sha256(b.poll)).first();
     if (!row || row.expires_at < h.now()) return out({ status: 'expired' }, 410);
     if (!row.user_id) return out({ status: 'pending' });
+    // Claim the approved code in one statement, so two polls at once can't both get a token.
+    const claim = await env.DB.prepare('DELETE FROM desktop_links WHERE code = ? AND user_id IS NOT NULL RETURNING user_id, name').bind(row.code).first();
+    if (!claim) return out({ status: 'expired' }, 410);
     const token = h.randomId(32), id = h.randomId(9);
-    await env.DB.batch([
-      env.DB.prepare('INSERT INTO desktop_tokens (id, hash, user_id, name, created_at, last_used_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, await h.sha256(token), row.user_id, row.name, h.now(), h.now(), new Date(Date.now() + TOKEN_DAYS * 864e5).toISOString()),
-      env.DB.prepare('DELETE FROM desktop_links WHERE code = ?').bind(row.code),
-    ]);
-    const u = await env.DB.prepare('SELECT id, username, avatar FROM users WHERE id = ?').bind(row.user_id).first();
+    await env.DB.prepare('INSERT INTO desktop_tokens (id, hash, user_id, name, created_at, last_used_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, await h.sha256(token), claim.user_id, claim.name, h.now(), h.now(), new Date(Date.now() + TOKEN_DAYS * 864e5).toISOString()).run();
+    const u = await env.DB.prepare('SELECT id, username, avatar FROM users WHERE id = ?').bind(claim.user_id).first();
     return out({ status: 'ok', token, user: { id: u.id, username: u.username, avatar: u.avatar } });
   }
 
@@ -174,14 +181,19 @@ export async function desktopApi(req, env, url, h) {
     const rows = await env.DB.prepare('SELECT id, name, format, archetype, cards, card_count, side_count, colors, updated_at FROM decks WHERE owner = ? ORDER BY updated_at DESC LIMIT 500').bind(u.id).all();
     return out({ decks: rows.results.map(d => ({ ...d, cards: JSON.parse(d.cards || '[]') })) });
   }
+  // Changes since the caller's cursors. `seq` is the server's own order of writes (per user and table), so nothing is
+  // missed whatever the computers' clocks say; deletions come back as ids.
   if (p === '/api/desktop/sync' && m === 'GET') {
-    const since = intOr(url.searchParams.get('since'), 0);
+    const ms0 = intOr(url.searchParams.get('m'), 0), ds0 = intOr(url.searchParams.get('d'), 0);
     const [ms, ds] = await Promise.all([
-      env.DB.prepare('SELECT data FROM tracked_matches WHERE user_id = ? AND updated_at > ? ORDER BY updated_at LIMIT 1000').bind(u.id, since).all(),
-      env.DB.prepare('SELECT data FROM tracked_drafts WHERE user_id = ? AND updated_at > ? ORDER BY updated_at LIMIT 200').bind(u.id, since).all(),
+      env.DB.prepare('SELECT id, data, deleted, seq FROM tracked_matches WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT 500').bind(u.id, ms0).all(),
+      env.DB.prepare('SELECT id, data, deleted, seq FROM tracked_drafts WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT 100').bind(u.id, ds0).all(),
     ]);
-    const parse = r => r.results.map(x => JSON.parse(x.data));
-    return out({ matches: parse(ms), drafts: parse(ds), more: ms.results.length === 1000 || ds.results.length === 200 });
+    const live = r => r.results.filter(x => !x.deleted).map(x => JSON.parse(x.data));
+    const gone = r => r.results.filter(x => x.deleted).map(x => x.id);
+    const last = (r, d) => (r.results.length ? r.results[r.results.length - 1].seq : d);
+    return out({ matches: live(ms), drafts: live(ds), deleted: { matches: gone(ms), drafts: gone(ds) },
+      next: { m: last(ms, ms0), d: last(ds, ds0) }, more: ms.results.length === 500 || ds.results.length === 100 });
   }
   if (p === '/api/desktop/sync' && m === 'POST') {
     await h.limit(env, `dsync:${u.id}`, 300, 3600);
@@ -190,21 +202,23 @@ export async function desktopApi(req, env, url, h) {
     if (matches.length > 200 || drafts.length > 20) h.fail(413, 'Send fewer at a time');
     const mi = matches.map(x => matchItem(x, h)), di = drafts.map(x => draftItem(x, h));
     if (mi.length) {
-      const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM tracked_matches WHERE user_id = ?').bind(u.id).first();
+      const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM tracked_matches WHERE user_id = ? AND deleted = 0').bind(u.id).first();
       if (n + mi.length > MAX_MATCHES) h.fail(409, 'Your tracked match history is full');
     }
     if (di.length) {
-      const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM tracked_drafts WHERE user_id = ?').bind(u.id).first();
+      const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM tracked_drafts WHERE user_id = ? AND deleted = 0').bind(u.id).first();
       if (n + di.length > MAX_DRAFTS) h.fail(409, 'Your tracked draft history is full');
     }
-    // Newer copies win: an older one (from a second computer that was offline) never overwrites.
+    // Newer copies win: an older one (from a second computer that was offline) never overwrites. Each write that lands
+    // takes the next `seq`, which is what other computers pull by.
+    const SEQ = t => `(SELECT COALESCE(MAX(seq), 0) + 1 FROM ${t} WHERE user_id = ?)`;
     const stmts = [
-      ...mi.map(x => env.DB.prepare(`INSERT INTO tracked_matches (user_id, id, platform, started_at, result, format, deck_id, data, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(user_id, id) DO UPDATE SET platform = excluded.platform, started_at = excluded.started_at, result = excluded.result, format = excluded.format, deck_id = excluded.deck_id, data = excluded.data, updated_at = excluded.updated_at
-        WHERE excluded.updated_at >= tracked_matches.updated_at`).bind(u.id, x.id, x.platform, x.started_at, x.result, x.format, x.deck_id, x.data, x.updated_at)),
-      ...di.map(x => env.DB.prepare(`INSERT INTO tracked_drafts (user_id, id, platform, started_at, data, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-        ON CONFLICT(user_id, id) DO UPDATE SET platform = excluded.platform, started_at = excluded.started_at, data = excluded.data, updated_at = excluded.updated_at
-        WHERE excluded.updated_at >= tracked_drafts.updated_at`).bind(u.id, x.id, x.platform, x.started_at, x.data, x.updated_at)),
+      ...mi.map(x => env.DB.prepare(`INSERT INTO tracked_matches (user_id, id, platform, started_at, result, format, deck_id, data, updated_at, seq, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ${SEQ('tracked_matches')}, 0)
+        ON CONFLICT(user_id, id) DO UPDATE SET platform = excluded.platform, started_at = excluded.started_at, result = excluded.result, format = excluded.format, deck_id = excluded.deck_id, data = excluded.data, updated_at = excluded.updated_at, seq = excluded.seq, deleted = 0
+        WHERE excluded.updated_at >= tracked_matches.updated_at`).bind(u.id, x.id, x.platform, x.started_at, x.result, x.format, x.deck_id, x.data, x.updated_at, u.id)),
+      ...di.map(x => env.DB.prepare(`INSERT INTO tracked_drafts (user_id, id, platform, started_at, data, updated_at, seq, deleted) VALUES (?, ?, ?, ?, ?, ?, ${SEQ('tracked_drafts')}, 0)
+        ON CONFLICT(user_id, id) DO UPDATE SET platform = excluded.platform, started_at = excluded.started_at, data = excluded.data, updated_at = excluded.updated_at, seq = excluded.seq, deleted = 0
+        WHERE excluded.updated_at >= tracked_drafts.updated_at`).bind(u.id, x.id, x.platform, x.started_at, x.data, x.updated_at, u.id)),
     ];
     if (stmts.length) await env.DB.batch(stmts);
     for (const x of mi) await toDeckLog(env, h, u, x, JSON.parse(x.data));
@@ -214,7 +228,10 @@ export async function desktopApi(req, env, url, h) {
     const id = decodeURIComponent(p.split('/').pop());
     if (!okId(id)) h.fail(400, 'Bad id');
     const table = p.startsWith('/api/desktop/matches/') ? 'tracked_matches' : 'tracked_drafts';
-    await env.DB.prepare(`DELETE FROM ${table} WHERE user_id = ? AND id = ?`).bind(u.id, id).run();
+    // A tombstone, so the user's other computers remove it too; and the row it put in a deck's match log goes.
+    await env.DB.prepare(`UPDATE ${table} SET deleted = 1, data = '{}', updated_at = ?, seq = (SELECT COALESCE(MAX(seq), 0) + 1 FROM ${table} WHERE user_id = ?) WHERE user_id = ? AND id = ?`)
+      .bind(Date.now(), u.id, u.id, id).run();
+    if (table === 'tracked_matches') await env.DB.prepare('DELETE FROM matches WHERE id = ? AND user_id = ?').bind(await deckLogId(h, u.id, id), u.id).run();
     return out({ ok: true });
   }
   h.fail(404, 'Not found');
@@ -247,7 +264,7 @@ export async function deviceRoutes(req, env, url, p, m, need, h) {
   if (p === '/api/me/devices' && m === 'GET') {
     const u = need();
     const rows = await env.DB.prepare('SELECT id, name, created_at, last_used_at FROM desktop_tokens WHERE user_id = ? AND expires_at > ? ORDER BY created_at DESC').bind(u.id, h.now()).all();
-    const counts = await env.DB.prepare('SELECT (SELECT COUNT(*) FROM tracked_matches WHERE user_id = ?) AS matches, (SELECT COUNT(*) FROM tracked_drafts WHERE user_id = ?) AS drafts').bind(u.id, u.id).first();
+    const counts = await env.DB.prepare('SELECT (SELECT COUNT(*) FROM tracked_matches WHERE user_id = ? AND deleted = 0) AS matches, (SELECT COUNT(*) FROM tracked_drafts WHERE user_id = ? AND deleted = 0) AS drafts').bind(u.id, u.id).first();
     return h.json({ devices: rows.results, tracked: counts });
   }
   let r;
@@ -258,6 +275,13 @@ export async function deviceRoutes(req, env, url, p, m, need, h) {
   }
   if (p === '/api/me/tracked' && m === 'DELETE') {
     const u = need();
+    // The deck-log rows these matches wrote go too.
+    const ids = (await env.DB.prepare('SELECT id FROM tracked_matches WHERE user_id = ? AND deck_id IS NOT NULL').bind(u.id).all()).results;
+    const logIds = await Promise.all(ids.map(r => deckLogId(h, u.id, r.id)));
+    for (let i = 0; i < logIds.length; i += 50) {
+      const part = logIds.slice(i, i + 50);
+      await env.DB.prepare(`DELETE FROM matches WHERE user_id = ? AND id IN (${part.map(() => '?').join(',')})`).bind(u.id, ...part).run();
+    }
     await env.DB.batch([env.DB.prepare('DELETE FROM tracked_matches WHERE user_id = ?').bind(u.id), env.DB.prepare('DELETE FROM tracked_drafts WHERE user_id = ?').bind(u.id)]);
     return h.json({ ok: true });
   }

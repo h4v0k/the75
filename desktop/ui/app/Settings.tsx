@@ -1,6 +1,7 @@
 // Settings: linking to the75, where the game logs are, the overlay and backups.
 import { useEffect, useState } from 'react';
-import { account, link, unlink, type Account } from '../lib/account';
+import { account, adoptHistory, link, unlink, type Account } from '../lib/account';
+import { kv } from '../lib/store';
 import { DEFAULT_SETTINGS, saveSettings, settings, type Settings } from '../lib/store';
 import { pickFolder, isMac, openLink } from '../lib/platform';
 import { reimport, syncNow, toggleOverlay, toggleStream } from '../lib/tracker';
@@ -13,9 +14,15 @@ export function SettingsPage() {
   const [linking, setLinking] = useState<{ code: string; url: string } | null>(null);
   const [cancel] = useState({ cancelled: false });
   const [err, setErr] = useState('');
-  useEffect(() => { settings().then(setS); account().then(setAcct); }, [st.sync.linked]);
+  const [saved, setSaved] = useState<Settings>(DEFAULT_SETTINGS);
+  const [foreign, setForeign] = useState(false);
+  useEffect(() => { settings().then(x => { setS(x); setSaved(x); }); account().then(setAcct); kv<boolean>('history-foreign', false).then(setForeign); }, [st.sync.linked]);
+  // `again`: read every MTGO log again, only when the setting actually changed.
   const save = async (patch: Partial<Settings>, again = false) => {
-    const next = { ...s, ...patch }; setS(next); await saveSettings(next);
+    const next = { ...s, ...patch }; setS(next);
+    const changed = (Object.keys(patch) as (keyof Settings)[]).some(k => patch[k] !== saved[k]);
+    if (!changed) return;
+    await saveSettings(next); setSaved(next);
     if (again) { toast('Reading your logs again…'); await reimport(); }
   };
   const startLink = async () => {
@@ -35,6 +42,7 @@ export function SettingsPage() {
         {acct ? <>
           <p>Linked as <b>{acct.user.username || 'your account'}</b>. Your decks show up under Decks, and tracked matches and drafts are backed up{st.sync.last ? ` (last ${ago(st.sync.last)})` : ''}. Matches you assign to one of your decks also go in that deck’s match log on the75.</p>
           {st.sync.error && <p className="notice warn">{st.sync.error}</p>}
+          {foreign && <div className="notice warn"><span>The matches and drafts on this computer were recorded while it was linked to a different account, so they weren’t uploaded to this one.</span> <button className="btn small" onClick={async () => { await adoptHistory(); setForeign(false); syncNow(); toast('Uploading this computer’s history'); }}>Upload them to this account</button></div>}
           <label className="check-row"><input type="checkbox" checked={s.sync} onChange={e => save({ sync: e.target.checked })} /> Back up matches and drafts to the75</label>
           <div className="row-gap">
             <button className="btn" onClick={async () => { await syncNow(); toast('Synced'); }}>Sync now</button>

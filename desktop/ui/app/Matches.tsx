@@ -84,6 +84,7 @@ function MatchDetail({ id, onBack }: { id: string; onBack: () => void }) {
           </select>
         </label>
       </div>
+      {m.platform === 'arena' && <p className="notice info">MTG Arena’s log gives results only: no cards, play/draw or mulligans yet. Pick your deck above to include this match in its record.</p>}
       {m.deckId && m.result && <p className="muted small">Finished matches with one of your decks also go in that deck’s match log on the75.</p>}
       <table className="t-table games">
         <thead><tr><th>Game</th><th>Start</th><th>Hands</th><th>Turns</th><th>Result</th><th>Sideboarding</th><th /></tr></thead>

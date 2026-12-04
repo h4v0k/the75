@@ -883,8 +883,8 @@ async function api(req, env, ctx, url) {
       q('SELECT name, created_at, last_used_at FROM passkeys WHERE user_id = ?', u.id),
       q('SELECT message, email, page, created_at FROM reports WHERE user_id = ? ORDER BY created_at', u.id),
       q('SELECT name, created_at, last_used_at FROM desktop_tokens WHERE user_id = ?', u.id),
-      q('SELECT data FROM tracked_matches WHERE user_id = ? ORDER BY started_at', u.id),
-      q('SELECT data FROM tracked_drafts WHERE user_id = ? ORDER BY started_at', u.id),
+      q('SELECT data FROM tracked_matches WHERE user_id = ? AND deleted = 0 ORDER BY started_at', u.id),
+      q('SELECT data FROM tracked_drafts WHERE user_id = ? AND deleted = 0 ORDER BY started_at', u.id),
     ]);
     const body = {
       exported_at: now(),

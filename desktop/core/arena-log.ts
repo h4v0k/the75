@@ -206,7 +206,7 @@ export function arenaMatches(st: ArenaState, now = Date.now()): MatchRec[] {
       id: 'arena:' + m.matchId, platform: 'arena', startedAt: m.t, endedAt: m.t, me: st.selfName || '', opp: m.opp,
       games: m.games.map((g, i) => ({ n: i + 1, onPlay: null, myHand: null, oppHand: null, turns: 0, won: g.won, how: g.won === null ? 'draw' : /concede/i.test(g.reason) ? (g.won ? 'opp-concede' : 'concede') : /timeout/i.test(g.reason) ? 'timeout' : undefined, myCards: [], oppCards: [] })),
       wins, losses, draws, result: m.won === null ? (wins > losses ? 'W' : losses > wins ? 'L' : 'D') : m.won ? 'W' : 'L',
-      event: m.eventId, eventId: m.eventId, format: arenaFormat(m.eventId), tags: [], notes: '', updatedAt: now,
+      event: m.eventId, eventId: m.eventId, format: arenaFormat(m.eventId), formatSource: arenaFormat(m.eventId) ? 'log' : undefined, tags: [], notes: '', updatedAt: now,
     } satisfies MatchRec;
   });
 }

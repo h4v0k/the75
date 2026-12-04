@@ -1341,14 +1341,26 @@ await t('desktop app: link with a code, sync matches and drafts, deck match log,
   assert.equal((await app('POST', '/api/desktop/sync', { matches: [{ ...match, id: 'not a valid id' }] }, tok)).status, 400);
   // An older copy never overwrites a newer one.
   await app('POST', '/api/desktop/sync', { matches: [{ ...match, notes: 'stale', updatedAt: 500 }] }, tok);
-  const got = await app('GET', '/api/desktop/sync?since=0', undefined, tok);
+  const got = await app('GET', '/api/desktop/sync?m=0&d=0', undefined, tok);
   assert.equal(got.data.matches.length, 1); assert.equal(got.data.matches[0].notes, ''); assert.equal(got.data.drafts[0].event, 'QuickDraft_SOS_20260831');
-  assert.equal((await app('GET', '/api/desktop/sync?since=1000', undefined, tok)).data.matches.length, 0);
+  const cur = got.data.next;
+  assert.equal((await app('GET', `/api/desktop/sync?m=${cur.m}&d=${cur.d}`, undefined, tok)).data.matches.length, 0);
+  // Uploaded late with an old timestamp (another computer was offline): still pulled, because the cursor is the server's order.
+  await app('POST', '/api/desktop/sync', { matches: [{ ...match, id: 'mtgo:late-1', updatedAt: 5 }] }, tok);
+  const late = await app('GET', `/api/desktop/sync?m=${cur.m}&d=${cur.d}`, undefined, tok);
+  assert.deepEqual(late.data.matches.map(x => x.id), ['mtgo:late-1']);
+  // Deleting leaves a tombstone the other computer pulls.
+  assert.equal((await app('DELETE', '/api/desktop/matches/' + encodeURIComponent('mtgo:late-1'), undefined, tok)).status, 200);
+  const del = await app('GET', `/api/desktop/sync?m=${late.data.next.m}&d=${cur.d}`, undefined, tok);
+  assert.deepEqual(del.data.deleted.matches, ['mtgo:late-1']); assert.equal(del.data.matches.length, 0);
   // A finished match on one of my decks shows up in that deck's match log on the site, once.
   await app('POST', '/api/desktop/sync', { matches: [{ ...match, updatedAt: 2000 }] }, tok);
   const log = (await c('GET', `/api/decks/${deck.id}/matches`)).data.matches;
   assert.equal(log.length, 1); assert.deepEqual([log[0].result, log[0].gw, log[0].gl, log[0].start, log[0].opponent], ['W', 2, 1, 'play', 'Rival']);
   assert.match(log[0].notes, /Izzet Murktide/);
+  assert.equal((await app('DELETE', '/api/desktop/matches/' + encodeURIComponent(match.id), undefined, tok)).status, 200);
+  assert.equal((await c('GET', `/api/decks/${deck.id}/matches`)).data.matches.length, 0, 'deleting the tracked match takes it out of the deck log');
+  await app('POST', '/api/desktop/sync', { matches: [{ ...match, updatedAt: Date.now() + 1000 }] }, tok);
   const devs = (await c('GET', '/api/me/devices')).data;
   assert.equal(devs.devices.length, 1); assert.equal(devs.tracked.matches, 1);
   assert.equal((await c('GET', '/api/me/export')).data.desktop.tracked_matches.length, 1);

@@ -1,7 +1,7 @@
 // Linking the app to a the75 account, and backing up what it tracks (worker/desktop.js).
 // The token is a device token: it can read the account's decks and sync tracked matches and drafts, nothing else.
 import type { DraftRec, MatchRec } from '../../core/types.ts';
-import { all, get, kv, put, setKv } from './store';
+import { all, del, get, kv, locked, put, setKv } from './store';
 import { openLink } from './platform';
 
 export const SITE = 'https://the75.gg';
@@ -38,9 +38,13 @@ export async function link(name: string, onCode: (code: string, url: string) => 
     if (r.status === 'ok' && r.token && r.user) {
       const a = { token: r.token, user: r.user };
       await setKv('account', a);
-      // Everything tracked so far goes up on the next sync.
-      await setKv('dirty', { matches: (await all('matches')).map(m => m.id), drafts: (await all('drafts')).map(d => d.id) });
-      await setKv('pulled', 0);
+      await setKv('pulled', { m: 0, d: 0 });
+      await setKv('decks', []);
+      // This computer's history goes up on the next sync, unless it was recorded while linked to another account:
+      // then the player is asked first (Settings).
+      const owner = await kv<string>('history-owner', '');
+      if (!owner || owner === a.user.id) { await setKv('history-owner', a.user.id); await queueAll(); }
+      else await setKv('history-foreign', true);
       return a;
     }
     if (r.status === 'expired') throw new ApiError(410, 'The code expired or was turned down. Try again.');
@@ -52,6 +56,19 @@ export async function unlink() {
   const a = await account();
   if (a) await call('DELETE', '/token', undefined, a.token).catch(() => {});
   await setKv('account', null);
+  await setKv('decks', []);
+  await setKv('pulled', { m: 0, d: 0 });
+}
+
+/** Marks everything tracked here to go up on the next sync. */
+async function queueAll() {
+  await locked(async () => setKv('dirty', { matches: (await all('matches')).map(m => m.id), drafts: (await all('drafts')).map(d => d.id) }));
+}
+/** After linking to a different account than the history was recorded with: upload it there anyway. */
+export async function adoptHistory() {
+  const a = await account();
+  if (!a) return;
+  await setKv('history-owner', a.user.id); await setKv('history-foreign', false); await queueAll();
 }
 
 /** The account's decks, cached for when the75 can't be reached. */
@@ -72,9 +89,15 @@ export async function decks(refresh = false): Promise<SiteDeck[]> {
 
 /* ---- sync: records changed here go up; records changed on another computer come down ---- */
 type Dirty = { matches: string[]; drafts: string[] };
+/** Call inside locked() (the tracker's saves are). */
 export async function markDirty(kind: 'matches' | 'drafts', id: string) {
   const d = await kv<Dirty>('dirty', { matches: [], drafts: [] });
   if (!d[kind].includes(id)) { d[kind].push(id); await setKv('dirty', d); }
+}
+/** A deleted match or draft: removed from the account on the next sync (also inside locked()). */
+export async function markDeleted(kind: 'matches' | 'drafts', id: string) {
+  const d = await kv<Dirty>('deleted', { matches: [], drafts: [] });
+  if (!d[kind].includes(id)) { d[kind].push(id); await setKv('deleted', d); }
 }
 export const pending = async () => { const d = await kv<Dirty>('dirty', { matches: [], drafts: [] }); return d.matches.length + d.drafts.length; };
 
@@ -87,13 +110,24 @@ export async function sync(opts: { pull?: boolean } = {}): Promise<{ sent: numbe
   if (!a) return { sent: 0, got: 0 };
   let sent = 0, got = 0;
   try {
-    // Down first, so a newer copy from another computer isn't overwritten.
-    const since = await kv<number>('pulled', 0);
-    for (let round = 0, from = since, more = !!opts.pull; more && round < 20; round++) {
-      const r = await call<{ matches: MatchRec[]; drafts: DraftRec[]; more: boolean }>('GET', `/sync?since=${from}`, undefined, a.token);
-      for (const m of r.matches) { const mine = await get('matches', m.id); if (!mine || mine.updatedAt < m.updatedAt) { await put('matches', m); got++; } from = Math.max(from, m.updatedAt); }
-      for (const d of r.drafts) { const mine = await get('drafts', d.id); if (!mine || mine.updatedAt < d.updatedAt) { await put('drafts', d); got++; } from = Math.max(from, d.updatedAt); }
-      await setKv('pulled', from);
+    // Deletions first, then down, then up.
+    const gone = await kv<Dirty>('deleted', { matches: [], drafts: [] });
+    for (const kind of ['matches', 'drafts'] as const) for (const id of gone[kind]) {
+      await call('DELETE', `/${kind}/${encodeURIComponent(id)}`, undefined, a.token);
+      await locked(async () => { const d = await kv<Dirty>('deleted', { matches: [], drafts: [] }); d[kind] = d[kind].filter(x => x !== id); await setKv('deleted', d); });
+    }
+    // The cursors are the server's own write order, so changes uploaded late from another computer still come down.
+    const saved = await kv<{ m: number; d: number } | number>('pulled', { m: 0, d: 0 });
+    let cur: { m: number; d: number } = typeof saved === 'number' ? { m: 0, d: 0 } : saved;
+    for (let round = 0, more = !!opts.pull; more && round < 40; round++) {
+      const r: { matches: MatchRec[]; drafts: DraftRec[]; deleted: { matches: string[]; drafts: string[] }; next: { m: number; d: number }; more: boolean } = await call<{ matches: MatchRec[]; drafts: DraftRec[]; deleted: { matches: string[]; drafts: string[] }; next: { m: number; d: number }; more: boolean }>('GET', `/sync?m=${cur.m}&d=${cur.d}`, undefined, a.token);
+      await locked(async () => {
+        for (const m of r.matches) { const mine = await get('matches', m.id); if (!mine || mine.updatedAt < m.updatedAt) { await put('matches', m); got++; } }
+        for (const d of r.drafts) { const mine = await get('drafts', d.id); if (!mine || mine.updatedAt < d.updatedAt) { await put('drafts', d); got++; } }
+        for (const id of r.deleted?.matches || []) { await del('matches', id); await del('replays', id); got++; }
+        for (const id of r.deleted?.drafts || []) { await del('drafts', id); got++; }
+      });
+      cur = r.next; await setKv('pulled', cur);
       more = r.more;
     }
     const todo = await kv<Dirty>('dirty', { matches: [], drafts: [] });
@@ -110,15 +144,17 @@ export async function sync(opts: { pull?: boolean } = {}): Promise<{ sent: numbe
       // Off the list, unless the record changed again while it was being sent.
       const sentAt = new Map<string, number>([...matches, ...drafts].map(x => [x.id, x.updatedAt]));
       const tried = new Set([...todo.matches.slice(i, i + 100), ...todo.drafts.slice(j, j + 10)]);
-      const now = await kv<Dirty>('dirty', { matches: [], drafts: [] });
-      const keep = async (kind: 'matches' | 'drafts', id: string) => {
-        if (!tried.has(id)) return true;
-        const cur = await get(kind, id);
-        return !!cur && cur.updatedAt > (sentAt.get(id) ?? Infinity);
-      };
-      const km = await Promise.all(now.matches.map(id => keep('matches', id)));
-      const kd = await Promise.all(now.drafts.map(id => keep('drafts', id)));
-      await setKv('dirty', { matches: now.matches.filter((_, k) => km[k]), drafts: now.drafts.filter((_, k) => kd[k]) });
+      await locked(async () => {
+        const now = await kv<Dirty>('dirty', { matches: [], drafts: [] });
+        const keep = async (kind: 'matches' | 'drafts', id: string) => {
+          if (!tried.has(id)) return true;
+          const rec = await get(kind, id);
+          return !!rec && rec.updatedAt > (sentAt.get(id) ?? Infinity);
+        };
+        const km = await Promise.all(now.matches.map(id => keep('matches', id)));
+        const kd = await Promise.all(now.drafts.map(id => keep('drafts', id)));
+        await setKv('dirty', { matches: now.matches.filter((_, k) => km[k]), drafts: now.drafts.filter((_, k) => kd[k]) });
+      });
     }
     await setKv('synced', Date.now());
   } catch (e) {

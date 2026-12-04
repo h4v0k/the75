@@ -15,7 +15,7 @@ if (!['windows', 'mac'].includes(platform) || !main || !existsSync(main)) { cons
 const here = path.dirname(fileURLToPath(import.meta.url));
 const version = JSON.parse(readFileSync(path.join(here, '../src-tauri/tauri.conf.json'), 'utf8')).version;
 const build = process.env.GITHUB_RUN_NUMBER || new Date().toISOString().slice(0, 16).replace(/\D/g, '');
-const wrangler = (...args) => execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['--yes', 'wrangler@4', ...args], { stdio: ['ignore', 'inherit', 'inherit'], shell: process.platform === 'win32' });
+const wrangler = (...args) => execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['--yes', 'wrangler@4', ...args], { stdio: ['ignore', 'inherit', 'pipe'], shell: process.platform === 'win32', encoding: 'utf8' });
 
 const put = file => {
   const name = path.basename(file).replace(/\s+/g, '-');
@@ -30,7 +30,13 @@ const put = file => {
 const tmp = path.join(tmpdir(), `the75-latest-${Date.now()}.json`);
 let latest = {};
 try { wrangler('r2', 'object', 'get', `${BUCKET}/desktop/latest.json`, '--file', tmp, '--remote'); latest = JSON.parse(readFileSync(tmp, 'utf8')); }
-catch { console.log('no latest.json yet; starting one'); }
+catch (e) {
+  // Start a new file only when there truly isn't one; any other failure stops here, so the other platform's
+  // download link is never dropped.
+  const msg = String(e?.stderr || e?.message || e);
+  if (!/not exist|not found|NoSuchKey|404/i.test(msg)) { console.error(msg); console.error('Couldn’t read latest.json; nothing was published.'); process.exit(1); }
+  console.log('no latest.json yet; starting one');
+}
 const entry = put(main);
 const extra = {};
 for (const f of more) if (/\.msi$/i.test(f) && existsSync(f)) extra.msi = put(f); // an unmatched glob arrives as "*.msi"

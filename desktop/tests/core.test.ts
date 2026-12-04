@@ -2,7 +2,7 @@
 // The logs here are written by the tests themselves, in the clients' formats, with made-up players.
 import assert from 'node:assert/strict';
 import { readGameLog, toMatch, likelyOwner } from '../core/mtgo-gamelog.ts';
-import { newMtgoLogState, feedMtgoLog, formatOf } from '../core/mtgo-log.ts';
+import { newMtgoLogState, feedMtgoLog, formatOf, mtgoTime } from '../core/mtgo-log.ts';
 import { newArenaState, feedArena, arenaDrafts, arenaMatches, arenaTime, arenaFormat } from '../core/arena-log.ts';
 import { enrichFromMtgoLog, mtgoDraftRec } from '../core/enrich.ts';
 import { guessArchetype, colorName } from '../core/archetype.ts';
@@ -291,6 +291,14 @@ t('event runs end when complete; ladders are not events; CSV is spreadsheet-safe
   assert.ok(toCsv([{ ...ms[0], opp: "-2+3+cmd|'/C calc'!A0", notes: '-5' }]).includes(",'-2+3+cmd"), 'a formula starting with a digit is escaped too');
   assert.ok(toCsv([{ ...ms[0], notes: '-5' }]).trim().endsWith(',-5'), 'plain negative numbers are left alone');
   assert.equal(matchups([{ ...ms[0], games: ms[0].games.map(x => ({ ...x, myHand: null })) }])[0].mull, null);
+});
+
+t('mtgo.log past midnight: earlier lines keep their own day', () => {
+  // Last written at 00:30 on Dec 4: a 22:00 line is Dec 3, not Dec 4.
+  const st = newMtgoLogState(new Date(2026, 11, 4, 0, 30).getTime());
+  feedMtgoLog(st, `22:00:00 [INF] (Twitch Info|Username: Me Deck Used in Game ID: 1) [{"CatalogId":1,"Quantity":20,"InSideboard":false}]\n00:30:00 [INF] (Twitch Info|Username: Me Deck Used in Game ID: 2) [{"CatalogId":1,"Quantity":20,"InSideboard":false}]\n`);
+  assert.equal(mtgoTime(st, st.games.get('1')!.t), new Date(2026, 11, 3, 22).getTime());
+  assert.equal(mtgoTime(st, st.games.get('2')!.t), new Date(2026, 11, 4, 0, 30).getTime());
 });
 
 console.log(`\n${n} desktop checks passed`);

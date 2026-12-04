@@ -1,6 +1,6 @@
 // Joins what the different MTGO files say about the same match, and turns MTGO drafts into draft records.
 import type { DraftRec, MatchRec, Pick } from './types.ts';
-import { formatOf, type CatCount, type MtgoDraft, type MtgoLogState } from './mtgo-log.ts';
+import { formatOf, mtgoTime, type CatCount, type MtgoDraft, type MtgoLogState } from './mtgo-log.ts';
 
 /** Catalog id → card name (MTGO CatIDs and Arena grpIds both map to cards through the75's card data). */
 export type NameOf = (cat: number) => string | undefined;
@@ -33,7 +33,7 @@ export function enrichFromMtgoLog(match: MatchRec, log: MtgoLogState, nameOf: Na
   for (const g of games) { const k = g.matchId || g.eventId || g.gameId; if (!byMatch.has(k)) byMatch.set(k, []); byMatch.get(k)!.push(g); }
   let best: typeof games | null = null, bestGap = Infinity;
   for (const gs of byMatch.values()) {
-    const gap = Math.min(...gs.map(g => Math.abs(g.t - match.startedAt)));
+    const gap = Math.min(...gs.map(g => Math.abs(mtgoTime(log, g.t) - match.startedAt)));
     if (gap < bestGap) { best = gs; bestGap = gap; }
   }
   if (!best) return match;
@@ -41,7 +41,8 @@ export function enrichFromMtgoLog(match: MatchRec, log: MtgoLogState, nameOf: Na
   // Any of the match's games may carry the event (the first can open before MTGO writes the event's details).
   const ev = gs.map(g => log.events.get(g.eventId)).find(Boolean);
   const out: MatchRec = { ...match, games: match.games.map(g => ({ ...g })) };
-  if (ev) { out.event = ev.description || ev.kind || out.event; out.eventId = ev.eventId; out.format = formatOf(ev) || out.format; }
+  if (ev) { out.event = ev.description || ev.kind || out.event; out.eventId = ev.eventId; const f = formatOf(ev); if (f) { out.format = f; out.formatSource = 'log'; } }
+  if (gs[0].matchId) out.mtgoMatchId = gs[0].matchId;
   const decks = gs.map(g => g.deck).filter((d): d is CatCount[] => !!d?.length);
   const first = decks[0] || (ev && log.joinDecks.get(ev.eventId));
   if (first) {
@@ -73,7 +74,7 @@ export function mtgoDraftRec(d: MtgoDraft, log: MtgoLogState, nameOf: NameOf, no
   });
   const ev = d.eventId ? log.events.get(d.eventId) : undefined;
   return {
-    id: 'mtgo:' + d.token, platform: 'mtgo', startedAt: picks[0]?.t || d.startedAt, event: ev?.description || d.description || 'MTGO draft',
+    id: 'mtgo:' + d.token, platform: 'mtgo', startedAt: picks[0]?.t || mtgoTime(log, d.startedAt), event: ev?.description || d.description || 'MTGO draft',
     set: ev?.structure.match(/^[A-Z]\d([A-Z0-9]{3})/)?.[1] || ev?.format.match(/^([A-Z0-9]{3})x\d$/)?.[1],
     kind: /league|challenge|queue|draft/i.test(ev?.description || '') ? 'human' : 'unknown',
     picks: out, wins: 0, losses: 0, done: d.ended, notes: '', updatedAt: now,

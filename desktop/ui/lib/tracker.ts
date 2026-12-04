@@ -1,7 +1,7 @@
 // The tracker: watches the game clients' log files and turns them into matches, drafts and the overlay.
 // Everything here only reads files. It runs every two seconds while the app is open.
 import { readGameLog, toMatch, type RawGameLog } from '../../core/mtgo-gamelog.ts';
-import { feedMtgoLog, newMtgoLogState, type MtgoLogState } from '../../core/mtgo-log.ts';
+import { feedMtgoLog, newMtgoLogState, setLastWrite, type MtgoLogState } from '../../core/mtgo-log.ts';
 import { arenaDrafts, arenaMatches, feedArena, newArenaState, type ArenaState } from '../../core/arena-log.ts';
 import { countsOf, draftRecord, enrichFromMtgoLog, mtgoDraftRec } from '../../core/enrich.ts';
 import { guessArchetype, colorName } from '../../core/archetype.ts';
@@ -12,7 +12,7 @@ import * as fsx from './platform';
 import * as store from './store';
 import { arenaName, card, cardDb, colorsOf, guessFormat, isLand, loadCards, mtgoName, resolveUnknown } from './cards';
 import { candidates } from './meta';
-import { decks, markDirty, sync, account, type SiteDeck } from './account';
+import { decks, markDeleted, markDirty, sync, account, type SiteDeck } from './account';
 
 export type Status = {
   mtgo: { root?: string; found: boolean; logs: number; imported: number; user?: string; watching?: string; error?: string; clientLog?: boolean };
@@ -24,7 +24,9 @@ export type Status = {
 let status: Status = { mtgo: { found: false, logs: 0, imported: 0 }, arena: { found: false, detailed: null }, sync: { linked: false, pending: 0 }, ready: false };
 const listeners = new Set<() => void>();
 let version = 0;
-const changed = () => { version++; listeners.forEach(f => f()); };
+// Change notices are batched (a first import saves dozens of matches a second; pages reload their data on each).
+let notifyTimer: ReturnType<typeof setTimeout> | null = null;
+const changed = () => { version++; if (!notifyTimer) notifyTimer = setTimeout(() => { notifyTimer = null; listeners.forEach(f => f()); }, 250); };
 export const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 export const getStatus = () => status;
 export const getVersion = () => version;
@@ -34,49 +36,68 @@ const setStatus = (patch: Partial<Status>) => { status = { ...status, ...patch }
 const KEEP: (keyof MatchRec)[] = ['notes', 'tags'];
 function sameRecord(a: unknown, b: unknown) { return JSON.stringify({ ...(a as object), updatedAt: 0 }) === JSON.stringify({ ...(b as object), updatedAt: 0 }); }
 
-export async function saveMatch(next: MatchRec, events?: GameEvent[][]): Promise<boolean> {
-  const old = await store.get('matches', next.id);
-  const m: MatchRec = { ...next };
-  if (old) {
-    for (const k of KEEP) (m as any)[k] = old[k];
-    if (old.deckUser) { m.deckId = old.deckId; m.deckName = old.deckName; m.deckUser = true; }
-    if (old.oppArchUser) { m.oppArch = old.oppArch; m.oppArchUser = true; m.oppArchSure = 1; }
-    if (old.formatUser) { m.format = old.format; m.formatUser = true; }
-    // Things the game log alone can't say, learned earlier from mtgo.log, stay.
-    for (const k of ['format', 'event', 'eventId', 'myDeck', 'mySide'] as const) if (m[k] === undefined && old[k] !== undefined) (m as any)[k] = old[k];
-    m.games = m.games.map((g, i) => ({ ...g, sbIn: g.sbIn ?? old.games[i]?.sbIn, sbOut: g.sbOut ?? old.games[i]?.sbOut }));
-  }
-  if (events) await store.put('replays', { ...(await store.get('replays', m.id) || {}), id: m.id, games: events });
-  if (old && sameRecord(old, m)) return false;
-  m.updatedAt = Date.now();
-  await store.put('matches', m);
-  await markDirty('matches', m.id);
-  changed(); scheduleStream();
-  return true;
+/** What a fresh read of a log can't know, kept from the stored copy: things learned earlier from mtgo.log (event,
+ *  format, decks), and a format read from a log is never replaced by a guess. */
+function carryOver(m: MatchRec, old: MatchRec | undefined): MatchRec {
+  if (!old) return m;
+  const out = { ...m };
+  for (const k of ['event', 'eventId', 'myDeck', 'mySide', 'mtgoMatchId'] as const) if (out[k] === undefined && old[k] !== undefined) (out as any)[k] = old[k];
+  if (old.format && (out.format === undefined || (old.formatSource === 'log' && out.formatSource !== 'log'))) { out.format = old.format; out.formatSource = old.formatSource; }
+  return out;
+}
+
+export function saveMatch(next: MatchRec, events?: GameEvent[][]): Promise<boolean> {
+  return store.locked(async () => {
+    const old = await store.get('matches', next.id);
+    const m: MatchRec = carryOver({ ...next }, old);
+    if (old) {
+      for (const k of KEEP) (m as any)[k] = old[k];
+      if (old.deckUser) { m.deckId = old.deckId; m.deckName = old.deckName; m.deckUser = true; }
+      if (old.oppArchUser) { m.oppArch = old.oppArch; m.oppArchUser = true; m.oppArchSure = 1; }
+      if (old.formatUser) { m.format = old.format; m.formatUser = true; }
+      m.games = m.games.map((g, i) => ({ ...g, sbIn: g.sbIn ?? old.games[i]?.sbIn, sbOut: g.sbOut ?? old.games[i]?.sbOut }));
+    }
+    if (events) await store.put('replays', { ...(await store.get('replays', m.id) || {}), id: m.id, games: events });
+    if (old && sameRecord(old, m)) return false;
+    m.updatedAt = Date.now();
+    await store.put('matches', m);
+    await markDirty('matches', m.id);
+    changed(); scheduleStream();
+    return true;
+  });
 }
 /** A change the player made by hand (deck, archetype, notes…). */
-export async function editMatch(id: string, patch: Partial<MatchRec>) {
-  const old = await store.get('matches', id);
-  if (!old) return;
-  const m = { ...old, ...patch, updatedAt: Date.now() };
-  if ('oppArch' in patch) m.oppArchUser = true;
-  if ('format' in patch) m.formatUser = true;
-  if ('deckId' in patch || 'deckName' in patch) m.deckUser = true;
-  await store.put('matches', m); await markDirty('matches', id); changed(); scheduleStream();
+export function editMatch(id: string, patch: Partial<MatchRec>) {
+  return store.locked(async () => {
+    const old = await store.get('matches', id);
+    if (!old) return;
+    const m = { ...old, ...patch, updatedAt: Date.now() };
+    if ('oppArch' in patch) m.oppArchUser = true;
+    if ('format' in patch) m.formatUser = true;
+    if ('deckId' in patch || 'deckName' in patch) m.deckUser = true;
+    await store.put('matches', m); await markDirty('matches', id); changed(); scheduleStream();
+  });
 }
-export async function saveDraft(next: DraftRec) {
-  const old = await store.get('drafts', next.id);
-  const d = { ...next, notes: old?.notes ?? next.notes };
-  if (old && sameRecord(old, d)) return;
-  d.updatedAt = Date.now();
-  await store.put('drafts', d); await markDirty('drafts', d.id); changed();
+export function saveDraft(next: DraftRec) {
+  return store.locked(async () => {
+    const old = await store.get('drafts', next.id);
+    const d = { ...next, notes: old?.notes ?? next.notes };
+    if (old && sameRecord(old, d)) return;
+    d.updatedAt = Date.now();
+    await store.put('drafts', d); await markDirty('drafts', d.id); changed();
+  });
 }
-export async function editDraft(id: string, patch: Partial<DraftRec>) {
-  const old = await store.get('drafts', id);
-  if (!old) return;
-  await store.put('drafts', { ...old, ...patch, updatedAt: Date.now() }); await markDirty('drafts', id); changed();
+export function editDraft(id: string, patch: Partial<DraftRec>) {
+  return store.locked(async () => {
+    const old = await store.get('drafts', id);
+    if (!old) return;
+    await store.put('drafts', { ...old, ...patch, updatedAt: Date.now() }); await markDirty('drafts', id); changed();
+  });
 }
-export async function deleteMatch(id: string) { await store.del('matches', id); await store.del('replays', id); changed(); scheduleStream(); }
+/** Deletes here, and from the account on the next sync (and so from the player's other computers). */
+export function deleteMatch(id: string) {
+  return store.locked(async () => { await store.del('matches', id); await store.del('replays', id); await markDeleted('matches', id); changed(); scheduleStream(); });
+}
 
 /* ---------------- the stream overlay ---------------- */
 let lastStream: StreamView | null = null, streamTimer: ReturnType<typeof setTimeout> | null = null;
@@ -106,7 +127,7 @@ function matchDeck(m: MatchRec, list: SiteDeck[]): SiteDeck | null {
 async function nameDecks(m: MatchRec, myDecks: SiteDeck[]): Promise<MatchRec> {
   const out = { ...m };
   const seen = (side: 'my' | 'opp') => [...new Set(m.games.flatMap(g => side === 'my' ? g.myCards : g.oppCards))];
-  if (!out.format) out.format = guessFormat([...seen('my'), ...seen('opp')]) || undefined;
+  if (!out.format) { out.format = guessFormat([...seen('my'), ...seen('opp')]) || undefined; if (out.format) out.formatSource = 'guess'; }
   if (!out.deckUser && !out.deckId) { const d = matchDeck(out, myDecks); if (d) { out.deckId = d.id; out.deckName = d.name; } }
   const cands = out.format && out.format !== 'limited' ? await candidates(out.format) : [];
   if (!out.oppArchUser) {
@@ -175,6 +196,7 @@ async function readClientLog() {
   const f = await fsx.info(mtgo.clientLog);
   if (!f) return;
   if (!mtgo.clientState || f.size < mtgo.clientPos) { mtgo.clientState = newMtgoLogState(f.mtime || Date.now()); mtgo.clientPos = 0; mtgo.clientDec = new TextDecoder(); }
+  setLastWrite(mtgo.clientState, f.mtime || Date.now());
   if (f.size === mtgo.clientPos) return;
   // A big first read goes in 8 MB steps (one per tick, so the window stays responsive).
   const to = Math.min(f.size, mtgo.clientPos + 8 * 1024 * 1024);
@@ -260,7 +282,7 @@ async function readGameLogs(myDecks: SiteDeck[]) {
   }
   // A different "me" than last time (the name was set, or mtgo.log turned up): read everything again.
   const prevMe = await store.kv<string>('mtgo-me', '');
-  if (prevMe && prevMe.toLowerCase() !== mtgo.me.toLowerCase()) { await store.setKv('mtgo-me', mtgo.me); await reimport(); return; }
+  if (prevMe && prevMe.toLowerCase() !== mtgo.me.toLowerCase()) { await store.setKv('mtgo-me', mtgo.me); reimportWanted = true; return; }
   if (!prevMe) await store.setKv('mtgo-me', mtgo.me);
   if (status.mtgo.error === NEED_NAME) setStatus({ mtgo: { ...status.mtgo, error: undefined } });
   for (const { f, raw } of raws) {
@@ -268,11 +290,18 @@ async function readGameLogs(myDecks: SiteDeck[]) {
     const closed = now - f.mtime > 10 * 60e3;
     let { match, events } = toMatch(raw, mtgo.me, { fileName: fsx.baseName(f.path), closed });
     if (mtgo.clientState) match = enrichFromMtgoLog(match, mtgo.clientState, c => mtgoName(c));
+    // What an earlier read learned (mtgo.log details, a format from the log) before naming decks against the format.
+    match = carryOver(match, await store.get('matches', match.id));
     match = await nameDecks(match, myDecks);
     await saveMatch(match, events);
     known[f.path] = f.mtime;
     if (closed) delete live[f.path]; else live[f.path] = f.mtime;
     if (!closed) await liveOverlay(match, events, myDecks);
+    else if (status.live?.matchId === match.id) {
+      // Finished while nobody was writing to it (a drop at 1-0): the overlay and "Playing now" move on.
+      setStatus({ live: undefined });
+      if (lastView) await fsx.sendToOverlay({ ...lastView, done: true });
+    }
   }
   await store.setKv('mtgo-read', known);
   await store.setKv('mtgo-live', live);
@@ -287,7 +316,8 @@ async function liveOverlay(m: MatchRec, events: GameEvent[][], myDecks: SiteDeck
   const game = m.games[m.games.length - 1];
   // My list for this game: what MTGO says I registered (with this game's sideboarding), else my the75 deck.
   let deck: Record<string, number> | undefined;
-  const g = mtgo.clientState && [...mtgo.clientState.games.values()].filter(x => x.players.includes(m.opp)).sort((a, b) => +a.gameId - +b.gameId)[m.games.length - 1];
+  // This match's games in mtgo.log (by MTGO's match id when known, so a rematch with the same opponent isn't mixed in).
+  const g = mtgo.clientState && [...mtgo.clientState.games.values()].filter(x => m.mtgoMatchId ? x.matchId === m.mtgoMatchId : x.players.includes(m.opp)).sort((a, b) => +a.gameId - +b.gameId)[m.games.length - 1];
   if (g?.deck?.length) deck = countsOf(g.deck, c => mtgoName(c), false);
   else if (m.myDeck) deck = m.myDeck;
   else if (m.deckId) { const d = myDecks.find(x => x.id === m.deckId); if (d) { deck = {}; for (const c of d.cards) if (c.b === 'main') deck[c.n] = (deck[c.n] || 0) + c.q; } }
@@ -356,6 +386,7 @@ async function tick() {
     if (now - lastDecks > 30 * 60e3) { lastDecks = now; myDecksCache = await decks(true).catch(() => myDecksCache); }
     // MTGO
     try {
+      if (reimportWanted) await doReimport();
       if (!mtgo.root || now - mtgo.lastScan > 15 * 60e3) {
         const root = await findMtgo();
         if (root !== mtgo.root) { mtgo.root = root; mtgo.logs.clear(); mtgo.dirs.clear(); }
@@ -397,11 +428,15 @@ export async function start() {
 }
 export async function syncNow() { lastSync = 0; lastPull = 0; lastDecks = 0; await tick(); }
 /** Reads every MTGO game log again (after changing the MTGO name or folder). */
-export async function reimport() {
+/** Reads every MTGO game log again (after changing the MTGO name or folder). Done by the next tick, so a batch being
+ *  read right now can't write its old bookkeeping over the reset. */
+let reimportWanted = false;
+export async function reimport() { reimportWanted = true; await tick(); }
+async function doReimport() {
+  reimportWanted = false;
   await store.setKv('mtgo-read', {}); await store.setKv('mtgo-live', {});
   mtgo.root = ''; mtgo.logs.clear(); mtgo.dirs.clear(); mtgo.pending.clear(); mtgo.waitUntil = 0;
   mtgo.counted.clear(); mtgo.names.clear(); mtgo.caughtUp = false; mtgo.startedWaiting = Date.now();
-  await tick();
 }
 export const stop = () => { if (timer) clearTimeout(timer); };
 export const decksNow = () => myDecksCache;
