@@ -14,6 +14,13 @@ Live at the Worker named `the75` on Cloudflare, deployed from this repo on every
 | Tournament results | Read straight from MetaScout's public data (`src/lib/metascout.ts`) |
 | Daily refresh | `.github/workflows/daily-cards.yml` pushes a date stamp each morning so Cloudflare rebuilds with fresh prices |
 
+## the75 Desktop
+
+`desktop/` is a Windows and macOS app (Tauri) with your decks ready to copy for MTGO, Arena and the rental services, and
+a match and draft tracker for MTGO and MTG Arena that reads the logs the games write. It links to an account with a code
+approved at `/desktop/link`; `/api/desktop/*` (`worker/desktop.js`) gives it a device token that can only read the
+account's decks and sync tracked matches and drafts. Linked computers are listed in Settings. See `desktop/README.md`.
+
 ## Search engines and link previews
 
 The app draws its pages in the browser, so on its own every URL would look the same to a crawler. The Worker fixes that for the pages people search for (`worker/seo.js`): the metagame (`/meta?format=`), archetypes, events and tournament lists get a real title, description, canonical link and breadcrumb JSON-LD, plus a plain HTML version of the page inside `#root` that React replaces as soon as it starts. The data comes from MetaScout's public tables, cached at the edge for 10 minutes; if MetaScout is down the normal app page is served. Missing archetypes, events and lists answer 404. Tool and list pages (`/decks`, `/cards`, `/events`, `/formats`, `/tools/*`) get a fixed title and description, and public decks get theirs from D1.

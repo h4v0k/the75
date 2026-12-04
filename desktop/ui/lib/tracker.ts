@@ -1,0 +1,343 @@
+// The tracker: watches the game clients' log files and turns them into matches, drafts and the overlay.
+// Everything here only reads files. It runs every two seconds while the app is open.
+import { readGameLog, toMatch, likelyOwner, type RawGameLog } from '../../core/mtgo-gamelog.ts';
+import { feedMtgoLog, newMtgoLogState, type MtgoLogState } from '../../core/mtgo-log.ts';
+import { arenaDrafts, arenaMatches, feedArena, newArenaState, type ArenaState } from '../../core/arena-log.ts';
+import { countsOf, draftRecord, enrichFromMtgoLog, mtgoDraftRec } from '../../core/enrich.ts';
+import { guessArchetype, colorName } from '../../core/archetype.ts';
+import { overlayView, type OverlayView } from '../../core/overlay.ts';
+import type { DraftRec, GameEvent, MatchRec } from '../../core/types.ts';
+import * as fsx from './platform';
+import * as store from './store';
+import { arenaName, card, cardDb, colorsOf, guessFormat, isLand, loadCards, mtgoName, resolveUnknown } from './cards';
+import { candidates } from './meta';
+import { decks, markDirty, sync, account, type SiteDeck } from './account';
+
+export type Status = {
+  mtgo: { root?: string; found: boolean; logs: number; imported: number; user?: string; watching?: string; error?: string };
+  arena: { path?: string; found: boolean; detailed: boolean | null; error?: string };
+  sync: { linked: boolean; user?: string; last?: number; pending: number; error?: string };
+  live?: { matchId: string; opp: string; game: number; turn: number };
+  ready: boolean;
+};
+let status: Status = { mtgo: { found: false, logs: 0, imported: 0 }, arena: { found: false, detailed: null }, sync: { linked: false, pending: 0 }, ready: false };
+const listeners = new Set<() => void>();
+let version = 0;
+const changed = () => { version++; listeners.forEach(f => f()); };
+export const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
+export const getStatus = () => status;
+export const getVersion = () => version;
+const setStatus = (patch: Partial<Status>) => { status = { ...status, ...patch }; changed(); };
+
+/* ---------------- saving, keeping the player's own edits ---------------- */
+const KEEP: (keyof MatchRec)[] = ['notes', 'tags'];
+function sameRecord(a: unknown, b: unknown) { return JSON.stringify({ ...(a as object), updatedAt: 0 }) === JSON.stringify({ ...(b as object), updatedAt: 0 }); }
+
+export async function saveMatch(next: MatchRec, events?: GameEvent[][]): Promise<boolean> {
+  const old = await store.get('matches', next.id);
+  const m: MatchRec = { ...next };
+  if (old) {
+    for (const k of KEEP) (m as any)[k] = old[k];
+    if (old.deckUser) { m.deckId = old.deckId; m.deckName = old.deckName; m.deckUser = true; }
+    if (old.oppArchUser) { m.oppArch = old.oppArch; m.oppArchUser = true; m.oppArchSure = 1; }
+    if (old.formatUser) { m.format = old.format; m.formatUser = true; }
+    // Things the game log alone can't say, learned earlier from mtgo.log, stay.
+    for (const k of ['format', 'event', 'eventId', 'myDeck', 'mySide'] as const) if (m[k] === undefined && old[k] !== undefined) (m as any)[k] = old[k];
+    m.games = m.games.map((g, i) => ({ ...g, sbIn: g.sbIn ?? old.games[i]?.sbIn, sbOut: g.sbOut ?? old.games[i]?.sbOut }));
+  }
+  if (events) await store.put('replays', { ...(await store.get('replays', m.id) || {}), id: m.id, games: events });
+  if (old && sameRecord(old, m)) return false;
+  m.updatedAt = Date.now();
+  await store.put('matches', m);
+  await markDirty('matches', m.id);
+  changed();
+  return true;
+}
+/** A change the player made by hand (deck, archetype, notes…). */
+export async function editMatch(id: string, patch: Partial<MatchRec>) {
+  const old = await store.get('matches', id);
+  if (!old) return;
+  const m = { ...old, ...patch, updatedAt: Date.now() };
+  if ('oppArch' in patch) m.oppArchUser = true;
+  if ('format' in patch) m.formatUser = true;
+  if ('deckId' in patch || 'deckName' in patch) m.deckUser = true;
+  await store.put('matches', m); await markDirty('matches', id); changed();
+}
+export async function saveDraft(next: DraftRec) {
+  const old = await store.get('drafts', next.id);
+  const d = { ...next, notes: old?.notes ?? next.notes };
+  if (old && sameRecord(old, d)) return;
+  d.updatedAt = Date.now();
+  await store.put('drafts', d); await markDirty('drafts', d.id); changed();
+}
+export async function editDraft(id: string, patch: Partial<DraftRec>) {
+  const old = await store.get('drafts', id);
+  if (!old) return;
+  await store.put('drafts', { ...old, ...patch, updatedAt: Date.now() }); await markDirty('drafts', id); changed();
+}
+export async function deleteMatch(id: string) { await store.del('matches', id); await store.del('replays', id); changed(); }
+
+/* ---------------- naming decks ---------------- */
+const nonLands = (names: string[]) => names.filter(n => !isLand(n));
+/** Which of my the75 decks this was: the deck that contains the most of the cards I showed (and at least 80%). */
+function matchDeck(m: MatchRec, list: SiteDeck[]): SiteDeck | null {
+  const shown = nonLands([...new Set([...Object.keys(m.myDeck || {}), ...m.games.flatMap(g => g.myCards)])]);
+  if (shown.length < 3) return null;
+  let best: SiteDeck | null = null, bestScore = 0;
+  for (const d of list) {
+    if (m.format && m.format !== 'limited' && d.format !== m.format) continue;
+    const names = new Set(d.cards.filter(c => c.b === 'main' || c.b === 'side').map(c => c.n.toLowerCase()));
+    const hit = shown.filter(n => names.has(n.toLowerCase())).length / shown.length;
+    if (hit > bestScore) { best = d; bestScore = hit; }
+  }
+  return bestScore >= 0.8 ? best : null;
+}
+async function nameDecks(m: MatchRec, myDecks: SiteDeck[]): Promise<MatchRec> {
+  const out = { ...m };
+  const seen = (side: 'my' | 'opp') => [...new Set(m.games.flatMap(g => side === 'my' ? g.myCards : g.oppCards))];
+  if (!out.format) out.format = guessFormat([...seen('my'), ...seen('opp')]) || undefined;
+  if (!out.deckUser && !out.deckId) { const d = matchDeck(out, myDecks); if (d) { out.deckId = d.id; out.deckName = d.name; } }
+  const cands = out.format && out.format !== 'limited' ? await candidates(out.format) : [];
+  if (!out.oppArchUser) {
+    const g = cands.length ? guessArchetype(seen('opp'), cands) : null;
+    if (g) { out.oppArch = g.name; out.oppArchSure = g.sure; }
+    else { const known = nonLands(seen('opp')).filter(n => card(n)); if (known.length >= 3) { out.oppArch = colorName(colorsOf(known)); out.oppArchSure = 0.2; } }
+  }
+  if (!out.myArch) {
+    const mine = Object.keys(out.myDeck || {}).length ? Object.keys(out.myDeck!) : seen('my');
+    const g = cands.length ? guessArchetype(mine, cands) : null;
+    const known = nonLands(mine).filter(n => card(n));
+    out.myArch = g?.name || (known.length >= 3 ? colorName(colorsOf(known)) : undefined);
+  }
+  return out;
+}
+
+/* ---------------- MTGO ---------------- */
+type MtgoFile = { path: string; size: number; mtime: number };
+const mtgo = {
+  root: '' as string,
+  logs: new Map<string, MtgoFile>(),    // game logs we know, by path
+  dirs: new Set<string>(),
+  lastScan: 0, lastDirScan: 0,
+  clientLog: '' as string, clientPos: 0, clientState: null as MtgoLogState | null,
+  me: '' as string,
+  pending: new Map<string, MtgoFile>(), // game logs to (re)read
+};
+
+async function findMtgo(): Promise<string> {
+  const s = await store.settings();
+  const roots = s.mtgoDir ? [s.mtgoDir] : await fsx.mtgoRoots();
+  for (const r of roots) if (await fsx.isDir(r)) return r;
+  return '';
+}
+
+async function scanMtgo(full: boolean) {
+  if (!mtgo.root) return;
+  const now = Date.now();
+  let paths: string[];
+  if (full || !mtgo.dirs.size) {
+    const found = await fsx.findFiles(mtgo.root, n => /^Match_GameLog_.+\.dat$/i.test(n) || n.toLowerCase() === 'mtgo.log', 9);
+    paths = found;
+    mtgo.dirs = new Set(found.filter(p => /\.dat$/i.test(p)).map(fsx.dirName));
+    // The newest mtgo.log is this session's.
+    const clientLogs = (await Promise.all(found.filter(p => /mtgo\.log$/i.test(p)).map(fsx.info))).filter((x): x is fsx.FileInfo => !!x).sort((a, b) => b.mtime - a.mtime);
+    if (clientLogs[0] && clientLogs[0].path !== mtgo.clientLog) { mtgo.clientLog = clientLogs[0].path; mtgo.clientPos = 0; mtgo.clientState = null; }
+    mtgo.lastScan = now;
+  } else {
+    // Between full scans, only the folders game logs were already in (new matches land there).
+    paths = (await Promise.all([...mtgo.dirs].map(fsx.listDir))).flat().filter(p => /Match_GameLog_.+\.dat$/i.test(p));
+  }
+  mtgo.lastDirScan = now;
+  const fresh = paths.filter(p => /\.dat$/i.test(p) && !mtgo.logs.has(p));
+  const infos = (await Promise.all(fresh.map(fsx.info))).filter((x): x is fsx.FileInfo => !!x);
+  for (const f of infos) mtgo.logs.set(f.path, { path: f.path, size: -1, mtime: 0 });
+  setStatus({ mtgo: { ...status.mtgo, root: mtgo.root, found: true, logs: mtgo.logs.size } });
+}
+
+async function readClientLog() {
+  if (!mtgo.clientLog) return;
+  const f = await fsx.info(mtgo.clientLog);
+  if (!f) return;
+  if (!mtgo.clientState || f.size < mtgo.clientPos) { mtgo.clientState = newMtgoLogState(f.mtime || Date.now()); mtgo.clientPos = 0; }
+  if (f.size === mtgo.clientPos) return;
+  // Big first read in 4 MB steps.
+  const to = Math.min(f.size, mtgo.clientPos + 4 * 1024 * 1024);
+  const bytes = await fsx.readRange(mtgo.clientLog, mtgo.clientPos, to);
+  mtgo.clientPos += bytes.length;
+  feedMtgoLog(mtgo.clientState, new TextDecoder('utf-8').decode(bytes));
+  if (mtgo.clientState.user?.name && status.mtgo.user !== mtgo.clientState.user.name) setStatus({ mtgo: { ...status.mtgo, user: mtgo.clientState.user.name } });
+  // Draft packs name their cards by MTGO id.
+  const cats = [...mtgo.clientState.drafts.values()].flatMap(d => [...d.packs.flatMap(p => p.cats), ...d.picks.map(p => p.cat)]);
+  const games = [...mtgo.clientState.games.values()].flatMap(g => (g.deck || []).map(c => c.cat));
+  await resolveUnknown('m', [...cats, ...games].filter(c => !mtgoName(c)), 30);
+  for (const d of mtgo.clientState.drafts.values()) {
+    if (!d.picks.length) continue;
+    const rec = mtgoDraftRec(d, mtgo.clientState, c => mtgoName(c));
+    const matches = await store.all('matches');
+    await saveDraft({ ...rec, ...draftRecord(rec, matches, d.eventId) });
+  }
+}
+
+async function myMtgoName(raws: RawGameLog[]): Promise<string> {
+  const s = await store.settings();
+  if (s.mtgoName) return s.mtgoName;
+  if (mtgo.clientState?.user?.name) return mtgo.clientState.user.name;
+  // Otherwise whoever is in the most logs: on one computer, that's its owner.
+  const counts = await store.kv<Record<string, number>>('mtgo-names', {});
+  const fromBatch = likelyOwner(raws);
+  for (const r of raws) for (const p of r.players) counts[p] = (counts[p] || 0) + 1;
+  await store.setKv('mtgo-names', counts);
+  const [best, n] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0] || ['', 0];
+  return n >= 2 ? best : fromBatch || '';
+}
+
+async function readGameLogs(myDecks: SiteDeck[]) {
+  const now = Date.now();
+  // Which logs to look at: anything never read, and logs written in the last few minutes (a match in progress).
+  const known = await store.kv<Record<string, number>>('mtgo-read', {});
+  const list = [...mtgo.logs.values()];
+  const recent = await Promise.all(list.filter(f => f.size < 0 || now - f.mtime < 15 * 60e3).map(async f => ({ f, i: await fsx.info(f.path) })));
+  for (const { f, i } of recent) {
+    if (!i) { mtgo.logs.delete(f.path); mtgo.pending.delete(f.path); continue; }
+    if (i.size !== f.size || i.mtime !== f.mtime) {
+      mtgo.logs.set(f.path, { path: f.path, size: i.size, mtime: i.mtime });
+      if (known[f.path] !== i.mtime) mtgo.pending.set(f.path, { path: f.path, size: i.size, mtime: i.mtime });
+    }
+  }
+  if (!mtgo.pending.size) return;
+  // Newest first, 40 at a time, so a first import of years of logs doesn't freeze the app.
+  const batch = [...mtgo.pending.values()].sort((a, b) => b.mtime - a.mtime).slice(0, 40);
+  for (const f of batch) mtgo.pending.delete(f.path);
+  const raws = await Promise.all(batch.map(async f => ({ f, raw: readGameLog(await fsx.readBytes(f.path), fsx.baseName(f.path)) })));
+  // Each log counts once towards guessing who owns the computer (a live log is read again and again).
+  mtgo.me = await myMtgoName(raws.filter(r => known[r.f.path] === undefined).map(r => r.raw));
+  for (const { f, raw } of raws) {
+    if (!raw.records.length) continue;
+    const closed = now - f.mtime > 10 * 60e3;
+    let { match, events } = toMatch(raw, mtgo.me, { fileName: fsx.baseName(f.path), closed });
+    if (mtgo.clientState) match = enrichFromMtgoLog(match, mtgo.clientState, c => mtgoName(c));
+    match = await nameDecks(match, myDecks);
+    await saveMatch(match, events);
+    known[f.path] = f.mtime;
+    if (!closed) await liveOverlay(match, events, myDecks);
+  }
+  await store.setKv('mtgo-read', known);
+  setStatus({ mtgo: { ...status.mtgo, imported: Object.keys(known).length, watching: mtgo.root } });
+}
+
+/* ---------------- overlay ---------------- */
+let lastView: OverlayView | null = null;
+export const currentOverlay = () => lastView;
+async function liveOverlay(m: MatchRec, events: GameEvent[][], myDecks: SiteDeck[]) {
+  const s = await store.settings();
+  const game = m.games[m.games.length - 1];
+  // My list for this game: what MTGO says I registered (with this game's sideboarding), else my the75 deck.
+  let deck: Record<string, number> | undefined;
+  const g = mtgo.clientState && [...mtgo.clientState.games.values()].filter(x => x.players.includes(m.opp)).sort((a, b) => +a.gameId - +b.gameId)[m.games.length - 1];
+  if (g?.deck?.length) deck = countsOf(g.deck, c => mtgoName(c), false);
+  else if (m.myDeck) deck = m.myDeck;
+  else if (m.deckId) { const d = myDecks.find(x => x.id === m.deckId); if (d) { deck = {}; for (const c of d.cards) if (c.b === 'main') deck[c.n] = (deck[c.n] || 0) + c.q; } }
+  lastView = overlayView({ game, events: events[events.length - 1] || [], me: m.me, opp: m.opp, deck, oppArch: m.oppArch });
+  setStatus({ live: m.result ? undefined : { matchId: m.id, opp: m.opp, game: game?.n || 1, turn: lastView.turn } });
+  if (s.overlay && !m.result) { await fsx.sendToOverlay(lastView); if (!overlayShown) { overlayShown = true; await fsx.showOverlay(true); } }
+  if (m.result && overlayShown) { overlayShown = false; await fsx.sendToOverlay({ ...lastView, done: true }); }
+}
+let overlayShown = false;
+export async function toggleOverlay(on: boolean) { overlayShown = on; await fsx.showOverlay(on); if (on && lastView) await fsx.sendToOverlay(lastView); }
+
+/* ---------------- MTG Arena ---------------- */
+const arena = { path: '', pos: 0, state: newArenaState() as ArenaState, sawRequests: false, read: 0, prevDone: '' };
+async function readArena() {
+  const s = await store.settings();
+  const dir = s.arenaDir || await fsx.arenaLogDir();
+  const path = await fsx.joinPath(dir, 'Player.log');
+  const f = await fsx.info(path);
+  if (!f) { if (status.arena.found) setStatus({ arena: { ...status.arena, found: false } }); return; }
+  // The log from Arena's previous session, once, for drafts played before the app was installed.
+  const prev = await fsx.info(await fsx.joinPath(dir, 'Player-prev.log'));
+  const prevKey = prev ? `${prev.size}:${prev.mtime}` : '';
+  if (prev && arena.prevDone !== prevKey && (await store.kv<string>('arena-prev', '')) !== prevKey) {
+    const st = newArenaState();
+    feedArena(st, new TextDecoder().decode(await fsx.readBytes(prev.path)) + '\n');
+    await saveArena(st);
+    await store.setKv('arena-prev', prevKey);
+  }
+  arena.prevDone = prevKey;
+  if (path !== arena.path || f.size < arena.pos) { arena.path = path; arena.pos = 0; arena.state = newArenaState(); arena.read = 0; }
+  if (f.size > arena.pos) {
+    const to = Math.min(f.size, arena.pos + 4 * 1024 * 1024);
+    const bytes = await fsx.readRange(path, arena.pos, to);
+    arena.pos += bytes.length; arena.read += bytes.length;
+    const text = new TextDecoder().decode(bytes);
+    if (/==> |<== /.test(text)) arena.sawRequests = true;
+    feedArena(arena.state, text);
+    await saveArena(arena.state);
+  }
+  // Without Detailed Logs, Arena writes almost nothing we can use: say so after a good amount of log.
+  const detailed = arena.sawRequests ? true : arena.read > 300_000 ? false : null;
+  if (!status.arena.found || status.arena.detailed !== detailed || status.arena.path !== path) setStatus({ arena: { path, found: true, detailed } });
+}
+async function saveArena(st: ArenaState) {
+  const drafts = arenaDrafts(st);
+  const ids = drafts.flatMap(d => d.picks.flatMap(p => [...p.picked, ...p.seen].map(c => c.cat || 0)));
+  await resolveUnknown('a', ids.filter(id => !arenaName(id)), 30);
+  for (const d of drafts) {
+    if (!d.picks.length) continue;
+    const named = { ...d, picks: d.picks.map(p => ({ ...p, picked: p.picked.map(c => ({ ...c, name: arenaName(c.cat || 0) || '' })), seen: p.seen.map(c => ({ ...c, name: arenaName(c.cat || 0) || '' })) })), deck: d.deck?.map(c => ({ ...c, name: arenaName(c.cat || 0) || '' })) };
+    await saveDraft(named);
+  }
+  for (const m of arenaMatches(st)) await saveMatch(m);
+}
+
+/* ---------------- the loop ---------------- */
+let running = false, timer: ReturnType<typeof setTimeout> | null = null, lastSync = 0, lastDecks = 0, lastCards = 0;
+let myDecksCache: SiteDeck[] = [];
+async function tick() {
+  if (running) return;
+  running = true;
+  try {
+    const now = Date.now();
+    // Card data comes from the75.gg; offline, tracking goes on without it and it's tried again each minute.
+    if (!cardDb() && now - lastCards > 60e3) { lastCards = now; await loadCards().catch(e => console.warn('card data', e)); }
+    if (now - lastDecks > 10 * 60e3) { lastDecks = now; myDecksCache = await decks(true).catch(() => myDecksCache); }
+    // MTGO
+    try {
+      if (!mtgo.root || now - mtgo.lastScan > 5 * 60e3) {
+        const root = await findMtgo();
+        if (root !== mtgo.root) { mtgo.root = root; mtgo.logs.clear(); mtgo.dirs.clear(); }
+        if (!root) setStatus({ mtgo: { ...status.mtgo, found: false } });
+        else await scanMtgo(true);
+      } else if (now - mtgo.lastDirScan > 5000) await scanMtgo(false);
+      if (mtgo.root) { await readClientLog(); await readGameLogs(myDecksCache); }
+    } catch (e) { setStatus({ mtgo: { ...status.mtgo, error: (e as Error).message } }); }
+    // Arena
+    try { await readArena(); } catch (e) { setStatus({ arena: { ...status.arena, error: (e as Error).message } }); }
+    // Backup
+    const s = await store.settings();
+    const a = await account();
+    if (a && s.sync && now - lastSync > 30e3) {
+      lastSync = now;
+      try { await sync(); setStatus({ sync: { linked: true, user: a.user.username || '', last: Date.now(), pending: 0 } }); }
+      catch (e) { setStatus({ sync: { ...status.sync, linked: !!(await account()), error: (e as Error).message } }); }
+    } else if (!!a !== status.sync.linked) setStatus({ sync: { ...status.sync, linked: !!a, user: a?.user.username || undefined } });
+  } finally {
+    running = false;
+    if (!status.ready) setStatus({ ready: true });
+  }
+}
+
+export async function start() {
+  fsx.onOverlayReady(() => { if (lastView) fsx.sendToOverlay(lastView); });
+  const loop = async () => { await tick().catch(e => console.error(e)); timer = setTimeout(loop, 2000); };
+  loop();
+}
+export async function syncNow() { lastSync = 0; lastDecks = 0; await tick(); }
+/** Reads every MTGO game log again (after changing the MTGO name or folder). */
+export async function reimport() {
+  await store.setKv('mtgo-read', {});
+  mtgo.root = ''; mtgo.logs.clear(); mtgo.dirs.clear();
+  await tick();
+}
+export const stop = () => { if (timer) clearTimeout(timer); };
+export const decksNow = () => myDecksCache;
+export const cardKnown = (n: string) => !!card(n);

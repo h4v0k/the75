@@ -1,3 +1,5 @@
+import { DESKTOP_MIGRATION } from './desktop.js';
+
 // Database migrations, applied in order the first time a request reaches a Worker that hasn't run them yet.
 // Never edit one that has shipped; add a new entry instead.
 export const MIGRATIONS = [
@@ -300,4 +302,6 @@ export const MIGRATIONS = [
      at TEXT NOT NULL,
      PRIMARY KEY (event_id, round)
    )`,
+  // the75 Desktop (worker/desktop.js): link codes, device tokens, and the matches and drafts it tracks.
+  DESKTOP_MIGRATION,
 ];

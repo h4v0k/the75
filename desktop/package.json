@@ -1,0 +1,31 @@
+{
+  "name": "the75-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "the75 Desktop: decks, rental copies and an MTGO / MTG Arena tracker (Tauri 2)",
+  "type": "module",
+  "scripts": {
+    "build:ui": "node build-ui.mjs",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "test": "node --experimental-strip-types --no-warnings tests/core.test.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.5.0",
+    "@tauri-apps/plugin-clipboard-manager": "^2.2.0",
+    "@tauri-apps/plugin-dialog": "^2.2.0",
+    "@tauri-apps/plugin-fs": "^2.2.0",
+    "@tauri-apps/plugin-opener": "^2.2.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.5.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "esbuild": "0.28.2",
+    "typescript": "6.0.3"
+  }
+}

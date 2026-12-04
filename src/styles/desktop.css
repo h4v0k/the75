@@ -1,0 +1,6 @@
+/* the75 Desktop pages (src/pages/Desktop.tsx) and the rental quick copy in Export. */
+.code-big { font: 700 28px/1.2 var(--mono, ui-monospace, monospace); letter-spacing: 0.12em; margin: 12px 0; }
+.feature-list { list-style: none; padding: 0; margin: 20px 0; display: grid; gap: 12px; }
+.feature-list li { display: grid; gap: 2px; }
+.rental-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+.rental-row .label { font-size: 13px; color: var(--muted, inherit); margin-right: 4px; }

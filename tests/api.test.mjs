@@ -1305,4 +1305,62 @@ await t('cEDH decks: the commander zone is kept and counted, and a deck is compl
   const m = (await c('POST', '/api/decks', { name: 'Burn', format: 'modern', cards: [E(4, 'bogus'), E(56, 'main')] })).data;
   assert.equal(m.card_count, 60);
 });
+await t('desktop app: link with a code, sync matches and drafts, deck match log, revoke', async () => {
+  const c = client('9.9.7.1');
+  await c('POST', '/api/auth/signup', { email: 'desk@x.com', username: 'deskuser', password: 'longenough' });
+  const deck = (await c('POST', '/api/decks', { name: 'Burn', format: 'modern', cards: [{ o: O1, p: P1, q: 60, b: 'main', n: 'Lightning Bolt' }] })).data;
+  // The app: its own origin, no cookie.
+  const APP = 'tauri://localhost';
+  const app = async (method, path, body, token) => {
+    const res = await worker.fetch(new Request(ORIGIN + path, { method, headers: { 'CF-Connecting-IP': '9.9.7.2', Origin: APP, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined }), env, ctx);
+    return { status: res.status, data: await res.json().catch(() => null), headers: res.headers };
+  };
+  const pre = await worker.fetch(new Request(ORIGIN + '/api/desktop/sync', { method: 'OPTIONS', headers: { Origin: APP } }), env, ctx);
+  assert.equal(pre.status, 204); assert.equal(pre.headers.get('Access-Control-Allow-Origin'), APP);
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/api/desktop/sync', { method: 'OPTIONS', headers: { Origin: 'https://evil.example' } }), env, ctx)).status, 403);
+  assert.equal((await app('GET', '/api/desktop/decks')).status, 401);
+  const start = await app('POST', '/api/desktop/link/start', { name: 'Havok PC' });
+  assert.equal(start.status, 200); assert.match(start.data.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  assert.equal(start.headers.get('Access-Control-Allow-Origin'), APP);
+  assert.equal((await app('POST', '/api/desktop/link/poll', { poll: start.data.poll })).data.status, 'pending');
+  // The owner sees what is asking, then approves on the site with their session.
+  assert.equal((await c('GET', `/api/me/devices/link?code=${start.data.code}`)).data.name, 'Havok PC');
+  assert.equal((await anon('POST', '/api/me/devices/link', { code: start.data.code })).status, 401);
+  assert.equal((await c('POST', '/api/me/devices/link', { code: start.data.code })).status, 200);
+  const done = await app('POST', '/api/desktop/link/poll', { poll: start.data.poll });
+  assert.equal(done.data.status, 'ok'); assert.equal(done.data.user.username, 'deskuser');
+  const tok = done.data.token;
+  assert.equal((await app('POST', '/api/desktop/link/poll', { poll: start.data.poll })).status, 410, 'a code links once');
+  // The token is not a site session.
+  assert.equal((await app('GET', '/api/auth/me', undefined, tok)).data.user, null);
+  const decks = await app('GET', '/api/desktop/decks', undefined, tok);
+  assert.equal(decks.status, 200); assert.equal(decks.data.decks[0].id, deck.id); assert.equal(decks.data.decks[0].cards[0].n, 'Lightning Bolt');
+  const match = { id: 'mtgo:abc-1', platform: 'mtgo', startedAt: Date.UTC(2026, 11, 3), me: 'deskuser', opp: 'Rival', games: [{ n: 1, onPlay: true, won: true }, { n: 2, onPlay: false, won: false }, { n: 3, onPlay: true, won: true }], wins: 2, losses: 1, draws: 0, result: 'W', format: 'modern', event: 'Modern League', oppArch: 'Izzet Murktide', deckId: deck.id, tags: [], notes: '', updatedAt: 1000 };
+  const draft = { id: 'arena:bot:QuickDraft_SOS_20260831', platform: 'arena', startedAt: 5, event: 'QuickDraft_SOS_20260831', kind: 'bot', picks: [], wins: 0, losses: 0, done: false, notes: '', updatedAt: 1000 };
+  assert.equal((await app('POST', '/api/desktop/sync', { matches: [match], drafts: [draft] }, tok)).data.matches, 1);
+  assert.equal((await app('POST', '/api/desktop/sync', { matches: [{ ...match, id: 'not a valid id' }] }, tok)).status, 400);
+  // An older copy never overwrites a newer one.
+  await app('POST', '/api/desktop/sync', { matches: [{ ...match, notes: 'stale', updatedAt: 500 }] }, tok);
+  const got = await app('GET', '/api/desktop/sync?since=0', undefined, tok);
+  assert.equal(got.data.matches.length, 1); assert.equal(got.data.matches[0].notes, ''); assert.equal(got.data.drafts[0].event, 'QuickDraft_SOS_20260831');
+  assert.equal((await app('GET', '/api/desktop/sync?since=1000', undefined, tok)).data.matches.length, 0);
+  // A finished match on one of my decks shows up in that deck's match log on the site, once.
+  await app('POST', '/api/desktop/sync', { matches: [{ ...match, updatedAt: 2000 }] }, tok);
+  const log = (await c('GET', `/api/decks/${deck.id}/matches`)).data.matches;
+  assert.equal(log.length, 1); assert.deepEqual([log[0].result, log[0].gw, log[0].gl, log[0].start, log[0].opponent], ['W', 2, 1, 'play', 'Rival']);
+  assert.match(log[0].notes, /Izzet Murktide/);
+  const devs = (await c('GET', '/api/me/devices')).data;
+  assert.equal(devs.devices.length, 1); assert.equal(devs.tracked.matches, 1);
+  assert.equal((await c('GET', '/api/me/export')).data.desktop.tracked_matches.length, 1);
+  // Removing the device signs the app out.
+  assert.equal((await c('DELETE', `/api/me/devices/${devs.devices[0].id}`, {})).status, 200);
+  assert.equal((await app('GET', '/api/desktop/me', undefined, tok)).status, 401);
+  // Sign out everywhere ends app links too.
+  const s2 = await app('POST', '/api/desktop/link/start', {});
+  await c('POST', '/api/me/devices/link', { code: s2.data.code });
+  const tok2 = (await app('POST', '/api/desktop/link/poll', { poll: s2.data.poll })).data.token;
+  assert.equal((await app('GET', '/api/desktop/me', undefined, tok2)).status, 200);
+  await c('DELETE', '/api/me/sessions', {});
+  assert.equal((await app('GET', '/api/desktop/me', undefined, tok2)).status, 401);
+});
 console.log(`\n${n} API checks passed`);

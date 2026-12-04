@@ -228,3 +228,12 @@ export type JudgeNote = { id: number; key: string; scope: 'cr' | 'policy'; when:
 export const judgeNotes = () => call<{ notes: JudgeNote[] }>('GET', '/admin/rules-ai/notes');
 export const saveJudgeNote = (n: Pick<JudgeNote, 'key' | 'scope' | 'when' | 'note' | 'cites' | 'status'> & { source?: string }) => call<{ key: string; dropped: number }>('POST', '/admin/rules-ai/notes', n);
 export const examMisses = (run: string) => call<{ misses: { qid: number; verdict: string; reason: string; answer: ExamResult['answer'] }[] }>('GET', `/admin/rules-ai/exam/${encodeURIComponent(run)}`);
+
+/* the75 Desktop: approving a link code, linked computers (worker/desktop.js) */
+export type Device = { id: string; name: string; created_at: string; last_used_at: string | null };
+export const desktopLinkInfo = (code: string) => call<{ name: string; created_at: string; approved: boolean }>('GET', `/me/devices/link?code=${encodeURIComponent(code)}`);
+export const approveDesktopLink = (code: string, deny = false) => call<{ ok: true; denied?: boolean }>('POST', '/me/devices/link', { code, deny });
+export const devices = () => call<{ devices: Device[]; tracked: { matches: number; drafts: number } }>('GET', '/me/devices');
+export const removeDevice = (id: string) => call('DELETE', `/me/devices/${id}`, {});
+export const deleteTracked = () => call('DELETE', '/me/tracked', {});
+export const desktopLatest = () => call<{ version: string | null; windows: string | null; mac: string | null }>('GET', '/desktop/latest');

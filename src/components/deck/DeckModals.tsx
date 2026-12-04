@@ -12,6 +12,7 @@ import { EXPORT_FILE, exportList, type ExportStyle } from '../../lib/decklist';
 import { Rulings } from '../Rulings';
 import { fromText, type ImportEntry } from '../../lib/convert';
 import { buyUrl } from '../../lib/tcgplayer';
+import { RENTALS } from '../../lib/rentals';
 import { BOARD_LABEL, FINISH_LABEL, FORMATS, FORMAT_LABEL, isCommander, type Board, type CardText, type DeckRow, type Finish, type Format, type Line } from '../../lib/types';
 import { t, tn } from '../../lib/i18n';
 
@@ -145,6 +146,10 @@ export function ExportModal({ lines, name, embedId, onClose }: { lines: Line[]; 
   };
   return (
     <Modal title={t('Export')} onClose={onClose} wide footer={<><button className="btn" onClick={download}><Icon name="download" />{t('Download .{ext}', { ext: EXPORT_FILE[style].ext })}</button><button className="btn primary" onClick={async () => toast((await copyText(text)) ? t('Copied') : t('Couldn’t copy'), 'ok')}><Icon name="copy" />{t('Copy')}</button></>}>
+      {!lines.some(l => l.b === 'cmdr') && <div className="rental-row" role="group" aria-label={t('Copy for a rental service')}>
+        <span className="label">{t('Renting on MTGO? Copy for:')}</span>
+        {RENTALS.map(r => <button key={r.id} className="btn small" onClick={async () => toast((await copyText(exportList(lines, 'mtgo', { name }))) ? t('Copied for {site}. Paste it into their deck import.', { site: r.name }) : t('Couldn’t copy'), 'ok')}><Icon name="copy" />{r.name}</button>)}
+      </div>}
       <label className="field"><span>{t('Format')}</span><select value={style} onChange={e => setStyle(e.target.value as ExportStyle)}>
         <option value="arena">MTG Arena</option><option value="mtgo">MTGO (.txt)</option><option value="moxfield">{t('With printings (Moxfield, Archidekt)')}</option><option value="plain">{t('Plain text')}</option>
         <option value="csv">{t('Spreadsheet (.csv)')}</option><option value="tcgplayer">TCGplayer Mass Entry</option><option value="cockatrice">Cockatrice (.cod)</option><option value="forge">Forge (.dck)</option>

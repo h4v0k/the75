@@ -14,6 +14,7 @@
 //                    rules text with Wizards' own rulings
 //   ja.json, jr.json, ji.json, kj.json  Japanese names, their readings, Japanese pictures and the kanji table
 //                    (from data-src/, see scripts/names-ja.mjs), loaded only by the Japanese site
+//   ids.json         MTGO catalog ids and Arena card ids → the card's row in core.json, for the75 Desktop's log reader
 //   meta.json        when the data was made and how big it is
 import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -343,6 +344,8 @@ export async function run() {
   let seen = 0, kept = 0;
   // Other names a decklist may use for a card (see printedAliases), and cards that exist only on MTGO/Arena.
   const aliases = new Map(), digitalOnly = new Map();
+  // Client card ids (every printing, digital ones included) → oracle id, for the desktop tracker's log reading.
+  const mtgoIds = new Map(), arenaIds = new Map();
   const add = (c, oid) => {
     if (!core.has(oid)) { const r = oracleRows({ ...c, oracle_id: oid }); core.set(oid, r.core); text[oid] = r.text; }
     // 2: original-style printing in the modern frame (2003+); 1: one in the old frame; 0: neither.
@@ -356,6 +359,7 @@ export async function run() {
     seen++;
     const oid = c.oracle_id || c.card_faces?.[0]?.oracle_id;
     if (oid && !SKIP_LAYOUT.has(c.layout)) for (const a of printedAliases(c)) { if (!aliases.has(oid)) aliases.set(oid, new Set()); aliases.get(oid).add(a); }
+    if (oid) { for (const k of ['mtgo_id', 'mtgo_foil_id']) if (c[k]) mtgoIds.set(c[k], oid); if (c.arena_id) arenaIds.set(c.arena_id, oid); }
     if (!keep(c)) {
       // A digital-only card (Through the Omenpaths, MTGO/Arena-only designs) is still a real tournament card: keep it
       // when no paper printing of it turns up.
@@ -382,6 +386,9 @@ export async function run() {
   await mkdir(`${OUT}/p`, { recursive: true });
   const rows = [...core.values()].sort((a, b) => a.n.localeCompare(b.n));
   await writeFile(`${OUT}/core.json`, JSON.stringify(rows));
+  const rowOf = new Map(rows.map((r, i) => [r.i, i]));
+  const idMap = m => { const o = {}; for (const [id, oid] of m) if (rowOf.has(oid)) o[id] = rowOf.get(oid); return o; };
+  await writeFile(`${OUT}/ids.json`, JSON.stringify({ m: idMap(mtgoIds), a: idMap(arenaIds) }));
   // Japanese names (data-src/names-ja.json, kept fresh by scripts/names-ja.mjs) for the cards the site has. The site only
   // downloads this file when it is in Japanese.
   // Also its readings (jr.json), Japanese pictures (ji.json) and the kanji table search reads queries with (kj.json).

@@ -1,0 +1,31 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The app's own two windows (local UI only; no remote pages get these). Read-only file access, limited to the game clients' log folders and folders the player picks.",
+  "windows": ["main", "overlay"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:window:allow-set-focus",
+    "core:window:allow-set-always-on-top",
+    "core:window:allow-close",
+    "fs:read-all",
+    {
+      "identifier": "fs:scope",
+      "allow": [
+        { "path": "$LOCALDATA/Apps/2.0" },
+        { "path": "$LOCALDATA/Apps/2.0/**" },
+        { "path": "$HOME/AppData/LocalLow/Wizards Of The Coast/MTGA" },
+        { "path": "$HOME/AppData/LocalLow/Wizards Of The Coast/MTGA/**" },
+        { "path": "$HOME/Library/Logs/Wizards Of The Coast/MTGA" },
+        { "path": "$HOME/Library/Logs/Wizards Of The Coast/MTGA/**" },
+        { "path": "$HOME/Library/Application Support/CrossOver/Bottles" },
+        { "path": "$HOME/Library/Application Support/CrossOver/Bottles/**" }
+      ]
+    },
+    "dialog:allow-open",
+    "clipboard-manager:allow-write-text",
+    "opener:default"
+  ]
+}

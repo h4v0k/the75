@@ -20,6 +20,8 @@ jobs:
         run: node build.mjs
       - name: Unit tests
         run: node tests/unit.mjs
+      - name: Desktop log reader tests
+        run: node --experimental-strip-types --no-warnings desktop/tests/core.test.ts
       - name: API tests
         run: node --experimental-sqlite --no-warnings tests/api.test.mjs
       - name: Import tests

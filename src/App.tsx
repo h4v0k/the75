@@ -54,6 +54,8 @@ const ReportPage = lazy(() => import('./pages/Reports').then(m => ({ default: m.
 const PreviewsPage = lazy(() => import('./pages/Previews').then(m => ({ default: m.PreviewsPage })));
 const PreviewSetPage = lazy(() => import('./pages/Previews').then(m => ({ default: m.PreviewSetPage })));
 const VerifyEmailPage = lazy(() => import('./pages/Account').then(m => ({ default: m.VerifyEmailPage })));
+const DesktopPage = lazy(() => import('./pages/Desktop').then(m => ({ default: m.DesktopPage })));
+const DesktopLinkPage = lazy(() => import('./pages/Desktop').then(m => ({ default: m.DesktopLinkPage })));
 
 // A stale tab after a deploy can't fetch old chunk files; show a reload prompt instead of a blank page.
 class PageBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -111,6 +113,8 @@ const ROUTES: [string, (p: Record<string, string>) => ReactElement][] = [
   ['/reset', () => <ResetPage />],
   ['/verify-email', () => <VerifyEmailPage />],
   ['/admin', () => <AdminPage />],
+  ['/desktop', () => <DesktopPage />],
+  ['/desktop/link', () => <DesktopLinkPage />],
   ['/tools/top8', () => <Top8Page />],
   ['/tools/events', () => <EventLocatorPage />],
   ['/tools/ocelot', () => <OcelotPage />],

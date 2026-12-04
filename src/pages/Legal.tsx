@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Link } from '../router';
 import { lang, t } from '../lib/i18n';
 
-export const LEGAL_UPDATED = 'October 20, 2026';
+export const LEGAL_UPDATED = 'December 3, 2026';
 export const LEGAL_EMAIL = 'legal@the75.gg';
 const Mail = () => <a href={`mailto:${LEGAL_EMAIL}`}>{LEGAL_EMAIL}</a>;
 
@@ -44,6 +44,7 @@ export function PrivacyPage() {
         <li><b>Issue reports</b> you send, with the reply email you give (optional), the page you were on and your browser’s user-agent string.</li>
         <li><b>Imports</b>: if you import decks, our server sends the username or link you give us to the site you import from (Moxfield, Archidekt, MTGGoldfish, TappedOut, Scryfall or TCGplayer) to fetch the public lists.</li>
         <li><b>Screenshot imports</b>: screenshots of text decklists are read on your device and never sent to us. Screenshots of card pictures (like MTGO’s stack view or MTGGoldfish deck images) are sent through our server to Anthropic to read the cards; we don’t store the image, only the decklist you choose to save. The card names read from a picture are also sent to MetaScout to find matching tournament lists.</li>
+        <li><b>the75 Desktop</b>, if you install it and link it to your account: the app reads the log files MTGO and MTG Arena write on your computer (it never reads the games’ memory or changes them) and keeps what it tracks on your computer. When linked, it sends us your tracked matches (date, event, format, your opponent’s screen name, results, play/draw, mulligans, the cards each player showed, sideboarding and your notes) and drafts (picks and packs), so they’re backed up and can appear in your decks’ match logs. These are private to you. We also store each linked computer’s name, when it was linked and last used, and a hash of its sign-in token.</li>
         <li><b>Event locator searches</b>: the ZIP code, city or location you search for. If you tap “use my location”, your browser asks your permission and shares your device location for that search only. We don’t store searches.</li>
       </ul>
       <h3>Collected automatically</h3>
@@ -69,7 +70,7 @@ export function PrivacyPage() {
       <p>We don’t sell or rent personal information, and we don’t share it for advertising. We may disclose information if the law requires it, to protect the site or its users from fraud or abuse, or as part of a transfer of the site to a new owner (who would be bound by this policy).</p>
 
       <h2>How long we keep it</h2>
-      <p>Account data and your decks stay until you delete them or your account. When you delete your account, we delete your profile, decks, match log, likes, follows, comments, passkeys and sessions right away; issue reports you sent are kept for moderation but no longer linked to you. Copies in our host’s backups are removed as those backups expire.</p>
+      <p>Account data and your decks stay until you delete them or your account. When you delete your account, we delete your profile, decks, match log, tracked matches and drafts, likes, follows, comments, passkeys, sessions and linked apps right away; issue reports you sent are kept for moderation but no longer linked to you. Copies in our host’s backups are removed as those backups expire.</p>
 
       <h2>Your choices and rights</h2>
       <ul>
@@ -77,7 +78,8 @@ export function PrivacyPage() {
         <li><b>Correct it</b>: edit your profile, decks and registration details at any time.</li>
         <li><b>Delete it</b>: delete any deck, or your whole account (Settings → Delete account).</li>
         <li><b>Keep things private</b>: make any deck private (only you and site administrators can open it); the match log is always private.</li>
-        <li><b>Sign out everywhere</b>: Settings → Your data ends every session on every device.</li>
+        <li><b>Sign out everywhere</b>: Settings → Your data ends every session on every device, and unlinks the75 Desktop.</li>
+        <li><b>the75 Desktop</b>: Settings → the75 Desktop lists linked computers; remove one to unlink it, or delete everything it has synced.</li>
       </ul>
       <p>Depending on where you live (for example the EU, UK or California), you may have further rights, such as to object to or restrict processing, or to complain to your local data-protection authority. We process your information to provide the service you signed up for (contract), to keep the site secure (legitimate interest), and where you’ve chosen to give it (consent, for optional details). Email <Mail /> for any privacy request and we’ll answer within 30 days. We don’t “sell” or “share” personal information as California law defines those terms.</p>
 

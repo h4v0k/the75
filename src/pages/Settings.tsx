@@ -1,4 +1,4 @@
-// Account settings: profile, picture, password, passkeys and deleting the account.
+// Account settings: profile, picture, password, passkeys, the75 Desktop and deleting the account.
 import { useEffect, useRef, useState } from 'react';
 import { Link, navigate } from '../router';
 import { toast, useAuth } from '../state';
@@ -111,6 +111,8 @@ export function SettingsPage() {
       </section>
 
       <PasskeysPanel />
+
+      <DesktopPanel />
 
       <section className="panel">
         <h2>{t('Your data')}</h2>
@@ -345,5 +347,49 @@ function PasskeyNameModal({ adding, initial, onClose, onSave }: { adding: boolea
         </div>
       </form>
     </Modal>
+  );
+}
+
+/** Computers linked through the75 Desktop, and what it has synced (worker/desktop.js). */
+function DesktopPanel() {
+  const [data, setData] = useState<{ devices: api.Device[]; tracked: { matches: number; drafts: number } } | null>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => { api.devices().then(setData, (e: Error) => setErr(e.message)); }, []);
+  const remove = async (d: api.Device) => {
+    if (!data || !confirm(t('Unlink “{name}”? The app on that computer will stop syncing until it is linked again.', { name: d.name }))) return;
+    try { await api.removeDevice(d.id); setData({ ...data, devices: data.devices.filter(x => x.id !== d.id) }); toast(t('Unlinked'), 'ok'); }
+    catch (e) { toast(e instanceof Error ? e.message : t('Couldn’t remove it'), 'bad'); }
+  };
+  const wipe = async () => {
+    if (!data || !confirm(t('Delete every match and draft the75 Desktop has synced to your account? Copies on your computers stay until you delete them there.'))) return;
+    try { await api.deleteTracked(); setData({ ...data, tracked: { matches: 0, drafts: 0 } }); toast(t('Deleted'), 'ok'); }
+    catch (e) { toast(e instanceof Error ? e.message : t('Couldn’t delete it'), 'bad'); }
+  };
+  return (
+    <section className="panel" id="desktop">
+      <h2>{t('the75 Desktop')}</h2>
+      <p className="muted">{t('The desktop app tracks your MTGO and MTG Arena matches and drafts and syncs them here.')} <Link to="/desktop">{t('Get the app')}</Link></p>
+      {err && <p className="form-error" role="alert">{err}</p>}
+      {!data && !err && <p className="muted small" role="status">{t('Loading…')}</p>}
+      {data && (data.devices.length ? (
+        <ul className="passkey-list">
+          {data.devices.map(d => (
+            <li key={d.id}>
+              <div className="grow">
+                <b>{d.name}</b>
+                <span className="muted small">{t('Linked {date} · {used}', { date: fmtDate(d.created_at), used: d.last_used_at ? t('Last used {date}', { date: fmtDate(d.last_used_at) }) : t('Not used yet') })}</span>
+              </div>
+              <button className="btn small danger" onClick={() => remove(d)}>{t('Unlink')}</button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="muted small">{t('No computers linked.')}</p>)}
+      {data && (data.tracked.matches > 0 || data.tracked.drafts > 0) && (
+        <div className="row-end">
+          <span className="muted small grow">{t('Synced: {m} matches, {d} drafts', { m: data.tracked.matches, d: data.tracked.drafts })}</span>
+          <button className="btn small danger" onClick={wipe}>{t('Delete synced history')}</button>
+        </div>
+      )}
+    </section>
   );
 }

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "the75 Desktop",
+  "version": "0.1.0",
+  "identifier": "gg.the75.desktop",
+  "build": {
+    "frontendDist": "../dist",
+    "beforeBuildCommand": "node build-ui.mjs",
+    "beforeDevCommand": "node build-ui.mjs --watch",
+    "devUrl": "http://localhost:1420"
+  },
+  "app": {
+    "windows": [
+      { "label": "main", "title": "the75", "url": "index.html", "width": 1200, "height": 800, "minWidth": 860, "minHeight": 560, "theme": "Dark" },
+      { "label": "overlay", "title": "the75 overlay", "url": "overlay.html", "width": 300, "height": 560, "minWidth": 220, "minHeight": 200, "alwaysOnTop": true, "visible": false, "skipTaskbar": true, "theme": "Dark" }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://the75.gg https://lahrijpkftuyfbkartqs.supabase.co https://api.scryfall.com; img-src 'self' data: https://cards.scryfall.io https://api.scryfall.com https://svgs.scryfall.io; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Utility",
+    "shortDescription": "the75 decks and an MTGO / MTG Arena tracker",
+    "copyright": "the75",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "windows": { "nsis": { "installMode": "currentUser" } },
+    "macOS": { "minimumSystemVersion": "12.0" }
+  }
+}

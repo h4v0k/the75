@@ -20,6 +20,7 @@ export { AskRunner } from './discordbot.js';
 import * as bot from './rulesbot.js';
 import { listNotes, saveNote } from './judgenotes.js';
 import { JUDGE_SETS, VERDICTS } from './judgeset.js';
+import { DESKTOP_ORIGINS, desktopApi, desktopCors, deviceRoutes, revokeDesktop } from './desktop.js';
 import { AT, UP, b64urlDecode, b64urlEncode, cborDecode, checkClientData, coseToJwk, parseAuthData, rpIdHashOk, verifyAssertion } from './webauthn.js';
 
 const FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern', 'cedh'];
@@ -224,6 +225,7 @@ async function googleCallback(req, env, url) {
       // Passkeys too: a squatter could have added one before the real owner showed up.
       if (!user.email_verified) stmts.push(
         env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
+        revokeDesktop(env, user.id),
         env.DB.prepare('DELETE FROM passkeys WHERE user_id = ?').bind(user.id),
         env.DB.prepare('DELETE FROM webauthn_challenges WHERE user_id = ?').bind(user.id));
       await env.DB.batch(stmts);
@@ -719,6 +721,7 @@ async function api(req, env, ctx, url) {
       env.DB.prepare('DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL').bind(u.id),
       env.DB.prepare('DELETE FROM passkeys WHERE user_id = ?').bind(u.id),
       env.DB.prepare('DELETE FROM webauthn_challenges WHERE user_id = ?').bind(u.id),
+      revokeDesktop(env, u.id),
     ]);
     const removed = gone?.meta?.changes || 0;
     if (u.email) later(ctx, () => deliver(env, 'reset', { to: u.email, ...passwordChangedEmail(SITE, removed) }));
@@ -764,6 +767,10 @@ async function api(req, env, ctx, url) {
   const need = () => { if (!user) fail(401, 'Sign in first'); return user; };
 
   if (p.startsWith('/api/passkeys')) return passkeys(req, env, url, p, m, user, need, net);
+  if (p.startsWith('/api/me/devices') || p === '/api/me/tracked') {
+    const res = await deviceRoutes(req, env, url, p, m, need, { json, fail, readBody, limit, now });
+    if (res) return res;
+  }
 
   // Ask a judge (worker/rulesbot.js). Signed in only; each part has an Admin switch, and a daily budget covers both.
   if (p === '/api/rules/ai' && m === 'GET') {
@@ -848,6 +855,7 @@ async function api(req, env, ctx, url) {
     await env.DB.batch([
       env.DB.prepare('UPDATE users SET pw_hash = ? WHERE id = ?').bind(await hashPassword(pw), u.id),
       env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND id <> ?').bind(u.id, keep),
+      revokeDesktop(env, u.id),
     ]);
     // Passkeys survive a password change, so the owner is shown how many there are in case one isn't theirs.
     return json({ ok: true, passkeys: u.passkey_count || 0 });
@@ -865,7 +873,7 @@ async function api(req, env, ctx, url) {
     const u = need();
     await limit(env, `export:${u.id}`, 10, 3600);
     const q = (sql, ...a) => env.DB.prepare(sql).bind(...a).all().then(r => r.results);
-    const [decks, matches, likes, following, followers, comments, passkeys, reports] = await Promise.all([
+    const [decks, matches, likes, following, followers, comments, passkeys, reports, devices, tracked, drafts] = await Promise.all([
       q('SELECT id, name, format, description, primer, sbguide, cards, is_public, archetype, source, cover, created_at, updated_at FROM decks WHERE owner = ? ORDER BY created_at', u.id),
       q('SELECT m.deck_id, d.name AS deck, m.played_on, m.event, m.opponent, m.start, m.gw, m.gl, m.gd, m.result, m.notes, m.created_at FROM matches m JOIN decks d ON d.id = m.deck_id WHERE m.user_id = ? ORDER BY m.created_at', u.id),
       q('SELECT l.deck_id, d.name AS deck FROM likes l LEFT JOIN decks d ON d.id = l.deck_id WHERE l.user_id = ?', u.id),
@@ -874,6 +882,9 @@ async function api(req, env, ctx, url) {
       q('SELECT c.deck_id, c.body, c.created_at FROM comments c WHERE c.user_id = ? ORDER BY c.created_at', u.id),
       q('SELECT name, created_at, last_used_at FROM passkeys WHERE user_id = ?', u.id),
       q('SELECT message, email, page, created_at FROM reports WHERE user_id = ? ORDER BY created_at', u.id),
+      q('SELECT name, created_at, last_used_at FROM desktop_tokens WHERE user_id = ?', u.id),
+      q('SELECT data FROM tracked_matches WHERE user_id = ? ORDER BY started_at', u.id),
+      q('SELECT data FROM tracked_drafts WHERE user_id = ? ORDER BY started_at', u.id),
     ]);
     const body = {
       exported_at: now(),
@@ -882,13 +893,14 @@ async function api(req, env, ctx, url) {
         registration_sheet: { first_name: u.reg_first, last_name: u.reg_last, wizards_account: u.reg_wizards }, settings: { hide_spicy: !!u.hide_spicy } },
       decks: decks.map(d => ({ ...d, is_public: !!d.is_public, cards: JSON.parse(d.cards || '[]'), sbguide: d.sbguide ? JSON.parse(d.sbguide) : null })),
       match_log: matches, likes, following, followers: followers[0]?.n || 0, comments, passkeys, reports_sent: reports,
+      desktop: { linked_devices: devices, tracked_matches: tracked.map(x => JSON.parse(x.data)), tracked_drafts: drafts.map(x => JSON.parse(x.data)) },
     };
     return new Response(JSON.stringify(body, null, 2), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="the75-data-${(u.username || 'account').replace(/[^A-Za-z0-9_-]/g, '')}.json"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
   }
   // Sign out everywhere: ends every session for this account, this one included.
   if (p === '/api/me/sessions' && m === 'DELETE') {
     const u = need();
-    await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id).run();
+    await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id), revokeDesktop(env, u.id)]);
     return json({ ok: true }, 200, { 'Set-Cookie': cookie(COOKIE, '', 0) });
   }
   if (p === '/api/me' && m === 'DELETE') {
@@ -904,6 +916,10 @@ async function api(req, env, ctx, url) {
       env.DB.prepare('DELETE FROM matches WHERE user_id = ?').bind(u.id),
       env.DB.prepare('DELETE FROM follows WHERE follower = ? OR followee = ?').bind(u.id, u.id),
       env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id),
+      revokeDesktop(env, u.id),
+      env.DB.prepare('DELETE FROM desktop_links WHERE user_id = ?').bind(u.id),
+      env.DB.prepare('DELETE FROM tracked_matches WHERE user_id = ?').bind(u.id),
+      env.DB.prepare('DELETE FROM tracked_drafts WHERE user_id = ?').bind(u.id),
       env.DB.prepare('UPDATE reports SET user_id = NULL WHERE user_id = ?').bind(u.id),
       env.DB.prepare('DELETE FROM users WHERE id = ?').bind(u.id),
     ]);
@@ -1571,6 +1587,22 @@ export default {
         await migrate(env.DB); return await discordInteractions(req, env, ctx);
       }
       catch (e) { console.error('discord', e); return json({ error: 'Something went wrong' }, 500); }
+    }
+    // the75 Desktop (worker/desktop.js): its own origin, a bearer token instead of the session cookie.
+    if (url.pathname.startsWith('/api/desktop/')) {
+      const cors = desktopCors(req);
+      if (req.method === 'OPTIONS') return new Response(null, { status: Object.keys(cors).length ? 204 : 403, headers: cors });
+      const o = req.headers.get('Origin');
+      if (o && !DESKTOP_ORIGINS.has(o) && o !== url.origin) return json({ error: 'Not allowed' }, 403);
+      try {
+        await edgeLimit(env, 'RL_API', req.headers.get('CF-Connecting-IP') || 'local');
+        await migrate(env.DB);
+        return await desktopApi(req, env, url, { json, fail, readBody, sha256, randomId, limit, now, ipBucket });
+      } catch (e) {
+        if (e instanceof HttpError) return json({ error: e.message, ...e.extra }, e.status, { ...e.headers, ...cors });
+        console.error(e);
+        return json({ error: 'Something went wrong on our end. Try again.' }, 500, cors);
+      }
     }
     if (url.pathname.startsWith('/api/img/')) return cardImage(req, url);
     if (url.pathname === '/api/previews' || url.pathname.startsWith('/api/previews/')) {

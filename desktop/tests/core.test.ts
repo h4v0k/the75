@@ -1,0 +1,196 @@
+// Checks for the desktop tracker's log readers and stats. Run: node --experimental-strip-types desktop/tests/core.test.ts
+// The logs here are written by the tests themselves, in the clients' formats, with made-up players.
+import assert from 'node:assert/strict';
+import { readGameLog, toMatch, likelyOwner } from '../core/mtgo-gamelog.ts';
+import { newMtgoLogState, feedMtgoLog, formatOf } from '../core/mtgo-log.ts';
+import { newArenaState, feedArena, arenaDrafts, arenaMatches, arenaTime } from '../core/arena-log.ts';
+import { enrichFromMtgoLog, mtgoDraftRec } from '../core/enrich.ts';
+import { guessArchetype, colorName } from '../core/archetype.ts';
+import { stats, sideboardGuide, filterMatches } from '../core/stats.ts';
+import { overlayView } from '../core/overlay.ts';
+import type { MatchRec } from '../core/types.ts';
+
+let n = 0;
+const t = (name: string, fn: () => void) => { fn(); n++; console.log('ok', name); };
+
+/** A Match_GameLog .dat: header, then [8-byte ticks, flag, 7-bit-length UTF-8 string] per line. */
+function dat(token: string, lines: string[], start = new Date(2026, 0, 13, 15, 35, 0)): Uint8Array {
+  const out: number[] = [];
+  const str = (s: string) => { const b = new TextEncoder().encode(s); let len = b.length; do { let x = len & 0x7f; len >>= 7; if (len) x |= 0x80; out.push(x); } while (len); out.push(...b); };
+  out.push(1, 0); str(token); out.push(4, 0); str(token);
+  const localMs = start.getTime() - start.getTimezoneOffset() * 60000;
+  lines.forEach((l, i) => {
+    const ticks = BigInt(localMs + i * 1000) * 10000n + 621355968000000000n;
+    const v = new DataView(new ArrayBuffer(8)); v.setBigInt64(0, ticks, true);
+    out.push(...new Uint8Array(v.buffer), 0); str(l);
+  });
+  return new Uint8Array(out);
+}
+const card = (name: string, cat: number, obj: number) => `@[${name}@:${cat},${obj}:@]`;
+
+const G = 'aaaa1111-2222-3333-4444-555566667777';
+const lines = [
+  '@PJohn Smith rolled a 6.', '@PRivalPlayer rolled a 2.', '@P@PJohn Smith joined the game.', '@P@PRivalPlayer joined the game.',
+  '@PJohn Smith chooses to play first.', '@PJohn Smith begins the game with seven cards in hand.',
+  '@PRivalPlayer mulligans to six cards.', '@PRivalPlayer puts a card on the bottom of their library and begins the game with six cards in hand.',
+  '@PTurn 1: John Smith', '@PJohn Smith skips their draw step.', `@PJohn Smith plays ${card('Mountain', 1, 100)}.`, `@PJohn Smith casts ${card('Monastery Swiftspear', 2, 101)}.`,
+  '@PTurn 1: RivalPlayer', '@PRivalPlayer draws a card.', `@PRivalPlayer plays ${card('Island', 3, 200)}.`, `@PRivalPlayer casts ${card('Consider', 4, 201)}.`,
+  '@PTurn 2: John Smith', `@PJohn Smith casts ${card('Lightning Bolt', 5, 102)} targeting @PRivalPlayer.`, `@PJohn Smith casts ${card('Lightning Bolt', 5, 103)} targeting @PRivalPlayer.`,
+  `@PRivalPlayer reveals 2 cards with ${card('Thoughtseize', 6, 104)}'s ability: ${card('Counterspell', 7, 202)}, ${card('Murktide Regent', 8, 203)}.`,
+  '@PRivalPlayer has conceded from the game.', '@PJohn Smith wins the game.', '@PJohn Smith leads the match 1-0',
+  '@PJohn Smith draws their next card.', '@PRivalPlayer has left the game.',
+  '@P@PJohn Smith joined the game.', '@P@PRivalPlayer joined the game.', '@PRivalPlayer chooses to play first.',
+  '@PRivalPlayer begins the game with seven cards in hand.', '@PJohn Smith begins the game with seven cards in hand.',
+  '@PTurn 1: RivalPlayer', `@PRivalPlayer plays ${card('Island', 3, 300)}.`, '@PTurn 1: John Smith', `@PJohn Smith plays ${card('Mountain', 1, 400)}.`,
+  '@PTurn 2: RivalPlayer', `@PRivalPlayer casts ${card('Murktide Regent', 8, 301)}.`, '@PJohn Smith has conceded from the game.', '@PRivalPlayer wins the game.',
+  'Match Tied 1-1', '@PJohn Smith has left the game.',
+  '@P@PJohn Smith joined the game.', '@P@PRivalPlayer joined the game.', '@PJohn Smith chooses to play first.',
+  '@PJohn Smith begins the game with seven cards in hand.', '@PRivalPlayer begins the game with seven cards in hand.',
+  '@PTurn 1: John Smith', `@PJohn Smith plays ${card('Mountain', 1, 500)}.`, '@PRivalPlayer has conceded from the game.', '@PJohn Smith wins the game.',
+  '@PJohn Smith wins the match 2-1',
+];
+
+t('MTGO game log: binary records, players with spaces, three games', () => {
+  const raw = readGameLog(dat(G, lines), `Match_GameLog_${G}.dat`);
+  assert.equal(raw.token, G); assert.equal(raw.truncated, false);
+  assert.deepEqual(raw.players.sort(), ['John Smith', 'RivalPlayer']);
+  assert.equal(raw.records[0].t, new Date(2026, 0, 13, 15, 35, 0).getTime(), 'ticks read as local time');
+  const { match, events } = toMatch(raw, 'john smith');
+  assert.equal(match.id, 'mtgo:' + G); assert.equal(match.me, 'John Smith'); assert.equal(match.opp, 'RivalPlayer');
+  assert.equal(match.result, 'W'); assert.equal(match.wins, 2); assert.equal(match.losses, 1);
+  assert.equal(match.games.length, 3); assert.equal(events.length, 3);
+  const [g1, g2, g3] = match.games;
+  assert.equal(g1.onPlay, true); assert.equal(g1.myHand, 7); assert.equal(g1.oppHand, 6); assert.equal(g1.won, true); assert.equal(g1.how, 'opp-concede');
+  assert.equal(g1.turns, 2);
+  assert.deepEqual(g1.mySeen, { Mountain: 1, 'Monastery Swiftspear': 1, 'Lightning Bolt': 2 });
+  assert.deepEqual(Object.keys(g1.oppSeen!).sort(), ['Consider', 'Counterspell', 'Island', 'Murktide Regent'], 'revealed cards go to the hand they came from');
+  assert.equal(g2.onPlay, false); assert.equal(g2.won, false); assert.equal(g2.how, 'concede');
+  assert.equal(g3.won, true);
+  assert.equal(events[0].find(e => e.kind === 'turn')!.text, 'Turn 1: John Smith');
+  assert.equal(events[0].filter(e => e.kind === 'turn').length, 3);
+  assert.ok(events[0].some(e => e.text === 'John Smith casts [Monastery Swiftspear].' && e.cards[0].cat === 2));
+});
+
+t('MTGO game log: a file still being written', () => {
+  const full = dat(G, lines.slice(0, 12));
+  const raw = readGameLog(full.subarray(0, full.length - 5));
+  assert.equal(raw.truncated, true);
+  const { match } = toMatch(raw, 'RivalPlayer', { closed: false });
+  assert.equal(match.result, ''); assert.equal(match.me, 'RivalPlayer'); assert.equal(match.games[0].onPlay, false);
+});
+
+t('MTGO game log: concede before the first turn, and who owns the computer', () => {
+  const raw = readGameLog(dat('x', ['@PA rolled a 1.', '@PBee rolled a 3.', '@P@PA joined the game.', '@P@PBee joined the game.', '@PA has conceded from the game.', '@PBee wins the game.', '@PBee leads the match 1-0']));
+  const live = toMatch(raw, 'Bee', { closed: false }).match;
+  assert.equal(live.games.length, 1); assert.equal(live.games[0].won, true); assert.equal(live.result, '', 'one game into a live match is not a result');
+  assert.equal(toMatch(raw, 'Bee').match.result, 'W', 'an old log that stops at 1-0 is a match the opponent left');
+  const other = readGameLog(dat('y', ['@PBee rolled a 1.', '@PCee rolled a 2.', '@P@PBee joined the game.', '@P@PCee joined the game.']));
+  assert.equal(likelyOwner([raw, other]), 'Bee');
+});
+
+const LOG = [
+  '12:23:24 [INF] (SESSION|Start Session) Starting MtGO logging session.',
+  '12:23:40 [INF] (Login|MtGO Login Success) Username: John Smith (6031972)',
+  '12:25:47 [INF] (Leagues|HandleFlsLeagueMatchStarted) LeagueId=10397, MatchId=285746550, MatchToken="f5e3"',
+  `12:25:49 [INF] (Twitch Info|Username: John Smith Deck Used in Game ID: 945500844) [{"CatalogId":1,"Quantity":20,"Annotation":"NotSet","InSideboard":false},{"CatalogId":5,"Quantity":4,"Annotation":"NotSet","InSideboard":false},{"CatalogId":9,"Quantity":2,"Annotation":"NotSet","InSideboard":true}]`,
+  '12:25:49 [INF] (UI|CreateAndFlipToDuelScene) Details: League', 'EventToken=d205', 'EventId=10397', 'Description=Play up to 5 rounds with your Modern deck [a:url=https://x]Info[/a]',
+  'PlayFormatCd=Modern', 'GameStructureCd= Modern', 'JoinedToGame=True', '', 'Thread: MainUI', 'Stack:    at Shiny.Play',
+  `12:25:50 [INF] (Twitch Info|Game Play Status Update for Game ID: 945500844, Match ID: 285746550, Event ID: 285746550) {"Players":[{"Id":0,"Name":"John Smith","LibraryCount":53,"HandCount":7,"Life":20},{"Id":1,"Name":"RivalPlayer","LibraryCount":53,"HandCount":6,"Life":20}],"Cards":[{"Id":424,"CatalogID":3,"Zone":"Battlefield","ActualZone":"Battlefield","Owner":1,"Controller":1}]}`,
+  `12:27:33 [INF] (Twitch Info|Username: John Smith Deck Used in Game ID: 945500946) [{"CatalogId":1,"Quantity":20,"InSideboard":false},{"CatalogId":5,"Quantity":2,"InSideboard":false},{"CatalogId":9,"Quantity":2,"InSideboard":false},{"CatalogId":5,"Quantity":2,"InSideboard":true}]`,
+  `12:27:35 [INF] (Twitch Info|Game Play Status Update for Game ID: 945500946, Match ID: 285746550, Event ID: 285746550) {"Players":[{"Id":0,"Name":"John Smith","LibraryCount":60,"HandCount":0,"Life":20},{"Id":1,"Name":"RivalPlayer","LibraryCount":60,"HandCount":0,"Life":20}],"Cards":[]}`,
+].join('\r\n') + '\r\n';
+const NAMES: Record<number, string> = { 1: 'Mountain', 5: 'Lightning Bolt', 9: 'Smash to Smithereens', 3: 'Island', 70: 'Card A', 71: 'Card B', 72: 'Card C' };
+const nameOf = (c: number) => NAMES[c];
+
+t('mtgo.log: who, which event, my deck per game, the live game', () => {
+  const st = newMtgoLogState(new Date(2026, 0, 13).getTime());
+  for (let i = 0; i < LOG.length; i += 97) feedMtgoLog(st, LOG.slice(i, i + 97));
+  assert.deepEqual(st.user, { name: 'John Smith', id: 6031972 });
+  const ev = st.events.get('10397')!;
+  assert.equal(ev.description, 'Play up to 5 rounds with your Modern deck Info'); assert.equal(formatOf(ev), 'modern');
+  assert.equal(st.games.size, 2);
+  assert.equal(st.live?.players[1].name, 'RivalPlayer');
+  const { match } = toMatch(readGameLog(dat(G, lines)), 'John Smith');
+  const rich = enrichFromMtgoLog(match, st, nameOf);
+  assert.equal(rich.format, 'modern'); assert.equal(rich.eventId, '10397');
+  assert.deepEqual(rich.myDeck, { Mountain: 20, 'Lightning Bolt': 4 }); assert.deepEqual(rich.mySide, { 'Smash to Smithereens': 2 });
+  assert.deepEqual(rich.games[1].sbIn, { 'Smash to Smithereens': 2 }); assert.deepEqual(rich.games[1].sbOut, { 'Lightning Bolt': 2 });
+  assert.equal(rich.games[0].sbIn, undefined);
+});
+
+t('mtgo.log: a draft, with messages missing their last brace', () => {
+  const st = newMtgoLogState(Date.now());
+  const pend = (pack: number, cats: number[]) => `12:12:00 [INF] (Game Management|Processing Registered Handler for FlsBoosterDraftPendingPickMessage in DraftWaitingState) Processor: DraftWaitingState Message: {"DraftToken":"dt","DraftID":1,"PendingPick":{"PackID":${pack},"CardsAvailable":[${cats}],"SelectionsPerPick":1} Receiver: X`;
+  const done = (pack: number, cat: number, sec: number) => `12:12:0${sec} [INF] (Game Management|Processing Registered Handler for FlsBoosterDraftPickSucceededMessage in DraftPickingState) Processor: DraftPickingState Message: {"DraftToken":"dt","DraftID":1,"Selections":[{"CatalogID":${cat},"IsReservation":false}],"PicksMade":[{"LoginID":7,"PackID":${pack},"Selections":[{"CatalogID":${cat}}],"Time":"2026-08-22T12:12:0${sec}.0000000+01:00"}],"IsPickComplete":true} Receiver: X`;
+  feedMtgoLog(st, ['12:11:00 [INF] (Login|MtGO Login Success) Username: Me (7)', pend(1, [70, 71]), done(1, 71, 1), pend(2, [72]), done(2, 72, 2), ''].join('\n'));
+  const d = mtgoDraftRec(st.drafts.get('dt')!, st, nameOf);
+  assert.equal(d.picks.length, 2);
+  assert.deepEqual(d.picks[0].seen.map(c => c.name), ['Card A', 'Card B']); assert.equal(d.picks[0].picked[0].name, 'Card B');
+  assert.equal(d.picks[1].pick, 2); assert.equal(d.picks[1].picked[0].name, 'Card C');
+});
+
+t('Arena: bot draft, player draft, match results, multi-line JSON', () => {
+  const st = newArenaState();
+  const log = [
+    '[UnityCrossThreadLogger]9/5/2026 2:56:12 PM',
+    '<== BotDraftDraftStatus(1)',
+    '{"CurrentModule":"BotDraft","Payload":"{\\"Result\\":\\"Success\\",\\"EventName\\":\\"QuickDraft_SOS_20260831\\",\\"DraftStatus\\":\\"PickNext\\",\\"PackNumber\\":0,\\"PickNumber\\":0,\\"DraftPack\\":[\\"101\\",\\"102\\",\\"103\\"],\\"PickedCards\\":[]}"}',
+    '[UnityCrossThreadLogger]==> BotDraftDraftPick {"id":"3","request":"{\\"EventName\\":\\"QuickDraft_SOS_20260831\\",\\"PickInfo\\":{\\"EventName\\":\\"QuickDraft_SOS_20260831\\",\\"CardIds\\":[\\"102\\"],\\"PackNumber\\":0,\\"PickNumber\\":0}}"}',
+    '<== BotDraftDraftPick(4)',
+    '{"CurrentModule":"DeckSelect","Payload":"{\\"EventName\\":\\"QuickDraft_SOS_20260831\\",\\"DraftStatus\\":\\"Completed\\",\\"PickedCards\\":[\\"102\\"]}"}',
+    '[UnityCrossThreadLogger]==> EventJoin {"id":"5","request":"{\\"EventName\\":\\"PremierDraft_SOS_20260901\\"}"}',
+    '[UnityCrossThreadLogger]Draft.Notify {"draftId":"d-1","SelfPick":1,"SelfPack":1,"PackCards":"201,202,203"}',
+    '[UnityCrossThreadLogger]==> EventPlayerDraftMakePick {"id":"6","request":"{\\"DraftId\\":\\"d-1\\",\\"GrpIds\\":[203],\\"Pack\\":1,\\"Pick\\":1}"}',
+    '[UnityCrossThreadLogger]9/6/2026 9:00:00 AM: Match to ABCDEFGHIJKLMNOP: AuthenticateResponse',
+    '{', '  "authenticateResponse": {', '    "clientId": "ABCDEFGHIJKLMNOP"', '  }', '}',
+    '{ "matchGameRoomStateChangedEvent": { "gameRoomInfo": { "gameRoomConfig": { "reservedPlayers": [',
+    '  { "userId": "ABCDEFGHIJKLMNOP", "playerName": "Me#123", "teamId": 1, "eventId": "PremierDraft_SOS_20260901" },',
+    '  { "userId": "OTHER", "playerName": "Them#9", "teamId": 2, "eventId": "PremierDraft_SOS_20260901" } ], "matchId": "m1" },',
+    '  "stateType": "MatchGameRoomStateType_MatchCompleted", "finalMatchResult": { "matchId": "m1", "resultList": [',
+    '  { "scope": "MatchScope_Game", "winningTeamId": 1, "reason": "ResultReason_Game" }, { "scope": "MatchScope_Match", "winningTeamId": 1 } ] } } } }',
+    '',
+  ].join('\n');
+  for (let i = 0; i < log.length; i += 50) feedArena(st, log.slice(i, i + 50));
+  const drafts = arenaDrafts(st);
+  const bot = drafts.find(d => d.kind === 'bot')!;
+  assert.equal(bot.set, 'SOS'); assert.equal(bot.done, true); assert.equal(bot.picks.length, 1);
+  assert.deepEqual(bot.picks[0].seen.map(c => c.cat), [101, 102, 103]); assert.equal(bot.picks[0].picked[0].cat, 102); assert.equal(bot.picks[0].pack, 1);
+  const human = drafts.find(d => d.kind === 'human')!;
+  assert.equal(human.event, 'PremierDraft_SOS_20260901'); assert.equal(human.picks[0].picked[0].cat, 203);
+  assert.equal(human.wins, 1, 'the draft gets its event’s match wins');
+  assert.equal(st.selfId, 'ABCDEFGHIJKLMNOP');
+  const [m] = arenaMatches(st);
+  assert.equal(m.opp, 'Them#9'); assert.equal(m.result, 'W'); assert.equal(m.format, 'limited');
+  assert.equal(arenaTime('9/8/2026 12:01:16 AM'), new Date(2026, 8, 8, 0, 1, 16).getTime());
+  assert.equal(arenaTime('2026/10/06 14:37:56'), new Date(2026, 9, 6, 14, 37, 56).getTime());
+});
+
+t('opponent archetype from cards seen', () => {
+  const cands = [
+    { name: 'Izzet Murktide', main: [{ card: 'Murktide Regent', incl: 1 }, { card: 'Counterspell', incl: 0.9 }, { card: 'Consider', incl: 0.8 }, { card: 'Lightning Bolt', incl: 0.9 }] },
+    { name: 'Mono-Blue Tron', main: [{ card: 'Counterspell', incl: 0.5 }, { card: 'Mystic Sanctuary', incl: 1 }] },
+  ];
+  const g = guessArchetype(['Island', 'Consider', 'Counterspell', 'Murktide Regent'], cands)!;
+  assert.equal(g.name, 'Izzet Murktide'); assert.ok(g.sure > 0.5);
+  assert.equal(guessArchetype(['Island', 'Counterspell'], cands), null, 'one nonbasic card is not enough');
+  assert.equal(colorName('RU'), 'Izzet'); assert.equal(colorName('G'), 'Mono-Green'); assert.equal(colorName('GBR'), 'Jund'); assert.equal(colorName('WUBR'), '4-Color');
+});
+
+t('stats, sideboard guide and the overlay', () => {
+  const { match: m1, events } = toMatch(readGameLog(dat(G, lines)), 'John Smith');
+  const mk = (r: 'W' | 'L', i: number): MatchRec => ({ ...m1, games: m1.games.map(g => ({ ...g })), id: 'x' + i, result: r, oppArch: i % 2 ? 'Murktide' : 'Tron', startedAt: Date.now() - i * 3600e3 });
+  const ms = [mk('W', 1), mk('L', 2), mk('W', 3)];
+  ms[0].games[1] = { ...ms[0].games[1], sbIn: { Smash: 2 }, sbOut: { Bolt: 2 } };
+  const s = stats(ms);
+  assert.deepEqual([s.matches.w, s.matches.l], [2, 1]); assert.equal(s.games.w + s.games.l, 9);
+  assert.equal(s.byOpp[0].key, 'Murktide'); assert.equal(s.byOpp[0].n, 2);
+  assert.equal(s.streak.kind, 'W'); assert.equal(s.streak.n, 1, 'newest match last');
+  assert.equal(filterMatches(ms, { opp: 'Tron' }).length, 1);
+  const sb = sideboardGuide(ms);
+  assert.equal(sb[0].opp, 'Murktide'); assert.deepEqual(sb[0].in[0], { card: 'Smash', n: 1, avg: 2 });
+  const v = overlayView({ game: m1.games[0], events: events[0], me: 'John Smith', opp: 'RivalPlayer', deck: { 'Lightning Bolt': 4, Mountain: 20 } });
+  assert.equal(v.turn, 3); assert.deepEqual(v.unseen.find(u => u.name === 'Lightning Bolt'), { name: 'Lightning Bolt', left: 2, total: 4 });
+  assert.equal(v.unseenTotal, 21); assert.ok(v.oppCards.some(c => c.name === 'Murktide Regent'));
+});
+
+console.log(`\n${n} desktop checks passed`);

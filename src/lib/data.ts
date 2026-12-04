@@ -6,19 +6,28 @@ import { setKanjiTable } from './search';
 import { fold } from './kana';
 import { UUID_RE, cardSlugs } from './slug';
 
-declare global { interface Window { __T75_DATA__?: string } }
+declare global { interface Window { __T75_DATA__?: string; __T75_ORIGIN__?: string } }
 let VER = (typeof window !== 'undefined' && window.__T75_DATA__ && window.__T75_DATA__ !== '%DATA%' ? window.__T75_DATA__ : 'none');
+// The site loads its data from itself; the75 Desktop (desktop/) sets this to https://the75.gg.
+const ORIGIN = (typeof window !== 'undefined' && window.__T75_ORIGIN__) || '';
 
 /** The data version the live site is serving now (each deploy ships a new one and drops the old). */
 async function currentVersion(): Promise<string | null> {
   try {
-    const r = await fetch('/data/manifest.json', { cache: 'no-store' });
+    const r = await fetch(`${ORIGIN}/data/manifest.json`, { cache: 'no-store' });
     return r.ok && (r.headers.get('content-type') || '').includes('json') ? ((await r.json()).v || null) : null;
   } catch { return null; }
 }
 
 async function getJson<T>(path: string, retry = true): Promise<T> {
-  const res = await fetch(`/data/v/${VER}/${path}`);
+  let res: Response;
+  try { res = await fetch(`${ORIGIN}/data/v/${VER}/${path}`); }
+  catch (e) {
+    // From another origin (the75 Desktop), a missing data folder fails as a network error: check the version too.
+    const v = retry && ORIGIN ? await currentVersion() : null;
+    if (v && v !== VER) { VER = v; return getJson<T>(path, false); }
+    throw e;
+  }
   const isJson = (res.headers.get('content-type') || '').includes('json');
   if (res.ok && isJson) { try { sessionStorage.removeItem('t75:data-reload'); } catch {} return res.json(); }
   // A page opened before a deploy asks for the old data folder, and the site answers with its own page
@@ -38,11 +47,14 @@ async function getJson<T>(path: string, retry = true): Promise<T> {
   throw new Error(`Couldn't load card data (${res.status})`);
 }
 
+/** Any file from the data folder (the75 Desktop reads ids.json this way). */
+export const dataFile = <T>(path: string) => getJson<T>(path);
+
 /** A data file that may not exist (e.g. ja.json before the first Japanese-names fetch): null when missing. Never goes
  *  through getJson's "the site was updated" reload, which would loop forever on a file that simply isn't there. */
 async function optionalJson<T>(path: string): Promise<T | null> {
   try {
-    const res = await fetch(`/data/v/${VER}/${path}`);
+    const res = await fetch(`${ORIGIN}/data/v/${VER}/${path}`);
     return res.ok && (res.headers.get('content-type') || '').includes('json') ? await res.json() : null;
   } catch { return null; }
 }
