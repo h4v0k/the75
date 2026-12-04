@@ -198,13 +198,20 @@ export function toMatch(log: RawGameLog, me: string, opts: { fileName?: string; 
   const final = matchScore as { me: number; opp: number } | null;
   const w = final ? Math.max(final.me, wins) : wins, l = final ? Math.max(final.opp, losses) : losses;
   const closed = opts.closed !== false;
-  const finished = w >= 2 || l >= 2 || sawMatchEnd || (closed && out.length > 0 && out.every(x => x.won !== null) && !log.truncated && (w !== l || out.length >= 3));
+  // A log nobody has written to for a while (`closed`: 10 minutes, longer than any sideboarding or between-game
+  // timer) is a match that's over, even short of two wins: someone conceded the match or left. Conceding a game
+  // alone never ends the match; only two wins, MTGO saying so, or the match going quiet does.
+  const finished = w >= 2 || l >= 2 || sawMatchEnd || (closed && out.length > 0 && out.every(x => x.won !== null) && !log.truncated);
+  // Left level (1-1 after a game concession, or 0-0 after a game nobody started): whoever lost the last game is the
+  // one who didn't come back for the next. Three or more games level is a real draw.
+  const lastLoser = [...out].reverse().find(x => x.won !== null)?.won === false ? 'me' : 'opp';
+  const tieBreak = w === l && out.some(x => x.won !== null) && out.length < 3 ? (lastLoser === 'me' ? 'L' : 'W') : 'D';
   const first = log.records[0]?.t || opts.now || Date.now(), last = log.records[log.records.length - 1]?.t || first;
   const match: MatchRec = {
     id: 'mtgo:' + log.token, platform: 'mtgo', startedAt: first, endedAt: finished ? last : undefined,
     me: meName, opp: oppName, games: out, wins: w, losses: l, draws: 0,
     // Conceding the match loses it whatever the game score was.
-    result: !finished ? '' : matchConceder ? (matchConceder === 'me' ? 'L' : 'W') : w > l ? 'W' : l > w ? 'L' : 'D',
+    result: !finished ? '' : matchConceder ? (matchConceder === 'me' ? 'L' : 'W') : w > l ? 'W' : l > w ? 'L' : tieBreak,
     tags: [], notes: '', source: opts.fileName, updatedAt: opts.now || Date.now(),
   };
   return { match, events };

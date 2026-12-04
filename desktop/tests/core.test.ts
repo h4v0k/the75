@@ -267,6 +267,13 @@ t('conceding mid-game ends the game and, at 0-1, the match (no result line follo
   assert.equal(m.result, 'L', 'a 0-2 concession is a finished match even while the file is open');
   const up = toMatch(readGameLog(dat('d', [...head.slice(0, 6), '@PB has lost the game.', '@PA wins the game.', '@PA leads the match 1-0', '@P@PA joined the game.', '@P@PB joined the game.', '@PTurn 1: A', '@PA has conceded from the match.'])), 'A', { closed: false }).match;
   assert.equal(up.result, 'L', 'conceding the match at 1-0 up still loses it');
+  // Conceding a game is not conceding the match: 1-0 up, concede game 2 → 1-1 and the match goes on.
+  const g2 = [...head.slice(0, 6), '@PB has lost the game.', '@PA wins the game.', '@PA leads the match 1-0', '@P@PA joined the game.', '@P@PB joined the game.', '@PTurn 1: A', '@PA has conceded from the game.'];
+  const level = toMatch(readGameLog(dat('e', g2)), 'A', { closed: false }).match;
+  assert.deepEqual([level.wins, level.losses, level.result], [1, 1, ''], 'still live at 1-1');
+  // …and if nobody comes back for game 3 (the log goes quiet), the one who conceded last left: a loss.
+  assert.equal(toMatch(readGameLog(dat('e', g2)), 'A').match.result, 'L');
+  assert.equal(toMatch(readGameLog(dat('f', [...g2.slice(0, -1), '@PB has conceded from the game.'])), 'A').match.result, 'W', '1-0 up and the opponent concedes game 2: 2-0');
 });
 
 t('enrich: an event named by any game of the match', () => {
