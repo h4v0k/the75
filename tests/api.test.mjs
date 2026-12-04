@@ -1343,6 +1343,11 @@ await t('desktop app: link with a code, sync matches and drafts, deck match log,
   await app('POST', '/api/desktop/sync', { matches: [{ ...match, notes: 'stale', updatedAt: 500 }] }, tok);
   const got = await app('GET', '/api/desktop/sync?m=0&d=0', undefined, tok);
   assert.equal(got.data.matches.length, 1); assert.equal(got.data.matches[0].notes, ''); assert.equal(got.data.drafts[0].event, 'QuickDraft_SOS_20260831');
+  // Records and stats are kept, but a full replay is never stored, whoever sends it.
+  await app('POST', '/api/desktop/sync', { matches: [{ ...match, id: 'mtgo:rep-1', events: [[{ t: 1, turn: 1, kind: 'cast', text: 'x', cards: [] }]], games: [{ n: 1, onPlay: true, won: true, mySeen: { Bolt: 2 }, events: [{ t: 1 }] }] }] }, tok);
+  const rep = (await app('GET', '/api/desktop/sync?m=0&d=0', undefined, tok)).data.matches.find(x => x.id === 'mtgo:rep-1');
+  assert.equal(rep.events, undefined); assert.equal(rep.games[0].events, undefined); assert.deepEqual(rep.games[0].mySeen, { Bolt: 2 }, 'stats are kept');
+  await app('DELETE', '/api/desktop/matches/' + encodeURIComponent('mtgo:rep-1'), undefined, tok);
   const cur = got.data.next;
   assert.equal((await app('GET', `/api/desktop/sync?m=${cur.m}&d=${cur.d}`, undefined, tok)).data.matches.length, 0);
   // Uploaded late with an old timestamp (another computer was offline): still pulled, because the cursor is the server's order.

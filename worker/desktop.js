@@ -88,6 +88,11 @@ const okId = (s) => typeof s === 'string' && /^(mtgo|arena):[A-Za-z0-9:_.-]{1,10
 /** A tracked match as stored: the app's own record (JSON), with a few columns pulled out for queries. */
 function matchItem(x, h) {
   if (!x || typeof x !== 'object' || !okId(x.id)) h.fail(400, 'Bad match');
+  // Match records and stats are kept; full game-by-game recordings (replays) stay on the player's computer only.
+  if ('events' in x || 'replay' in x || (Array.isArray(x.games) && x.games.some(g => g && typeof g === 'object' && ('events' in g || 'replay' in g)))) {
+    x = { ...x, games: Array.isArray(x.games) ? x.games.map(g => { if (!g || typeof g !== 'object') return g; const { events, replay, ...k } = g; return k; }) : x.games };
+    delete x.events; delete x.replay;
+  }
   const data = JSON.stringify(x);
   if (data.length > 40000) h.fail(413, 'Match too big');
   return { id: x.id, platform: x.platform === 'arena' ? 'arena' : 'mtgo', started_at: intOr(x.startedAt, 0), result: ['W', 'L', 'D'].includes(x.result) ? x.result : '',
