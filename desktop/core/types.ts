@@ -66,6 +66,7 @@ export type MatchRec = {
   tags: string[];
   notes: string;
   source?: string;            // file it came from
+  acct?: string;              // the75 account it belongs to (set when recorded while linked, or pulled); unset = not yet
   updatedAt: number;
 };
 
@@ -85,5 +86,6 @@ export type DraftRec = {
   done: boolean;
   deck?: CardRef[];
   notes: string;
+  acct?: string;              // as on MatchRec
   updatedAt: number;
 };

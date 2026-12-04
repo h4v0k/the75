@@ -43,8 +43,12 @@ export async function link(name: string, onCode: (code: string, url: string) => 
       // This computer's history goes up on the next sync, unless it was recorded while linked to another account:
       // then the player is asked first (Settings).
       const owner = await kv<string>('history-owner', '');
-      if (!owner || owner === a.user.id) { await setKv('history-owner', a.user.id); await queueAll(); }
-      else await setKv('history-foreign', true);
+      if (!owner || owner === a.user.id) { await setKv('history-owner', a.user.id); await setKv('history-foreign', false); await queueAll(); }
+      else {
+        // Nothing queued for the other account (changes, deletions) goes to this one.
+        await locked(async () => { await setKv('dirty', { matches: [], drafts: [] }); await setKv('deleted', { matches: [], drafts: [] }); });
+        await setKv('history-foreign', true);
+      }
       return a;
     }
     if (r.status === 'expired') throw new ApiError(410, 'The code expired or was turned down. Try again.');
@@ -60,7 +64,7 @@ export async function unlink() {
   await setKv('pulled', { m: 0, d: 0 });
 }
 
-/** Marks everything tracked here to go up on the next sync. */
+/** Marks everything tracked here to go up on the next sync (only what belongs to this account; sync() checks too). */
 async function queueAll() {
   await locked(async () => setKv('dirty', { matches: (await all('matches')).map(m => m.id), drafts: (await all('drafts')).map(d => d.id) }));
 }
@@ -68,8 +72,17 @@ async function queueAll() {
 export async function adoptHistory() {
   const a = await account();
   if (!a) return;
+  await locked(async () => {
+    for (const m of await all('matches')) if (m.acct !== a.user.id) await put('matches', { ...m, acct: a.user.id, updatedAt: Date.now() });
+    for (const d of await all('drafts')) if (d.acct !== a.user.id) await put('drafts', { ...d, acct: a.user.id, updatedAt: Date.now() });
+  });
   await setKv('history-owner', a.user.id); await setKv('history-foreign', false); await queueAll();
 }
+/** The account new records belong to: the linked one, unless this computer's history is another account's and the
+ *  player hasn't said to upload it (then only records made from now on are this account's — still the linked one). */
+export async function currentAcct(): Promise<string> { return (await account())?.user.id || ''; }
+/** Whether a record may go up to (or be deleted from) the linked account `id`. */
+export const belongs = (rec: { acct?: string } | undefined, id: string) => !!rec && (!rec.acct || rec.acct === id);
 
 /** The account's decks, cached for when the75 can't be reached. */
 export async function decks(refresh = false): Promise<SiteDeck[]> {
@@ -94,8 +107,25 @@ export async function markDirty(kind: 'matches' | 'drafts', id: string) {
   const d = await kv<Dirty>('dirty', { matches: [], drafts: [] });
   if (!d[kind].includes(id)) { d[kind].push(id); await setKv('dirty', d); }
 }
-/** A deleted match or draft: removed from the account on the next sync (also inside locked()). */
-export async function markDeleted(kind: 'matches' | 'drafts', id: string) {
+async function unDirty(kind: 'matches' | 'drafts', id: string) {
+  const d = await kv<Dirty>('dirty', { matches: [], drafts: [] });
+  if (d[kind].includes(id)) { d[kind] = d[kind].filter(x => x !== id); await setKv('dirty', d); }
+}
+/** Ids deleted here or on another computer: never brought back by reading the logs again (kept, newest last). */
+export const goneIds = () => kv<string[]>('gone', []);
+async function remember(id: string) {
+  const g = await goneIds();
+  if (!g.includes(id)) { g.push(id); await setKv('gone', g.slice(-20000)); }
+}
+/**
+ * A deleted match or draft (inside locked()): never re-imported here, and removed from the account on the next sync
+ * when it belongs to that account. Deletions queued while linked to one account never go to another.
+ */
+export async function markDeleted(kind: 'matches' | 'drafts', id: string, rec: { acct?: string } | undefined) {
+  await unDirty(kind, id);
+  await remember(id);
+  const a = await account();
+  if (a && !belongs(rec, a.user.id)) return;
   const d = await kv<Dirty>('deleted', { matches: [], drafts: [] });
   if (!d[kind].includes(id)) { d[kind].push(id); await setKv('deleted', d); }
 }
@@ -120,25 +150,41 @@ export async function sync(opts: { pull?: boolean } = {}): Promise<{ sent: numbe
     const saved = await kv<{ m: number; d: number } | number>('pulled', { m: 0, d: 0 });
     let cur: { m: number; d: number } = typeof saved === 'number' ? { m: 0, d: 0 } : saved;
     for (let round = 0, more = !!opts.pull; more && round < 40; round++) {
-      const r: { matches: MatchRec[]; drafts: DraftRec[]; deleted: { matches: string[]; drafts: string[] }; next: { m: number; d: number }; more: boolean } = await call<{ matches: MatchRec[]; drafts: DraftRec[]; deleted: { matches: string[]; drafts: string[] }; next: { m: number; d: number }; more: boolean }>('GET', `/sync?m=${cur.m}&d=${cur.d}`, undefined, a.token);
+      type Gone = { id: string; at: number }[];
+      type Pulled = { matches: MatchRec[]; drafts: DraftRec[]; deleted: { matches: Gone; drafts: Gone }; next: { m: number; d: number }; more: boolean };
+      const r = await call<Pulled>('GET', `/sync?m=${cur.m}&d=${cur.d}`, undefined, a.token);
       await locked(async () => {
-        for (const m of r.matches) { const mine = await get('matches', m.id); if (!mine || mine.updatedAt < m.updatedAt) { await put('matches', m); got++; } }
-        for (const d of r.drafts) { const mine = await get('drafts', d.id); if (!mine || mine.updatedAt < d.updatedAt) { await put('drafts', d); got++; } }
-        for (const id of r.deleted?.matches || []) { await del('matches', id); await del('replays', id); got++; }
-        for (const id of r.deleted?.drafts || []) { await del('drafts', id); got++; }
+        const me = a.user.id;
+        for (const m of r.matches) { const mine = await get('matches', m.id); if (!mine || mine.updatedAt < m.updatedAt) { await put('matches', { ...m, acct: me }); got++; } }
+        for (const d of r.drafts) { const mine = await get('drafts', d.id); if (!mine || mine.updatedAt < d.updatedAt) { await put('drafts', { ...d, acct: me }); got++; } }
+        // A copy changed here after the deletion is kept (and goes up, winning, since it's newer).
+        for (const { id, at } of r.deleted?.matches || []) {
+          const mine = await get('matches', id);
+          if (mine && mine.updatedAt > at) continue;
+          if (mine) { await del('matches', id); await del('replays', id); got++; }
+          await unDirty('matches', id); await remember(id);
+        }
+        for (const { id, at } of r.deleted?.drafts || []) {
+          const mine = await get('drafts', id);
+          if (mine && mine.updatedAt > at) continue;
+          if (mine) { await del('drafts', id); got++; }
+          await unDirty('drafts', id); await remember(id);
+        }
       });
       cur = r.next; await setKv('pulled', cur);
       more = r.more;
     }
     const todo = await kv<Dirty>('dirty', { matches: [], drafts: [] });
-    // Unfinished matches and drafts wait (they stay on the list).
-    const finished = await Promise.all(todo.matches.map(async id => !!(await get('matches', id))?.result));
+    // Unfinished matches and drafts wait (they stay on the list). Records that belong to another account never go up
+    // (they're dropped from the list below, as if sent).
+    const finished = await Promise.all(todo.matches.map(async id => { const m = await get('matches', id); return !!m?.result || !belongs(m, a.user.id); }));
     todo.matches = todo.matches.filter((_, i) => finished[i]);
-    const draftsDone = await Promise.all(todo.drafts.map(async id => { const d = await get('drafts', id); return !d || d.done || Date.now() - d.updatedAt > 30 * 60e3; }));
+    const draftsDone = await Promise.all(todo.drafts.map(async id => { const d = await get('drafts', id); return !d || !belongs(d, a.user.id) || d.done || Date.now() - d.updatedAt > 30 * 60e3; }));
     todo.drafts = todo.drafts.filter((_, i) => draftsDone[i]);
     for (let i = 0, j = 0; i < todo.matches.length || j < todo.drafts.length; i += 100, j += 10) {
-      const matches = (await Promise.all(todo.matches.slice(i, i + 100).map(id => get('matches', id)))).filter((x): x is MatchRec => !!x);
-      const drafts = (await Promise.all(todo.drafts.slice(j, j + 10).map(id => get('drafts', id)))).filter((x): x is DraftRec => !!x);
+      const mine = <T extends { acct?: string }>(x: T | undefined): x is T => belongs(x, a.user.id);
+      const matches = (await Promise.all(todo.matches.slice(i, i + 100).map(id => get('matches', id)))).filter(mine).map(x => ({ ...x, acct: a.user.id }));
+      const drafts = (await Promise.all(todo.drafts.slice(j, j + 10).map(id => get('drafts', id)))).filter(mine).map(x => ({ ...x, acct: a.user.id }));
       if (matches.length || drafts.length) await call('POST', '/sync', { matches, drafts }, a.token);
       sent += matches.length + drafts.length;
       // Off the list, unless the record changed again while it was being sent.
@@ -151,6 +197,9 @@ export async function sync(opts: { pull?: boolean } = {}): Promise<{ sent: numbe
           const rec = await get(kind, id);
           return !!rec && rec.updatedAt > (sentAt.get(id) ?? Infinity);
         };
+        // What went up now belongs to this account.
+        for (const x of matches) { const r = await get('matches', x.id); if (r && !r.acct) await put('matches', { ...r, acct: a.user.id }); }
+        for (const x of drafts) { const r = await get('drafts', x.id); if (r && !r.acct) await put('drafts', { ...r, acct: a.user.id }); }
         const km = await Promise.all(now.matches.map(id => keep('matches', id)));
         const kd = await Promise.all(now.drafts.map(id => keep('drafts', id)));
         await setKv('dirty', { matches: now.matches.filter((_, k) => km[k]), drafts: now.drafts.filter((_, k) => kd[k]) });

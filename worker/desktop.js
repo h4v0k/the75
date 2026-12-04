@@ -186,11 +186,12 @@ export async function desktopApi(req, env, url, h) {
   if (p === '/api/desktop/sync' && m === 'GET') {
     const ms0 = intOr(url.searchParams.get('m'), 0), ds0 = intOr(url.searchParams.get('d'), 0);
     const [ms, ds] = await Promise.all([
-      env.DB.prepare('SELECT id, data, deleted, seq FROM tracked_matches WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT 500').bind(u.id, ms0).all(),
-      env.DB.prepare('SELECT id, data, deleted, seq FROM tracked_drafts WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT 100').bind(u.id, ds0).all(),
+      env.DB.prepare('SELECT id, data, deleted, seq, updated_at FROM tracked_matches WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT 500').bind(u.id, ms0).all(),
+      env.DB.prepare('SELECT id, data, deleted, seq, updated_at FROM tracked_drafts WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT 100').bind(u.id, ds0).all(),
     ]);
     const live = r => r.results.filter(x => !x.deleted).map(x => JSON.parse(x.data));
-    const gone = r => r.results.filter(x => x.deleted).map(x => x.id);
+    // With when it was deleted: a computer that changed its copy after that keeps it (and its upload wins).
+    const gone = r => r.results.filter(x => x.deleted).map(x => ({ id: x.id, at: x.updated_at }));
     const last = (r, d) => (r.results.length ? r.results[r.results.length - 1].seq : d);
     return out({ matches: live(ms), drafts: live(ds), deleted: { matches: gone(ms), drafts: gone(ds) },
       next: { m: last(ms, ms0), d: last(ds, ds0) }, more: ms.results.length === 500 || ds.results.length === 100 });
@@ -220,8 +221,10 @@ export async function desktopApi(req, env, url, h) {
         ON CONFLICT(user_id, id) DO UPDATE SET platform = excluded.platform, started_at = excluded.started_at, data = excluded.data, updated_at = excluded.updated_at, seq = excluded.seq, deleted = 0
         WHERE excluded.updated_at >= tracked_drafts.updated_at`).bind(u.id, x.id, x.platform, x.started_at, x.data, x.updated_at, u.id)),
     ];
-    if (stmts.length) await env.DB.batch(stmts);
-    for (const x of mi) await toDeckLog(env, h, u, x, JSON.parse(x.data));
+    const res = stmts.length ? await env.DB.batch(stmts) : [];
+    // Only copies that actually landed go on to the deck log: an older copy that lost to a newer one, or one that
+    // arrived after the match was deleted (a tombstone is newer), must not rewrite or resurrect the log row.
+    for (let i = 0; i < mi.length; i++) if (res[i]?.meta?.changes) await toDeckLog(env, h, u, mi[i], JSON.parse(mi[i].data));
     return out({ ok: true, matches: mi.length, drafts: di.length });
   }
   if ((p.startsWith('/api/desktop/matches/') || p.startsWith('/api/desktop/drafts/')) && m === 'DELETE') {
@@ -282,7 +285,11 @@ export async function deviceRoutes(req, env, url, p, m, need, h) {
       const part = logIds.slice(i, i + 50);
       await env.DB.prepare(`DELETE FROM matches WHERE user_id = ? AND id IN (${part.map(() => '?').join(',')})`).bind(u.id, ...part).run();
     }
-    await env.DB.batch([env.DB.prepare('DELETE FROM tracked_matches WHERE user_id = ?').bind(u.id), env.DB.prepare('DELETE FROM tracked_drafts WHERE user_id = ?').bind(u.id)]);
+    // Tombstones, not deletes: linked computers pull by `seq`, so it must keep rising (a hard delete would reset it
+    // and they'd miss later uploads), and the tombstones tell them to drop their copies. Old seq + the max keeps every
+    // row's new seq distinct and above anything a computer has already seen.
+    const wipe = t => env.DB.prepare(`UPDATE ${t} SET deleted = 1, data = '{}', updated_at = ?, seq = seq + (SELECT COALESCE(MAX(seq), 0) FROM ${t} WHERE user_id = ?) WHERE user_id = ? AND deleted = 0`).bind(Date.now(), u.id, u.id);
+    await env.DB.batch([wipe('tracked_matches'), wipe('tracked_drafts')]);
     return h.json({ ok: true });
   }
   return null;

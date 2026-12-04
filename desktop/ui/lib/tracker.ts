@@ -12,7 +12,7 @@ import * as fsx from './platform';
 import * as store from './store';
 import { arenaName, card, cardDb, colorsOf, guessFormat, isLand, loadCards, mtgoName, resolveUnknown } from './cards';
 import { candidates } from './meta';
-import { decks, markDeleted, markDirty, sync, account, type SiteDeck } from './account';
+import { decks, markDeleted, markDirty, sync, account, currentAcct, goneIds, type SiteDeck } from './account';
 
 export type Status = {
   mtgo: { root?: string; found: boolean; logs: number; imported: number; user?: string; watching?: string; error?: string; clientLog?: boolean };
@@ -49,7 +49,10 @@ function carryOver(m: MatchRec, old: MatchRec | undefined): MatchRec {
 export function saveMatch(next: MatchRec, events?: GameEvent[][]): Promise<boolean> {
   return store.locked(async () => {
     const old = await store.get('matches', next.id);
+    // Deleted by the player (here or on another computer): reading the log again doesn't bring it back.
+    if (!old && (await goneIds()).includes(next.id)) return false;
     const m: MatchRec = carryOver({ ...next }, old);
+    m.acct = old ? old.acct : (await currentAcct()) || undefined;
     if (old) {
       for (const k of KEEP) (m as any)[k] = old[k];
       if (old.deckUser) { m.deckId = old.deckId; m.deckName = old.deckName; m.deckUser = true; }
@@ -81,7 +84,8 @@ export function editMatch(id: string, patch: Partial<MatchRec>) {
 export function saveDraft(next: DraftRec) {
   return store.locked(async () => {
     const old = await store.get('drafts', next.id);
-    const d = { ...next, notes: old?.notes ?? next.notes };
+    if (!old && (await goneIds()).includes(next.id)) return;
+    const d = { ...next, notes: old?.notes ?? next.notes, acct: old ? old.acct : (await currentAcct()) || undefined };
     if (old && sameRecord(old, d)) return;
     d.updatedAt = Date.now();
     await store.put('drafts', d); await markDirty('drafts', d.id); changed();
@@ -96,7 +100,10 @@ export function editDraft(id: string, patch: Partial<DraftRec>) {
 }
 /** Deletes here, and from the account on the next sync (and so from the player's other computers). */
 export function deleteMatch(id: string) {
-  return store.locked(async () => { await store.del('matches', id); await store.del('replays', id); await markDeleted('matches', id); changed(); scheduleStream(); });
+  return store.locked(async () => {
+    const rec = await store.get('matches', id);
+    await store.del('matches', id); await store.del('replays', id); await markDeleted('matches', id, rec); changed(); scheduleStream();
+  });
 }
 
 /* ---------------- the stream overlay ---------------- */
@@ -210,6 +217,8 @@ async function readClientLog() {
   const games = [...mtgo.clientState.games.values()].flatMap(g => (g.deck || []).map(c => c.cat));
   // Names for brand-new cards from Scryfall: a failure here is a network hiccup, not a problem with mtgo.log.
   await resolveUnknown('m', [...cats, ...games].filter(c => !mtgoName(c)), 30).catch(() => 0);
+  // Drafts are saved once mtgo.log is read to the end: until then its times aren't placed yet.
+  if (mtgo.clientPos < f.size) return;
   for (const d of mtgo.clientState.drafts.values()) {
     if (!d.picks.length) continue;
     const rec = mtgoDraftRec(d, mtgo.clientState, c => mtgoName(c));
@@ -238,13 +247,13 @@ async function myMtgoName(raws: { path: string; raw: RawGameLog }[]): Promise<st
 async function readGameLogs(myDecks: SiteDeck[]) {
   const now = Date.now();
   // Which logs to look at: anything never read, and logs written in the last few minutes (a match in progress).
-  // On the first pass, wait (up to a minute) for mtgo.log to be read through: it says who is signed in, and so which
-  // player is "me". Not needed when the name is set in Settings; never again once caught up or given up on.
+  // On the first pass, wait (up to a minute) for mtgo.log to be read through: it says who is signed in (which player
+  // is "me"), and its times can only be placed once it's read to the end, so matches are matched to its events,
+  // formats and decks only then — even when the name is set in Settings. Never again once caught up or given up on.
   if (!mtgo.caughtUp) {
-    const named = !!(await store.settings()).mtgoName;
     const cf = mtgo.clientLog ? await fsx.info(mtgo.clientLog) : null;
     const behind = !!cf && (!mtgo.clientState || mtgo.clientPos < cf.size);
-    if (!named && behind && now - mtgo.startedWaiting < 60e3) return;
+    if (behind && now - mtgo.startedWaiting < 60e3) return;
     mtgo.caughtUp = true;
   }
   const known = await store.kv<Record<string, number>>('mtgo-read', {});

@@ -768,7 +768,7 @@ async function api(req, env, ctx, url) {
 
   if (p.startsWith('/api/passkeys')) return passkeys(req, env, url, p, m, user, need, net);
   if (p.startsWith('/api/me/devices') || p === '/api/me/tracked') {
-    const res = await deviceRoutes(req, env, url, p, m, need, { json, fail, readBody, limit, now });
+    const res = await deviceRoutes(req, env, url, p, m, need, { json, fail, readBody, limit, now, sha256 });
     if (res) return res;
   }
 

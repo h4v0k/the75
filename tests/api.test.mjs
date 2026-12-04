@@ -1352,7 +1352,7 @@ await t('desktop app: link with a code, sync matches and drafts, deck match log,
   // Deleting leaves a tombstone the other computer pulls.
   assert.equal((await app('DELETE', '/api/desktop/matches/' + encodeURIComponent('mtgo:late-1'), undefined, tok)).status, 200);
   const del = await app('GET', `/api/desktop/sync?m=${late.data.next.m}&d=${cur.d}`, undefined, tok);
-  assert.deepEqual(del.data.deleted.matches, ['mtgo:late-1']); assert.equal(del.data.matches.length, 0);
+  assert.deepEqual(del.data.deleted.matches.map(x => x.id), ['mtgo:late-1']); assert.ok(del.data.deleted.matches[0].at > 1000); assert.equal(del.data.matches.length, 0);
   // A finished match on one of my decks shows up in that deck's match log on the site, once.
   await app('POST', '/api/desktop/sync', { matches: [{ ...match, updatedAt: 2000 }] }, tok);
   const log = (await c('GET', `/api/decks/${deck.id}/matches`)).data.matches;
@@ -1360,10 +1360,26 @@ await t('desktop app: link with a code, sync matches and drafts, deck match log,
   assert.match(log[0].notes, /Izzet Murktide/);
   assert.equal((await app('DELETE', '/api/desktop/matches/' + encodeURIComponent(match.id), undefined, tok)).status, 200);
   assert.equal((await c('GET', `/api/decks/${deck.id}/matches`)).data.matches.length, 0, 'deleting the tracked match takes it out of the deck log');
+  // A stale copy arriving after the delete loses to the tombstone: no match back, and no deck-log row back.
+  await app('POST', '/api/desktop/sync', { matches: [{ ...match, updatedAt: 3000 }] }, tok);
+  assert.equal((await c('GET', `/api/decks/${deck.id}/matches`)).data.matches.length, 0, 'a stale upload does not resurrect the deck-log row');
   await app('POST', '/api/desktop/sync', { matches: [{ ...match, updatedAt: Date.now() + 1000 }] }, tok);
+  assert.equal((await c('GET', `/api/decks/${deck.id}/matches`)).data.matches.length, 1, 'a newer upload lands');
   const devs = (await c('GET', '/api/me/devices')).data;
   assert.equal(devs.devices.length, 1); assert.equal(devs.tracked.matches, 1);
   assert.equal((await c('GET', '/api/me/export')).data.desktop.tracked_matches.length, 1);
+  // Clearing tracked data from the site: tombstones the linked app pulls, the deck-log row goes, and the server's
+  // order keeps rising so later uploads still reach the other computers.
+  const before = (await app('GET', '/api/desktop/sync?m=0&d=0', undefined, tok)).data;
+  let mc = before.next.m, dc = before.next.d;
+  assert.equal((await anon('DELETE', '/api/me/tracked', {})).status, 401);
+  assert.equal((await c('DELETE', '/api/me/tracked', {})).status, 200);
+  assert.equal((await c('GET', `/api/decks/${deck.id}/matches`)).data.matches.length, 0, 'clearing takes the deck-log rows');
+  assert.equal((await c('GET', '/api/me/devices')).data.tracked.matches, 0);
+  const wiped = (await app('GET', `/api/desktop/sync?m=${mc}&d=${dc}`, undefined, tok)).data;
+  assert.deepEqual(wiped.deleted.matches.map(x => x.id), [match.id]); assert.deepEqual(wiped.deleted.drafts.map(x => x.id), [draft.id]);
+  await app('POST', '/api/desktop/sync', { matches: [{ ...match, id: 'mtgo:after-wipe', updatedAt: Date.now() + 2000 }] }, tok);
+  assert.deepEqual((await app('GET', `/api/desktop/sync?m=${wiped.next.m}&d=${wiped.next.d}`, undefined, tok)).data.matches.map(x => x.id), ['mtgo:after-wipe']);
   // Removing the device signs the app out.
   assert.equal((await c('DELETE', `/api/me/devices/${devs.devices[0].id}`, {})).status, 200);
   assert.equal((await app('GET', '/api/desktop/me', undefined, tok)).status, 401);
