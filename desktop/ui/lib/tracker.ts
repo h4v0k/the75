@@ -2,7 +2,7 @@
 // Everything here only reads files. It runs every two seconds while the app is open.
 import { readGameLog, toMatch, type RawGameLog } from '../../core/mtgo-gamelog.ts';
 import { feedMtgoLog, newMtgoLogState, setLastWrite, type MtgoLogState } from '../../core/mtgo-log.ts';
-import { arenaDrafts, arenaMatches, feedArena, newArenaState, type ArenaState } from '../../core/arena-log.ts';
+import { arenaDrafts, arenaIds, arenaMatches, arenaReplay, feedArena, newArenaState, type ArenaState } from '../../core/arena-log.ts';
 import { countsOf, draftRecord, enrichFromMtgoLog, mtgoDraftRec } from '../../core/enrich.ts';
 import { guessArchetype, colorName } from '../../core/archetype.ts';
 import { overlayView, type OverlayView } from '../../core/overlay.ts';
@@ -322,14 +322,15 @@ async function readGameLogs(myDecks: SiteDeck[]) {
 /* ---------------- overlay ---------------- */
 let lastView: OverlayView | null = null;
 export const currentOverlay = () => lastView;
-async function liveOverlay(m: MatchRec, events: GameEvent[][], myDecks: SiteDeck[]) {
+async function liveOverlay(m: MatchRec, events: GameEvent[][], myDecks: SiteDeck[], arenaDeck?: Record<string, number>) {
   const s = await store.settings();
   const game = m.games[m.games.length - 1];
   // My list for this game: what MTGO says I registered (with this game's sideboarding), else my the75 deck.
   let deck: Record<string, number> | undefined;
   // This match's games in mtgo.log (by MTGO's match id when known, so a rematch with the same opponent isn't mixed in).
   const g = mtgo.clientState && [...mtgo.clientState.games.values()].filter(x => m.mtgoMatchId ? x.matchId === m.mtgoMatchId : x.players.includes(m.opp)).sort((a, b) => +a.gameId - +b.gameId)[m.games.length - 1];
-  if (g?.deck?.length) deck = countsOf(g.deck, c => mtgoName(c), false);
+  if (arenaDeck) deck = arenaDeck;
+  else if (g?.deck?.length) deck = countsOf(g.deck, c => mtgoName(c), false);
   else if (m.myDeck) deck = m.myDeck;
   else if (m.deckId) { const d = myDecks.find(x => x.id === m.deckId); if (d) { deck = {}; for (const c of d.cards) if (c.b === 'main') deck[c.n] = (deck[c.n] || 0) + c.q; } }
   lastView = overlayView({ game, events: events[events.length - 1] || [], me: m.me, opp: m.opp, deck, oppArch: m.oppArch });
@@ -341,7 +342,7 @@ let overlayShown = false;
 export async function toggleOverlay(on: boolean) { overlayShown = on; await fsx.showOverlay(on); if (on && lastView) await fsx.sendToOverlay(lastView); }
 
 /* ---------------- MTG Arena ---------------- */
-const arena = { path: '', pos: 0, state: newArenaState() as ArenaState, sawRequests: false, read: 0, prevDone: '', dec: new TextDecoder() };
+const arena = { path: '', pos: 0, state: newArenaState() as ArenaState, sawRequests: false, read: 0, prevDone: '', dec: new TextDecoder(), saved: new Map<string, string>() };
 async function readArena() {
   const s = await store.settings();
   const dir = s.arenaDir || await fsx.arenaLogDir();
@@ -366,13 +367,13 @@ async function readArena() {
     const text = arena.dec.decode(bytes, { stream: true });
     if (/==> |<== /.test(text)) arena.sawRequests = true;
     feedArena(arena.state, text);
-    await saveArena(arena.state);
+    await saveArena(arena.state, true);
   }
   // Without Detailed Logs, Arena writes almost nothing we can use: say so after a good amount of log.
   const detailed = arena.sawRequests ? true : arena.read > 300_000 ? false : null;
   if (!status.arena.found || status.arena.detailed !== detailed || status.arena.path !== path) setStatus({ arena: { path, found: true, detailed } });
 }
-async function saveArena(st: ArenaState) {
+async function saveArena(st: ArenaState, live = false) {
   const drafts = arenaDrafts(st);
   const ids = drafts.flatMap(d => d.picks.flatMap(p => [...p.picked, ...p.seen].map(c => c.cat || 0)));
   await resolveUnknown('a', ids.filter(id => !arenaName(id)), 30);
@@ -381,7 +382,26 @@ async function saveArena(st: ArenaState) {
     const named = { ...d, picks: d.picks.map(p => ({ ...p, picked: p.picked.map(c => ({ ...c, name: arenaName(c.cat || 0) || '' })), seen: p.seen.map(c => ({ ...c, name: arenaName(c.cat || 0) || '' })) })), deck: d.deck?.map(c => ({ ...c, name: arenaName(c.cat || 0) || '' })) };
     await saveDraft(named);
   }
-  for (const m of arenaMatches(st)) await saveMatch(m);
+  // Matches, with their play-by-play when the games were seen as they were played. Names first.
+  const missing = arenaIds(st).filter(id => !arenaName(id));
+  if (missing.length) await resolveUnknown('a', missing, 40);
+  const nameOf = (id: number) => arenaName(id) || undefined;
+  for (const found of arenaMatches(st, Date.now(), nameOf)) {
+    const events = arenaReplay(st, found.id, nameOf);
+    const sig = `${found.result}:${found.games.map(g => g.won).join()}:${events?.reduce((n, g) => n + g.length, 0) ?? 0}:${missing.length}`;
+    if (arena.saved.get(found.id) === sig) continue;
+    arena.saved.set(found.id, sig);
+    let m = carryOver(found, await store.get('matches', found.id));
+    m = await nameDecks(m, myDecksCache);
+    await saveMatch(m, events);
+    if (live && !m.result && events) {
+      // This game's list: game 1's, with this game's sideboarding.
+      const g = m.games[m.games.length - 1];
+      let deck = m.myDeck ? { ...m.myDeck } : undefined;
+      if (deck && g) { for (const [k, v] of Object.entries(g.sbOut || {})) deck[k] = (deck[k] || 0) - v; for (const [k, v] of Object.entries(g.sbIn || {})) deck[k] = (deck[k] || 0) + v; for (const k of Object.keys(deck)) if (deck[k] <= 0) delete deck[k]; }
+      await liveOverlay(m, events, myDecksCache, deck);
+    } else if (live && m.result && status.live?.matchId === m.id) await liveOverlay(m, events || [], myDecksCache);
+  }
 }
 
 /* ---------------- the loop ---------------- */

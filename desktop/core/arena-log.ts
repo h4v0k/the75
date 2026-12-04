@@ -4,7 +4,8 @@
 //
 // Messages are a header ("==> Name {json}", "<== Name(id)" then the JSON on the next lines, "[UnityCrossThreadLogger]…")
 // and JSON that may be on one line or pretty-printed over many. Arena card ids (grpIds) are Scryfall's arena_id.
-import type { CardRef, DraftRec, MatchRec, Pick } from './types.ts';
+import type { CardRef, DraftRec, GameEvent, GameRec, MatchRec, Pick } from './types.ts';
+import { arenaDeckSubmitted, arenaEvents, arenaGre, arenaLiveIds, arenaLiveMatch, arenaRoom, type ArenaLive, type NameOf } from './arena-game.ts';
 
 type PendingPack = { pack: number; pick: number; cards: number[]; t: number };
 type DraftWork = { rec: DraftRec; pending: Map<string, PendingPack> };
@@ -18,13 +19,14 @@ export type ArenaState = {
   lastEvent?: string;            // last EventJoin name (player drafts name their event only there)
   drafts: Map<string, DraftWork>;
   matches: Map<string, ArenaMatch>;
+  live: Map<string, ArenaLive>;   // games as they're played (arena-game.ts)
   // line reader state
   rest: string;
   json: { text: string; depth: number; inStr: boolean; esc: boolean; header: string } | null;
   header: string;
 };
 
-export const newArenaState = (): ArenaState => ({ lastTime: 0, drafts: new Map(), matches: new Map(), rest: '', json: null, header: '' });
+export const newArenaState = (): ArenaState => ({ lastTime: 0, drafts: new Map(), matches: new Map(), live: new Map(), rest: '', json: null, header: '' });
 
 /** Month first (US) or day first, from this computer's region. Used until a log's own dates settle it. */
 export function localeOrder(): 'md' | 'dm' {
@@ -75,6 +77,10 @@ function recordPick(d: DraftWork, pack: number, pick: number, picked: number[], 
 function onJson(st: ArenaState, header: string, obj: any) {
   const t = st.lastTime || Date.now();
   if (!obj || typeof obj !== 'object') return;
+  // The game itself: engine messages, and the deck sent for games 2 and 3.
+  if (obj.greToClientEvent) { arenaGre(st.live, obj, t); return; }
+  const sub = obj.payload?.submitDeckResp?.deck;
+  if (sub) { arenaDeckSubmitted(st.live, sub, t); return; }
   // Bot drafts (Quick Draft): requests carry the pick; responses carry the next pack. Numbers count from 0.
   if (/==> BotDraftDraftPick/.test(header)) {
     const r = parse(obj.request); const pi = r?.PickInfo;
@@ -115,6 +121,11 @@ function onJson(st: ArenaState, header: string, obj: any) {
   const cid = obj.authenticateResponse?.clientId ?? obj.clientId;
   if (typeof cid === 'string' && cid && !st.selfId) st.selfId = cid;
   const room = obj.matchGameRoomStateChangedEvent?.gameRoomInfo;
+  if (room?.gameRoomConfig) {
+    arenaRoom(st.live, room, st.selfId, t);
+    const me = (room.gameRoomConfig.reservedPlayers || []).find((p: any) => p.userId === st.selfId);
+    if (me?.playerName) st.selfName = me.playerName;
+  }
   if (room?.finalMatchResult) {
     const players: any[] = room.gameRoomConfig?.reservedPlayers || [];
     const me = players.find(p => p.userId === st.selfId);
@@ -198,15 +209,38 @@ export function arenaFormat(event: string): string | undefined {
   return undefined;
 }
 
-/** Arena matches as tracker matches (results only: Arena's log doesn't name cards by player in a way we read yet). */
-export function arenaMatches(st: ArenaState, now = Date.now()): MatchRec[] {
-  return [...st.matches.values()].map(m => {
+/** Arena matches as tracker matches: the live model's detail (play/draw, hands, cards seen, decks, sideboarding)
+ *  with the room's final result as the last word on who won. */
+export function arenaMatches(st: ArenaState, now = Date.now(), nameOf: NameOf = () => undefined): MatchRec[] {
+  const out = new Map<string, MatchRec>();
+  for (const live of st.live.values()) if (live.games.length) out.set(live.matchId, arenaLiveMatch(live, nameOf, arenaFormat, now));
+  for (const m of st.matches.values()) {
     const wins = m.games.filter(g => g.won === true).length, losses = m.games.filter(g => g.won === false).length, draws = m.games.filter(g => g.won === null).length;
-    return {
+    const result: MatchRec['result'] = m.won === null ? (wins > losses ? 'W' : losses > wins ? 'L' : 'D') : m.won ? 'W' : 'L';
+    const how = (g: ArenaMatch['games'][number]): GameRec['how'] => g.won === null ? 'draw' : /concede/i.test(g.reason) ? (g.won ? 'opp-concede' : 'concede') : /timeout/i.test(g.reason) ? 'timeout' : undefined;
+    const live = out.get(m.matchId);
+    if (live) {
+      out.set(m.matchId, {
+        ...live, opp: live.opp || m.opp, me: live.me || st.selfName || '', wins, losses, draws, result, endedAt: live.endedAt || m.t,
+        games: m.games.map((g, i) => ({ ...(live.games[i] || { n: i + 1, onPlay: null, myHand: null, oppHand: null, turns: 0, myCards: [], oppCards: [] }), won: g.won, how: how(g) })),
+        event: live.event || m.eventId, eventId: live.eventId || m.eventId, format: live.format || arenaFormat(m.eventId), formatSource: live.format || arenaFormat(m.eventId) ? 'log' : undefined,
+      });
+      continue;
+    }
+    out.set(m.matchId, {
       id: 'arena:' + m.matchId, platform: 'arena', startedAt: m.t, endedAt: m.t, me: st.selfName || '', opp: m.opp,
-      games: m.games.map((g, i) => ({ n: i + 1, onPlay: null, myHand: null, oppHand: null, turns: 0, won: g.won, how: g.won === null ? 'draw' : /concede/i.test(g.reason) ? (g.won ? 'opp-concede' : 'concede') : /timeout/i.test(g.reason) ? 'timeout' : undefined, myCards: [], oppCards: [] })),
-      wins, losses, draws, result: m.won === null ? (wins > losses ? 'W' : losses > wins ? 'L' : 'D') : m.won ? 'W' : 'L',
+      games: m.games.map((g, i) => ({ n: i + 1, onPlay: null, myHand: null, oppHand: null, turns: 0, won: g.won, how: how(g), myCards: [], oppCards: [] })),
+      wins, losses, draws, result,
       event: m.eventId, eventId: m.eventId, format: arenaFormat(m.eventId), formatSource: arenaFormat(m.eventId) ? 'log' : undefined, tags: [], notes: '', updatedAt: now,
-    } satisfies MatchRec;
-  });
+    } satisfies MatchRec);
+  }
+  return [...out.values()];
 }
+
+/** The replay of an Arena match (one list of lines per game), when its games were seen as they were played. */
+export function arenaReplay(st: ArenaState, matchId: string, nameOf: NameOf): GameEvent[][] | undefined {
+  const live = st.live.get(matchId.replace(/^arena:/, ''));
+  return live?.games.length ? arenaEvents(live, nameOf) : undefined;
+}
+/** Card ids the live games mention, to look up before naming them. */
+export const arenaIds = (st: ArenaState): number[] => [...new Set([...st.live.values()].flatMap(arenaLiveIds))];

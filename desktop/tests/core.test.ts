@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readGameLog, toMatch, likelyOwner } from '../core/mtgo-gamelog.ts';
 import { newMtgoLogState, feedMtgoLog, formatOf, mtgoTime } from '../core/mtgo-log.ts';
-import { newArenaState, feedArena, arenaDrafts, arenaMatches, arenaTime, arenaFormat } from '../core/arena-log.ts';
+import { arenaReplay, newArenaState, feedArena, arenaDrafts, arenaMatches, arenaTime, arenaFormat } from '../core/arena-log.ts';
 import { enrichFromMtgoLog, mtgoDraftRec } from '../core/enrich.ts';
 import { guessArchetype, colorName } from '../core/archetype.ts';
 import { stats, sideboardGuide, filterMatches, sessions, eventRuns, matchups, toCsv } from '../core/stats.ts';
@@ -274,6 +274,54 @@ t('conceding mid-game ends the game and, at 0-1, the match (no result line follo
   // …and if nobody comes back for game 3 (the log goes quiet), the one who conceded last left: a loss.
   assert.equal(toMatch(readGameLog(dat('e', g2)), 'A').match.result, 'L');
   assert.equal(toMatch(readGameLog(dat('f', [...g2.slice(0, -1), '@PB has conceded from the game.'])), 'A').match.result, 'W', '1-0 up and the opponent concedes game 2: 2-0');
+});
+
+t('Arena live: play-by-play, play/draw, mulligans, cards seen, sideboarding, result', () => {
+  const st = newArenaState(); st.selfId = 'ME';
+  const j = (o: unknown) => JSON.stringify(o) + '\n';
+  const ann = (id: number, type: string, affected: number[], details: Record<string, number | string>, affector = 0) => ({ id, type: [type], affectorId: affector, affectedIds: affected, details: Object.entries(details).map(([key, v]) => typeof v === 'number' ? { key, valueInt32: [v] } : { key, valueString: [v] }) });
+  const gre = (ts: number, msgs: unknown[]) => j({ timestamp: String(ts), greToClientEvent: { greToClientMessages: msgs } });
+  const gsm = (id: number, g: Record<string, unknown>) => ({ type: 'GREMessageType_GameStateMessage', systemSeatIds: [2], gameStateMessage: { gameStateId: id, ...g } });
+  const zones = [{ zoneId: 28, type: 'ZoneType_Battlefield' }, { zoneId: 27, type: 'ZoneType_Stack' }, { zoneId: 31, type: 'ZoneType_Hand', ownerSeatId: 2 }, { zoneId: 32, type: 'ZoneType_Library', ownerSeatId: 2 }, { zoneId: 35, type: 'ZoneType_Hand', ownerSeatId: 1 }];
+  const card = (instanceId: number, grpId: number, owner: number, zoneId: number, extra = {}) => ({ instanceId, grpId, type: 'GameObjectType_Card', ownerSeatId: owner, controllerSeatId: owner, zoneId, ...extra });
+  const T0 = 1793709133068;
+  let log = j({ matchGameRoomStateChangedEvent: { gameRoomInfo: { stateType: 'MatchGameRoomStateType_Playing', gameRoomConfig: { matchId: 'm1', reservedPlayers: [
+    { userId: 'OPP', playerName: 'Rival', systemSeatId: 1, teamId: 1, eventId: 'Traditional_Explorer_Ladder' }, { userId: 'ME', playerName: 'Me', systemSeatId: 2, teamId: 2, eventId: 'Traditional_Explorer_Ladder' }] } } } });
+  log += gre(T0, [{ type: 'GREMessageType_ConnectResp', systemSeatIds: [2], connectResp: { deckMessage: { deckCards: [10, 10, 11, 12], sideboardCards: [13] } } },
+    gsm(1, { gameInfo: { matchID: 'm1', gameNumber: 1, stage: 'GameStage_Start', matchWinCondition: 'MatchWinCondition_Best2of3' }, zones, players: [{ systemSeatNumber: 2, mulliganCount: 1 }] })]);
+  log += gre(T0 + 1000, [gsm(2, { turnInfo: { turnNumber: 1, activePlayer: 1 }, gameObjects: [card(300, 20, 1, 28)], annotations: [ann(5, 'AnnotationType_ZoneTransfer', [300], { zone_dest: 28, category: 'PlayLand' })] })]);
+  log += gre(T0 + 2000, [gsm(3, { turnInfo: { turnNumber: 2, activePlayer: 2 }, gameObjects: [card(201, 10, 2, 31), card(202, 11, 2, 27)],
+    annotations: [ann(6, 'AnnotationType_ZoneTransfer', [201], { zone_dest: 31, category: 'Draw' }), ann(7, 'AnnotationType_ZoneTransfer', [202], { zone_dest: 27, category: 'CastSpell' })] })]);
+  log += gre(T0 + 3000, [gsm(4, { gameObjects: [card(203, 11, 2, 28, { attackState: 'AttackState_Attacking' })], annotations: [ann(8, 'AnnotationType_ObjectIdChanged', [202], { orig_id: 202, new_id: 203 }), ann(9, 'AnnotationType_DamageDealt', [1], { damage: 3 }, 203)] })]);
+  // The opponent's draw stays hidden; then they cast a second copy of their land's card and win.
+  log += gre(T0 + 4000, [gsm(5, { turnInfo: { turnNumber: 3, activePlayer: 1 }, gameObjects: [card(301, 21, 1, 27)], annotations: [ann(10, 'AnnotationType_ZoneTransfer', [400], { zone_dest: 35, category: 'Draw' }), ann(11, 'AnnotationType_ZoneTransfer', [301], { zone_dest: 27, category: 'CastSpell' })] })]);
+  log += gre(T0 + 5000, [gsm(6, { gameInfo: { matchID: 'm1', gameNumber: 1, stage: 'GameStage_GameOver', results: [{ scope: 'MatchScope_Game', result: 'ResultType_WinLoss', winningTeamId: 1, reason: 'ResultReason_Game' }] } })]);
+  log += gre(T0 + 5000, [gsm(6, { turnInfo: { turnNumber: 9, activePlayer: 1 } })]); // a repeat of a state already seen: ignored
+  log += j({ payload: { type: 'ClientMessageType_SubmitDeckResp', submitDeckResp: { deck: { deckCards: [10, 10, 11, 13], sideboardCards: [12] } } } });
+  log += gre(T0 + 9000, [gsm(7, { gameInfo: { matchID: 'm1', gameNumber: 2, stage: 'GameStage_Start' }, zones }), gsm(8, { turnInfo: { turnNumber: 1, activePlayer: 2 } })]);
+  feedArena(st, log);
+  const NAMES: Record<number, string> = { 10: 'Island', 11: 'Brazen Borrower', 12: 'Consider', 13: 'Fatal Push', 20: 'Forest', 21: 'Llanowar Elves' };
+  const nameOf = (id: number) => NAMES[id];
+  const [m] = arenaMatches(st, T0 + 9500, nameOf);
+  assert.equal(m.id, 'arena:m1'); assert.equal(m.opp, 'Rival'); assert.equal(m.me, 'Me'); assert.equal(m.format, 'explorer');
+  assert.equal(m.result, '', 'game 2 under way'); assert.deepEqual([m.wins, m.losses], [0, 1]);
+  const [g1, g2] = m.games;
+  assert.equal(g1.onPlay, false); assert.equal(g1.myHand, 6); assert.equal(g1.turns, 2); assert.equal(g1.won, false);
+  assert.deepEqual(g1.mySeen, { 'Brazen Borrower': 1 }, 'a card counts once through its id change');
+  assert.deepEqual(g1.oppSeen, { Forest: 1, 'Llanowar Elves': 1 });
+  assert.equal(g2.onPlay, true); assert.deepEqual(g2.sbIn, { 'Fatal Push': 1 }); assert.deepEqual(g2.sbOut, { Consider: 1 });
+  assert.deepEqual(m.myDeck, { Island: 2, 'Brazen Borrower': 1, Consider: 1 });
+  const r = arenaReplay(st, m.id, nameOf)!;
+  assert.deepEqual(r[0].map(e => e.text), ['Me mulligans to 6.', 'Turn 1: Rival', 'Rival plays [Forest].', 'Turn 1: Me', 'Me draws [Island].', 'Me casts [Brazen Borrower].',
+    'Me attacks with [Brazen Borrower].', '[Brazen Borrower] deals 3 damage to Rival.', 'Turn 2: Rival', 'Rival draws a card.', 'Rival casts [Llanowar Elves].', 'Rival wins the game.']);
+  assert.equal(r[0][5].actor, 'me'); assert.equal(r[0][5].active, 'me'); assert.equal(r[0][10].kind, 'cast');
+  // Quiet for 10 minutes mid-match: over, on the score so far.
+  assert.equal(arenaMatches(st, T0 + 9000 + 11 * 60e3, nameOf)[0].result, 'L');
+  // The room's final result is the last word.
+  feedArena(st, j({ matchGameRoomStateChangedEvent: { gameRoomInfo: { gameRoomConfig: { matchId: 'm1', reservedPlayers: [{ userId: 'OPP', playerName: 'Rival', systemSeatId: 1, teamId: 1 }, { userId: 'ME', playerName: 'Me', systemSeatId: 2, teamId: 2, eventId: 'Traditional_Explorer_Ladder' }] },
+    finalMatchResult: { matchId: 'm1', resultList: [{ scope: 'MatchScope_Game', winningTeamId: 1, reason: 'ResultReason_Game' }, { scope: 'MatchScope_Game', winningTeamId: 2, reason: 'ResultReason_Concede' }, { scope: 'MatchScope_Game', winningTeamId: 2, reason: 'ResultReason_Game' }, { scope: 'MatchScope_Match', winningTeamId: 2 }] } } } }));
+  const [f] = arenaMatches(st, T0 + 10000, nameOf);
+  assert.equal(f.result, 'W'); assert.deepEqual([f.wins, f.losses], [2, 1]); assert.equal(f.games[1].how, 'opp-concede'); assert.equal(f.games[0].onPlay, false, 'detail kept under the final result');
 });
 
 t('enrich: an event named by any game of the match', () => {

@@ -80,11 +80,11 @@ function MatchDetail({ id, onBack }: { id: string; onBack: () => void }) {
         </label>
         <label className="field"><span>Format</span>
           <select value={m.format || ''} onChange={e => editMatch(m.id, { format: e.target.value || undefined })}>
-            <option value="">Unknown</option>{['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern', 'limited'].map(f => <option key={f} value={f}>{fmtName(f)}</option>)}
+            <option value="">Unknown</option>{(m.platform === 'arena' ? ['standard', 'explorer', 'pioneer', 'historic', 'timeless', 'alchemy', 'brawl', 'limited'] : ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'premodern', 'limited']).map(f => <option key={f} value={f}>{fmtName(f)}</option>)}
           </select>
         </label>
       </div>
-      {m.platform === 'arena' && <p className="notice info">MTG Arena’s log gives results only: no cards, play/draw or mulligans yet. Pick your deck above to include this match in its record.</p>}
+      {m.platform === 'arena' && m.games.every(g => !g.turns) && <p className="notice info">Only this match’s result was in Arena’s log (it was played before the app was watching, or with Detailed Logs off), so there’s no play-by-play. Pick your deck above to include it in its record.</p>}
       {m.deckId && m.result && <p className="muted small">Finished matches with one of your decks also go in that deck’s match log on the75.</p>}
       <table className="t-table games">
         <thead><tr><th>Game</th><th>Start</th><th>Hands</th><th>Turns</th><th>Result</th><th>Sideboarding</th><th /></tr></thead>
@@ -110,7 +110,7 @@ function MatchDetail({ id, onBack }: { id: string; onBack: () => void }) {
       <div className="row-gap">
         <button className="btn small danger" onClick={async () => { if (confirm('Delete this match from your history? It comes back if its log is read again.')) { await deleteMatch(m.id); toast('Deleted'); onBack(); } }}>Delete match</button>
       </div>
-      {game && replay && <Replay title={`Game ${game} vs ${m.opp}`} events={replay.games[game - 1] || []} marks={replay.marks || {}} onMark={async (k, note) => {
+      {game && replay && <Replay arena={m.platform === 'arena'} title={`Game ${game} vs ${m.opp}`} events={replay.games[game - 1] || []} marks={replay.marks || {}} onMark={async (k, note) => {
         const r = await get('replays', id); if (!r) return;
         const marks = { ...(r.marks || {}) }; if (note === null) delete marks[k]; else marks[k] = note;
         await put('replays', { ...r, marks });
@@ -132,7 +132,7 @@ function CardList({ counts }: { counts: Record<string, number> }) {
 }
 
 /** Turn by turn through one game, with key moments the player can mark. */
-function Replay({ title, events, marks, onMark, gameKey, onClose }: { title: string; events: GameEvent[]; marks: Record<string, string>; onMark: (k: string, note: string | null) => void; gameKey: string; onClose: () => void }) {
+function Replay({ arena, title, events, marks, onMark, gameKey, onClose }: { arena?: boolean; title: string; events: GameEvent[]; marks: Record<string, string>; onMark: (k: string, note: string | null) => void; gameKey: string; onClose: () => void }) {
   const turns = Math.max(0, ...events.map(e => e.turn));
   const [turn, setTurn] = useState(0);
   const [local, setLocal] = useState(marks);
@@ -161,7 +161,7 @@ function Replay({ title, events, marks, onMark, gameKey, onClose }: { title: str
           {local[`${gameKey}:${i}`] ? <em className="muted small"> — {local[`${gameKey}:${i}`]}</em> : null}
         </li>
       ))}</ol>
-      <p className="muted small">MTGO doesn’t log draws or hidden choices; only what both players could see is here.</p>
+      <p className="muted small">{arena ? 'Arena shows this computer your own draws; your opponent’s hand and draws stay hidden.' : 'MTGO doesn’t log draws or hidden choices; only what both players could see is here.'}</p>
     </Modal>
   );
 }

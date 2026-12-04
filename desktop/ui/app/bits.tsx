@@ -27,7 +27,7 @@ export function ago(t: number) {
 }
 export const pctText = (r: Rate | null | undefined) => (r?.pct == null ? '—' : `${Math.round(r.pct * 100)}%`);
 export const recText = (r: Rate) => `${r.w}–${r.l}${r.d ? '–' + r.d : ''}`;
-export const FORMAT_NAMES: Record<string, string> = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper', premodern: 'Premodern', limited: 'Limited', cedh: 'cEDH' };
+export const FORMAT_NAMES: Record<string, string> = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper', premodern: 'Premodern', limited: 'Limited', cedh: 'cEDH', explorer: 'Explorer', historic: 'Historic', alchemy: 'Alchemy', timeless: 'Timeless', brawl: 'Brawl' };
 export const fmtName = (f?: string) => (f ? FORMAT_NAMES[f] || f : '—');
 
 export function Result({ r }: { r: string }) {
