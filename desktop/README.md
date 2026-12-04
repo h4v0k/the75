@@ -40,9 +40,9 @@ The formats are documented at the top of each reader in `core/`: `mtgo-gamelog.t
 
 ## Building
 
-Installers are built by GitHub Actions (`.github/workflows/desktop.yml`) when you run the Desktop workflow by hand or push a `desktop-v*` tag: open the run
-and download **the75-desktop-windows** or **the75-desktop-macos** from Artifacts. A tag like `desktop-v0.1.0` also
-makes a draft release.
+Installers are built in the public repo [h4v0k/the75-desktop](https://github.com/h4v0k/the75-desktop) (free Actions minutes): run its **Build installers** workflow by hand, or push a version tag there (`v0.1.0`) to publish a release. Each run
+also keeps **the75-desktop-windows** and **the75-desktop-macos** under Artifacts. It checks this repo out with a
+read-only token (its secret `THE75_READ_TOKEN`), so the source stays private.
 
 Locally (needs Rust and [Tauri's prerequisites](https://tauri.app/start/prerequisites/)):
 
