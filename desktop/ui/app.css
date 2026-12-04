@@ -104,3 +104,33 @@ code.path { font-size: 12px; background: var(--panel2); padding: 3px 6px; border
 .ov-log { margin: 0; padding-left: 16px; font-size: 11px; color: var(--muted); display: grid; gap: 2px; }
 .tiny { font-size: 11px; }
 @media (max-width: 980px) { .edit-row, .two-col { grid-template-columns: 1fr; } }
+/* the stream overlay window */
+html:has(.stream-body), .stream-body { background: transparent; min-height: 0; overflow: hidden; }
+.st { position: relative; display: grid; grid-template-columns: auto 1fr auto auto auto; grid-template-areas: "brand event round score record" "brand line line line line"; align-items: center; column-gap: 18px;
+  margin: 8px; padding: 12px 20px 14px 14px; border-radius: 12px; color: #f2efe8; cursor: grab; user-select: none; font-family: var(--font); }
+.st-card { background: linear-gradient(180deg, rgba(28, 31, 38, .94), rgba(18, 19, 24, .94)); border: 1px solid rgba(61, 214, 181, .35); box-shadow: 0 6px 24px rgba(0, 0, 0, .45); }
+.st-card::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: #3dd6b5; }
+.st-clear { background: transparent; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, .8); }
+.st-green { background: #00b140; }
+.st-green .st-label, .st-green .st-sub, .st-green .st-site, .st-green .st-line { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+.st-brand { grid-area: brand; align-self: stretch; display: grid; place-items: center; padding-right: 14px; border-right: 1px solid rgba(255, 255, 255, .1); }
+.st-mark { font: 800 22px/1 var(--mono); color: #3dd6b5; letter-spacing: -.02em; }
+.st-event { grid-area: event; display: grid; gap: 2px; min-width: 0; }
+.st-kind { font-weight: 800; font-size: 22px; letter-spacing: -.01em; white-space: nowrap; }
+.st-sub { font-size: 13px; color: #a9a79f; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.st-cell { display: grid; justify-items: center; gap: 1px; min-width: 64px; }
+.st-label { font-size: 11px; color: #a9a79f; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; white-space: nowrap; }
+.st-num { font: 800 28px/1.05 var(--mono); font-variant-numeric: tabular-nums; }
+.st-score .st-num { color: #3dd6b5; }
+.st-line { grid-area: line; font-size: 14px; color: #d8d5cd; font-weight: 600; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-opp { color: #a9a79f; }
+.st-site { position: absolute; right: 10px; bottom: 3px; font-size: 9px; letter-spacing: .08em; color: rgba(242, 239, 232, .38); font-weight: 700; }
+.st-stack { grid-template-columns: auto auto auto; grid-template-areas: "brand event event" "brand round record" "brand score score" "brand line line"; width: max-content; row-gap: 6px; }
+.st-stack .st-score { grid-area: score; justify-items: start; }
+.st-round { grid-area: round; } .st-score { grid-area: score; } .st-record { grid-area: record; }
+.st-live .st-kind::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; vertical-align: middle; border-radius: 50%; background: #f67d7d; animation: st-pulse 1.6s ease-in-out infinite; }
+@keyframes st-pulse { 50% { opacity: .35; } }
+.st-tools { position: absolute; top: -4px; right: 6px; display: none; gap: 4px; }
+.st:hover .st-tools { display: flex; }
+.st-tools button { font-size: 11px; padding: 2px 7px; border-radius: 5px; border: 1px solid #3a404c; background: #22262e; color: #f2efe8; cursor: pointer; }
+.st-tools button.on { border-color: #3dd6b5; color: #3dd6b5; }

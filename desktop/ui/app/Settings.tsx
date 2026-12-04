@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { account, link, unlink, type Account } from '../lib/account';
 import { DEFAULT_SETTINGS, saveSettings, settings, type Settings } from '../lib/store';
 import { pickFolder, isMac, openLink } from '../lib/platform';
-import { reimport, syncNow, toggleOverlay } from '../lib/tracker';
+import { reimport, syncNow, toggleOverlay, toggleStream } from '../lib/tracker';
 import { ago, toast, useStatus } from './bits';
 
 export function SettingsPage() {
@@ -89,6 +89,12 @@ export function SettingsPage() {
         <h2>Overlay</h2>
         <label className="check-row"><input type="checkbox" checked={s.overlay} onChange={e => save({ overlay: e.target.checked })} /> Show the overlay beside MTGO games (turn, cards your opponent showed, cards you haven’t drawn)</label>
         <div className="row-gap"><button className="btn small" onClick={() => toggleOverlay(true)}>Show overlay now</button><button className="btn small" onClick={() => toggleOverlay(false)}>Hide overlay</button></div>
+      </section>
+
+      <section className="panel">
+        <h2>Stream overlay</h2>
+        <p className="muted small">A lower-third for your stream: the event (league, challenge…), the round, the game score and your record in the event. In OBS, add a <b>Window Capture</b> of “the75 stream overlay”. Drag it to size; hover it for options. For a clean cut-out, pick its <b>Green</b> background and add OBS’s <b>Chroma Key</b> filter (the most reliable); <b>Clear</b> works where your capture method keeps transparency.</p>
+        <div className="row-gap"><button className="btn small" onClick={() => toggleStream(true)}>Show stream overlay</button><button className="btn small" onClick={() => toggleStream(false)}>Hide it</button></div>
       </section>
 
       <section className="panel">

@@ -6,6 +6,7 @@ import { arenaDrafts, arenaMatches, feedArena, newArenaState, type ArenaState } 
 import { countsOf, draftRecord, enrichFromMtgoLog, mtgoDraftRec } from '../../core/enrich.ts';
 import { guessArchetype, colorName } from '../../core/archetype.ts';
 import { overlayView, type OverlayView } from '../../core/overlay.ts';
+import { streamView, type StreamView } from '../../core/stream.ts';
 import type { DraftRec, GameEvent, MatchRec } from '../../core/types.ts';
 import * as fsx from './platform';
 import * as store from './store';
@@ -50,7 +51,7 @@ export async function saveMatch(next: MatchRec, events?: GameEvent[][]): Promise
   m.updatedAt = Date.now();
   await store.put('matches', m);
   await markDirty('matches', m.id);
-  changed();
+  changed(); scheduleStream();
   return true;
 }
 /** A change the player made by hand (deck, archetype, notes…). */
@@ -61,7 +62,7 @@ export async function editMatch(id: string, patch: Partial<MatchRec>) {
   if ('oppArch' in patch) m.oppArchUser = true;
   if ('format' in patch) m.formatUser = true;
   if ('deckId' in patch || 'deckName' in patch) m.deckUser = true;
-  await store.put('matches', m); await markDirty('matches', id); changed();
+  await store.put('matches', m); await markDirty('matches', id); changed(); scheduleStream();
 }
 export async function saveDraft(next: DraftRec) {
   const old = await store.get('drafts', next.id);
@@ -75,7 +76,17 @@ export async function editDraft(id: string, patch: Partial<DraftRec>) {
   if (!old) return;
   await store.put('drafts', { ...old, ...patch, updatedAt: Date.now() }); await markDirty('drafts', id); changed();
 }
-export async function deleteMatch(id: string) { await store.del('matches', id); await store.del('replays', id); changed(); }
+export async function deleteMatch(id: string) { await store.del('matches', id); await store.del('replays', id); changed(); scheduleStream(); }
+
+/* ---------------- the stream overlay ---------------- */
+let lastStream: StreamView | null = null, streamTimer: ReturnType<typeof setTimeout> | null = null;
+/** Sends the stream overlay a fresh view, half a second after the last change (a live log saves every few seconds). */
+function scheduleStream() {
+  if (streamTimer) clearTimeout(streamTimer);
+  streamTimer = setTimeout(async () => { lastStream = streamView(await store.all('matches')); await fsx.sendStream(lastStream); }, 500);
+}
+export const currentStream = () => lastStream;
+export const toggleStream = async (on: boolean) => { await fsx.showStream(on); scheduleStream(); };
 
 /* ---------------- naming decks ---------------- */
 const nonLands = (names: string[]) => names.filter(n => !isLand(n));
@@ -330,6 +341,9 @@ async function tick() {
 
 export async function start() {
   fsx.onOverlayReady(() => { if (lastView) fsx.sendToOverlay(lastView); });
+  fsx.onStreamReady(() => scheduleStream());
+  // Time alone moves the stream overlay on (live → between rounds → idle).
+  setInterval(scheduleStream, 60e3);
   const loop = async () => { await tick().catch(e => console.error(e)); timer = setTimeout(loop, 2000); };
   loop();
 }

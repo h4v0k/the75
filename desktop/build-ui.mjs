@@ -20,7 +20,7 @@ async function build() {
   await rm(out, { recursive: true, force: true });
   await mkdir(path.join(out, 'assets'), { recursive: true });
   const res = await esbuild.build({
-    entryPoints: { main: path.join(here, 'ui/main.tsx'), overlay: path.join(here, 'ui/overlay.tsx') },
+    entryPoints: { main: path.join(here, 'ui/main.tsx'), overlay: path.join(here, 'ui/overlay.tsx'), stream: path.join(here, 'ui/stream.tsx') },
     bundle: true, splitting: true, format: 'esm', minify: !watch, sourcemap: watch, target: ['es2021', 'chrome105', 'safari15'],
     jsx: 'automatic', outdir: path.join(out, 'assets'), entryNames: '[name]-[hash]', chunkNames: 'chunks/[name]-[hash]', metafile: true,
     alias: { react: mod('react'), 'react-dom': mod('react-dom') },
@@ -37,7 +37,7 @@ async function build() {
   const cssName = `app-${createHash('sha1').update(cssOut).digest('hex').slice(0, 8)}.css`;
   await writeFile(path.join(out, 'assets', cssName), cssOut);
   const entry = name => '/' + path.relative(out, Object.entries(res.metafile.outputs).find(([, o]) => o.entryPoint?.endsWith(`ui/${name}.tsx`))[0]).replace(/\\/g, '/');
-  for (const [page, js] of [['index', 'main'], ['overlay', 'overlay']]) {
+  for (const [page, js] of [['index', 'main'], ['overlay', 'overlay'], ['stream', 'stream']]) {
     const html = (await readFile(path.join(here, `ui/${page}.html`), 'utf8')).replace('%CSS%', `/assets/${cssName}`).replace('%JS%', entry(js));
     await writeFile(path.join(out, `${page}.html`), html);
   }

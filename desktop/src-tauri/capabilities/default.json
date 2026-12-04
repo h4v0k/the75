@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "The app's own two windows (local UI only; no remote pages get these). Read-only file access, limited to the game clients' log folders and folders the player picks.",
-  "windows": ["main", "overlay"],
+  "windows": ["main", "overlay", "stream"],
   "permissions": [
     "core:default",
     "core:window:allow-show",
@@ -10,6 +10,7 @@
     "core:window:allow-set-focus",
     "core:window:allow-set-always-on-top",
     "core:window:allow-close",
+    "core:window:allow-start-dragging",
     "fs:read-all",
     {
       "identifier": "fs:scope",

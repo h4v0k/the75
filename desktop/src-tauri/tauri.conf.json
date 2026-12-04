@@ -12,8 +12,10 @@
   "app": {
     "windows": [
       { "label": "main", "title": "the75", "url": "index.html", "width": 1200, "height": 800, "minWidth": 860, "minHeight": 560, "theme": "Dark" },
+      { "label": "stream", "title": "the75 stream overlay", "url": "stream.html", "width": 640, "height": 130, "minWidth": 260, "minHeight": 90, "decorations": false, "transparent": true, "shadow": false, "resizable": true, "visible": false },
       { "label": "overlay", "title": "the75 overlay", "url": "overlay.html", "width": 300, "height": 560, "minWidth": 220, "minHeight": 200, "alwaysOnTop": true, "visible": false, "skipTaskbar": true, "theme": "Dark" }
     ],
+    "macOSPrivateApi": true,
     "security": {
       "csp": "default-src 'self'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://the75.gg https://lahrijpkftuyfbkartqs.supabase.co https://api.scryfall.com; img-src 'self' data: https://cards.scryfall.io https://api.scryfall.com https://svgs.scryfall.io; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com"
     }

@@ -100,3 +100,15 @@ export const onOverlayView = <T>(f: (v: T) => void): Promise<UnlistenFn> => list
 export const askForOverlayView = () => emit('overlay-ready', null);
 export const onOverlayReady = (f: () => void): Promise<UnlistenFn> => listen('overlay-ready', () => f());
 export async function hideSelf() { await Window.getCurrent().hide(); }
+
+/* the stream overlay window (for OBS and the like) */
+export async function showStream(on: boolean) {
+  const w = await Window.getByLabel('stream');
+  if (!w) return;
+  if (on) { await w.show(); await w.setFocus(); } else await w.hide();
+}
+export const sendStream = (payload: unknown) => emit('stream-view', payload);
+export const onStreamView = <T>(f: (v: T) => void): Promise<UnlistenFn> => listen<T>('stream-view', e => f(e.payload));
+export const askForStreamView = () => emit('stream-ready', null);
+export const onStreamReady = (f: () => void): Promise<UnlistenFn> => listen('stream-ready', () => f());
+export const startDrag = () => Window.getCurrent().startDragging();

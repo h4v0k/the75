@@ -8,6 +8,7 @@ import { enrichFromMtgoLog, mtgoDraftRec } from '../core/enrich.ts';
 import { guessArchetype, colorName } from '../core/archetype.ts';
 import { stats, sideboardGuide, filterMatches } from '../core/stats.ts';
 import { overlayView } from '../core/overlay.ts';
+import { streamView, eventKind } from '../core/stream.ts';
 import type { MatchRec } from '../core/types.ts';
 
 let n = 0;
@@ -191,6 +192,27 @@ t('stats, sideboard guide and the overlay', () => {
   const v = overlayView({ game: m1.games[0], events: events[0], me: 'John Smith', opp: 'RivalPlayer', deck: { 'Lightning Bolt': 4, Mountain: 20 } });
   assert.equal(v.turn, 3); assert.deepEqual(v.unseen.find(u => u.name === 'Lightning Bolt'), { name: 'Lightning Bolt', left: 2, total: 4 });
   assert.equal(v.unseenTotal, 21); assert.ok(v.oppCards.some(c => c.name === 'Murktide Regent'));
+});
+
+t('stream overlay: event, round, game score and event record', () => {
+  const now = new Date(2026, 11, 3, 20, 0).getTime();
+  const g = (won: boolean | null) => ({ n: 1, onPlay: true, myHand: 7, oppHand: 7, turns: 5, won, myCards: [], oppCards: [] });
+  const m = (id: string, hoursAgo: number, result: MatchRec['result'], games: ReturnType<typeof g>[], extra: Partial<MatchRec> = {}): MatchRec => ({
+    id, platform: 'mtgo', startedAt: now - hoursAgo * 3600e3, endedAt: result ? now - hoursAgo * 3600e3 + 1800e3 : undefined, me: 'havok', opp: 'Rival' + id,
+    games, wins: games.filter(x => x.won === true).length, losses: games.filter(x => x.won === false).length, draws: 0, result,
+    event: 'Modern Challenge 32', eventId: '555', format: 'modern', tags: [], notes: '', updatedAt: now, ...extra });
+  const ms = [m('a', 3, 'W', [g(true), g(true)]), m('b', 2, 'L', [g(false), g(false)]), m('c', 1, 'W', [g(true), g(false), g(true)]),
+    m('old', 400, 'W', [g(true)]), m('d', 0.2, '', [g(true), g(null)], { oppArch: 'Boros Energy', deckName: 'Eldrazi Ramp' })];
+  const v = streamView(ms, now);
+  assert.equal(v.state, 'live'); assert.equal(v.kind, 'Challenge'); assert.equal(v.round, 4); assert.equal(v.game, 2);
+  assert.deepEqual(v.score, { w: 1, l: 0 }); assert.deepEqual(v.record, { w: 2, l: 1, d: 0 }); assert.equal(v.oppDeck, 'Boros Energy');
+  ms[4].games[1].won = true;
+  assert.equal(streamView(ms, now).game, 3, 'between games: the next one');
+  const done = streamView(ms.map(x => x.id === 'd' ? { ...x, result: 'W' as const, endedAt: now - 60e3 } : x), now);
+  assert.equal(done.state, 'between'); assert.equal(done.round, 4); assert.deepEqual(done.record, { w: 3, l: 1, d: 0 });
+  assert.equal(streamView(ms, now + 9 * 3600e3).state, 'idle');
+  assert.equal(eventKind('Play up to 5 rounds with your Modern deck'), 'League');
+  assert.equal(eventKind('QuickDraft_SOS_20260831', 'arena'), 'Quick Draft');
 });
 
 console.log(`\n${n} desktop checks passed`);
