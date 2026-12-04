@@ -232,7 +232,7 @@ export async function desktopApi(req, env, url, h) {
     if (!okId(id)) h.fail(400, 'Bad id');
     const table = p.startsWith('/api/desktop/matches/') ? 'tracked_matches' : 'tracked_drafts';
     // A tombstone, so the user's other computers remove it too; and the row it put in a deck's match log goes.
-    await env.DB.prepare(`UPDATE ${table} SET deleted = 1, data = '{}', updated_at = ?, seq = (SELECT COALESCE(MAX(seq), 0) + 1 FROM ${table} WHERE user_id = ?) WHERE user_id = ? AND id = ?`)
+    await env.DB.prepare(`UPDATE ${table} SET deleted = 1, data = '{}', updated_at = ?, ${table === 'tracked_matches' ? 'deck_id = NULL, ' : ''} seq = (SELECT COALESCE(MAX(seq), 0) + 1 FROM ${table} WHERE user_id = ?) WHERE user_id = ? AND id = ?`)
       .bind(Date.now(), u.id, u.id, id).run();
     if (table === 'tracked_matches') await env.DB.prepare('DELETE FROM matches WHERE id = ? AND user_id = ?').bind(await deckLogId(h, u.id, id), u.id).run();
     return out({ ok: true });
@@ -278,18 +278,20 @@ export async function deviceRoutes(req, env, url, p, m, need, h) {
   }
   if (p === '/api/me/tracked' && m === 'DELETE') {
     const u = need();
-    // The deck-log rows these matches wrote go too.
-    const ids = (await env.DB.prepare('SELECT id FROM tracked_matches WHERE user_id = ? AND deck_id IS NOT NULL').bind(u.id).all()).results;
+    // Tombstones, not deletes: linked computers pull by `seq`, so it must keep rising (a hard delete would reset it
+    // and they'd miss later uploads), and the tombstones tell them to drop their copies. Live rows are renumbered
+    // densely above the current max, so seq stays distinct and grows only by the number of rows cleared.
+    const wipe = t => env.DB.prepare(`UPDATE ${t} SET deleted = 1, data = '{}', updated_at = ?, ${t === 'tracked_matches' ? 'deck_id = NULL, ' : ''}
+      seq = (SELECT COALESCE(MAX(seq), 0) FROM ${t} WHERE user_id = ?) + seq - (SELECT MIN(seq) FROM ${t} WHERE user_id = ? AND deleted = 0) + 1
+      WHERE user_id = ? AND deleted = 0 RETURNING id`).bind(Date.now(), u.id, u.id, u.id);
+    // Matches first, then the deck-log rows exactly those matches wrote (an upload landing meanwhile is caught here).
+    const ids = (await wipe('tracked_matches').all()).results;
+    await wipe('tracked_drafts').all();
     const logIds = await Promise.all(ids.map(r => deckLogId(h, u.id, r.id)));
     for (let i = 0; i < logIds.length; i += 50) {
       const part = logIds.slice(i, i + 50);
       await env.DB.prepare(`DELETE FROM matches WHERE user_id = ? AND id IN (${part.map(() => '?').join(',')})`).bind(u.id, ...part).run();
     }
-    // Tombstones, not deletes: linked computers pull by `seq`, so it must keep rising (a hard delete would reset it
-    // and they'd miss later uploads), and the tombstones tell them to drop their copies. Old seq + the max keeps every
-    // row's new seq distinct and above anything a computer has already seen.
-    const wipe = t => env.DB.prepare(`UPDATE ${t} SET deleted = 1, data = '{}', updated_at = ?, seq = seq + (SELECT COALESCE(MAX(seq), 0) FROM ${t} WHERE user_id = ?) WHERE user_id = ? AND deleted = 0`).bind(Date.now(), u.id, u.id);
-    await env.DB.batch([wipe('tracked_matches'), wipe('tracked_drafts')]);
     return h.json({ ok: true });
   }
   return null;

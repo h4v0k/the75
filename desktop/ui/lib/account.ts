@@ -46,7 +46,12 @@ export async function link(name: string, onCode: (code: string, url: string) => 
       if (!owner || owner === a.user.id) { await setKv('history-owner', a.user.id); await setKv('history-foreign', false); await queueAll(); }
       else {
         // Nothing queued for the other account (changes, deletions) goes to this one.
-        await locked(async () => { await setKv('dirty', { matches: [], drafts: [] }); await setKv('deleted', { matches: [], drafts: [] }); });
+        await locked(async () => {
+          // Records from before tagging existed are the other account's too.
+          for (const m of await all('matches')) if (!m.acct) await put('matches', { ...m, acct: owner });
+          for (const d of await all('drafts')) if (!d.acct) await put('drafts', { ...d, acct: owner });
+          await setKv('dirty', { matches: [], drafts: [] }); await setKv('deleted', { matches: [], drafts: [] });
+        });
         await setKv('history-foreign', true);
       }
       return a;
@@ -157,16 +162,18 @@ export async function sync(opts: { pull?: boolean } = {}): Promise<{ sent: numbe
         const me = a.user.id;
         for (const m of r.matches) { const mine = await get('matches', m.id); if (!mine || mine.updatedAt < m.updatedAt) { await put('matches', { ...m, acct: me }); got++; } }
         for (const d of r.drafts) { const mine = await get('drafts', d.id); if (!mine || mine.updatedAt < d.updatedAt) { await put('drafts', { ...d, acct: me }); got++; } }
-        // A copy changed here after the deletion is kept (and goes up, winning, since it's newer).
+        // A copy changed here after the deletion (still waiting to go up) is kept, and its upload wins. Only waiting
+        // ones: a copy already sent isn't "newer" just because this computer's clock runs ahead.
+        const waiting = await kv<Dirty>('dirty', { matches: [], drafts: [] });
         for (const { id, at } of r.deleted?.matches || []) {
           const mine = await get('matches', id);
-          if (mine && mine.updatedAt > at) continue;
+          if (mine && mine.updatedAt > at && waiting.matches.includes(id)) continue;
           if (mine) { await del('matches', id); await del('replays', id); got++; }
           await unDirty('matches', id); await remember(id);
         }
         for (const { id, at } of r.deleted?.drafts || []) {
           const mine = await get('drafts', id);
-          if (mine && mine.updatedAt > at) continue;
+          if (mine && mine.updatedAt > at && waiting.drafts.includes(id)) continue;
           if (mine) { await del('drafts', id); got++; }
           await unDirty('drafts', id); await remember(id);
         }
