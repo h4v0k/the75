@@ -4,6 +4,7 @@ import { all, get, put } from '../lib/store';
 import { decksNow, deleteMatch, editMatch } from '../lib/tracker';
 import { filterMatches } from '../../core/stats.ts';
 import type { GameEvent, MatchRec } from '../../core/types.ts';
+import { BoardReplay } from './BoardReplay';
 import { CardName, Empty, Modal, Result, noResult, fmtDate, fmtName, fmtTime, toast, useLoad } from './bits';
 
 export function Matches({ initial }: { initial: string | null }) {
@@ -112,7 +113,12 @@ function MatchDetail({ id, onBack }: { id: string; onBack: () => void }) {
       <div className="row-gap">
         <button className="btn small danger" onClick={async () => { if (confirm('Delete this match from your history? It comes back if its log is read again.')) { await deleteMatch(m.id); toast('Deleted'); onBack(); } }}>Delete match</button>
       </div>
-      {game && replay && <Replay arena={m.platform === 'arena'} title={`Game ${game} vs ${m.opp}`} events={replay.games[game - 1] || []} marks={replay.marks || {}} onMark={async (k, note) => {
+      {game && replay?.boards?.[game - 1]?.length ? <BoardReplay m={m} games={replay.games} boards={replay.boards} marks={replay.marks || {}} start={game - 1} onMark={async (k, note) => {
+        const r = await get('replays', id); if (!r) return;
+        const marks = { ...(r.marks || {}) }; if (note === null) delete marks[k]; else marks[k] = note;
+        await put('replays', { ...r, marks });
+      }} onClose={() => setGame(null)} /> : null}
+      {game && replay && !replay.boards?.[game - 1]?.length && <Replay arena={m.platform === 'arena'} title={`Game ${game} vs ${m.opp}`} events={replay.games[game - 1] || []} marks={replay.marks || {}} onMark={async (k, note) => {
         const r = await get('replays', id); if (!r) return;
         const marks = { ...(r.marks || {}) }; if (note === null) delete marks[k]; else marks[k] = note;
         await put('replays', { ...r, marks });

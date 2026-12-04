@@ -15,7 +15,15 @@ export type GameEvent = {
   kind: EventKind;
   text: string;           // the line with player names kept and card markup turned into [Card Name]
   cards: CardRef[];
+  b?: number;             // Arena: index of the board this line shows (the game's `boards`)
 };
+
+/** The board at one step of an Arena game (the replay's board view). Rows follow the tournament layout: creatures
+ *  nearest the middle (`c`), other permanents (`o`), lands nearest the player (`l`). */
+export type BoardCard = { n: string; id: number; row: 'c' | 'o' | 'l'; t?: 1; atk?: 1; blk?: 1; sick?: 1; tok?: 1; dmg?: number; pt?: string; loy?: number; ctr?: number; ctrType?: number };
+export type PileCard = { n: string; id: number };
+export type BoardSide = { life: number; hand: number; handCards: PileCard[]; library: number; gy: PileCard[]; exile: PileCard[]; bf: BoardCard[]; mana: number };
+export type BoardState = { phase: string; step: string; me: BoardSide; opp: BoardSide; stack: (PileCard & { by: 'me' | 'opp'; ability?: 1 })[] };
 export type EventKind = 'turn' | 'play' | 'cast' | 'ability' | 'trigger' | 'attack' | 'block' | 'draw' | 'discard' | 'reveal' | 'mulligan' | 'keep' | 'choose' | 'result' | 'other';
 
 export type GameRec = {

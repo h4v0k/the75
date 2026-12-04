@@ -5,23 +5,31 @@
 //
 // What this computer can see is what we record: our own draws by name, the opponent's cards once they are public
 // (played, cast, revealed, milled, put onto the battlefield), never their hand or library.
-import type { EventKind, GameEvent, GameRec, MatchRec } from './types.ts';
+import type { BoardCard, BoardSide, BoardState, EventKind, GameEvent, GameRec, MatchRec } from './types.ts';
 
 type Obj = { grpId: number; owner: number; controller: number; zone: number; root: number; attack?: string; block?: string };
 /** A replay line before card names are known: `%A` is the actor, `%1`…`%3` are cards (grpIds) and `%P` a player. */
-type Raw = { t: number; turn: number; active?: number; actor?: number; kind: EventKind; tpl: string; ids: number[]; target?: number };
+type Raw = { t: number; turn: number; active?: number; actor?: number; kind: EventKind; tpl: string; ids: number[]; target?: number; b?: number };
+/** A board snapshot with card ids (named later). */
+type RawCard = Omit<BoardCard, 'n'>;
+type RawSide = { life: number; hand: number; handCards: number[]; library: number; gy: number[]; exile: number[]; bf: RawCard[]; mana: number };
+type RawBoard = { phase: string; step: string; sides: Record<number, RawSide>; stack: { id: number; by: number; ability?: 1 }[] };
 type GameW = {
   n: number; startedAt: number; endedAt?: number; turn: number; active?: number; onPlay: boolean | null;
   mull: Record<number, number>; won: boolean | null; how?: GameRec['how'];
   deck?: number[]; side?: number[];
   seen: Record<number, Map<number, Set<number>>>; // seat → grpId → distinct cards (by first instance id)
-  raw: Raw[]; states: Set<number>;
+  raw: Raw[]; states: Set<number>; boards: RawBoard[];
 };
 export type ArenaLive = {
   matchId: string; eventId: string; t: number; tLast: number;
   mySeat: number; myTeam: number; myName: string; oppName: string; bestOf: number;
   games: GameW[]; done: boolean; won: boolean | null; pendingDeck?: { deck: number[]; side: number[] };
   objs: Map<number, Obj>; zones: Map<number, { type: string; owner?: number }>; root: Map<number, number>;
+  // The full state, for the board view: what's in each zone, every object as Arena last sent it, lasting
+  // annotations (counters), life, the phase, and mana paid this turn.
+  zoneIds: Map<number, number[]>; full: Map<number, any>; pers: Map<number, any>; life: Record<number, number>;
+  phase: string; step: string; manaTurn: Record<number, number>;
 };
 
 const det = (a: any, key: string): any => {
@@ -31,7 +39,7 @@ const det = (a: any, key: string): any => {
 const PUBLIC = /Battlefield|Stack|Graveyard|Exile|Revealed/;
 
 function newGame(n: number, t: number): GameW {
-  return { n, startedAt: t, turn: 0, onPlay: null, mull: {}, won: null, seen: { 1: new Map(), 2: new Map() }, raw: [], states: new Set() };
+  return { n, startedAt: t, turn: 0, onPlay: null, mull: {}, won: null, seen: { 1: new Map(), 2: new Map() }, raw: [], states: new Set(), boards: [] };
 }
 
 /** A match starting (the room says "Playing"): who sits where. `selfId` is this account's id. */
@@ -54,7 +62,7 @@ export function arenaRoom(lives: Map<string, ArenaLive>, room: any, selfId: stri
   lives.set(id, live);
 }
 function newLive(matchId: string, t: number): ArenaLive {
-  return { matchId, eventId: '', t, tLast: t, mySeat: 0, myTeam: 0, myName: '', oppName: '', bestOf: 1, games: [], done: false, won: null, objs: new Map(), zones: new Map(), root: new Map() };
+  return { matchId, eventId: '', t, tLast: t, mySeat: 0, myTeam: 0, myName: '', oppName: '', bestOf: 1, games: [], done: false, won: null, objs: new Map(), zones: new Map(), root: new Map(), zoneIds: new Map(), full: new Map(), pers: new Map(), life: {}, phase: '', step: '', manaTurn: {} };
 }
 
 /** The deck sent for the next game (games 2 and 3, after sideboarding). */
@@ -97,7 +105,7 @@ function onState(live: ArenaLive, g: any, t: number) {
   if (n && n > live.games.length) {
     // A new game: a fresh set of objects and zones.
     while (live.games.length < n) live.games.push(newGame(live.games.length + 1, t));
-    live.objs.clear(); live.zones.clear(); live.root.clear();
+    live.objs.clear(); live.zones.clear(); live.root.clear(); live.zoneIds.clear(); live.full.clear(); live.pers.clear(); live.life = {}; live.manaTurn = {}; live.phase = ''; live.step = '';
     const game = live.games[n - 1];
     if (live.pendingDeck) { game.deck = live.pendingDeck.deck; game.side = live.pendingDeck.side; live.pendingDeck = undefined; }
   }
@@ -112,7 +120,16 @@ function onState(live: ArenaLive, g: any, t: number) {
     if (!m.has(o.grpId)) m.set(o.grpId, new Set());
     m.get(o.grpId)!.add(o.root);
   };
-  for (const z of g.zones || []) live.zones.set(z.zoneId, { type: String(z.type || '').replace('ZoneType_', ''), owner: z.ownerSeatId });
+  const rawBefore = game.raw.length;
+  for (const z of g.zones || []) { live.zones.set(z.zoneId, { type: String(z.type || '').replace('ZoneType_', ''), owner: z.ownerSeatId }); live.zoneIds.set(z.zoneId, (z.objectInstanceIds || []).map(Number)); }
+  for (const o of g.gameObjects || []) live.full.set(o.instanceId, o);
+  for (const id of g.diffDeletedInstanceIds || []) live.full.delete(id);
+  for (const a of g.persistentAnnotations || []) live.pers.set(a.id, a);
+  for (const id of g.diffDeletedPersistentAnnotationIds || []) live.pers.delete(id);
+  for (const p of g.players || []) if (typeof p.lifeTotal === 'number') live.life[p.systemSeatNumber] = p.lifeTotal;
+  // A phase without steps (main phases) comes without one: don't keep the last phase's.
+  if (g.turnInfo?.phase) { live.phase = String(g.turnInfo.phase).replace('Phase_', ''); live.step = String(g.turnInfo.step || '').replace('Step_', ''); }
+  else if (g.turnInfo?.step) live.step = String(g.turnInfo.step).replace('Step_', '');
   const anns: any[] = [...(g.annotations || [])].sort((a, b) => (a.id || 0) - (b.id || 0));
   // A card changing zones gets a new id: keep its first id so it counts once.
   for (const a of anns) if ((a.type || []).includes('AnnotationType_ObjectIdChanged')) {
@@ -127,7 +144,7 @@ function onState(live: ArenaLive, g: any, t: number) {
   }
   const ti = g.turnInfo;
   if (ti?.turnNumber && ti.turnNumber > game.turn) {
-    game.turn = ti.turnNumber; game.active = ti.activePlayer;
+    game.turn = ti.turnNumber; game.active = ti.activePlayer; live.manaTurn = {};
     if (game.onPlay === null && ti.activePlayer) game.onPlay = ti.activePlayer === live.mySeat;
     game.raw.push({ t, turn: game.turn, active: game.active, actor: ti.activePlayer, kind: 'turn', tpl: `Turn ${Math.ceil(game.turn / 2)}: %A`, ids: [] });
   } else if (ti?.activePlayer) game.active = ti.activePlayer;
@@ -169,12 +186,21 @@ function onState(live: ArenaLive, g: any, t: number) {
         case 'SBA_ZeroLoyalty': one('other', '%1 is put into the graveyard (no loyalty).'); break;
         default: break; // Resolve and the rest add nothing a reader needs
       }
+    } else if (types.includes('AnnotationType_ManaPaid')) {
+      const src = live.full.get(a.affectorId);
+      const seat = src?.controllerSeatId ?? src?.ownerSeatId;
+      if (seat) live.manaTurn[seat] = (live.manaTurn[seat] || 0) + 1;
     } else if (types.includes('AnnotationType_DamageDealt')) {
       const src = live.objs.get(a.affectorId), dmg = det(a, 'damage'), to = (a.affectedIds || [])[0];
       if (!src?.grpId || !dmg) continue;
       if (to === 1 || to === 2) push({ actor: src.controller, kind: 'other', tpl: `%1 deals ${dmg} damage to %P.`, ids: [src.grpId], target: to });
       else { const tgt = live.objs.get(to); if (tgt?.grpId) push({ actor: src.controller, kind: 'other', tpl: `%1 deals ${dmg} damage to %2.`, ids: [src.grpId, tgt.grpId] }); }
     }
+  }
+  // Anything happened: keep the board as it now stands, for the lines this state produced.
+  if (game.raw.length > rawBefore) {
+    const b = game.boards.push(snapshot(live)) - 1;
+    for (let i = rawBefore; i < game.raw.length; i++) game.raw[i].b = b;
   }
   if (info?.stage === 'GameStage_GameOver' && Array.isArray(info.results)) {
     const games = info.results.filter((r: any) => r.scope === 'MatchScope_Game');
@@ -191,13 +217,56 @@ function onState(live: ArenaLive, g: any, t: number) {
     if (match) { live.done = true; live.won = match.winningTeamId == null ? null : match.winningTeamId === live.myTeam; }
   }
 }
+/** The board as it stands, by card id. */
+function snapshot(live: ArenaLive): RawBoard {
+  const side = (seat: number): RawSide => ({ life: live.life[seat] ?? 20, hand: 0, handCards: [], library: 0, gy: [], exile: [], bf: [], mana: live.manaTurn[seat] || 0 });
+  const sides: Record<number, RawSide> = { 1: side(1), 2: side(2) };
+  const counters = new Map<number, { n: number; type: number }>();
+  for (const a of live.pers.values()) if ((a.type || []).includes('AnnotationType_Counter')) for (const id of a.affectedIds || []) {
+    const n = det(a, 'count') || 0, type = det(a, 'counter_type') || 0;
+    if (n && (type === 1 || !counters.has(id))) counters.set(id, { n, type });
+  }
+  const stack: RawBoard['stack'] = [];
+  for (const [zid, ids] of live.zoneIds) {
+    const z = live.zones.get(zid); if (!z) continue;
+    for (const id of ids) {
+      const o = live.full.get(id);
+      const owner = o?.ownerSeatId ?? z.owner, s = sides[o?.controllerSeatId ?? owner] || sides[owner];
+      switch (z.type) {
+        case 'Hand': if (sides[z.owner!]) { sides[z.owner!].hand++; if (o?.grpId) sides[z.owner!].handCards.push(o.grpId); } break;
+        case 'Library': if (sides[z.owner!]) sides[z.owner!].library++; break;
+        case 'Graveyard': if (o?.grpId && sides[owner]) sides[owner].gy.push(o.grpId); break;
+        case 'Exile': if (o?.grpId && sides[owner]) sides[owner].exile.push(o.grpId); break;
+        case 'Stack': if (o) stack.push({ id: o.type === 'GameObjectType_Ability' ? o.objectSourceGrpId || o.grpId : o.grpId, by: o.controllerSeatId ?? owner, ...(o.type === 'GameObjectType_Ability' ? { ability: 1 as const } : {}) }); break;
+        case 'Battlefield': {
+          if (!o?.grpId || !s || (o.type !== 'GameObjectType_Card' && o.type !== 'GameObjectType_Token')) break;
+          const types: string[] = o.cardTypes || [];
+          const c: RawCard = { id: o.grpId, row: types.includes('CardType_Creature') ? 'c' : types.includes('CardType_Land') ? 'l' : 'o' };
+          if (o.isTapped) c.t = 1;
+          if (/Attacking|Declared/.test(o.attackState || '')) c.atk = 1;
+          if (/Blocking/.test(o.blockState || '')) c.blk = 1;
+          if (o.hasSummoningSickness && c.row === 'c') c.sick = 1;
+          if (o.type === 'GameObjectType_Token') c.tok = 1;
+          if (o.damage) c.dmg = o.damage;
+          if (c.row === 'c' && o.power) c.pt = `${o.power.value ?? 0}/${o.toughness?.value ?? 0}`;
+          if (o.loyalty?.value != null) c.loy = o.loyalty.value;
+          const k = counters.get(id); if (k) { c.ctr = k.n; c.ctrType = k.type; }
+          s.bf.push(c); break;
+        }
+      }
+    }
+  }
+  return { phase: live.phase, step: live.step, sides, stack };
+}
+
 const zoneName = (z: string) => z === 'Hand' ? 'its owner’s hand' : z === 'Library' ? 'its owner’s library' : z ? `the ${z.toLowerCase()}` : 'another zone';
 
 export type NameOf = (grpId: number) => string | undefined;
 
 /** Every card id the live games mention (to look up names first). */
 export const arenaLiveIds = (live: ArenaLive): number[] =>
-  [...new Set(live.games.flatMap(g => [...g.raw.flatMap(r => r.ids), ...(g.deck || []), ...(g.side || []), ...Object.values(g.seen).flatMap(m => [...m.keys()])]))];
+  [...new Set(live.games.flatMap(g => [...g.raw.flatMap(r => r.ids), ...(g.deck || []), ...(g.side || []), ...Object.values(g.seen).flatMap(m => [...m.keys()]),
+    ...g.boards.flatMap(b => [...b.stack.map(x => x.id), ...Object.values(b.sides).flatMap(s => [...s.handCards, ...s.gy, ...s.exile, ...s.bf.map(c => c.id)])])]))];
 
 /** The replay lines of each game. */
 export function arenaEvents(live: ArenaLive, nameOf: NameOf): GameEvent[][] {
@@ -207,7 +276,21 @@ export function arenaEvents(live: ArenaLive, nameOf: NameOf): GameEvent[][] {
   return live.games.map(g => g.raw.map(r => ({
     t: r.t, turn: r.turn, active: who(r.active), actor: who(r.actor), kind: r.kind,
     text: r.tpl.replace('%A', pname(r.actor)).replace('%P', pname(r.target)).replace(/%(\d)/g, (_, i) => `[${card(r.ids[+i - 1])}]`),
-    cards: r.ids.map(id => ({ name: nameOf(id) || '', cat: id })),
+    cards: r.ids.map(id => ({ name: nameOf(id) || '', cat: id })), ...(r.b !== undefined ? { b: r.b } : {}),
+  })));
+}
+
+/** Each game's boards, named, from this computer's side (`me` is the seat this computer played). */
+export function arenaBoards(live: ArenaLive, nameOf: NameOf): BoardState[][] {
+  const card = (id: number) => nameOf(id) || `card #${id}`;
+  const pile = (ids: number[]) => ids.map(id => ({ n: card(id), id }));
+  const side = (s: RawSide | undefined): BoardSide => s
+    ? { life: s.life, hand: s.hand, handCards: pile(s.handCards), library: s.library, gy: pile(s.gy), exile: pile(s.exile), bf: s.bf.map(c => ({ ...c, n: card(c.id) })), mana: s.mana }
+    : { life: 20, hand: 0, handCards: [], library: 0, gy: [], exile: [], bf: [], mana: 0 };
+  const opp = 3 - live.mySeat;
+  return live.games.map(g => g.boards.map(b => ({
+    phase: b.phase, step: b.step, me: side(b.sides[live.mySeat]), opp: side(b.sides[opp]),
+    stack: b.stack.map(x => ({ n: card(x.id), id: x.id, by: x.by === live.mySeat ? 'me' as const : 'opp' as const, ...(x.ability ? { ability: 1 as const } : {}) })),
   })));
 }
 

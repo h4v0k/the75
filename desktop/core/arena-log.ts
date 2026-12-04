@@ -5,7 +5,7 @@
 // Messages are a header ("==> Name {json}", "<== Name(id)" then the JSON on the next lines, "[UnityCrossThreadLogger]…")
 // and JSON that may be on one line or pretty-printed over many. Arena card ids (grpIds) are Scryfall's arena_id.
 import type { CardRef, DraftRec, GameEvent, GameRec, MatchRec, Pick } from './types.ts';
-import { arenaDeckSubmitted, arenaEvents, arenaGre, arenaLiveIds, arenaLiveMatch, arenaRoom, type ArenaLive, type NameOf } from './arena-game.ts';
+import { arenaBoards, arenaDeckSubmitted, arenaEvents, arenaGre, arenaLiveIds, arenaLiveMatch, arenaRoom, type ArenaLive, type NameOf } from './arena-game.ts';
 
 type PendingPack = { pack: number; pick: number; cards: number[]; t: number };
 type DraftWork = { rec: DraftRec; pending: Map<string, PendingPack> };
@@ -241,6 +241,11 @@ export function arenaMatches(st: ArenaState, now = Date.now(), nameOf: NameOf = 
 export function arenaReplay(st: ArenaState, matchId: string, nameOf: NameOf): GameEvent[][] | undefined {
   const live = st.live.get(matchId.replace(/^arena:/, ''));
   return live?.games.length ? arenaEvents(live, nameOf) : undefined;
+}
+/** The board at each step of an Arena match's games, when they were seen as they were played. */
+export function arenaBoardStates(st: ArenaState, matchId: string, nameOf: NameOf) {
+  const live = st.live.get(matchId.replace(/^arena:/, ''));
+  return live?.games.length ? arenaBoards(live, nameOf) : undefined;
 }
 /** Card ids the live games mention, to look up before naming them. */
 export const arenaIds = (st: ArenaState): number[] => [...new Set([...st.live.values()].flatMap(arenaLiveIds))];

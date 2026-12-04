@@ -1,9 +1,9 @@
 // Local storage for the tracker: IndexedDB inside the app (it lives in the app's data folder and survives updates).
 // matches and drafts are the records; replays hold each match's game-by-game lines (big, so kept apart and not
 // synced); kv holds settings, file positions, the link token and caches.
-import type { DraftRec, GameEvent, MatchRec } from '../../core/types.ts';
+import type { DraftRec, GameEvent, MatchRec, BoardState } from '../../core/types.ts';
 
-export type Replay = { id: string; games: GameEvent[][]; marks?: Record<string, string> };
+export type Replay = { id: string; games: GameEvent[][]; boards?: BoardState[][]; marks?: Record<string, string> };
 type Stores = { matches: MatchRec; drafts: DraftRec; replays: Replay; kv: { k: string; v: unknown } };
 
 let dbp: Promise<IDBDatabase> | null = null;

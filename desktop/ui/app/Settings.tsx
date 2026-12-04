@@ -95,7 +95,7 @@ export function SettingsPage() {
 
       <section className="panel">
         <h2>Overlay</h2>
-        <label className="check-row"><input type="checkbox" checked={s.overlay} onChange={e => save({ overlay: e.target.checked })} /> Show the overlay beside MTGO games (turn, cards your opponent showed, cards you haven’t drawn)</label>
+        <label className="check-row"><input type="checkbox" checked={s.overlay} onChange={e => save({ overlay: e.target.checked })} /> Show the overlay beside MTGO and Arena games (turn, cards your opponent showed, cards you haven’t drawn)</label>
         <div className="row-gap"><button className="btn small" onClick={() => toggleOverlay(true)}>Show overlay now</button><button className="btn small" onClick={() => toggleOverlay(false)}>Hide overlay</button></div>
       </section>
 

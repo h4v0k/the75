@@ -2,12 +2,12 @@
 // Everything here only reads files. It runs every two seconds while the app is open.
 import { readGameLog, toMatch, type RawGameLog } from '../../core/mtgo-gamelog.ts';
 import { feedMtgoLog, newMtgoLogState, setLastWrite, type MtgoLogState } from '../../core/mtgo-log.ts';
-import { arenaDrafts, arenaIds, arenaMatches, arenaReplay, feedArena, newArenaState, type ArenaState } from '../../core/arena-log.ts';
+import { arenaBoardStates, arenaDrafts, arenaIds, arenaMatches, arenaReplay, feedArena, newArenaState, type ArenaState } from '../../core/arena-log.ts';
 import { countsOf, draftRecord, enrichFromMtgoLog, mtgoDraftRec } from '../../core/enrich.ts';
 import { guessArchetype, colorName } from '../../core/archetype.ts';
 import { overlayView, type OverlayView } from '../../core/overlay.ts';
 import { streamView, type StreamView } from '../../core/stream.ts';
-import type { DraftRec, GameEvent, MatchRec } from '../../core/types.ts';
+import type { DraftRec, GameEvent, MatchRec, BoardState } from '../../core/types.ts';
 import * as fsx from './platform';
 import * as store from './store';
 import { arenaName, card, cardDb, colorsOf, guessFormat, isLand, loadCards, mtgoName, resolveUnknown } from './cards';
@@ -46,7 +46,7 @@ function carryOver(m: MatchRec, old: MatchRec | undefined): MatchRec {
   return out;
 }
 
-export function saveMatch(next: MatchRec, events?: GameEvent[][]): Promise<boolean> {
+export function saveMatch(next: MatchRec, events?: GameEvent[][], boards?: BoardState[][]): Promise<boolean> {
   return store.locked(async () => {
     const old = await store.get('matches', next.id);
     // Deleted by the player (here or on another computer): reading the log again doesn't bring it back.
@@ -61,7 +61,8 @@ export function saveMatch(next: MatchRec, events?: GameEvent[][]): Promise<boole
       if (old.resultUser && !m.result) { m.result = old.result; m.endedAt = old.endedAt ?? m.endedAt; m.resultUser = true; }
       m.games = m.games.map((g, i) => ({ ...g, sbIn: g.sbIn ?? old.games[i]?.sbIn, sbOut: g.sbOut ?? old.games[i]?.sbOut }));
     }
-    if (events) await store.put('replays', { ...(await store.get('replays', m.id) || {}), id: m.id, games: events });
+    // Replays (and Arena's boards) stay on this computer: they're never synced.
+    if (events) await store.put('replays', { ...(await store.get('replays', m.id) || {}), id: m.id, games: events, ...(boards ? { boards } : {}) });
     if (old && sameRecord(old, m)) return false;
     m.updatedAt = Date.now();
     await store.put('matches', m);
@@ -397,7 +398,7 @@ async function saveArena(st: ArenaState, live = false) {
     arena.saved.set(found.id, sig);
     let m = carryOver(found, await store.get('matches', found.id));
     m = await nameDecks(m, myDecksCache);
-    await saveMatch(m, events);
+    await saveMatch(m, events, arenaBoardStates(st, found.id, nameOf));
     if (live && !m.result && events) {
       // This game's list: game 1's, with this game's sideboarding.
       const g = m.games[m.games.length - 1];
