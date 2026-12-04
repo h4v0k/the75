@@ -20,7 +20,11 @@ export function StatsPage() {
   const formats = useMemo(() => [...new Set((matches || []).map(m => m.format).filter(Boolean))] as string[], [matches]);
   const myDecks = useMemo(() => [...new Set((matches || []).filter(m => !format || m.format === format).map(m => m.deckName || m.myArch || '').filter(Boolean))].sort(), [matches, format]);
   const kinds = useMemo(() => [...new Set((matches || []).map(m => eventKind(m.event, m.platform)))].sort(), [matches]);
-  const list = useMemo(() => filterMatches(matches || [], { platform, format, deck, kind, since: days ? Date.now() - days * 864e5 : undefined }), [matches, platform, format, deck, kind, days]);
+  const since = days ? Date.now() - days * 864e5 : undefined;
+  const list = useMemo(() => filterMatches(matches || [], { platform, format, deck, kind, since }), [matches, platform, format, deck, kind, days]);
+  // Events and sessions are built from all matches, then picked by when they started, so a league that began before
+  // the period still shows its whole record.
+  const unclipped = useMemo(() => filterMatches(matches || [], { platform, format, deck, kind }), [matches, platform, format, deck, kind]);
   const s = useMemo(() => stats(list, Math.min(days || 30, 60)), [list, days]);
   const sb = useMemo(() => sideboardGuide(list), [list]);
   return (
@@ -36,7 +40,7 @@ export function StatsPage() {
       </div>
       <div className="tabs" role="tablist">{([['overview', 'Overview'], ['decks', 'Decks & matchups'], ['events', 'Leagues & events'], ['sessions', 'Sessions']] as const).map(([k, l]) =>
         <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
-      {!list.length ? <Empty title="No finished matches here">Change the filters, or play a few matches.</Empty> : tab === 'decks' ? <DecksTab list={list} /> : tab === 'events' ? <EventsTab list={list} /> : tab === 'sessions' ? <SessionsTab list={list} /> : <>
+      {!list.length ? <Empty title="No finished matches here">Change the filters, or play a few matches.</Empty> : tab === 'decks' ? <DecksTab list={list} /> : tab === 'events' ? <EventsTab list={unclipped} since={since} /> : tab === 'sessions' ? <SessionsTab list={unclipped} since={since} /> : <>
         <div className="tiles">
           <div className="tile"><span className="tile-label">Matches</span><RateCell r={s.matches} /></div>
           <div className="tile"><span className="tile-label">Games</span><RateCell r={s.games} /></div>
@@ -111,7 +115,7 @@ function DecksTab({ list }: { list: MatchRec[] }) {
       </div>
       <table className="t-table matchups">
         <thead><tr><th>Against</th><th>Matches</th><th>Games</th><th>On the play</th><th>On the draw</th><th>Game 1</th><th>Games 2–3</th><th>Mulligan rate</th></tr></thead>
-        <tbody>{mu.map(r => <tr key={r.opp}><td>{r.opp}</td><Td r={r.matches} /><Td r={r.games} /><Td r={r.onPlay} /><Td r={r.onDraw} /><Td r={r.g1} /><Td r={r.post} /><td>{Math.round(r.mull * 100)}%</td></tr>)}</tbody>
+        <tbody>{mu.map(r => <tr key={r.opp}><td>{r.opp}</td><Td r={r.matches} /><Td r={r.games} /><Td r={r.onPlay} /><Td r={r.onDraw} /><Td r={r.g1} /><Td r={r.post} /><td>{r.mull == null ? '—' : `${Math.round(r.mull * 100)}%`}</td></tr>)}</tbody>
       </table>
       <p className="muted small">Win rates are coloured from 5 games up; fewer than that is noise.</p>
     </section>}
@@ -120,8 +124,8 @@ function DecksTab({ list }: { list: MatchRec[] }) {
 const Td = ({ r }: { r: Rate }) => <td><RateCell r={r} /></td>;
 
 /** Leagues, challenges and other events: one row per run with its record and every match in order. */
-function EventsTab({ list }: { list: MatchRec[] }) {
-  const runs = useMemo(() => eventRuns(list), [list]);
+function EventsTab({ list, since }: { list: MatchRec[]; since?: number }) {
+  const runs = useMemo(() => eventRuns(list).filter(r => !since || r.start >= since || r.matches.some(m => m.startedAt >= since)), [list, since]);
   const [open, setOpen] = useState<string | null>(null);
   if (!runs.length) return <Empty title="No events yet">Matches are grouped by event once MTGO’s mtgo.log names it (leagues, challenges, prelims) or Arena does.</Empty>;
   return (
@@ -142,12 +146,22 @@ function EventsTab({ list }: { list: MatchRec[] }) {
 }
 
 /** Play sessions: matches with under 90 minutes between them. */
-function SessionsTab({ list }: { list: MatchRec[] }) {
-  const ss = useMemo(() => sessions(list), [list]);
+function SessionsTab({ list, since }: { list: MatchRec[]; since?: number }) {
+  const ss = useMemo(() => sessions(list).filter(x => !since || x.end >= since), [list, since]);
+  const [open, setOpen] = useState<number | null>(null);
+  const live = list.some(m => !m.result && Date.now() - m.startedAt < 3 * 3600e3);
   return (
     <table className="t-table">
       <thead><tr><th>Date</th><th>Time</th><th>Decks</th><th>Matches</th><th>Games</th></tr></thead>
-      <tbody>{ss.map(x => <tr key={x.start}><td>{fmtDate(x.start)}</td><td>{fmtTime(x.start)} – {fmtTime(x.end)}</td><td>{x.decks.join(', ')}</td><td><RateCell r={x.record} min={1} /></td><td><RateCell r={x.games} /></td></tr>)}</tbody>
+      <tbody>{ss.map((x, i) => {
+        const current = i === 0 && (live || Date.now() - x.end < 90 * 60e3);
+        return [
+          <tr key={x.start} className="clickable" onClick={() => setOpen(open === x.start ? null : x.start)}>
+            <td>{fmtDate(x.start)}{current ? <span className="res live"> Current</span> : null}</td><td>{fmtTime(x.start)} – {fmtTime(x.end)}</td><td>{x.decks.join(', ')}</td><td><RateCell r={x.record} min={1} /></td><td><RateCell r={x.games} /></td>
+          </tr>,
+          open === x.start && <tr key={x.start + 'x'}><td colSpan={5}><ol className="round-list">{x.matches.map(m => <li key={m.id}><Result r={m.result} /> {m.wins}–{m.losses} · {m.deckName || m.myArch || 'My deck'} vs {m.oppArch || 'Unknown'} <span className="muted small">({m.event || m.platform}, {fmtTime(m.startedAt)})</span></li>)}</ol></td></tr>,
+        ];
+      })}</tbody>
     </table>
   );
 }

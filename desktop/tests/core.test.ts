@@ -273,4 +273,22 @@ t('enrich: an event named by any game of the match', () => {
   assert.equal(rich.eventId, '11039'); assert.equal(rich.format, 'limited');
 });
 
+t('event runs end when complete; ladders are not events; CSV is spreadsheet-safe', () => {
+  const H = 3600e3, d0 = new Date(2026, 11, 1, 18).getTime();
+  const g = (won: boolean) => ({ n: 1, onPlay: true, myHand: 7, oppHand: 7, turns: 5, won, myCards: [], oppCards: [] });
+  const m = (id: string, i: number, extra: Partial<MatchRec> = {}): MatchRec => ({ id, platform: 'mtgo', startedAt: d0 + i * H, endedAt: d0 + i * H + 1800e3, me: 'me', opp: '=HYPERLINK("x")',
+    games: [g(true), g(true)], wins: 2, losses: 0, draws: 0, result: 'W', event: 'Play up to 5 rounds with your Modern deck', eventId: '10397', format: 'modern', tags: [], notes: '', updatedAt: 0, ...extra });
+  const ms = Array.from({ length: 7 }, (_, i) => m('l' + i, i));
+  const runs = eventRuns(ms);
+  assert.equal(runs.length, 2, 'a sixth match is a new league'); assert.equal(runs[1].matches.length, 5); assert.equal(runs[0].matches.length, 2);
+  const ladder = [m('a1', 0, { platform: 'arena', event: 'Traditional_Ladder', eventId: 'Traditional_Ladder' }), m('a2', 1, { platform: 'arena', event: 'Traditional_Ladder', eventId: 'Traditional_Ladder', result: '' })];
+  assert.equal(eventRuns(ladder).length, 0);
+  const sv = streamView(ladder, d0 + 1.2 * H);
+  assert.equal(sv.round, null); assert.equal(sv.kind, 'Ranked'); assert.equal(sv.record.w, 1);
+  const lv = streamView([...ms.slice(0, 5), m('l5', 5, { result: '', games: [g(true)], wins: 1 })], d0 + 5.2 * H);
+  assert.equal(lv.round, 1, 'round 1 of the second league'); assert.deepEqual(lv.record, { w: 0, l: 0, d: 0 });
+  assert.ok(toCsv([ms[0]]).includes(`"'=HYPERLINK(""x"")"`));
+  assert.equal(matchups([{ ...ms[0], games: ms[0].games.map(x => ({ ...x, myHand: null })) }])[0].mull, null);
+});
+
 console.log(`\n${n} desktop checks passed`);

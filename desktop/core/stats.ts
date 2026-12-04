@@ -1,6 +1,6 @@
 // Win rates and breakdowns over tracked matches.
 import type { GameRec, MatchRec } from './types.ts';
-import { eventKind } from './stream.ts';
+import { eventKind, groupRuns } from './stream.ts';
 
 export type Rate = { w: number; l: number; d?: number; pct: number | null };
 const rate = (w: number, l: number, d = 0): Rate => ({ w, l, d, pct: w + l ? w / (w + l) : null });
@@ -111,31 +111,16 @@ export function sessions(all: MatchRec[], gapMin = 90): Session[] {
 }
 
 export type EventRun = { key: string; kind: string; event: string; platform: string; format?: string; start: number; matches: MatchRec[]; record: Rate; games: Rate; decks: string[]; live: boolean };
-/**
- * Events entered: matches grouped by the client's event id (an MTGO league stays one run across days; a challenge
- * is one day). Matches with no event id are left out. Newest first.
- */
+/** Events entered (leagues, challenges, drafts…), each with its record. Newest first. See groupRuns. */
 export function eventRuns(all: MatchRec[]): EventRun[] {
-  const ms = [...all].filter(m => m.eventId || m.event).sort((a, b) => a.startedAt - b.startedAt);
-  const runs: EventRun[] = [];
-  for (const m of ms) {
-    const key = `${m.platform}:${m.eventId || m.event}`;
-    const kind = eventKind(m.event, m.platform);
-    const span = kind === 'League' ? 14 * 864e5 : 18 * 3600e3;
-    let run = runs.find(r => r.key === key && m.startedAt - r.start < span);
-    if (!run) { run = { key, kind, event: m.event || '', platform: m.platform, format: m.format, start: m.startedAt, matches: [], record: rate(0, 0), games: rate(0, 0), decks: [], live: false }; runs.push(run); }
-    run.matches.push(m);
-  }
-  for (const r of runs) {
+  return groupRuns(all).map(r => {
     const done = r.matches.filter(m => m.result);
-    r.record = matchRate(done); r.games = gameRate(games(done)); r.live = r.matches.some(m => !m.result);
-    r.decks = [...new Set(r.matches.map(m => m.deckName || m.myArch || 'Unknown'))];
-    r.format = r.format || r.matches.find(m => m.format)?.format;
-  }
-  return runs.reverse();
+    return { ...r, format: r.matches.find(m => m.format)?.format, record: matchRate(done), games: gameRate(games(done)), live: r.matches.some(m => !m.result),
+      decks: [...new Set(r.matches.map(m => m.deckName || m.myArch || 'Unknown'))] };
+  }).reverse();
 }
 
-export type Matchup = { opp: string; n: number; matches: Rate; games: Rate; onPlay: Rate; onDraw: Rate; g1: Rate; post: Rate; mull: number };
+export type Matchup = { opp: string; n: number; matches: Rate; games: Rate; onPlay: Rate; onDraw: Rate; g1: Rate; post: Rate; mull: number | null };
 /** One deck (or all matches given) against each opposing archetype, with the splits pros look at. */
 export function matchups(all: MatchRec[]): Matchup[] {
   const by = new Map<string, MatchRec[]>();
@@ -146,13 +131,14 @@ export function matchups(all: MatchRec[]): Matchup[] {
     return { opp, n: list.length, matches: matchRate(list), games: gameRate(gs),
       onPlay: gameRate(gs.filter(x => x.g.onPlay === true)), onDraw: gameRate(gs.filter(x => x.g.onPlay === false)),
       g1: gameRate(gs.filter(x => x.g.n === 1)), post: gameRate(gs.filter(x => x.g.n > 1)),
-      mull: kept.length ? kept.filter(x => (x.g.myHand ?? 7) < 7).length / kept.length : 0 };
+      mull: kept.length ? kept.filter(x => (x.g.myHand ?? 7) < 7).length / kept.length : null };
   }).sort((a, b) => b.n - a.n || a.opp.localeCompare(b.opp));
 }
 
 /** Matches as CSV, one row per game, for spreadsheets. */
 export function toCsv(all: MatchRec[]): string {
-  const q = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  // Text that a spreadsheet would run as a formula (an opponent named "=HYPERLINK(…)") gets a leading apostrophe.
+  const q = (v: unknown) => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const head = ['match_id', 'date', 'client', 'format', 'event', 'event_type', 'my_deck', 'opponent', 'opp_deck', 'match_result', 'match_score', 'game', 'on_play', 'my_hand', 'opp_hand', 'turns', 'game_result', 'how', 'sideboard_in', 'sideboard_out', 'notes'];
   const rows = [head.join(',')];
   for (const m of [...all].sort((a, b) => a.startedAt - b.startedAt)) for (const g of m.games.length ? m.games : [null]) {

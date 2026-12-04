@@ -133,7 +133,7 @@ const mtgo = {
   clientLog: '' as string, clientPos: 0, clientState: null as MtgoLogState | null, clientDec: new TextDecoder(),
   me: '' as string,
   pending: new Map<string, MtgoFile>(), // game logs to (re)read
-  counted: new Set<string>(), names: new Map<string, number>(), waitUntil: 0,
+  counted: new Set<string>(), names: new Map<string, number>(), waitUntil: 0, caughtUp: false, startedWaiting: Date.now(),
 };
 
 async function findMtgo(): Promise<string> {
@@ -173,7 +173,7 @@ async function readClientLog() {
   if (!mtgo.clientState || f.size < mtgo.clientPos) { mtgo.clientState = newMtgoLogState(f.mtime || Date.now()); mtgo.clientPos = 0; mtgo.clientDec = new TextDecoder(); }
   if (f.size === mtgo.clientPos) return;
   // Big first read in 4 MB steps.
-  const to = Math.min(f.size, mtgo.clientPos + 4 * 1024 * 1024);
+  const to = Math.min(f.size, mtgo.clientPos + 16 * 1024 * 1024);
   const bytes = await fsx.readRange(mtgo.clientLog, mtgo.clientPos, to);
   mtgo.clientPos += bytes.length;
   // One decoder per file, streaming, so a character split between two reads isn't garbled.
@@ -191,6 +191,7 @@ async function readClientLog() {
   }
 }
 
+const CLIENT_LOG = 'Couldn’t read MTGO’s mtgo.log';
 const NEED_NAME = 'Waiting to learn your MTGO name: enter it in Settings → MTGO (or open MTGO once so mtgo.log has it).';
 async function myMtgoName(raws: { path: string; raw: RawGameLog }[]): Promise<string> {
   const s = await store.settings();
@@ -210,16 +211,22 @@ async function myMtgoName(raws: { path: string; raw: RawGameLog }[]): Promise<st
 async function readGameLogs(myDecks: SiteDeck[]) {
   const now = Date.now();
   // Which logs to look at: anything never read, and logs written in the last few minutes (a match in progress).
-  // Wait until mtgo.log has been read through: it says who is signed in (and so which player is "me").
-  if (mtgo.clientLog && mtgo.clientState === null) return;
-  if (mtgo.clientLog) { const cf = await fsx.info(mtgo.clientLog); if (cf && mtgo.clientPos < cf.size) return; }
+  // On the first pass, wait (up to a minute) for mtgo.log to be read through: it says who is signed in, and so which
+  // player is "me". Not needed when the name is set in Settings; never again once caught up or given up on.
+  if (!mtgo.caughtUp) {
+    const named = !!(await store.settings()).mtgoName;
+    const cf = mtgo.clientLog ? await fsx.info(mtgo.clientLog) : null;
+    const behind = !!cf && (!mtgo.clientState || mtgo.clientPos < cf.size);
+    if (!named && behind && now - mtgo.startedWaiting < 60e3) return;
+    mtgo.caughtUp = true;
+  }
   const known = await store.kv<Record<string, number>>('mtgo-read', {});
   const live = await store.kv<Record<string, number>>('mtgo-live', {});
   // Logs read while their match was going: once quiet for 10 minutes, read them again so a match that stopped at
   // 1-0 (a drop or a concession) is finished.
   for (const [path, mtime] of Object.entries(live)) {
     const f = mtgo.logs.get(path);
-    if (!f) continue;
+    if (!f) { if (mtgo.logs.size) delete live[path]; continue; }
     if (now - mtime > 10 * 60e3) mtgo.pending.set(path, { path, size: f.size, mtime });
   }
   const list = [...mtgo.logs.values()];
@@ -350,7 +357,12 @@ async function tick() {
         if (!root) setStatus({ mtgo: { ...status.mtgo, found: false } });
         else await scanMtgo(true);
       } else if (now - mtgo.lastDirScan > 5000) await scanMtgo(false);
-      if (mtgo.root) { await readClientLog(); await readGameLogs(myDecksCache); }
+      if (mtgo.root) {
+        // mtgo.log only adds detail: if it can't be read, matches are still tracked from the game logs.
+        try { await readClientLog(); if (status.mtgo.error?.startsWith(CLIENT_LOG)) setStatus({ mtgo: { ...status.mtgo, error: undefined } }); }
+        catch (e) { mtgo.caughtUp = true; setStatus({ mtgo: { ...status.mtgo, error: `${CLIENT_LOG} (${(e as Error).message}). Matches are still tracked, without event, format or deck details.` } }); }
+        await readGameLogs(myDecksCache);
+      }
     } catch (e) { setStatus({ mtgo: { ...status.mtgo, error: (e as Error).message } }); }
     // Arena
     try { await readArena(); } catch (e) { setStatus({ arena: { ...status.arena, error: (e as Error).message } }); }
@@ -383,6 +395,7 @@ export async function syncNow() { lastSync = 0; lastPull = 0; lastDecks = 0; awa
 export async function reimport() {
   await store.setKv('mtgo-read', {}); await store.setKv('mtgo-live', {});
   mtgo.root = ''; mtgo.logs.clear(); mtgo.dirs.clear(); mtgo.pending.clear(); mtgo.waitUntil = 0;
+  mtgo.counted.clear(); mtgo.names.clear(); mtgo.caughtUp = false; mtgo.startedWaiting = Date.now();
   await tick();
 }
 export const stop = () => { if (timer) clearTimeout(timer); };
