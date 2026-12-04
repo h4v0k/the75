@@ -75,7 +75,7 @@ export function DeckPage({ id }: { id: string }) {
     return () => { live = false; clearTimeout(t); };
   }, [db, row?.format, mainSig]);
   // Spicy tags are opt-in, like the rotation tags: a checkbox above the list, remembered in the browser.
-  const [showSpicy, setShowSpicy] = useState(pref('spicy', '') === '1');
+  const [showSpicy, setShowSpicy] = useState(pref<string>('spicy', '') === '1');
 
   // Standard rotation preview: an opt-in checkbox marks the cards leaving Standard at the next rotation.
   const rot = useRotation(row?.format, lines, ready);

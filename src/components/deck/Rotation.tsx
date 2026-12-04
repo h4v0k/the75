@@ -14,7 +14,7 @@ export type RotationState = { on: boolean; show: boolean; setShow: (v: boolean) 
 export function useRotation(format: string | undefined, lines: Line[], ready: boolean): RotationState {
   const { db } = useDb();
   const on = format === 'standard' && rotationUpcoming();
-  const [show, setShowState] = useState(pref('rotation', '') === '1');
+  const [show, setShowState] = useState(pref<string>('rotation', '') === '1');
   const [rotating, setRotating] = useState<Set<string>>(new Set());
   const sig = ready ? [...new Set(lines.map(l => l.card?.i || ''))].sort().join('|') : '';
   useEffect(() => {
