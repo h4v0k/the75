@@ -38,7 +38,6 @@ const finishJa = n => !n ? '' : n === 1 ? '優勝' : n === 2 ? '準優勝' : n <
 export const finishLabel = n => !n ? '' : n === 1 ? '1st' : n === 2 ? '2nd' : n <= 4 ? 'Top 4' : n <= 8 ? 'Top 8' : n <= 16 ? 'Top 16' : n <= 32 ? 'Top 32' : ordinal(n);
 const BASICS = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes', 'Snow-Covered Plains', 'Snow-Covered Island', 'Snow-Covered Swamp', 'Snow-Covered Mountain', 'Snow-Covered Forest']);
 
-/** A GET from MetaScout's REST API, cached at the edge for `ttl` seconds (its data refreshes at most every half hour). */
 /** A MetaScout RPC (POST rpc/<fn>), e.g. shot_candidates: the lists in a format that play given cards. */
 export async function msRpc(fn, args) {
   const res = await fetch(MS + 'rpc/' + fn, { method: 'POST', headers: { apikey: MS_KEY, Authorization: `Bearer ${MS_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
@@ -53,10 +52,23 @@ export async function msFn(name, body) {
   if (!res.ok && !j.error) throw new Error(`MetaScout ${res.status} for ${name}`);
   return j;
 }
+// Supabase sits on its own Cloudflare zone, so `cf: { cacheEverything }` on these fetches is ignored there: every call
+// went to Supabase (0 cache hits, Dec 2026) and counted against MetaScout's 5 GB egress once Supabase started billing
+// Workers egress. The Cache API on our own zone does work, so results are kept there under a the75.gg URL.
+const MS_CACHE = 'https://the75.gg/__ms/';
+/** A GET from MetaScout's REST API, cached at the edge for `ttl` seconds (its data refreshes at most every half hour). */
 export async function msGet(path, ttl = 600) {
-  const res = await fetch(MS + path, { headers: { apikey: MS_KEY, Authorization: `Bearer ${MS_KEY}` }, cf: { cacheEverything: true, cacheTtl: ttl } });
+  const cache = ttl > 0 ? globalThis.caches?.default : null;
+  const key = cache && new Request(MS_CACHE + path);
+  if (cache) {
+    const hit = await cache.match(key).catch(() => null);
+    if (hit) return hit.json();
+  }
+  const res = await fetch(MS + path, { headers: { apikey: MS_KEY, Authorization: `Bearer ${MS_KEY}` } });
   if (!res.ok) throw new Error(`MetaScout ${res.status} for ${path.split('?')[0]}`);
-  return res.json();
+  const text = await res.text();
+  if (cache) await cache.put(key, new Response(text, { headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${ttl}` } })).catch(() => {});
+  return JSON.parse(text);
 }
 const snapshot = async key => (await msGet(`snapshots?key=eq.${enc(key)}&select=data,updated_at`))[0] || null;
 
@@ -247,13 +259,11 @@ ${cta('Import any of these lists into the75 in one click')}
 
 async function listPage(req, env, id, lang) {
   const J = lang === 'ja';
-  const d = (await msGet(`decks?id=eq.${enc(id)}&select=id,event_id,source,format,date,player,deck_name,main,side,finish,record,archetype_id`))[0];
+  // One call for the deck, its event and its archetype (MetaScout's seo_list, migration 019) instead of three. A
+  // decklist never changes once its event is done, so it is cached for 6 hours (archetype renames still show up the same day).
+  const [d, links] = await Promise.all([msGet(`rpc/seo_list?p_id=${enc(id)}`, 21600), cardLinks(req, env)]);
   if (!d) return notFound(req, env, 'List not found', lang);
-  const [ev, a, links] = await Promise.all([
-    msGet(`events?id=eq.${enc(d.event_id)}&select=id,name,date,players`).then(r => r[0]).catch(() => null),
-    d.archetype_id != null ? msGet(`archetypes?id=eq.${d.archetype_id}&select=id,name`).then(r => r[0]).catch(() => null) : null,
-    cardLinks(req, env),
-  ]);
+  const ev = d.event || null, a = d.archetype || null;
   const name = a?.name || d.deck_name || 'Decklist';
   const F = fmt(d.format);
   const path = `/lists/${enc(d.id)}`;

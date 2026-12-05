@@ -2,6 +2,32 @@ User-agent: *
 Disallow: /api/
 Disallow: /embed/
 Disallow: /judge/
+
+# Bing honors Crawl-delay (Google ignores it). Pre-rendered pages read MetaScout's database, whose free plan caps
+# egress, so Bing walks the tens of thousands of decklist pages a little slower. It still indexes everything.
+User-agent: bingbot
+Crawl-delay: 2
+Disallow: /api/
+Disallow: /embed/
+Disallow: /judge/
+
+# SEO-tool and scraper crawlers: they build backlink databases and don't help search ranking, but each page they
+# fetch costs MetaScout database egress (Dec 2026).
+User-agent: AhrefsBot
+User-agent: AhrefsSiteAudit
+User-agent: SemrushBot
+User-agent: SemrushBot-SA
+User-agent: MJ12bot
+User-agent: DotBot
+User-agent: BLEXBot
+User-agent: DataForSeoBot
+User-agent: serpstatbot
+User-agent: SeekportBot
+User-agent: PetalBot
+User-agent: Barkrowler
+User-agent: Bytespider
+Disallow: /
+
 Sitemap: https://the75.gg/sitemap.xml
 Sitemap: https://the75.gg/sitemap-meta.xml
 Sitemap: https://the75.gg/sitemap-events.xml
