@@ -6,7 +6,7 @@
 // `match` lists words that find the event in tournament results (default: the city); an empty list turns that off.
 
 /** When the schedule was last checked against the sources (the scheduled refresh bumps it every run). */
-export const CHECKED = '2026-12-03';
+export const CHECKED = '2026-12-04';
 
 /** Same day as NEXT_ROTATION.date in rotation.ts (a unit test keeps them equal). */
 export const ROTATION_DATE = '2027-01-29';
@@ -83,7 +83,7 @@ export const EVENTS = [
   { id: 'pt-nauctis', kind: 'pt', name: 'Pro Tour Nauctis', start: '2027-02-26', end: '2027-02-28', formats: ['modern', 'limited'], platform: 'paper', place: 'MagicCon: Detroit, USA', note: 'Nauctis Draft and Modern', feeds: '2027 World Championship', source: S.con27, match: ['Pro Tour'] },
 
   // ---- Spring 2027 ----
-  { id: 'ac-14', kind: 'ac', name: 'Arena Championship 14', start: '2027-03-01', tba: true, formats: ['pioneer'], platform: 'arena', feeds: '2027 World Championship', source: S.arenaQ, match: ['Arena Championship'] },
+  { id: 'ac-14', kind: 'ac', name: 'Arena Championship 14', start: '2027-03-01', tba: true, formats: ['pioneer'], platform: 'arena', feeds: '2027 World Championship', note: 'March 13–14, 2027', source: S.arenaQ, match: ['Arena Championship'] },
   spot('spot-27-zagreb', 'Nauctis', 'Zagreb, Croatia', 'Fanfinity', '2027-03-13', '2027-03-14', 'limited'),
   spot('spot-27-toronto', 'Nauctis', 'Toronto, Canada', 'Face to Face Games', '2027-03-20', '2027-03-21', 'limited'),
   { id: 'set-darkhold', kind: 'set', name: 'Marvel: Darkhold Destiny', start: '2027-04-09', platform: 'all', note: 'Tabletop release', source: 'https://icv2.com/articles/news/view/63731/magic-the-gathering-2027-product-release-calendar' },
@@ -98,6 +98,7 @@ export const EVENTS = [
   spot('spot-27-hartford', 'Kamigawa Titanbreach', 'Hartford, USA', 'Star City Games', '2027-06-12', '2027-06-13', 'limited'),
   { id: 'lch-27', kind: 'lch', name: 'Magic Limited Championship', start: '2027-06-18', end: '2027-06-20', formats: ['limited'], platform: 'paper', place: 'Minneapolis, USA', feeds: '2027 World Championship (Top 8)', note: '$500,000 prize pool', source: S.con27, match: ['Limited Championship'] },
   { id: 'rcq-27-2', kind: 'rcq', name: 'RCQ season · Pioneer', start: '2027-07-03', end: '2027-09-26', formats: ['pioneer'], platform: 'paper', feeds: '2027–28 Regional Championships', source: S.op27 },
+  { id: 'ac-15', kind: 'ac', name: 'Arena Championship 15', start: '2027-07-10', end: '2027-07-11', formats: ['standard'], platform: 'arena', source: S.arenaQ, match: ['Arena Championship'] },
   spot('spot-27-shizuoka', 'Kamigawa Titanbreach', 'Shizuoka, Japan', 'BIG MAGIC', '2027-07-24', '2027-07-25', 'limited'),
   spot('spot-27-montreal', 'Kamigawa Titanbreach', 'Montreal, Canada', 'Face to Face Games', '2027-07-24', '2027-07-25', 'limited'),
   { id: 'set-ub-aug', kind: 'set', name: 'Universes Beyond set (not yet announced)', start: '2027-08-06', platform: 'all', note: 'Tabletop release', source: S.sets27 },
@@ -109,6 +110,7 @@ export const EVENTS = [
   // ---- Fall 2027 ----
   { id: 'set-zhalfir', kind: 'set', name: 'Zhalfir', start: '2027-10-01', platform: 'all', note: 'Tabletop release', source: S.sets27 },
   spot('spot-27-valencia', 'Zhalfir', 'Valencia, Spain', 'Fanfinity', '2027-10-16', '2027-10-17', 'pioneer'),
+  { id: 'ac-16', kind: 'ac', name: 'Arena Championship 16', start: '2027-10-16', end: '2027-10-17', platform: 'arena', note: 'Historic', source: S.arenaQ, match: ['Arena Championship'] },
   spot('spot-27-dfw', 'Zhalfir', 'Dallas–Fort Worth, USA', 'Star City Games', '2027-10-23', '2027-10-24', 'pioneer'),
   { id: 'set-ub-nov', kind: 'set', name: 'Universes Beyond set (not yet announced)', start: '2027-11-19', platform: 'all', note: 'Tabletop release', source: S.sets27 },
   { id: 'worlds-33', kind: 'worlds', name: 'Magic World Championship 33', start: '2027-12-03', end: '2027-12-05', formats: ['standard', 'limited'], platform: 'paper', place: 'MagicCon: Amsterdam, Netherlands', note: 'Draft and Standard', source: S.con27, match: ['World Championship'] },
