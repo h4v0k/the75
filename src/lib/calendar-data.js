@@ -6,7 +6,7 @@
 // `match` lists words that find the event in tournament results (default: the city); an empty list turns that off.
 
 /** When the schedule was last checked against the sources (the scheduled refresh bumps it every run). */
-export const CHECKED = '2026-12-04';
+export const CHECKED = '2026-12-08';
 
 /** Same day as NEXT_ROTATION.date in rotation.ts (a unit test keeps them equal). */
 export const ROTATION_DATE = '2027-01-29';
@@ -34,6 +34,15 @@ const spot = (id, set, place, host, start, end, format, team = false) =>
   ({ id, kind: 'spot', name: `Magic Spotlight: ${set}${team ? ' (Team Limited)' : ''}`, start, end, formats: [format], platform: 'paper', place, host, feeds: 'Pro Tour invitations for the Top 8', source: S.op27 });
 const sq = (id, label, start, utc, format) =>
   ({ id, kind: 'sq', name: `${label} Showcase Qualifier`, start, utc, formats: [format], platform: 'mtgo', feeds: 'MOCS Champions Showcase and Pro Tour at MagicCon: Tokyo', source: S.mtgoDec, match: [`${label} Showcase Qualifier`] });
+// MTGO Premier Play calendar entries (times from the page's UTC column; start = that UTC day).
+const FMT = { Modern: 'modern', Pioneer: 'pioneer', Standard: 'standard', Legacy: 'legacy', Vintage: 'vintage', Pauper: 'pauper', Limited: 'limited' };
+const RC_C3 = 'Regional Championships (2026–27 cycle 3, April–May 2027)';
+const mo = (kind, name, label, utc, feeds, match) =>
+  ({ id: `${kind}-${utc.slice(2, 10)}-${label.toLowerCase()}`, kind, name, start: utc.slice(0, 10), utc, formats: [FMT[label]], platform: 'mtgo', feeds, source: S.mtgoPP, match });
+const schal = (label, utc) => mo('schal', `${label} Showcase Challenge`, label, utc, `${label} Showcase Qualifier`, [`${label} Showcase Challenge`]);
+const superq = (label, utc, note) => ({ ...mo('superq', `${label} RC Super Qualifier`, label, utc, RC_C3, ['Super Qualifier']), ...(note && { note }) });
+const mrcq = (label, utc, note) => ({ ...mo('mrcq', `${label} RC Qualifier`, label, utc, RC_C3, ['RC Qualifier', 'Regional Championship Qualifier']), ...(note && { note }) });
+const sq27 = (label, utc) => ({ ...mo('sq', `${label} Showcase Qualifier`, label, utc, 'MOCS 2027 Season 1 Champions Showcase, Pro Tour at MagicCon: Las Vegas and 2026–27 Regional Championships (cycle 3)', [`${label} Showcase Qualifier`]), id: `sq-27-${label.toLowerCase()}` });
 
 export const EVENTS = [
   // ---- Fall 2026 (recent results) ----
@@ -62,6 +71,47 @@ export const EVENTS = [
   { id: 'so-26-1', kind: 'so', name: 'MOCS Showcase Open · Star Trek Sealed', start: '2026-12-19', utc: '2026-12-19T15:00:00Z', formats: ['limited'], platform: 'mtgo', feeds: 'MOCS Champions Showcase and Pro Tour at MagicCon: Tokyo', source: S.mtgoPP, match: ['Showcase Open'] },
   { id: 'qw-26-12', kind: 'qw', name: 'Arena Qualifier Weekend', start: '2026-12-19', end: '2026-12-20', formats: ['pioneer'], platform: 'arena', feeds: 'Arena Championship 14', note: 'Play-Ins: Best-of-One Dec 12, Best-of-Three Dec 18', source: S.arenaQ, match: ['Qualifier Weekend'] },
   { id: 'so-26-2', kind: 'so', name: 'MOCS Showcase Open · Star Trek Sealed', start: '2026-12-20', utc: '2026-12-20T15:00:00Z', formats: ['limited'], platform: 'mtgo', feeds: 'MOCS Champions Showcase and Pro Tour at MagicCon: Tokyo', source: S.mtgoPP, match: ['Showcase Open'] },
+  superq('Pauper', '2026-12-26T15:00:00Z'),
+  superq('Legacy', '2026-12-27T15:00:00Z'),
+  superq('Limited', '2026-12-28T15:00:00Z', 'Star Trek Sealed'),
+  superq('Modern', '2026-12-29T15:00:00Z'),
+  superq('Standard', '2026-12-30T15:00:00Z'),
+  mrcq('Limited', '2026-12-31T08:00:00Z', 'Star Trek Sealed'),
+
+  // ---- MOCS 2027 Season 1 (Dec 2, 2026 – Mar 17, 2027) and MTGO RC cycle 3 (Dec 26, 2026 – Mar 7, 2027) ----
+  mrcq('Pioneer', '2027-01-01T22:00:00Z'),
+  schal('Vintage', '2027-01-02T16:00:00Z'),
+  schal('Legacy', '2027-01-03T16:00:00Z'),
+  mrcq('Legacy', '2027-01-09T09:00:00Z'),
+  superq('Vintage', '2027-01-10T15:00:00Z'),
+  mrcq('Limited', '2027-01-15T22:00:00Z', 'Star Trek Sealed'),
+  schal('Modern', '2027-01-16T16:00:00Z'),
+  schal('Standard', '2027-01-17T16:00:00Z'),
+  mrcq('Standard', '2027-01-18T15:00:00Z'),
+  mrcq('Pauper', '2027-01-24T09:00:00Z'),
+  schal('Vintage', '2027-01-30T16:00:00Z'),
+  schal('Legacy', '2027-01-31T16:00:00Z'),
+  superq('Modern', '2027-02-06T09:00:00Z'),
+  superq('Limited', '2027-02-07T15:00:00Z', 'Nauctis Sealed'),
+  mrcq('Standard', '2027-02-13T15:00:00Z'),
+  superq('Pioneer', '2027-02-14T15:00:00Z'),
+  superq('Limited', '2027-02-15T15:00:00Z', 'Nauctis Sealed'),
+  schal('Modern', '2027-02-20T16:00:00Z'),
+  schal('Standard', '2027-02-21T15:00:00Z'),
+  mrcq('Limited', '2027-02-26T15:00:00Z', 'Nauctis Sealed'),
+  superq('Modern', '2027-02-28T15:00:00Z'),
+  superq('Limited', '2027-03-05T22:00:00Z', 'Nauctis Sealed'),
+  schal('Modern', '2027-03-06T16:00:00Z'),
+  schal('Standard', '2027-03-07T16:00:00Z'),
+  schal('Vintage', '2027-03-13T16:00:00Z'),
+  schal('Legacy', '2027-03-14T15:00:00Z'),
+  sq27('Modern', '2027-03-20T15:00:00Z'),
+  sq27('Vintage', '2027-03-21T15:00:00Z'),
+  sq27('Standard', '2027-03-27T13:00:00Z'),
+  sq27('Legacy', '2027-03-28T15:00:00Z'),
+  { id: 'so-27-1', kind: 'so', name: 'MOCS Showcase Open · Nauctis Sealed', start: '2027-04-03', utc: '2027-04-03T14:00:00Z', formats: ['limited'], platform: 'mtgo', feeds: 'MOCS 2027 Season 1 Champions Showcase', source: S.mtgoPP, match: ['Showcase Open'] },
+  { id: 'so-27-2', kind: 'so', name: 'MOCS Showcase Open · Nauctis Sealed', start: '2027-04-04', utc: '2027-04-04T14:00:00Z', formats: ['limited'], platform: 'mtgo', feeds: 'MOCS 2027 Season 1 Champions Showcase', source: S.mtgoPP, match: ['Showcase Open'] },
+  { id: 'mocs-27-1', kind: 'mocs', name: 'MOCS 2027 Season 1 Champions Showcase', start: '2027-04-29', end: '2027-05-02', platform: 'mtgo', feeds: 'Magic World Championship (two invites)', note: 'April 29 and May 2 · formats to be announced · $50,000 prize pool', source: S.mtgoPP, match: ['Champions Showcase'] },
 
   // ---- January–February 2027: Standard RCs, rotation, Nauctis, PT Nauctis ----
   rc('rc-27-shanghai', 'CN', 'Shanghai, China', 'Kadou', '2027-01-08', '2027-01-10', 'standard', PT_TOKYO, S.rc3),
@@ -83,7 +133,7 @@ export const EVENTS = [
   { id: 'pt-nauctis', kind: 'pt', name: 'Pro Tour Nauctis', start: '2027-02-26', end: '2027-02-28', formats: ['modern', 'limited'], platform: 'paper', place: 'MagicCon: Detroit, USA', note: 'Nauctis Draft and Modern', feeds: '2027 World Championship', source: S.con27, match: ['Pro Tour'] },
 
   // ---- Spring 2027 ----
-  { id: 'ac-14', kind: 'ac', name: 'Arena Championship 14', start: '2027-03-01', tba: true, formats: ['pioneer'], platform: 'arena', feeds: '2027 World Championship', note: 'March 13–14, 2027', source: S.arenaQ, match: ['Arena Championship'] },
+  { id: 'ac-14', kind: 'ac', name: 'Arena Championship 14', start: '2027-03-13', end: '2027-03-14', formats: ['pioneer'], platform: 'arena', feeds: '2027 World Championship', source: S.arenaQ, match: ['Arena Championship'] },
   spot('spot-27-zagreb', 'Nauctis', 'Zagreb, Croatia', 'Fanfinity', '2027-03-13', '2027-03-14', 'limited'),
   spot('spot-27-toronto', 'Nauctis', 'Toronto, Canada', 'Face to Face Games', '2027-03-20', '2027-03-21', 'limited'),
   { id: 'set-darkhold', kind: 'set', name: 'Marvel: Darkhold Destiny', start: '2027-04-09', platform: 'all', note: 'Tabletop release', source: 'https://icv2.com/articles/news/view/63731/magic-the-gathering-2027-product-release-calendar' },

@@ -262,7 +262,8 @@ async function listPage(req, env, id, lang) {
   // One call for the deck, its event and its archetype (MetaScout's seo_list, migration 019) instead of three. A
   // decklist never changes once its event is done, so it is cached for 6 hours (archetype renames still show up the same day).
   const [d, links] = await Promise.all([msGet(`rpc/seo_list?p_id=${enc(id)}`, 21600), cardLinks(req, env)]);
-  if (!d) return notFound(req, env, 'List not found', lang);
+  // seo_list returns the deck object, or null (or an empty array) for an unknown id.
+  if (!d || Array.isArray(d) || !d.id) return notFound(req, env, 'List not found', lang);
   const ev = d.event || null, a = d.archetype || null;
   const name = a?.name || d.deck_name || 'Decklist';
   const F = fmt(d.format);

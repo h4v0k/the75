@@ -367,7 +367,10 @@ await t('meta, archetype, event and list pages are pre-rendered for search engin
     [/decks\?event_id=eq\.mtgo%3Ap1&/, [{ id: 'mtgo:1', player: 'zed', finish: 1, record: '7-1', archetype_id: 7 }, { id: 'mtgo:2', player: 'amy', finish: 2, record: '6-2', archetype_id: null, deck_name: 'Elves' }]],
     [/archetypes\?id=in\.\(7\)/, [{ id: 7, name: 'Mono-Red <Kuldotha>' }]],
     [/archetypes\?id=eq\.7&/, [{ id: 7, name: 'Mono-Red <Kuldotha>' }]],
-    [/decks\?id=eq\.mtgo%3A1&/, [{ id: 'mtgo:1', event_id: 'mtgo:p1', source: 'mtgo', format: 'pauper', date: '2026-10-18', player: 'zed', main: { Mountain: 14, 'Kuldotha Rebirth': 4 }, side: { 'Molten Rain': 2 }, finish: 1, record: '7-1', archetype_id: 7 }]],
+    // MetaScout's seo_list RPC (migration 019): the deck with its event and archetype in one call; null when unknown.
+    [/^rpc\/seo_list\?p_id=mtgo%3A1$/, { id: 'mtgo:1', event_id: 'mtgo:p1', source: 'mtgo', format: 'pauper', date: '2026-10-18', player: 'zed', main: { Mountain: 14, 'Kuldotha Rebirth': 4 }, side: { 'Molten Rain': 2 }, finish: 1, record: '7-1', archetype_id: 7, event: { id: 'mtgo:p1', name: 'Pauper Challenge 32', date: '2026-10-18', players: 120 }, archetype: { id: 7, name: 'Mono-Red <Kuldotha>' } }],
+    [/^rpc\/seo_list\?/, null],
+    [/decks\?id=eq\.mtgo%3A1&/,[{ id: 'mtgo:1', event_id: 'mtgo:p1', source: 'mtgo', format: 'pauper', date: '2026-10-18', player: 'zed', main: { Mountain: 14, 'Kuldotha Rebirth': 4 }, side: { 'Molten Rain': 2 }, finish: 1, record: '7-1', archetype_id: 7 }]],
     [/snapshots\?key=like\.arch:\*/, [{ key: 'arch:7', updated_at: '2026-10-19T10:00:00Z', n: 41, name: 'Mono-Red <Kuldotha>', format: 'pauper' }, { key: 'arch:9', updated_at: '2026-10-19T10:00:00Z', n: 1 }]],
     [/^events\?format=in/, [{ id: 'mtgo:p1', date: '2026-10-18' }]],
     [/^decks\?format=in/, [{ id: 'mtgo:1', date: '2026-10-18', player: 'zed' }]],
@@ -436,6 +439,7 @@ await t('meta, archetype, event and list pages are pre-rendered for search engin
     r = await get('/lists/mtgo%3A1');
     assert.match(r.html, /<title>zed&#39;s Mono-Red &lt;Kuldotha&gt; \(1st\) · Pauper Challenge 32 · Pauper decklist · the75<\/title>/);
     assert.match(r.html, /<h2>Main deck \(18\)<\/h2>/);
+    assert.equal((await get('/lists/mtgo%3A404')).status, 404);
     assert.match((await get('/tools/top8')).html, /<title>Top 8 draw calculator · the75<\/title>/);
     r = await get('/calendar');
     assert.match(r.html, /<title>Magic competitive calendar: Pro Tours, Regionals, Spotlights and qualifiers · the75<\/title>/);

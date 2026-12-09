@@ -1300,8 +1300,11 @@ t('calendar: data is well formed, countdowns, filters, results matching and .ics
   assert.deepEqual(when(pt, '2027-02-20'), { state: 'soon', days: 6 });
   assert.equal(when(pt, '2027-02-27').state, 'now');
   assert.deepEqual(when(pt, '2027-03-02'), { state: 'past', days: 2 });
-  const ac = E.find(e => e.id === 'ac-14');
+  // A month-only (tba) entry runs to the end of its month and isn't pinned to any day.
+  const ac = { id: 'tba-test', kind: 'ac', name: 'TBA test', start: '2027-03-01', tba: true, platform: 'arena', source: 'https://example.com' };
   assert.equal(endOf(ac), '2027-03-31'); assert.equal(when(ac, '2027-03-15').state, 'now'); assert.equal(onDay(ac, '2027-03-15'), false);
+  const ac14 = E.find(e => e.id === 'ac-14');
+  assert.equal(onDay(ac14, '2027-03-14'), true); assert.equal(onDay(ac14, '2027-03-15'), false);
   const { upcoming, past } = split(E, '2027-01-01');
   assert.ok(upcoming.every((e, i) => !i || upcoming[i - 1].start <= e.start || upcoming[i - 1].utc), 'upcoming sorted');
   assert.ok(past.length && past.every(e => endOf(e) < '2027-01-01'));
