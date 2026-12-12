@@ -6,7 +6,7 @@
 // `match` lists words that find the event in tournament results (default: the city); an empty list turns that off.
 
 /** When the schedule was last checked against the sources (the scheduled refresh bumps it every run). */
-export const CHECKED = '2026-12-08';
+export const CHECKED = '2026-12-11';
 
 /** Same day as NEXT_ROTATION.date in rotation.ts (a unit test keeps them equal). */
 export const ROTATION_DATE = '2027-01-29';
