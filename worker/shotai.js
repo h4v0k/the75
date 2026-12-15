@@ -15,6 +15,8 @@ const MAX_IMAGES = 4_500_000; // base64 characters across all images (~3.3 MB)
 
 const PROMPT = `The first image shows a Magic: The Gathering decklist as card pictures. It may be a screenshot of the MTGO client's deck editor (grid or stack view, often with buttons like "Play Now", "Display", "Sort" and a header like "deckname (2): 60  Lands: 18  Creatures: 26  Other: 17" and "Sideboard: 15"), a deck-builder website, an MTGGoldfish deck image, or a tournament site's visual list. All of these are decklists: ignore the app's buttons and menus and read the cards. Any further images are zoomed-in sections of that same first image, there only to make small card names readable: never count a card twice because it appears in the first image and a zoomed section.
 
+MTG Arena's deck builder is different: its top half is the player's card collection (a search bar, mana-symbol filters and a row of full cards), which is NOT the deck: ignore it completely. The deck is the panel under the deck name and a count like "Grixis Indomitable 60/60 Cards": columns of title bars, each with an "x3"-style badge for its number of copies (a card with no badge is one copy; lands like "Island" may show the count on the right). Treat each title bar there as a grid pile (name + copies), report "60/60" as main_total 60, and set "app" to "arena". Arena's panel scrolls, so if columns run off the bottom edge, set image_problem "cut_off".
+
 Read the whole deck as "piles", in reading order: columns left to right, and top to bottom within a column.
 - Stacked layouts (cards overlap so only title bars show, like MTGO's stack view or MTGGoldfish images): a pile is one stack. Write "titles" with one entry for every copy you can see. Every copy shows its own title bar, and the front card shows its title bar and its full picture: list every title bar, front card included. A stack of four Solitude is ["Solitude", "Solitude", "Solitude", "Solitude"].
 - Grid layouts (each card shown once with a count badge, like MTGO's grid view, where a small card-stack icon with a number such as "4" sits at the bottom left of the picture): a pile is one card. Write its "name" and "copies" (the badge number; 1 if there is no badge). Read every badge.
@@ -35,6 +37,7 @@ const TOOL = {
   input_schema: {
     type: 'object',
     properties: {
+      app: { type: 'string', enum: ['mtgo', 'arena', 'mtggoldfish', 'fireshoes', 'other'], description: 'Which app or site the screenshot is from.' },
       deck_name: { type: 'string' }, player: { type: 'string' }, event: { type: 'string' }, format: { type: 'string' },
       piles: {
         type: 'array',
@@ -178,6 +181,7 @@ export async function readShotWithAI(env, body, fail) {
   const { main, side, columns } = countPiles(out.piles);
   const problem = ['too_small', 'blurry', 'cut_off', 'not_a_decklist'].includes(out.image_problem) ? out.image_problem : '';
   return {
+    app: ['mtgo', 'arena', 'mtggoldfish', 'fireshoes'].includes(out.app) ? out.app : 'other',
     image_problem: problem, image_problem_detail: problem ? str(out.image_problem_detail, 160) : '', columns,
     deck_name: str(out.deck_name, 80), player: str(out.player, 40), event: str(out.event, 120), format: str(out.format, 30).toLowerCase(),
     main, side,

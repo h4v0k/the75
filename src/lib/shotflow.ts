@@ -192,6 +192,9 @@ export const QUALITY_MESSAGE: Record<string, string> = {
   not_a_decklist: t('That image doesn’t look like a Magic decklist.'),
 };
 
+/** Arena has its own Export button, which beats any screenshot: it copies the whole deck, sideboard included. */
+export const ARENA_EXPORT = t('Arena screenshots only show part of a deck. In Arena’s deck builder, click Export (it copies the whole list, sideboard included), then choose Paste a list here.');
+
 /** Reads one screenshot into a deck, trying each way in turn. `status` gets progress text. */
 export async function readShotDeck(db: Db, file: File, fallbackFormat: Format, status: (s: string) => void): Promise<ShotResult> {
   if (file.size > 15_000_000) return { kind: 'unsupported', message: t('That image is too big. Try a screenshot instead of a photo.') };
@@ -241,6 +244,7 @@ export async function readShotDeck(db: Db, file: File, fallbackFormat: Format, s
       // The picture is the problem only if the reader says so and could barely read anything; otherwise the read
       // comes in (unticked, with its problems listed) so a slip in the reader's judgement doesn't lose a good read.
       const cards = main.reduce((n, e) => n + e.qty, 0);
+      if (r.app === 'arena' && (r.image_problem || cards < 40)) return { kind: 'unsupported', message: ARENA_EXPORT };
       if (r.image_problem && cards < (r.image_problem === 'not_a_decklist' ? 20 : 40)) {
         return { kind: 'unsupported', message: QUALITY_MESSAGE[r.image_problem] + (r.image_problem_detail ? ' ' + t('(The reader said: “{detail}”)', { detail: r.image_problem_detail }) : '') };
       }

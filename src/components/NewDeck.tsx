@@ -2,7 +2,7 @@
 // list, a link (a deck page on another site, or a YouTube video with the list in its description), or a
 // screenshot. Whatever was found shows as an editable list before the deck is made. Moving many decks at once
 // is a different job, on the Bulk import page.
-import { useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Icon, Modal } from './ui';
 import { navigate } from '../router';
 import { toast, useAuth } from '../state';
@@ -31,8 +31,12 @@ const MODES: { value: Mode; title: string; hint: string }[] = [
   { value: 'empty', title: t('Empty deck'), hint: t('Add cards yourself in the editor.') },
   { value: 'paste', title: t('Paste a list'), hint: t('From Arena, MTGO, Moxfield or anywhere: “4 Lightning Bolt” lines.') },
   { value: 'link', title: t('From a link'), hint: t('A deck on Moxfield, MTGGoldfish, Archidekt, TappedOut, Scryfall or TCGplayer, or a YouTube video with the list in its description.') },
-  { value: 'shot', title: t('From a screenshot'), hint: t('Fireshoes posts, MTGO decklist pages, the MTGO client and MTGGoldfish deck images.') },
+  { value: 'shot', title: t('From a screenshot'), hint: t('Fireshoes posts, MTGO decklist pages, the MTGO client and MTGGoldfish deck images. From Arena, use its Export button and Paste a list instead.') },
 ];
+// Moxfield links only work once Moxfield has approved the75's user agent (see README); until then the hint
+// leaves Moxfield out and a pasted Moxfield link gets the copy-and-paste way round before any request.
+const LINK_HINT_NO_MOXFIELD = t('A deck on MTGGoldfish, Archidekt, TappedOut, Scryfall or TCGplayer, or a YouTube video with the list in its description.');
+const MOXFIELD_PASTE = t('Moxfield doesn’t let other sites read decks yet. On the deck in Moxfield, choose More → Export and copy the list, then paste it under Paste a list.');
 
 const siteOf = (s: string) => {
   const h = s.toLowerCase();
@@ -59,6 +63,8 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
   const [err, setErr] = useState('');
   const [reading, setReading] = useState('');
   const shotInput = useRef<HTMLInputElement>(null);
+  const [moxfieldOn, setMoxfieldOn] = useState(true);
+  useEffect(() => { api.importConfig().then(c => setMoxfieldOn(!!c.moxfield), () => {}); }, []);
 
   const pick = (m: Mode) => {
     if (m === mode) return;
@@ -77,6 +83,7 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
     const url = value.trim();
     if (!url) { setErr(t('Paste a deck or YouTube link first.')); return; }
     const site = siteOf(url);
+    if (site === 'moxfield' && !moxfieldOn) { req.current++; setText('', 'link'); setOrigin(null, 'link'); setErr(MOXFIELD_PASTE); return; }
     const my = ++req.current;
     setErr(''); setText('', 'link'); setOrigin(null, 'link');
     setReading(site === 'youtube' ? t('Reading the video description…') : t('Reading the deck from {site}…', { site: SITE_LABEL[site] || t('that site') }));
@@ -172,7 +179,7 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
             <div key={m.value} className={`nd-option ${mode === m.value ? 'on' : ''}`}>
               <label className="nd-choice">
                 <input type="radio" name="nd-start" value={m.value} checked={mode === m.value} onChange={() => pick(m.value)} />
-                <span><b>{m.title}</b><small>{m.hint}</small></span>
+                <span><b>{m.title}</b><small>{m.value === 'link' && !moxfieldOn ? LINK_HINT_NO_MOXFIELD : m.hint}</small></span>
               </label>
               {mode === m.value && m.value === 'paste' && <div className="nd-body">{listBox}</div>}
               {mode === m.value && m.value === 'link' && (
