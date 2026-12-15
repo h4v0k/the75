@@ -206,7 +206,7 @@ export function ImportPage() {
   return (
     <div className="wrap page narrow-wide import-page">
       <div className="page-head"><h1>{t('Bulk import')}</h1><Link to="/my/decks">{t('My decks')}</Link></div>
-      <p className="muted import-lede">{t('Bring many decks over at once: every public deck on your Archidekt, MTGGoldfish or Moxfield profile, a batch of deck links, or a stack of exported files and screenshots. Exact printings and foils come along when the other site records them. You’ll see every deck before anything is saved.')}</p>
+      <p className="muted import-lede">{moxfieldOn ? t('Bring many decks over at once: every public deck on your Archidekt, MTGGoldfish or Moxfield profile, a batch of deck links, or a stack of exported files and screenshots. Exact printings and foils come along when the other site records them. You’ll see every deck before anything is saved.') : t('Bring many decks over at once: every public deck on your Archidekt or MTGGoldfish profile, a batch of deck links, or a stack of exported files and screenshots (Moxfield decks come over as exported files). Exact printings and foils come along when the other site records them. You’ll see every deck before anything is saved.')}</p>
       <p className="import-single small">{t('Only adding one deck?')} <button type="button" className="link-btn" onClick={() => setSingle(true)}>{t('Use New deck')}</button> {t('instead: paste a list, a link (including YouTube) or a screenshot.')}</p>
       {single && <NewDeckModal onClose={() => setSingle(false)} />}
 
@@ -305,7 +305,7 @@ function ProfileForm({ onLoad, moxfieldOn, toFiles, initialSite, waiting }: { on
   return (
     <form onSubmit={e => { e.preventDefault(); if (!blocked) go(); }}>
       <p className="muted">{t('Every public deck on your account in one go. Commander decks come in as cEDH; Brawl, Oathbreaker and other variants are left out.')}</p>
-      <div className="field"><span>{t('Site')}</span><Segmented label={t('Site')} value={site} onChange={v => { setSite(v); setErr(''); }} options={[{ value: 'archidekt', label: 'Archidekt' }, { value: 'mtggoldfish', label: 'MTGGoldfish' }, { value: 'moxfield', label: 'Moxfield' }]} /></div>
+      <div className="field"><span>{t('Site')}</span><Segmented label={t('Site')} value={site} onChange={v => { setSite(v); setErr(''); }} options={[{ value: 'archidekt', label: 'Archidekt' }, { value: 'mtggoldfish', label: 'MTGGoldfish' }, ...(moxfieldOn ? [{ value: 'moxfield' as const, label: 'Moxfield' }] : [])]} /></div>
       {site === 'mtggoldfish' && waiting ? <GoldfishSetup waiting /> : blocked ? (
         <div className="import-note">
           <p><strong>{t('Moxfield doesn’t let other sites read decks yet.')}</strong> {t('You can still bring them over: on each Moxfield deck, use Export to download the list as a text file, then drop all the files in at once.')}</p>
@@ -320,6 +320,7 @@ function ProfileForm({ onLoad, moxfieldOn, toFiles, initialSite, waiting }: { on
         </>
       )}
       <p className="muted small">{t('For TappedOut and other sites, paste deck links or drop exported files instead.')}</p>
+      {!moxfieldOn && <p className="muted small">{t('Moxfield doesn’t let other sites read its decks. Export each deck from Moxfield (More → Export, download the text file), then')} <button type="button" className="link-btn" onClick={toFiles}>{t('drop the files in here')}</button>.</p>}
     </form>
   );
 }

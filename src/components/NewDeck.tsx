@@ -36,7 +36,9 @@ const MODES: { value: Mode; title: string; hint: string }[] = [
 // Moxfield links only work once Moxfield has approved the75's user agent (see README); until then the hint
 // leaves Moxfield out and a pasted Moxfield link gets the copy-and-paste way round before any request.
 const LINK_HINT_NO_MOXFIELD = t('A deck on MTGGoldfish, Archidekt, TappedOut, Scryfall or TCGplayer, or a YouTube video with the list in its description.');
-const MOXFIELD_PASTE = t('Moxfield doesn’t let other sites read decks yet. On the deck in Moxfield, choose More → Export and copy the list, then paste it under Paste a list.');
+const MOXFIELD_STEPS = t('Moxfield doesn’t let other sites read its decks, so this one comes over by copy and paste: open it in Moxfield, choose More → Export, copy the list, and paste it below.');
+/** A Moxfield deck link → its canonical deck page, or '' if it isn't one. */
+const moxfieldDeck = (v: string) => { const m = v.trim().match(/^(?:https?:\/\/)?(?:www\.)?moxfield\.com\/decks\/([A-Za-z0-9_-]{4,40})/i); return m ? `https://moxfield.com/decks/${m[1]}` : ''; };
 
 const siteOf = (s: string) => {
   const h = s.toLowerCase();
@@ -64,6 +66,9 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
   const [reading, setReading] = useState('');
   const shotInput = useRef<HTMLInputElement>(null);
   const [moxfieldOn, setMoxfieldOn] = useState(true);
+  // A Moxfield deck someone tried to link while Moxfield links are off: the paste box shows how to bring it over.
+  const [moxDeck, setMoxDeck] = useState('');
+  const toMoxPaste = (url: string) => { req.current++; setReading(''); setErr(''); setText('', 'link'); setOrigin(null, 'link'); setMoxDeck(url); setMode('paste'); };
   useEffect(() => { api.importConfig().then(c => setMoxfieldOn(!!c.moxfield), () => {}); }, []);
 
   const pick = (m: Mode) => {
@@ -83,7 +88,7 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
     const url = value.trim();
     if (!url) { setErr(t('Paste a deck or YouTube link first.')); return; }
     const site = siteOf(url);
-    if (site === 'moxfield' && !moxfieldOn) { req.current++; setText('', 'link'); setOrigin(null, 'link'); setErr(MOXFIELD_PASTE); return; }
+    if (site === 'moxfield' && !moxfieldOn) { const mx = moxfieldDeck(url); if (mx) { toMoxPaste(mx); return; } }
     const my = ++req.current;
     setErr(''); setText('', 'link'); setOrigin(null, 'link');
     setReading(site === 'youtube' ? t('Reading the video description…') : t('Reading the deck from {site}…', { site: SITE_LABEL[site] || t('that site') }));
@@ -152,6 +157,7 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
         onChange={e => {
           const v = e.target.value;
           // A lone deck or YouTube link pasted as a "list": read it as the link it is.
+          if (mode === 'paste' && !moxfieldOn && moxfieldDeck(v)) { setMoxDeck(moxfieldDeck(v)); return; }
           if (mode === 'paste' && /^(?:https?:\/\/)?(?:www\.|m\.)?(?:moxfield\.com|archidekt\.com|mtggoldfish\.com|tappedout\.net|scryfall\.com|(?:infinite\.)?tcgplayer\.com|youtube\.com|youtu\.be)\/\S+$/i.test(v.trim())) {
             setMode('link'); setLink(v.trim()); readLink(v.trim()); return;
           }
@@ -181,7 +187,10 @@ export function NewDeckModal({ onClose, initialText = '', initialFormat }: { onC
                 <input type="radio" name="nd-start" value={m.value} checked={mode === m.value} onChange={() => pick(m.value)} />
                 <span><b>{m.title}</b><small>{m.value === 'link' && !moxfieldOn ? LINK_HINT_NO_MOXFIELD : m.hint}</small></span>
               </label>
-              {mode === m.value && m.value === 'paste' && <div className="nd-body">{listBox}</div>}
+              {mode === m.value && m.value === 'paste' && <div className="nd-body">
+                {moxDeck && !text.trim() && <div className="import-note"><p>{MOXFIELD_STEPS}</p><a className="btn" href={moxDeck} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('Open the deck in Moxfield')}</a></div>}
+                {listBox}
+              </div>}
               {mode === m.value && m.value === 'link' && (
                 <div className="nd-body">
                   <div className="nd-linkrow">
