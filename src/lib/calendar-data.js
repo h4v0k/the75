@@ -6,7 +6,7 @@
 // `match` lists words that find the event in tournament results (default: the city); an empty list turns that off.
 
 /** When the schedule was last checked against the sources (the scheduled refresh bumps it every run). */
-export const CHECKED = '2026-12-11';
+export const CHECKED = '2026-12-15';
 
 /** Same day as NEXT_ROTATION.date in rotation.ts (a unit test keeps them equal). */
 export const ROTATION_DATE = '2027-01-29';
@@ -23,6 +23,7 @@ const S = {
   wc32: 'https://magic.gg/news/world-championship-32-fact-sheet-for-competitors',
   bnrOct: 'https://magic.wizards.com/en/news/announcements/banned-and-restricted-october-12-2026',
   bnrNov: 'https://magic.wizards.com/en/news/announcements/banned-and-restricted-november-30-2026',
+  arena27: 'https://magic.wizards.com/de/news/mtg-arena/premier-play-2027',
 };
 const PT_TOKYO = 'Pro Tour at MagicCon: Tokyo';
 const PT_NAUCTIS = 'Pro Tour Nauctis';
@@ -42,6 +43,8 @@ const mo = (kind, name, label, utc, feeds, match) =>
 const schal = (label, utc) => mo('schal', `${label} Showcase Challenge`, label, utc, `${label} Showcase Qualifier`, [`${label} Showcase Challenge`]);
 const superq = (label, utc, note) => ({ ...mo('superq', `${label} RC Super Qualifier`, label, utc, RC_C3, ['Super Qualifier']), ...(note && { note }) });
 const mrcq = (label, utc, note) => ({ ...mo('mrcq', `${label} RC Qualifier`, label, utc, RC_C3, ['RC Qualifier', 'Regional Championship Qualifier']), ...(note && { note }) });
+const alcq = (n, start, end) =>
+  ({ id: `alcq-27-${n}`, kind: 'alcq', name: `Arena Limited Championship Qualifier #${n}`, start, end, formats: ['limited'], platform: 'arena', feeds: 'Arena Limited Championship 2 (tentatively January 2028)', note: 'Expected date (working roadmap)', source: S.arena27, match: ['Limited Championship Qualifier'] });
 const sq27 = (label, utc) => ({ ...mo('sq', `${label} Showcase Qualifier`, label, utc, 'MOCS 2027 Season 1 Champions Showcase, Pro Tour at MagicCon: Las Vegas and 2026–27 Regional Championships (cycle 3)', [`${label} Showcase Qualifier`]), id: `sq-27-${label.toLowerCase()}` });
 
 export const EVENTS = [
@@ -119,9 +122,11 @@ export const EVENTS = [
   spot('spot-27-minneapolis', 'Star Trek', 'Minneapolis, USA', 'Star City Games', '2027-01-09', '2027-01-10', 'limited'),
   spot('spot-27-lille', 'Star Trek', 'Lille, France', 'Fanfinity', '2027-01-09', '2027-01-10', 'limited'),
   { id: 'mocs-26-3', kind: 'mocs', name: 'MOCS 2026 Season 3 Champions Showcase', start: '2027-01-14', end: '2027-01-17', formats: ['cube', 'modern'], platform: 'mtgo', feeds: '2027 World Championship', note: 'Vintage Cube and Modern · $50,000 prize pool', source: S.mtgoPP, match: ['Champions Showcase'] },
+  { id: 'alc-1', kind: 'ac', name: 'Arena Limited Championship', start: '2027-01-16', end: '2027-01-17', formats: ['limited'], platform: 'arena', source: S.arena27, match: ['Arena Limited Championship'] },
   rc('rc-27-stlouis', 'US', 'St. Louis, Missouri', 'StarCityGames.com', '2027-01-22', '2027-01-24', 'standard', PT_TOKYO, S.rc3, ['St. Louis', 'St Louis', 'Saint Louis']),
   rc('rc-27-saopaulo', 'SA', 'São Paulo, Brazil', 'Devir Brasil', '2027-01-22', '2027-01-24', 'standard', PT_TOKYO, S.rc3, ['São Paulo', 'Sao Paulo']),
   rc('rc-27-mexico', 'LATAM', 'Mexico City, Mexico', 'Necrotower', '2027-01-22', '2027-01-24', 'standard', PT_TOKYO, S.rc3),
+  { id: 'qw-27-01', kind: 'qw', name: 'Arena Qualifier Weekend', start: '2027-01-23', end: '2027-01-24', platform: 'arena', feeds: 'Arena Championship 15', note: 'Format to be announced', source: S.arena27, match: ['Qualifier Weekend'] },
   { id: 'rot-27', kind: 'rot', name: 'Standard rotation', start: ROTATION_DATE, formats: ['standard'], platform: 'all', note: 'Sets from 2024 and earlier leave (except Foundations) with Nauctis: The Sunken Realm', source: S.bnrNov },
   { id: 'set-nauctis', kind: 'set', name: 'Nauctis: The Sunken Realm', start: '2027-02-05', platform: 'all', note: 'Tabletop release', source: S.sets27 },
   rc('rc-27-sandiego', 'US', 'San Diego, California', 'StarCityGames.com', '2027-02-05', '2027-02-07', 'standard', PT_TOKYO, S.rc3),
@@ -136,12 +141,14 @@ export const EVENTS = [
   { id: 'ac-14', kind: 'ac', name: 'Arena Championship 14', start: '2027-03-13', end: '2027-03-14', formats: ['pioneer'], platform: 'arena', feeds: '2027 World Championship', source: S.arenaQ, match: ['Arena Championship'] },
   spot('spot-27-zagreb', 'Nauctis', 'Zagreb, Croatia', 'Fanfinity', '2027-03-13', '2027-03-14', 'limited'),
   spot('spot-27-toronto', 'Nauctis', 'Toronto, Canada', 'Face to Face Games', '2027-03-20', '2027-03-21', 'limited'),
+  alcq(1, '2027-04-02', '2027-04-04'),
   { id: 'set-darkhold', kind: 'set', name: 'Marvel: Darkhold Destiny', start: '2027-04-09', platform: 'all', note: 'Tabletop release', source: 'https://icv2.com/articles/news/view/63731/magic-the-gathering-2027-product-release-calendar' },
   { id: 'rc-27-r3', kind: 'rc', name: 'Regional Championships · Pioneer', start: '2027-04-10', end: '2027-05-23', formats: ['pioneer'], platform: 'paper', place: 'Worldwide · locations to be announced', feeds: PT3, source: S.op27, match: [] },
   { id: 'rcq-27-1', kind: 'rcq', name: 'RCQ season · Modern', start: '2027-04-10', end: '2027-06-27', formats: ['modern'], platform: 'paper', feeds: '2027–28 Regional Championships', source: S.op27 },
   spot('spot-27-seattle', 'Marvel Darkhold Destiny', 'Seattle, USA', 'Star City Games', '2027-04-24', '2027-04-25', 'modern'),
   { id: 'pt-tokyo', kind: 'pt', name: 'Pro Tour at MagicCon: Tokyo', start: '2027-05-14', end: '2027-05-16', formats: ['standard', 'limited'], platform: 'paper', place: 'MagicCon: Tokyo, Japan', note: 'Draft and Standard', feeds: '2027 World Championship', source: S.con27, match: ['Pro Tour'] },
   spot('spot-27-beijing', 'Marvel Darkhold Destiny', 'Beijing, China', 'Kadou', '2027-05-22', '2027-05-23', 'modern'),
+  alcq(2, '2027-05-28', '2027-05-30'),
 
   // ---- Summer 2027 ----
   { id: 'set-titanbreach', kind: 'set', name: 'Kamigawa: Titanbreach', start: '2027-06-04', platform: 'all', note: 'Tabletop release', source: S.sets27 },
@@ -151,19 +158,23 @@ export const EVENTS = [
   { id: 'ac-15', kind: 'ac', name: 'Arena Championship 15', start: '2027-07-10', end: '2027-07-11', formats: ['standard'], platform: 'arena', source: S.arenaQ, match: ['Arena Championship'] },
   spot('spot-27-shizuoka', 'Kamigawa Titanbreach', 'Shizuoka, Japan', 'BIG MAGIC', '2027-07-24', '2027-07-25', 'limited'),
   spot('spot-27-montreal', 'Kamigawa Titanbreach', 'Montreal, Canada', 'Face to Face Games', '2027-07-24', '2027-07-25', 'limited'),
+  alcq(3, '2027-07-30', '2027-08-01'),
   { id: 'set-ub-aug', kind: 'set', name: 'Universes Beyond set (not yet announced)', start: '2027-08-06', platform: 'all', note: 'Tabletop release', source: S.sets27 },
   spot('spot-27-dc', 'TBA', 'Washington, D.C., USA', 'Star City Games', '2027-08-14', '2027-08-15', 'limited', true),
   { id: 'pt-vegas', kind: 'pt', name: 'Pro Tour at MagicCon: Las Vegas', start: '2027-08-27', end: '2027-08-29', formats: ['standard', 'limited'], platform: 'paper', place: 'MagicCon: Las Vegas, USA', note: 'Draft and Standard', feeds: '2027 World Championship', source: S.con27, match: ['Pro Tour'] },
   spot('spot-27-utrecht', 'TBA', 'Utrecht, Netherlands', 'Fanfinity', '2027-09-04', '2027-09-05', 'limited', true),
   spot('spot-27-sydney', 'TBA', 'Sydney, Australia', "Let's Play Games", '2027-09-04', '2027-09-05', 'limited', true),
+  alcq(4, '2027-09-24', '2027-09-26'),
 
   // ---- Fall 2027 ----
   { id: 'set-zhalfir', kind: 'set', name: 'Zhalfir', start: '2027-10-01', platform: 'all', note: 'Tabletop release', source: S.sets27 },
   spot('spot-27-valencia', 'Zhalfir', 'Valencia, Spain', 'Fanfinity', '2027-10-16', '2027-10-17', 'pioneer'),
   { id: 'ac-16', kind: 'ac', name: 'Arena Championship 16', start: '2027-10-16', end: '2027-10-17', platform: 'arena', note: 'Historic', source: S.arenaQ, match: ['Arena Championship'] },
   spot('spot-27-dfw', 'Zhalfir', 'Dallas–Fort Worth, USA', 'Star City Games', '2027-10-23', '2027-10-24', 'pioneer'),
+  alcq(5, '2027-11-12', '2027-11-14'),
   { id: 'set-ub-nov', kind: 'set', name: 'Universes Beyond set (not yet announced)', start: '2027-11-19', platform: 'all', note: 'Tabletop release', source: S.sets27 },
   { id: 'worlds-33', kind: 'worlds', name: 'Magic World Championship 33', start: '2027-12-03', end: '2027-12-05', formats: ['standard', 'limited'], platform: 'paper', place: 'MagicCon: Amsterdam, Netherlands', note: 'Draft and Standard', source: S.con27, match: ['World Championship'] },
+  alcq(6, '2027-12-17', '2027-12-19'),
 ];
 
 
