@@ -6,7 +6,7 @@
 // `match` lists words that find the event in tournament results (default: the city); an empty list turns that off.
 
 /** When the schedule was last checked against the sources (the scheduled refresh bumps it every run). */
-export const CHECKED = '2026-12-15';
+export const CHECKED = '2026-12-18';
 
 /** Same day as NEXT_ROTATION.date in rotation.ts (a unit test keeps them equal). */
 export const ROTATION_DATE = '2027-01-29';
@@ -121,7 +121,7 @@ export const EVENTS = [
   rc('rc-27-bangkok', 'SEA', 'Bangkok, Thailand', 'Oracle Events', '2027-01-08', '2027-01-10', 'standard', PT_TOKYO, S.rc3),
   spot('spot-27-minneapolis', 'Star Trek', 'Minneapolis, USA', 'Star City Games', '2027-01-09', '2027-01-10', 'limited'),
   spot('spot-27-lille', 'Star Trek', 'Lille, France', 'Fanfinity', '2027-01-09', '2027-01-10', 'limited'),
-  { id: 'mocs-26-3', kind: 'mocs', name: 'MOCS 2026 Season 3 Champions Showcase', start: '2027-01-14', end: '2027-01-17', formats: ['cube', 'modern'], platform: 'mtgo', feeds: '2027 World Championship', note: 'Vintage Cube and Modern · $50,000 prize pool', source: S.mtgoPP, match: ['Champions Showcase'] },
+  { id: 'mocs-26-3', kind: 'mocs', name: 'MOCS 2026 Season 3 Champions Showcase', start: '2027-01-14', end: '2027-01-18', formats: ['cube', 'modern'], platform: 'mtgo', feeds: '2027 World Championship', note: 'January 14 and 18 · Vintage Cube and Modern · $50,000 prize pool', source: S.mtgoPP, match: ['Champions Showcase'] },
   { id: 'alc-1', kind: 'ac', name: 'Arena Limited Championship', start: '2027-01-16', end: '2027-01-17', formats: ['limited'], platform: 'arena', source: S.arena27, match: ['Arena Limited Championship'] },
   rc('rc-27-stlouis', 'US', 'St. Louis, Missouri', 'StarCityGames.com', '2027-01-22', '2027-01-24', 'standard', PT_TOKYO, S.rc3, ['St. Louis', 'St Louis', 'Saint Louis']),
   rc('rc-27-saopaulo', 'SA', 'São Paulo, Brazil', 'Devir Brasil', '2027-01-22', '2027-01-24', 'standard', PT_TOKYO, S.rc3, ['São Paulo', 'Sao Paulo']),
