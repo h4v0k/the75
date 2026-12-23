@@ -6,7 +6,7 @@
 // `match` lists words that find the event in tournament results (default: the city); an empty list turns that off.
 
 /** When the schedule was last checked against the sources (the scheduled refresh bumps it every run). */
-export const CHECKED = '2026-12-18';
+export const CHECKED = '2026-12-22';
 
 /** Same day as NEXT_ROTATION.date in rotation.ts (a unit test keeps them equal). */
 export const ROTATION_DATE = '2027-01-29';
@@ -24,6 +24,7 @@ const S = {
   bnrOct: 'https://magic.wizards.com/en/news/announcements/banned-and-restricted-october-12-2026',
   bnrNov: 'https://magic.wizards.com/en/news/announcements/banned-and-restricted-november-30-2026',
   arena27: 'https://magic.wizards.com/de/news/mtg-arena/premier-play-2027',
+  scg27: 'https://articles.starcitygames.com/magic-the-gathering/full-scg-con-2027-schedule-announced/',
 };
 const PT_TOKYO = 'Pro Tour at MagicCon: Tokyo';
 const PT_NAUCTIS = 'Pro Tour Nauctis';
@@ -143,10 +144,12 @@ export const EVENTS = [
   spot('spot-27-toronto', 'Nauctis', 'Toronto, Canada', 'Face to Face Games', '2027-03-20', '2027-03-21', 'limited'),
   alcq(1, '2027-04-02', '2027-04-04'),
   { id: 'set-darkhold', kind: 'set', name: 'Marvel: Darkhold Destiny', start: '2027-04-09', platform: 'all', note: 'Tabletop release', source: 'https://icv2.com/articles/news/view/63731/magic-the-gathering-2027-product-release-calendar' },
-  { id: 'rc-27-r3', kind: 'rc', name: 'Regional Championships · Pioneer', start: '2027-04-10', end: '2027-05-23', formats: ['pioneer'], platform: 'paper', place: 'Worldwide · locations to be announced', feeds: PT3, source: S.op27, match: [] },
+  { id: 'rc-27-r3', kind: 'rc', name: 'Regional Championships · Pioneer', start: '2027-04-10', end: '2027-05-23', formats: ['pioneer'], platform: 'paper', place: 'Worldwide · more locations to be announced', feeds: PT3, source: S.op27, match: [] },
+  rc('rc-27-louisville', 'US', 'Louisville, Kentucky', 'Star City Games', '2027-04-16', '2027-04-18', 'pioneer', PT3, S.scg27),
   { id: 'rcq-27-1', kind: 'rcq', name: 'RCQ season · Modern', start: '2027-04-10', end: '2027-06-27', formats: ['modern'], platform: 'paper', feeds: '2027–28 Regional Championships', source: S.op27 },
   spot('spot-27-seattle', 'Marvel Darkhold Destiny', 'Seattle, USA', 'Star City Games', '2027-04-24', '2027-04-25', 'modern'),
   { id: 'pt-tokyo', kind: 'pt', name: 'Pro Tour at MagicCon: Tokyo', start: '2027-05-14', end: '2027-05-16', formats: ['standard', 'limited'], platform: 'paper', place: 'MagicCon: Tokyo, Japan', note: 'Draft and Standard', feeds: '2027 World Championship', source: S.con27, match: ['Pro Tour'] },
+  rc('rc-27-richmond', 'US', 'Richmond, Virginia', 'Star City Games', '2027-05-21', '2027-05-23', 'pioneer', PT3, S.scg27),
   spot('spot-27-beijing', 'Marvel Darkhold Destiny', 'Beijing, China', 'Kadou', '2027-05-22', '2027-05-23', 'modern'),
   alcq(2, '2027-05-28', '2027-05-30'),
 
@@ -164,9 +167,11 @@ export const EVENTS = [
   { id: 'pt-vegas', kind: 'pt', name: 'Pro Tour at MagicCon: Las Vegas', start: '2027-08-27', end: '2027-08-29', formats: ['standard', 'limited'], platform: 'paper', place: 'MagicCon: Las Vegas, USA', note: 'Draft and Standard', feeds: '2027 World Championship', source: S.con27, match: ['Pro Tour'] },
   spot('spot-27-utrecht', 'TBA', 'Utrecht, Netherlands', 'Fanfinity', '2027-09-04', '2027-09-05', 'limited', true),
   spot('spot-27-sydney', 'TBA', 'Sydney, Australia', "Let's Play Games", '2027-09-04', '2027-09-05', 'limited', true),
+  rc('rc-27-atlanta', 'US', 'Atlanta, Georgia', 'Star City Games', '2027-09-10', '2027-09-12', 'modern', undefined, S.scg27),
   alcq(4, '2027-09-24', '2027-09-26'),
 
   // ---- Fall 2027 ----
+  rc('rc-27-milwaukee', 'US', 'Milwaukee, Wisconsin', 'Star City Games', '2027-10-01', '2027-10-03', 'modern', undefined, S.scg27),
   { id: 'set-zhalfir', kind: 'set', name: 'Zhalfir', start: '2027-10-01', platform: 'all', note: 'Tabletop release', source: S.sets27 },
   spot('spot-27-valencia', 'Zhalfir', 'Valencia, Spain', 'Fanfinity', '2027-10-16', '2027-10-17', 'pioneer'),
   { id: 'ac-16', kind: 'ac', name: 'Arena Championship 16', start: '2027-10-16', end: '2027-10-17', platform: 'arena', note: 'Historic', source: S.arenaQ, match: ['Arena Championship'] },
